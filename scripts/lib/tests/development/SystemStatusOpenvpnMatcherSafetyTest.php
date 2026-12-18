@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 require_once __DIR__.'/../../systemStatus.php';
 
@@ -37,8 +38,7 @@ PHP)
 
     public function testContainersNeverConvertOrConsumeBorrowedStreams(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->observe(<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('inactive', static function ($containers, $stream) use ($properties) {
+        $this->assertSame([true, true, false, 0, 0, 0], $this->observe(TextContainerTestCase::pmssTextContainerSource('inactive', <<<'PHP'
     foreach ($containers as $value) {
         foreach ([$value, [1 => $value]] as $captures) {
             $GLOBALS['captureOverride'] = $captures;
@@ -50,8 +50,7 @@ echo json_encode(\pmssTestingTextContainerCapture('inactive', static function ($
         foreach ($properties as $target) if (collect($target, $value) !== collect($target, 0)) return false;
     }
     return is_resource($stream) && ftell($stream) === 0;
-}));
-PHP
+PHP, ['$properties'])
         ));
     }
 

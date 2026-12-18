@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 /** Isolated kernel-read boundaries in scripts/lib/runtime/commandDiagnostics.php. */
 class RuntimeForkDiagnosticsInputSafetyTest extends LibraryFixtureTestCase
@@ -22,8 +23,8 @@ function pmssCgroupSelfPath() { return '/'; }
 function pmssTextLines($raw) { return preg_split('/\r?\n/', $raw); }
 function pmssLogWhitespaceCollapse($raw) { return preg_replace('/\s+/', ' ', $raw); }
 PHP
-            .'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';', ['values.php']).<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1048576', static function ($containers, $stream) {
+            .'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';', ['values.php']).
+            TextContainerTestCase::pmssTextContainerSource('1048576', <<<'PHP'
 $valid = [
     '/proc/sys/kernel/pid_max' => " 32768\n",
     '/proc/sys/kernel/threads-max' => " 65536\n",
@@ -80,8 +81,7 @@ foreach ($cases as $case) {
     $results[$case] = ['logs' => $logs, 'limits' => $GLOBALS['limits']];
 }
 return [$results, ftell($stream)];
-}));
-PHP
+PHP)
         );
         // No object conversion or consumption/closure of caller-owned streams may certify diagnostic text.
         $this->assertSame([true, false, 0, 0, 0], array_slice($results, 1));

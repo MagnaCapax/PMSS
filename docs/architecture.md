@@ -1172,6 +1172,14 @@ Command-pipe EOF, clock and observation suites, ioping captures and SMART
 readability use `TextContainerTestCase` for their callback/JSON envelopes.
 Their scenario bodies, setup order and assertions stay local; the SMART inventory
 projection keeps its custom conversion diagnostic and result selection.
+Its stateless `pmssTextContainerSource()` assembler is also callable by fixtures
+with other base classes. Seventeen more command, kernel, systemd, file-mode and
+iostat suites share it for twenty-three literal-text callback/JSON envelopes,
+retaining child-local captures, warning boundaries, scenarios and assertions.
+Child-computed text and callbacks returning intermediate results keep their
+existing assembly. Production runtime LOC delta: 0; behavior concepts delta: 0.
+Test/support PHP delta: -14; duplicated envelope implementations: -23.
+Tests run on the testing VM/CI; devbox checks changed-file PHP syntax only.
 Creation, dashboard-start/status, Docker launch/report, BFQ, FireQOS, quota-header,
 session-reset CLI and account-command fixtures likewise embed parent-owned inputs;
 runtime environment overrides remain explicit.

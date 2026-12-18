@@ -3,14 +3,15 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class RuntimeCommandTimeoutEnvironmentSafetyTest extends LibraryFixtureTestCase
 {
     /** Refuse an unusable saved environment before mutation, callbacks or attempted restoration. */
     public function testMalformedReadsCannotAuthorizeEnvironmentWritesOrWork(): void
     {
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('900', static function ($containers, $stream) {
+        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $this->fixture().TextContainerTestCase::pmssTextContainerSource('900', <<<'PHP'
     $failures = [];
     foreach (array_merge([null, true, 0, 1, -1, 0.0, 1.5, INF, -INF, NAN], $containers) as $key => $prior) {
         [$result, $error] = run($prior, [true, true]);
@@ -22,14 +23,12 @@ echo json_encode(\pmssTestingTextContainerCapture('900', static function ($conta
             || !$unchanged || !is_resource($stream) || ftell($stream) !== 0) $failures[] = $key;
     }
     return $failures;
-}));
-PHP));
+PHP)));
     }
 
     public function testFailedWritesCannotAuthorizeCallbackOrSuccessfulCompletion(): void
     {
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().TextContainerTestCase::pmssTextContainerSource('1', <<<'PHP'
     $failures = [];
     $invalid = array_merge([false, null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1', 'true'], $containers);
     foreach ([false, '', '0', '900'] as $prior) foreach (['install', 'restore'] as $phase) {
@@ -47,8 +46,7 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         }
     }
     return $failures;
-}));
-PHP));
+PHP)));
     }
 
     public function testNativeSuccessPreservesResultsArgumentsAndExactPreviousValues(): void

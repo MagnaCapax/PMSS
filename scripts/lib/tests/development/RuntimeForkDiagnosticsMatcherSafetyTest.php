@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class RuntimeForkDiagnosticsMatcherSafetyTest extends LibraryFixtureTestCase
 {
@@ -69,8 +70,7 @@ PHP
 
     public function testContainersRemainUnconvertedAndBorrowedStreamsUnconsumed(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->observe(<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) use ($targets) {
+        $this->assertSame([true, true, false, 0, 0, 0], $this->observe(TextContainerTestCase::pmssTextContainerSource('1', <<<'PHP'
     foreach ($containers as $evidence) foreach ($targets as $target) {
         $logs = collect($target, $evidence);
         foreach ($logs as $line) if (strpos($line, ' '.$GLOBALS['tokens'][$target]) !== false) return false;
@@ -81,8 +81,7 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         foreach (collect($target, 1) as $line) if (strpos($line, ' '.$GLOBALS['tokens'][$target]) !== false) return false;
     }
     return ftell($stream) === 0;
-}));
-PHP
+PHP, ['$targets'])
         ));
     }
 

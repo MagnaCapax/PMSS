@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../runtime.php';
 
 final class RuntimeLockResultSafetyTest extends FunctionObservationTestCase
@@ -10,8 +11,8 @@ final class RuntimeLockResultSafetyTest extends FunctionObservationTestCase
     /** Invalid acquisition results must reach the existing skip callback without conversion. */
     public function testMalformedAcquisitionsUseSkipPolicyAndLeaveResourcesUntouched(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('held', static function ($containers, $stream) {
+        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $this->fixture().TextContainerTestCase::pmssTextContainerSource('held', <<<'PHP'
     $failures = []; $context = \stream_context_create();
     $values = array_merge([false, null, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', 'held', $context], $containers);
     $skip = new \RuntimeException('skip');
@@ -31,8 +32,7 @@ echo json_encode(\pmssTestingTextContainerCapture('held', static function ($cont
     }
     if (!is_resource($context)) $failures[] = 'closed context';
     return [$failures, ftell($stream)];
-}));
-PHP));
+PHP)));
     }
 
     /** Valid acquired streams transfer unchanged, without invoking skip handling or closing. */
@@ -57,8 +57,8 @@ PHP));
     /** Failed or malformed PID lookup must preserve both bytes and the caller's current offset. */
     public function testInvalidPidEvidenceDoesNotEnterPayloadWriter(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('123', static function ($containers, $stream) {
+        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $this->fixture().TextContainerTestCase::pmssTextContainerSource('123', <<<'PHP'
     $handle = \pmssTestingMemoryStreamCreate('previous pid'); $failures = [];
     try {
         foreach (array_merge([false, null, true, 0, -1, 0.0, 1.0, INF, NAN, '', '123'], $containers) as $index => $pid) {
@@ -70,8 +70,7 @@ echo json_encode(\pmssTestingTextContainerCapture('123', static function ($conta
         }
     } finally { \fclose($handle); }
     return [$failures, ftell($stream)];
-}));
-PHP));
+PHP)));
     }
 
     /** Positive native PIDs keep decimal bytes without a newline and preserve caller ownership. */

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class RuntimeCommandInvocationCaptureSafetyTest extends LibraryFixtureTestCase
@@ -10,8 +11,8 @@ final class RuntimeCommandInvocationCaptureSafetyTest extends LibraryFixtureTest
     /** A native success status cannot replace absent, incomplete or non-text capture data. */
     public function testMalformedCapturesLeaveTheOriginalCommandIntact(): void
     {
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('A=1 ', static function ($containers, $stream) {
+        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $this->fixture().TextContainerTestCase::pmssTextContainerSource('A=1 ', <<<'PHP'
     $invalid = array_merge([null, false, true, 0, 1, 0.0, INF, NAN, ''], $containers);
     $cases = [[], 'text', 'A=1 ', [1 => 'A=1 '], [2 => 'dpkg --configure -a']];
     foreach ($invalid as $value) {
@@ -27,15 +28,14 @@ echo json_encode(\pmssTestingTextContainerCapture('A=1 ', static function ($cont
             || !is_resource($stream) || ftell($stream) !== 0) $failures[] = $key;
     }
     return $failures;
-}));
-PHP));
+PHP)));
     }
 
     /** Invalid environment observations must reach neither the matcher nor shell quoting. */
     public function testMalformedPathObservationsAreNeitherConvertedNorConsumed(): void
     {
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('/fixture/bin', static function ($containers, $stream) {
+        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $this->fixture().TextContainerTestCase::pmssTextContainerSource('/fixture/bin', <<<'PHP'
     $failures = [];
     foreach (array_merge([null, true, 0, 1, -1, 0.0, 1.5, INF, NAN], $containers) as $key => $path) {
         $GLOBALS['path'] = $path;
@@ -45,8 +45,7 @@ echo json_encode(\pmssTestingTextContainerCapture('/fixture/bin', static functio
             || $GLOBALS['pathMatches'] !== 0 || !is_resource($stream) || ftell($stream) !== 0) $failures[] = $key;
     }
     return $failures;
-}));
-PHP));
+PHP)));
     }
 
     public function testNativeCapturesAndPathStringsRetainExactInvocationBytes(): void

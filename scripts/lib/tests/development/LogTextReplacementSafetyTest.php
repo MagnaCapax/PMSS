@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
 final class LogTextReplacementSafetyTest extends LibraryFixtureTestCase
@@ -27,7 +28,7 @@ PHP));
     {
         $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $native = false;
-echo json_encode(\pmssTestingTextContainerCapture('plausible', static function ($containers, $stream) {
+PHP.TextContainerTestCase::pmssTextContainerSource('plausible', <<<'PHP'
     foreach ($containers as $value) {
         $GLOBALS['replacement'] = $value;
         if ([pmssLogWhitespaceCollapse('raw'), pmssLogControlCharactersReplace('raw'),
@@ -35,8 +36,7 @@ echo json_encode(\pmssTestingTextContainerCapture('plausible', static function (
             !== ['', '', '', 'fallback']) return false;
     }
     return ftell($stream) === 0;
-}));
-PHP));
+PHP)));
     }
 
     public function testNativeTransformsPreserveBytesWhitespaceAndTokenLimits(): void

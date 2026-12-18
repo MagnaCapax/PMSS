@@ -2,9 +2,9 @@
 /** Verify directBandwidth.php current-state reads before convergence, previews or writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-class CgroupBandwidthReadSafetyTest extends InputObservationTestCase
+class CgroupBandwidthReadSafetyTest extends TextContainerTestCase
 {
     public function testMalformedReadsCannotAuthorizeCapsOrHideCorruption(): void
     {
@@ -13,8 +13,7 @@ function pmssCgroupDirectWritableFileTarget($path) { return observe('target', tr
 function file_get_contents($path) { return observe('read', $GLOBALS['raw']); }
 function file_put_contents($path, $value) { return observe(['write', $value], strlen($value), 'write'); }
 PHP
-            .$this->pmssInlinePhpFileWriteCompleteShim()).<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('8:0 5000000', static function ($containers, $stream) {
+            .$this->pmssInlinePhpFileWriteCompleteShim()).$this->pmssTextContainerSource('8:0 5000000', <<<'PHP'
     $failures = [];
     // Corruption anywhere in the capture must be refused, including trim-removable edge NULs.
     $inputs = array_merge([null, false, true, 0, 5000000, 0.0, INF, NAN], array_values($containers),
@@ -41,8 +40,7 @@ echo json_encode(\pmssTestingTextContainerCapture('8:0 5000000', static function
         }
     }
     return $failures;
-}));
-PHP;
+PHP);
         // The shared capture also checks resource ownership and all three conversion hooks.
         foreach (['0', '1'] as $environmentDryRun) {
             $this->assertSame([[], true, false, 0, 0, 0],

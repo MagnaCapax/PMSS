@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../systemStatus/probes.php';
 
 final class SystemStatusDefaultReaderSafetyTest extends FunctionObservationTestCase
@@ -29,8 +30,7 @@ PHP, ['observe', 'operationObserve', 'warningsThrow'], [], true);
     public function testMalformedReadsCannotConvertObjectsOrConsumeStreams(): void
     {
         $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('bookworm', static function ($containers, $stream) {
+            $this->fixtureScript().TextContainerTestCase::pmssTextContainerSource('bookworm', <<<'PHP'
     $failures = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], array_values($containers)) as $index => $response) {
         foreach (['readFile', 'readLink'] as $kind) {
@@ -38,8 +38,7 @@ echo json_encode(\pmssTestingTextContainerCapture('bookworm', static function ($
         }
     }
     return [$failures, ftell($stream)];
-}));
-PHP));
+PHP)));
     }
 
     public function testTextKeepsExactBytesIncludingCallerValidatedCorruption(): void

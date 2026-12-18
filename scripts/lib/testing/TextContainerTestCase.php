@@ -13,8 +13,8 @@ abstract class TextContainerTestCase extends InputObservationTestCase
         return $this->pmssRunInlinePhpJson($setup.$this->pmssTextContainerSource($text, $scenario, $captures, $message));
     }
 
-    /** Source-only callers retain their loader and warning timing; conversion fault messages remain verbatim. */
-    protected function pmssTextContainerSource(string $text, string $scenario,
+    /** Stateless assembly also serves other fixture bases; loaders, warning timing and fault messages stay local. */
+    public static function pmssTextContainerSource(string $text, string $scenario,
         array $captures = [], string $message = 'conversion fault'): string
     {
         return 'echo json_encode(\\pmssTestingTextContainerCapture('.var_export($text, true)

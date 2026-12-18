@@ -2,9 +2,9 @@
 /** Verify scripts/lib/diskIostat.php capture evidence before parsing or publication. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
-final class DiskIostatCaptureEvidenceSafetyTest extends InputObservationTestCase
+final class DiskIostatCaptureEvidenceSafetyTest extends TextContainerTestCase
 {
     private const PREFIX = [['discover'], ['sample', ['sda']], ['build', ['sda']], ['capture', 'fixture-iostat', 180]];
 
@@ -43,7 +43,7 @@ PHP
     {
         $rows = $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 warningsThrow();
-echo json_encode(\pmssTestingTextContainerCapture('Device r/s\ngrp1 1\n', static function ($containers, $stream) {
+PHP.$this->pmssTextContainerSource('Device r/s\ngrp1 1\n', <<<'PHP'
     $valid = ['rc' => 0, 'stdout' => "Device r/s\ngrp1 1\n"];
     $cases = [[], ['rc' => 0], ['stdout' => $valid['stdout']]];
     $values = array_merge([null, false, true, 0.0, 0.5, '0', '', 'success'], array_values($containers));
@@ -53,7 +53,7 @@ echo json_encode(\pmssTestingTextContainerCapture('Device r/s\ngrp1 1\n', static
     $rows = [];
     foreach ($cases as $response) $rows[] = collect($response);
     return [$rows, ftell($stream)];
-}));
+PHP).<<<'PHP'
 restore_error_handler();
 PHP);
         $this->assertSame([[array_fill(0, 35,
@@ -64,7 +64,7 @@ PHP);
     {
         $rows = $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 warningsThrow();
-echo json_encode(\pmssTestingTextContainerCapture('capture', static function ($containers, $stream) {
+PHP.$this->pmssTextContainerSource('capture', <<<'PHP'
     $arrayLike = new class(['rc' => 0, 'stdout' => "Device r/s\ngrp1 1\n"]) extends \ArrayObject {
         public $calls = 0;
         public function offsetExists($key): bool {
@@ -76,7 +76,7 @@ echo json_encode(\pmssTestingTextContainerCapture('capture', static function ($c
     $rows = [];
     foreach ($cases as $response) $rows[] = collect($response);
     return [$rows, ftell($stream), $arrayLike->calls];
-}));
+PHP).<<<'PHP'
 restore_error_handler();
 PHP);
         $this->assertSame([[array_fill(0, 18,

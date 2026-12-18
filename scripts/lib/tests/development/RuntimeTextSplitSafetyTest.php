@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
 final class RuntimeTextSplitSafetyTest extends LibraryFixtureTestCase
@@ -30,8 +31,8 @@ PHP)));
 
     public function testNonArrayContainersAreNeitherConvertedNorConsumed(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('first', static function ($containers, $stream) {
+        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $this->fixture().TextContainerTestCase::pmssTextContainerSource('first', <<<'PHP'
     foreach ($containers as $value) {
         // Arrays are the accepted split result; this case targets all other containers.
         if (is_array($value)) continue;
@@ -39,15 +40,14 @@ echo json_encode(\pmssTestingTextContainerCapture('first', static function ($con
         if (pmssTextLines('first') !== [] || pmssConfigLineColumns('first') !== []) return false;
     }
     return ftell($stream) === 0;
-}));
-PHP));
+PHP)));
     }
 
     /** A bad field anywhere must refuse the whole result before lazy consumers can publish rows. */
     public function testMalformedFieldsNeverConvertOrPublishPartialResults(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('first', static function ($containers, $stream) {
+        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $this->fixture().TextContainerTestCase::pmssTextContainerSource('first', <<<'PHP'
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], array_values($containers)) as $value) {
         foreach ([0, 1, 2] as $index) {
             $GLOBALS['splitResult'] = ['first', 'middle', 'last'];
@@ -59,8 +59,7 @@ echo json_encode(\pmssTestingTextContainerCapture('first', static function ($con
         }
     }
     return ftell($stream) === 0;
-}));
-PHP));
+PHP)));
     }
 
     public function testNativeColumnsKeepCommentsMinimumsLimitsAndLegacyTrimming(): void

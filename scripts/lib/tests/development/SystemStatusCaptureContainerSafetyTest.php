@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../systemStatus/probes.php';
 
 final class SystemStatusCaptureContainerSafetyTest extends FunctionObservationTestCase
@@ -30,8 +31,7 @@ PHP, ['observe', 'operationObserve', 'warningsThrow'], [], true);
     public function testMalformedContainersCannotSupplyOutputOrInvokeLookupHooks(): void
     {
         $this->assertSame([[[], 0, 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('tool 1.0', static function ($containers, $stream) {
+            $this->fixtureScript().TextContainerTestCase::pmssTextContainerSource('tool 1.0', <<<'PHP'
     $arrayLike = new class(['stdout' => 'tool 1.0']) extends \ArrayObject {
         public $calls = 0;
         public function offsetExists($key): bool { ++$this->calls; throw new \Error('unexpected capture lookup'); }
@@ -42,15 +42,13 @@ echo json_encode(\pmssTestingTextContainerCapture('tool 1.0', static function ($
         if (runObserve($response) !== ['', [['capture', 'fixture version', 15]]]) $failures[] = $index;
     }
     return [$failures, ftell($stream), $arrayLike->calls];
-}));
-PHP));
+PHP)));
     }
 
     public function testNativeArraysStillRejectMalformedOutputWithoutConversionOrConsumption(): void
     {
         $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('tool 1.0', static function ($containers, $stream) {
+            $this->fixtureScript().TextContainerTestCase::pmssTextContainerSource('tool 1.0', <<<'PHP'
     $failures = [];
     $cases = [[], ['rc' => 0], ['stderr' => 'tool 1.0']];
     foreach (array_merge([null, false, true, 0, 1, 0.0, INF, NAN], array_values($containers),
@@ -59,8 +57,7 @@ echo json_encode(\pmssTestingTextContainerCapture('tool 1.0', static function ($
         if (runObserve($response) !== ['', [['capture', 'fixture version', 15]]]) $failures[] = $index;
     }
     return [$failures, ftell($stream)];
-}));
-PHP));
+PHP)));
     }
 
     public function testNativeTextKeepsTrimmingAndExistingExitStatusPolicy(): void

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class RuntimeMetricExtractionEvidenceSafetyTest extends LibraryFixtureTestCase
@@ -26,8 +27,8 @@ PHP));
 
     public function testCountContainersAreNeitherConvertedNorConsumed(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $this->fixture().TextContainerTestCase::pmssTextContainerSource('1', <<<'PHP'
     foreach ($containers as $value) {
         $GLOBALS['matchResult'] = $value;
         if (pmssIopingSamplesMsFromOutput('time=1 ms') !== []
@@ -35,8 +36,7 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
             || pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s']) !== null) return false;
     }
     return ftell($stream) === 0;
-}));
-PHP));
+PHP)));
     }
 
     public function testNativeCountsPreserveUnitsOrderingZeroAndQuotaProjection(): void

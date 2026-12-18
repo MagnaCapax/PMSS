@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../runtime/commandPipes.php';
 
 class RuntimeCommandSetupEvidenceSafetyTest extends FunctionObservationTestCase
@@ -11,8 +12,8 @@ class RuntimeCommandSetupEvidenceSafetyTest extends FunctionObservationTestCase
     public function testMalformedSetupResultsRetainFailureAndCleanupContracts(): void
     {
         // Shared input capture also verifies conversion hooks and caller-owned resources remain untouched.
-        $this->assertSame([[138, []], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($containers, $stream) {
+        $this->assertSame([[138, []], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $this->fixture().TextContainerTestCase::pmssTextContainerSource('1', <<<'PHP'
     $count = 0; $failures = [];
     foreach (['stdin', 'blocking-1', 'blocking-2'] as $stage) foreach ([false, true] as $stdinLive) {
         foreach (array_merge([false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers) as $value) {
@@ -30,8 +31,7 @@ echo json_encode(\pmssTestingTextContainerCapture('1', static function ($contain
         }
     }
     return [$count, $failures];
-}));
-PHP));
+PHP)));
     }
 
     /** Native success preserves capture bytes, result fields, setup order and complete resource release. */

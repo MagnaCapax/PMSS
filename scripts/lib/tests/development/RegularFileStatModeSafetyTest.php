@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../runtime/filesystem.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localRead.php';
@@ -12,8 +13,7 @@ class RegularFileStatModeSafetyTest extends FunctionObservationTestCase
     public function testMalformedModesAndSnapshotsRefuseWithoutConversion(): void
     {
         $this->assertCopiesSame([[array_fill(0, 23, false), array_fill(0, 23, false), false, false],
-            true, false, 0, 0, 0], <<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('33152', static function ($containers) use ($predicate) {
+            true, false, 0, 0, 0], TextContainerTestCase::pmssTextContainerSource('33152', <<<'PHP'
     $modes = $snapshots = [];
     // Test malformed fields and whole observations without invoking conversion hooks.
     foreach (invalidModes($containers) as $value) {
@@ -21,8 +21,7 @@ echo json_encode(\pmssTestingTextContainerCapture('33152', static function ($con
         $snapshots[] = $predicate($value);
     }
     return [$modes, $snapshots, $predicate(['nlink' => 1]), $predicate(['mode' => 0100600])];
-}));
-PHP);
+PHP, ['$predicate']));
     }
 
     public function testNativeModesPreserveFileTypesPermissionsAndStrictLinkCounts(): void
