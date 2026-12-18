@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/configureSettings.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/configureTorrentClients.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/scriptsInc.php';
@@ -9,6 +10,8 @@ require_once dirname(__DIR__, 4).'/etc/skel/www/scriptsInc.php';
 /** Injection boundaries keep every failure path free of real daemon starts or signals. */
 final class QbittorrentStartSafetyTest extends TestCase
 {
+    use MiniMachineCaseTrait;
+
     public function testRestoreFailurePreventsCommonConfigureResolverAndPanelStarts(): void
     {
         $home = $this->pmssMakeTempDir('pmss-qbt-start-');
@@ -91,10 +94,22 @@ final class QbittorrentStartSafetyTest extends TestCase
 
     public function testTrustedPrivilegeBridgePreloadsOnlyOperatorControlledCode(): void
     {
-        // No ops seam can emulate the PHP loader's permission boundary: retain this structural check.
-        $this->pmssAssertRepoFileContainsOrderedStrings('scripts/lib/user/qbittorrentRestoreAccount.php', [
-            "'require_once '.var_export(__FILE__, true)", 'posix_setgid(', 'posix_setuid(',
-            'pmssQbittorrentAccountWatchdog($argv[2]',
-        ]);
+        // Root starts the restore for an account: everything after the privilege drop runs as the account (its files and the scratch
+        // directory belong to it, in its group), and code planted in the account's tree is never loaded, before or after the drop.
+        $m = $this->miniMachine();
+        $m->account('fixtur01', 1001);
+        $m->put('/home/fixtur01/www/configureTorrentClients.php', "<?php file_put_contents('/home/fixtur01/planted', 'euid='.posix_geteuid());\n");
+        $m->put('/home/fixtur01/www/qbittorrentRefusal.php', "<?php file_put_contents('/home/fixtur01/planted', 'euid='.posix_geteuid());\n");
+        $m->put('/home/fixtur01/.config/qBittorrent/qBittorrent.conf', "[Meta]\nMigrationVersion=8\n", 0600);
+        $m->owner('/home/fixtur01', 1001, 1001, true);
+        $run = $this->phpIn($m, 'require "/scripts/lib/user/qbittorrentRestoreAccount.php"; echo "RESULT ", json_encode([posix_geteuid(), pmssQbittorrentRestoreAsUser("fixtur01", "/home/fixtur01")]), "\n";');
+        $this->assertSame([0, true], $this->resultOf($run), 'root started the restore and it succeeded');
+        $added = array_values(array_filter($run['changes'], static function (string $change): bool { return strpos($change, 'added ') === 0; }));
+        $this->assertTrue(in_array('added /home/fixtur01/.tmp/ 1001:1001', $added, true), 'the scratch directory is not the account\'s: '.implode(' | ', $run['changes']));
+        $this->assertTrue(in_array('added /home/fixtur01/.config/pmss/torrentClients/qbittorrent.lock 1001:1001', $added, true), 'the restore lock is not the account\'s: '.implode(' | ', $run['changes']));
+        foreach ($run['changes'] as $change) {
+            $this->assertMatches('/^added \S+ 1001:1001$/', $change, 'a change made by root or in another group: '.$change);
+        }
+        $this->assertSame(null, $m->read('/home/fixtur01/planted'), 'code of the account tree was loaded');
     }
 }
