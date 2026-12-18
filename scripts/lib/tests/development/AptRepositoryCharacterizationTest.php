@@ -72,6 +72,24 @@ class AptRepositoryCharacterizationTest extends TestCase
         }
     }
 
+    public function testFailedExecutionCannotCertifyCleanupFromExitStatusOrPartialOutput(): void
+    {
+        foreach ([0, 1, 100, 127] as $rc) {
+            foreach ([[], ['partial output']] as $output) {
+                $result = $this->fixture(['action' => 'clean', 'rc' => $rc, 'output' => $output, 'execution' => false]);
+                $this->assertSame(false, $result['result']);
+                $this->assertSame([['exec', 'fixture-env apt-get clean 2>&1'],
+                    ['log', '[WARN] apt-get clean execution failed; treating as failure']], $result['events']);
+            }
+        }
+        // Empty and zero-like strings are successful native execution results.
+        foreach (['', '0', 'last output line'] as $execution) {
+            $result = $this->fixture(['action' => 'clean', 'rc' => 0, 'execution' => $execution]);
+            $this->assertSame(true, $result['result']);
+            $this->assertSame([['exec', 'fixture-env apt-get clean 2>&1']], $result['events']);
+        }
+    }
+
     private function fixture(array $state): array
     {
         return $this->pmssRunInlinePhpJson(<<<'PHP'
@@ -99,6 +117,7 @@ function exec($command, &$output, &$rc) {
     $GLOBALS['events'][] = ['exec', $command];
     if (!empty($GLOBALS['state']['throw'])) throw new \RuntimeException('injected');
     $output = $GLOBALS['state']['output'] ?? []; $rc = $GLOBALS['state']['rc'] ?? 0;
+    return $GLOBALS['state']['execution'] ?? '';
 }
 PHP
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apt.php', 'AptRepositoryFixture; use \\Throwable')

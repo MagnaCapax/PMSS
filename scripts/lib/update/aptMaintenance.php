@@ -42,7 +42,11 @@ function pmssAptRunClean(?callable $logger = null, ?callable $runner = null): bo
         if ($runner === null) {
             $output = [];
             $rc = 1;
-            @exec(pmssAptDpkgEnvPrefix().' apt-get clean 2>&1', $output, $rc);
+            // A failed execution cannot certify cleanup even if an exit status was supplied.
+            if (@exec(pmssAptDpkgEnvPrefix().' apt-get clean 2>&1', $output, $rc) === false) {
+                $log('[WARN] apt-get clean execution failed; treating as failure');
+                return false;
+            }
 
             $result = [
                 'rc' => (int) $rc,

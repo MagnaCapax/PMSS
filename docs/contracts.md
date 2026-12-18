@@ -972,6 +972,12 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
 - pmssConfigureAptNonInteractive(?callable $logger=null): void
   - Ensures `/etc/apt/apt.conf.d/90pmss-noninteractive` matches known content; logs SKIP/Updated; 0644.
 
+- pmssAptRunClean(?callable $logger=null, ?callable $runner=null): bool
+  - Default execution rejects `exec()` returning `false` even with a zero exit
+    status or partial output; logs a warning and returns false without aborting
+    the update. Successful string results, nonzero-exit diagnostics, exception
+    handling and the injected runner contract retain their existing behavior.
+
 - pmssCompletePendingDpkg(): void
   - Runs `dpkg --configure -a`. On error: unmask `proftpd.service` (systemd) and retry proftpd package configure.
 
