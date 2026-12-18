@@ -33,6 +33,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   were deleted, and tests remain on the testing VM/CI. Protected and cooling-period
   files remain untouched; retain the [testing boundaries](testing.md).
 - [ ] Preserve configuration policy boundaries before another generator split.
+  The 2026-12-18 devbox review surveyed tracked runtime sizes beyond the recent
+  candidates and inspected statistics, MOTD, diagnostics, installers, storage
+  parsing and cgroup CLI planning. The cgroup CLI already passes one plan from
+  `cliInput.php` through `profiles.php`, `ioPlan.php` and `plan.php`; Manager
+  retains orchestration and inherits pure arithmetic from `ResourceSizing`.
+  Finalization preserves live-property filtering before display, root checking
+  before command construction, and attempts later commands after an apply failure.
+  Moving these responsibilities alone would not reduce concepts. No safe,
+  substantial net-negative arc was established within 20 files/2,000 changed
+  lines; the uncertainty stop applies. Runtime LOC delta 0; concepts delta 0;
+  no new behavior lock; the simplification objective remains unmet. This record
+  changes documentation only; tests remain on the testing VM/CI and protected
+  harness and cooling-period files remain untouched.
   The 2026-12-17 devbox survey reviewed the tracked runtime size inventory and
   older configuration, installer, diagnostics, statistics, MOTD and tracker-cleaner
   owners alongside the supplied candidates. Tracker-cleaner pruning preserves
