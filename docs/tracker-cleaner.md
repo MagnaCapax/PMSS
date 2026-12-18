@@ -40,9 +40,19 @@ torrent trackerless. For a publishable change, it requires a verified backup
 before serializing and writing the modified torrent. An in-memory change does not imply
 that the session file was changed. `TrackerCleanerLibraryTest.php` locks the
 scrub-result fields, tracker order, duplicate handling and announce replacement;
-`TrackerCleanerCronFlowTest.php` checks the run wiring. A further decomposition
-must preserve this policy/publication distinction rather than equating the
-scrubber's `changed` flag with a successful write.
+`TrackerCleanerCronFlowTest.php` executes the run against fixture homes, checking
+account ownership, successful rewriting, linked-file refusal and opt-out/session
+path skips. Its backup operation is intercepted, so it does not establish real
+backup verification. A further decomposition must preserve this policy/publication
+distinction rather than equating the scrubber's `changed` flag with a successful write.
+
+The 2026-12-18 architectural review inspected these modules and their executing
+tests alongside older account CLI, statistics, configuration and diagnostic code.
+No safe, substantial net-negative arc was established within 20 files/2,000 changed
+lines; the uncertainty stop applies. Cumulative runtime LOC delta: 0; concepts
+delta: 0; no new behavior lock was added. The simplification objective remains
+unmet. This documentation correction leaves runtime, tests, cooling-period files
+and protected harness paths unchanged; test execution remains on the testing VM/CI.
 
 ## User Control
 - Opt‑out completely:
