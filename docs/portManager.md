@@ -43,6 +43,18 @@ Read-only view reports malformed stored ports without the mutation failure audit
 These are behavior boundaries for future consolidation, alongside the shared
 transaction and reservation traversal described in [ADR 0183](adr/0183-service-port-assignment-transaction-boundary.md).
 
+The 2026-12-18 architectural simplification survey rechecked this subsystem
+alongside older resource/traffic processing, cgroup CLI planning, host-statistics
+parsing, storage reporting and diagnostic collection modules. The allocator
+already shares its mutation lifetime and reservation traversal; folding preference
+reconciliation into initial allocation would need to preserve the two transactions
+and their intermediate persisted assignment. A single-lock replacement is not a
+behavior-preserving internal simplification. No substantial safe net-negative arc
+was established within 20 files/2,000 changed lines, so the safety-uncertainty stop
+applied. Cumulative runtime LOC delta: 0; concepts delta: 0. No runtime change or
+new behavior lock was added; the simplification objective remains unmet. This
+record is documentation-only; test execution remains on the testing VM/CI.
+
 The customer-run `install-media-stack.sh` cannot access this root-owned store.
 Root-side lighttpd convergence therefore reserves SABnzbd, Radarr, Prowlarr,
 Sonarr, Autobrr, Jellyfin, and OpenClaw ports and publishes user-readable
