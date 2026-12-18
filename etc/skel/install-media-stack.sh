@@ -1038,13 +1038,14 @@ servarr_install_from_url() {
 	local install_dir="$HOME/.bin"
 	local archive="${install_name}.tar.gz"
 
-	mkdir -p "$data_dir"
+	# A dry run makes and enters no directory; the plan lines "[dry-run] would create ~/.config/{...}" and "~/.bin" name them.
+	[[ $DRY_RUN -eq 1 ]] || mkdir -p "$data_dir"
 	managed_install_path_reset "$install_dir/$install_name"
 	media_stack_app_processes_kill "$app"
 	log_info "${install_name} URL: $download_url"
 
 	echo "Downloading...${app^^}"
-	cd "$install_dir"
+	[[ $DRY_RUN -eq 1 ]] || cd "$install_dir"
 	fetch_verified_archive "$download_url" "$archive" "$install_name"
 	extract_tgz "$archive"
 	servarr_config_xml_converge "$app" "$data_dir" "$port" "$default_port"
@@ -2971,7 +2972,7 @@ app="cloudplow"
 log_step "Installing ${app^^}..."
 installdir="$HOME/.bin/cloudplow"
 datadir="$HOME/.config/cloudplow"
-mkdir -p "$datadir"
+[[ $DRY_RUN -eq 1 ]] || mkdir -p "$datadir"
 if [[ $DRY_RUN -eq 0 ]]; then
 	managed_install_path_reset "$installdir"
 	python3 -m venv "$installdir"
@@ -2991,7 +2992,7 @@ app="sabnzbd"
 log_step "Installing ${app^^}..."
 installdir="$HOME/.bin/sabnzbd"
 datadir="$HOME/.config/sabnzbd"
-mkdir -p "$datadir"
+[[ $DRY_RUN -eq 1 ]] || mkdir -p "$datadir"
 media_stack_app_processes_kill "${app}"
 if [[ $DRY_RUN -eq 0 ]]; then
 	managed_install_path_reset "$installdir"
@@ -3064,7 +3065,7 @@ app="autobrr"
 log_step "Installing ${app^^}..."
 installdir="$HOME/.bin/autobrr"
 datadir="$HOME/.config/autobrr"
-mkdir -p "$datadir"
+[[ $DRY_RUN -eq 1 ]] || mkdir -p "$datadir"
 media_stack_app_processes_kill "$app"
 if [[ $DRY_RUN -eq 0 ]]; then
 	managed_install_path_reset "$installdir"
@@ -3095,8 +3096,12 @@ log_step "Installing ${app^^}..."
 echo "Downloading...${app^^}"
 installdir="$HOME/.bin/dotnet"
 managed_install_path_reset "$installdir"
-mkdir -p "$installdir"
-cd "$installdir"
+if [[ $DRY_RUN -eq 0 ]]; then
+	mkdir -p "$installdir"
+	cd "$installdir"
+else
+	log_info "[dry-run] would create $installdir"
+fi
 fetch_verified_archive "$ASPDOTNET_URL" "aspnetcore.tar.gz" "ASP.NET runtime" "" "$ASPDOTNET_SHA512"
 if [[ $DRY_RUN -eq 0 && ! -f "aspnetcore.tar.gz" ]]; then
 	log_err "Failed to find downloaded ASP.NET archive"
@@ -3118,7 +3123,7 @@ case ":$PATH:" in
   *) PATH="$PATH:$HOME/.bin" ;;
 esac
 export PATH' 'PMSS media stack installer'
-chmod 0640 "$HOME/.bashrc.custom" 2>/dev/null || true
+[[ $DRY_RUN -eq 1 ]] || chmod 0640 "$HOME/.bashrc.custom" 2>/dev/null || true
 echo ""
 
 log_step "Configuring Servarr authentication..."
@@ -3149,17 +3154,25 @@ if [[ "$JELLYFIN_INSTALL_ENABLED" -eq 1 ]]; then
 	configdir="$JELLYFIN_CONFIG_DIR"
 	logdir="$JELLYFIN_LOG_DIR"
 	managed_install_path_reset "$installdir/${app}"
-	cd "$installdir"
+	[[ $DRY_RUN -eq 1 ]] || cd "$installdir"
 	echo "Downloading...${app^^}"
 	fetch_verified_archive "$JELLYFIN_URL" "${app}.tar.gz" "Jellyfin" "${JF_FILENAME:-override}"
-	mkdir -p "${app}"
+	if [[ $DRY_RUN -eq 0 ]]; then
+		mkdir -p "${app}"
+	else
+		log_info "[dry-run] would create $installdir/${app}"
+	fi
 	extract_tgz "${app}.tar.gz" "${app}" 1
 	jellyfin_sqlite_apply
 	# Preserve the working config until the new build is ready to configure.
 	if [[ "$JELLYFIN_CONFIG_RESET" -eq 1 ]]; then
 		jellyfin_config_dir_reset
 	fi
-	mkdir -p "$datadir" "$logdir" "$configdir"
+	if [[ $DRY_RUN -eq 0 ]]; then
+		mkdir -p "$datadir" "$logdir" "$configdir"
+	else
+		log_info "[dry-run] would create $datadir, $logdir and $configdir"
+	fi
 	[[ $DRY_RUN -eq 1 ]] || chmod 700 "$HOME/.config/jellyfin"
 	[[ $DRY_RUN -eq 1 ]] || echo "${app^^} Installed"
 
