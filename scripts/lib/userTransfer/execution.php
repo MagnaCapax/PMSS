@@ -40,6 +40,7 @@ function pmssUserTransferExecute(array &$cfg, string $home, array $scratchPaths,
     }
 
     pmssUserTransferAssertSourceNotOlder($cfg, $home, $scratchPaths);
+    pmssUserTransferSetAsidePikkumiesCheckout($cfg, $source['pikkumies'] ?? null);
     $lastMainRc = pmssUserTransferRunPasses('Pulling home data', $scratchPaths['expect'], $scratchPaths['mainScript'], $cfg['mainPasses'], $cfg['sleepMin'], $cfg['sleepMax']);
     // Recovery copies files into a live account; the hand-over of services (Eternals holds, Docker) belongs
     // to a migration only and must never pause, start or hold anything on the live account.

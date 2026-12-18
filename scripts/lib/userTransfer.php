@@ -20,7 +20,7 @@
 
 require_once __DIR__.'/userLifecycle.php';
 require_once __DIR__.'/update/systemPrep/renderNodeAccess.php';
-pmssRequireRelativeFiles(__DIR__, ['update/runtime/commands.php', 'userTransfer/cliParse.php', 'userTransfer/postSetup.php', 'userTransfer/transferRuntime.php', 'userTransfer/eternalHold.php', 'userTransfer/execution.php']);
+pmssRequireRelativeFiles(__DIR__, ['update/runtime/commands.php', 'userTransfer/cliParse.php', 'userTransfer/postSetup.php', 'userTransfer/transferRuntime.php', 'userTransfer/eternalHold.php', 'userTransfer/pikkumiesCheckout.php', 'userTransfer/execution.php']);
 require_once __DIR__.'/userTransfer/repeatSafety.php';
 
 /**

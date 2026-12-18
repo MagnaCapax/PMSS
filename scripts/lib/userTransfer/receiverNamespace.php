@@ -14,6 +14,9 @@ function pmssUserTransferBuildIdentityProbe(array $cfg): string
 {
     $remote = 'uid=$(id -u); gid=$(id -g); printf "\\nPMSS_TRANSFER_IDENTITY_BEGIN uid=%s gid=%s\\n" "$uid" "$gid"; '
         .'printf "rsync=%s\\n" "$(rsync --version 2>/dev/null | sed -n '.escapeshellarg('1s/^rsync  *version  *\([0-9.]*\).*/\1/p').')"; '
+        // The source's Pikkumies checkout and its commit decide whether the target's own clone steps aside (#1400).
+        .'p="$HOME/.mcxPikkumies"; if [ -e "$p" ] || [ -L "$p" ]; then '
+        .'printf "pikkumies=%s\\n" "$(git -C "$p" rev-parse -q --verify HEAD 2>/dev/null)"; fi; '
         .'for kind in uid gid; do file=/etc/sub$kind; test -r "$file" || exit 1; '
         .'case "$kind" in uid) primary=$uid ;; gid) primary=$gid ;; esac; '
         .'awk -F: -v user='.escapeshellarg($cfg['remoteUser']).' -v primary="$primary" -v kind="$kind" '
@@ -36,7 +39,8 @@ function pmssUserTransferParseIdentity(string $output): array
     if (!is_array($lines) || !preg_match('/^uid=([0-9]+) gid=([0-9]+)$/D', $lines[0] ?? '', $match)) {
         throw new RuntimeException('Source identity probe returned invalid IDs', 1);
     }
-    $identity = ['uid' => (int) $match[1], 'gid' => (int) $match[2], 'subuid' => [], 'subgid' => [], 'rsync' => null];
+    $identity = ['uid' => (int) $match[1], 'gid' => (int) $match[2], 'subuid' => [], 'subgid' => [], 'rsync' => null,
+        'pikkumies' => null];
     if ($identity['uid'] < 1000 || $identity['gid'] < 1000
         || $identity['uid'] > 4294967295 || $identity['gid'] > 4294967295
         || (string) $identity['uid'] !== $match[1] || (string) $identity['gid'] !== $match[2]) {
@@ -46,6 +50,12 @@ function pmssUserTransferParseIdentity(string $output): array
         // The sender's rsync version decides whether it can parse the xattr filter rules (pmssUserTransferSenderFiltersXattrs).
         if (preg_match('/^rsync=([0-9]+(?:\.[0-9]+){1,2})?$/D', $line, $version)) {
             $identity['rsync'] = isset($version[1]) && $version[1] !== '' ? $version[1] : null;
+            continue;
+        }
+        // The account's own git prints this; anything but a commit id counts as an unknown commit.
+        if (strncmp($line, 'pikkumies=', 10) === 0) {
+            $head = substr($line, 10);
+            $identity['pikkumies'] = preg_match('/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/D', $head) ? $head : '';
             continue;
         }
         if (!preg_match('/^(subuid|subgid)=([0-9]+):([0-9]+)$/D', $line, $parts)) {

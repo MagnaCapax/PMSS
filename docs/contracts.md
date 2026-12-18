@@ -1056,6 +1056,22 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     including the hold and listing exit codes. Listing failure does not prevent
     retries or replace the hold result. Exhausted retries abort before final
     copying; existing source-release and target-hold cleanup still applies (#1333).
+  - Before the first main pass of a migration (never with `--into`), when the source
+    home has `~/.mcxPikkumies`, the target's own checkout, usually the clone its
+    preinstall made at account creation, is renamed to `~/.mcxPikkumies.kept-<UTC>`
+    as the account, unless its HEAD equals the source's (read by the identity
+    probe). The main passes then copy the source checkout whole, with its HEAD,
+    index, edits and untracked files, so its updates fast-forward; copied over a
+    newer clone, the clone's added files sat untracked and stopped every update.
+    The target's `pikkumies/local` is copied back into the new folder, so a held
+    target keeps its hold marker. Nothing is deleted: the account owner may remove
+    the kept folder, and a re-run over the copied checkout renames nothing, while
+    a re-run after the source moved to a newer commit keeps one more. A preinstall
+    still running (its processes carry `PIKKUMIES_SKIP_HERMES=1`, except the
+    installer's background `docs-fill`, which only sleeps and fills documentation)
+    is waited for up to 600 s; if it is still running, a warning is logged and the
+    checkout stays in place. A failed read or rename refuses the transfer before
+    any data pass (#1400).
   - Metadata helpers retain their public names and original includes while
     session decoding, category preservation and aggregate probe interpretation
     live in focused modules (ADR 0223). Bencode retains its nine-digit length

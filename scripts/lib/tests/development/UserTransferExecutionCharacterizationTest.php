@@ -19,7 +19,7 @@ function runStep($label, $command) {
 }
 function logMessage($message) { $GLOBALS['logs'][] = $message; }
 function time() { return 1700000000; }
-function pmssUserTransferParseIdentity($raw) { return ['rsync' => '3.2.7']; }
+function pmssUserTransferParseIdentity($raw) { return ['rsync' => '3.2.7', 'pikkumies' => 'abc123']; }
 function pmssUserTransferReceiverConfig(...$args) { return ['uid' => 1001, 'gid' => 1001]; }
 function pmssUserTransferSenderFiltersXattrs($version) { return true; }
 function pmssUserTransferBuildNamespaceProbe($cfg) { return 'namespace'; }
@@ -29,6 +29,7 @@ function pmssUserTransferScratchPayloads(...$args) {
     return array_fill_keys(['expect', 'authProbe', 'identityProbe', 'namespaceProbe', 'mainScript'], 'payload');
 }
 function pmssUserTransferAssertSourceNotOlder(...$args) { $GLOBALS['steps'][] = 'newest'; }
+function pmssUserTransferSetAsidePikkumiesCheckout($cfg, $head) { $GLOBALS['steps'][] = 'pikkumies:'.$head; }
 function pmssUserTransferRunPasses($label, ...$args) {
     $GLOBALS['passes'][] = [$label, $args];
     return runStep($label, '');
@@ -67,18 +68,18 @@ foreach ([[], ['Validating remote SSH authentication' => 255], ['Reading source 
 echo json_encode($results);
 PHP);
         $steps = ['Validating remote SSH authentication', 'Reading source ownership ranges',
-            'Probing target account user namespace', 'Probing source account user namespace', 'newest',
+            'Probing target account user namespace', 'Probing source account user namespace', 'newest', 'pikkumies:abc123',
             'Pulling home data', 'Holding source Eternals', 'target hold', 'Pulling volatile data',
             'docker', 'Keeping source Eternals off after transfer', 'record'];
-        foreach ([[0, null, true, true, 12], [1, null, false, false, 1],
+        foreach ([[0, null, true, true, 13], [1, null, false, false, 1],
             [null, 'Source ownership probe failed', false, false, 2],
-            [null, 'Could not hold source Eternals before final transfer', true, false, 7],
-            [null, 'Could not hold target Eternals before final transfer', true, true, 8],
-            [1, null, true, true, 10], [1, null, true, true, 10], [1, null, true, true, 10],
-            [1, null, true, true, 11], [null, 'record failed', true, true, 12],
-            [0, null, true, true, 12], [0, null, false, false, 9], [0, null, true, true, 12]] as $i => $expected) {
+            [null, 'Could not hold source Eternals before final transfer', true, false, 8],
+            [null, 'Could not hold target Eternals before final transfer', true, true, 9],
+            [1, null, true, true, 11], [1, null, true, true, 11], [1, null, true, true, 11],
+            [1, null, true, true, 12], [null, 'record failed', true, true, 13],
+            [0, null, true, true, 13], [0, null, false, false, 10], [0, null, true, true, 13]] as $i => $expected) {
             $this->assertSame(array_slice($expected, 0, 4), array_slice($results[$i], 0, 4), 'case '.$i);
-            $ordered = $i === 11 ? array_values(array_diff($steps, [$steps[6], $steps[7], $steps[10]])) : $steps;
+            $ordered = $i === 11 ? array_values(array_diff($steps, [$steps[7], $steps[8], $steps[11]])) : $steps;
             $this->assertSame(array_slice($ordered, 0, $expected[4]), $results[$i][4], 'case '.$i);
             if ($i !== 12) $this->assertStringNotContainsString('fixture-secret', implode("\n", $results[$i][7]));
         }
