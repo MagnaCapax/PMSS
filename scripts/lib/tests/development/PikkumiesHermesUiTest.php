@@ -404,9 +404,7 @@ FIXTURE;
         } finally {
             $this->stopAll([[$process, $pipes]]);
         }
-        $start = $this->pmssReadRepoFile('etc/skel/bin/pikkumiesHermesRuntime.php')
-            .$this->pmssReadRepoFile('etc/skel/bin/pmssHermesRuntime.php');
-        $this->assertSame(0, substr_count($start, "\$paths['socket'], \$port)"), 'every relay start passes its credentials file');
+        // That every place that starts a relay hands it the credentials file is run in HermesRelayStartLoginFileTest.
     }
 
     public function testMissingListenerToolStopsRecordedChild(): void

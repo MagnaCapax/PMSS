@@ -24,9 +24,27 @@ class PikkumiesUiStopCallTest extends TestCase
         $calls = array_filter(explode("\n", (string) @file_get_contents($log)));
         $this->assertSame(['install-hermes rotate-session', 'stop-simplified', 'rotate-session'], array_values($calls));
 
-        // The password change is a root script with fixed /home paths, so it stays a source check.
+        // The password change: the part of scripts/changePw.php that ends the account's agent sessions runs with the
+        // commands it issues recorded (the script as a whole sets the system password and needs a machine of its own).
         $source = $this->pmssReadRepoFile('scripts/changePw.php');
-        $this->pmssAssertStringNotContainsString('ui stop', $source, 'scripts/changePw.php passes `ui stop` to the Pikkumies launcher');
-        $this->assertStringContainsAllStrings(['pikkumiesHermesUi.php', 'stop-simplified', 'rotate-session'], $source);
+        $start = strpos($source, '// A panel password change also invalidates vanilla Hermes browser sessions.');
+        $end = strpos($source, '// Sync password to qBittorrent if installed.');
+        $this->assertTrue($start !== false && $end !== false && $end > $start);
+        $block = substr($source, $start, $end - $start);
+        $installer = 'as:fixtur01 \'/home/fixtur01/bin/install-hermes\' rotate-session >/dev/null 2>&1';
+        $pikkumies = static function (string $verb): string {
+            return 'nopam:fixtur01 HOME=\'/home/fixtur01\' /usr/bin/php \'/home/fixtur01/bin/pikkumiesHermesUi.php\' '.$verb.' >/dev/null 2>&1';
+        };
+        foreach ([['both', [$installer, $pikkumies('stop-simplified'), $pikkumies('rotate-session')]], ['link', [$installer]], ['none', []]] as [$scenario, $expected]) {
+            $script = 'namespace ChangePwAgentsFixture; $GLOBALS["commands"] = []; $GLOBALS["scenario"] = '.var_export($scenario, true).'; $username = "fixtur01"; $homeDir = "/home/fixtur01";'
+                .'function is_file($path) { return $GLOBALS["scenario"] !== "none"; } function is_executable($path) { return true; }'
+                .'function is_link($path) { return $GLOBALS["scenario"] === "link" && substr($path, -21) === "pikkumiesHermesUi.php"; }'
+                .'function pmssBuildUserShellCommand($user, $command) { return "as:".$user." ".$command; } function pmssBuildUserShellNoPamCommand($user, $command) { return "nopam:".$user." ".$command; }'
+                .'function exec($command) { $GLOBALS["commands"][] = $command; }'
+                .$block.' echo json_encode($GLOBALS["commands"]);';
+            $commands = $this->pmssRunInlinePhpJson('eval('.var_export($script, true).');');
+            $this->assertSame($expected, $commands, $scenario);
+            foreach ($commands as $command) $this->assertStringNotContainsString('ui stop', $command);
+        }
     }
 }
