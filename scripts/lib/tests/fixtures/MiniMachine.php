@@ -41,6 +41,8 @@ class MiniMachine
     private $owners = [];
     /** @var bool whether the command's root is a mount of its own, entered with pivot_root instead of chroot (see ownRootMount()) */
     private $pivot = false;
+    /** @var array<string, string> path below /proc => what the command reads there (see procFile()) */
+    private $procFiles = [];
 
     /** Why a machine cannot be made here, or '' when it can (a test throws SkipTest with the text). */
     public static function unavailable(): string
@@ -139,6 +141,20 @@ class MiniMachine
         $this->pivot = true;
     }
 
+    /**
+     * Let the command read a file below /proc with the given content. On kernels before 6.x a root that is not the host's root cannot read
+     * the mode-0600 settings such as /proc/sys/fs/protected_symlinks (permission denied), though a real host's root can; the command's own
+     * check of such a setting then fails in the machine only. The file is a stand-in for the reading; the kernel's own setting still decides
+     * what the kernel does.
+     */
+    public function procFile(string $path, string $content): void
+    {
+        if (strpos($path, '/proc/') !== 0 || strpos($path, '..') !== false) {
+            throw new \InvalidArgumentException($path.' is not below /proc');
+        }
+        $this->procFiles[$path] = $content;
+    }
+
     /** Make the machine answer for a tool as a stand-in does: print $out and exit with $rc. Every call is recorded. */
     public function standIn(string $tool, int $rc = 0, string $out = ''): void
     {
@@ -234,6 +250,11 @@ class MiniMachine
             }
         }
         $steps[] = $mount.' -t proc proc '.escapeshellarg($this->root.'/proc');
+        $this->make($this->dir.'/procfiles', 0755);
+        foreach (array_keys($this->procFiles) as $number => $path) {
+            file_put_contents($this->dir.'/procfiles/'.$number, $this->procFiles[$path]);
+            $steps[] = $mount.' --bind '.escapeshellarg($this->dir.'/procfiles/'.$number).' '.escapeshellarg($this->root.$path);
+        }
         foreach (['null', 'zero', 'full', 'random', 'urandom'] as $node) {
             $steps[] = $mount.' --bind /dev/'.$node.' '.escapeshellarg($this->root.'/dev/'.$node);
         }

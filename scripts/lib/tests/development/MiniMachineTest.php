@@ -186,6 +186,15 @@ class MiniMachineTest extends TestCase
         $chroot = $plain->run(['/bin/sh', '-c', 'runuser -u fixtur01 -- unshare -U sh -c "echo nested"']);
         $this->assertTrue($chroot['rc'] !== 0, 'a user namespace was made inside a chroot: '.$chroot['output']);
     }
+    public function testAProcFileCanBeMadeReadableInsideTheMachine(): void
+    {
+        $m = $this->machine();
+        $m->procFile('/proc/sys/fs/protected_symlinks', "1\n");
+        $run = $m->run(['/bin/sh', '-c', 'cat /proc/sys/fs/protected_symlinks; cat /proc/self/status | head -1']);
+        $this->assertSame([0, "1\nName:\tcat"], [$run['rc'], $run['output']], 'the file is not what the test gave it; the rest of /proc is the machine\'s own');
+        $this->assertSame([], $run['changes']);
+        $this->assertThrows(\InvalidArgumentException::class, function () use ($m): void { $m->procFile('/etc/passwd', 'x'); });
+    }
     public function testAGitSourceCanBeClonedInsideAndTheRepoIsInstalledWhereAnInstallationHasIt(): void
     {
         $m = $this->machine(dirname(__DIR__, 4));
