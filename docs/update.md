@@ -502,8 +502,9 @@ is skipped rather than assuming `/tmp` is unmounted.
 
 The reinstall-required package scanner rejects NUL-containing dpkg status rows
 before trimming, so corrupt edge bytes cannot become a package reinstall request.
-Only a successful query can authorize reinstalls; partial stdout from a failed
-query retains the empty-scan result and pending configuration still proceeds.
+Only a successful query can authorize reinstalls: `exec()` must return a string
+and the exit status must be zero. Partial stdout from a failed execution retains
+the empty-scan result and pending configuration still proceeds.
 Intact neighbouring rows from successful queries retain their order and package
 validation; reinstallation still precedes configuration. `DpkgRecoveryInputSafetyTest`
 intercepts package commands to cover these boundaries on the testing machine;

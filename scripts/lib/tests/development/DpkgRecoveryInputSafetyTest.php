@@ -77,8 +77,29 @@ class DpkgRecoveryInputSafetyTest extends InputObservationTestCase
         }
     }
 
+    public function testNonStringExecutionResultsCannotAuthorizeReinstalls(): void
+    {
+        foreach ([false, null, true, 0, 1, 1.5, [], ['iUR fixtur01']] as $result) {
+            $status = "iUR fixtur01\niHR fixtur02:amd64\n";
+            $this->assertSame([[], [['query', self::QUERY]]], $this->fixture($status, false, 0, ['result' => $result]));
+            // A failed execution result must not prevent ordinary pending configuration.
+            $this->assertSame([null, [
+                ['query', self::QUERY],
+                ['step', 'Completing pending dpkg configuration', 'dpkg --force-confdef --force-confold --configure -a'],
+            ]], $this->fixture($status, true, 0, ['result' => $result]));
+        }
+    }
+
+    public function testSuccessfulExecutionTextDoesNotReplaceCapturedRows(): void
+    {
+        foreach (['', '0', 'iHR fixtur02:amd64'] as $result) {
+            $this->assertSame([['fixtur01', 'fixtur02:amd64'], [['query', self::QUERY]]],
+                $this->fixture("iUR fixtur01\niHR fixtur02:amd64", false, 0, ['result' => $result]));
+        }
+    }
+
     /** Run the real parser or recovery flow with every reachable system command intercepted. */
-    private function fixture($status, bool $recover = false, ?int $queryRc = 0): array
+    private function fixture($status, bool $recover = false, ?int $queryRc = 0, array $query = []): array
     {
         $operation = 'DpkgRecoveryInputFixture\\'.($recover ? 'pmssCompletePendingDpkg' : 'pmssDpkgReinstallRequiredPackages');
         // Library includes define helpers only; command execution stays in this namespace.
@@ -89,7 +110,7 @@ function exec($command, &$output, &$rc) {
     $output = explode("\n", (string) $GLOBALS['status']);
     if ($GLOBALS['queryRc'] === null) return false;
     $rc = $GLOBALS['queryRc'];
-    return end($output);
+    return array_key_exists('result', $GLOBALS['query']) ? $GLOBALS['query']['result'] : end($output);
 }
 function aptCmd($arguments) { return 'apt-get '.$arguments; }
 function dpkgCmd($arguments) { return 'dpkg '.$arguments; }
@@ -99,6 +120,7 @@ PHP
             , ['observe', 'operationObserve'])
             .'$GLOBALS["status"] = '.var_export($status, true).';'
             .'$GLOBALS["queryRc"] = '.var_export($queryRc, true).';'
+            .'$GLOBALS["query"] = '.var_export($query, true).';'
             .'echo json_encode(operationObserve('.var_export($operation, true).'));');
     }
 }

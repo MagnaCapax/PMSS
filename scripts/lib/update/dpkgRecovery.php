@@ -42,9 +42,9 @@ function pmssDpkgReinstallRequiredPackages(): array
 {
     $out = [];
     $rc = 1;
-    exec("dpkg-query -W -f='\${db:Status-Abbrev} \${Package}\\n' 2>/dev/null", $out, $rc);
-    // A failed query's partial output cannot authorize a package reinstall.
-    if ($rc !== 0) return [];
+    $result = exec("dpkg-query -W -f='\${db:Status-Abbrev} \${Package}\\n' 2>/dev/null", $out, $rc);
+    // Both execution and exit status must succeed before partial output can authorize a reinstall.
+    if (!is_string($result) || $rc !== 0) return [];
     $packages = [];
     foreach ($out as $line) {
         $parts = pmssObservedLineColumns($line);
