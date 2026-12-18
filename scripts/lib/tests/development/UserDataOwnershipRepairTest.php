@@ -2,11 +2,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 require_once dirname(__DIR__, 2).'/user/dataOwnershipRepair.php';
 
 /** Explicit data repair stays confined to safe payload entries, even with hostile names. */
 class UserDataOwnershipRepairTest extends LibraryFixtureTestCase
 {
+    use MiniMachineCaseTrait;
+
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-data-ownership-']; }
 
     private function home(): string
@@ -89,25 +92,41 @@ class UserDataOwnershipRepairTest extends LibraryFixtureTestCase
 
     public function testRootCanRepairExistingRootOwnedPayloadAndRepeatSafely(): void
     {
-        if (posix_geteuid() !== 0) throw new SkipTest('fixture ownership changes require root');
-        $home = $this->home();
-        $path = $home.'/data/nested/payload';
-        $this->pmssWriteFile($path, 'kept');
-        chmod($path, 0750);
-        $command = \pmssUserDataOwnershipRepairCommand($home, 100001, 100001);
-        $this->assertSame(0, $this->pmssExecShellCommand($command)['rc']);
-        clearstatcache();
-        foreach ([$home.'/data', $home.'/data/nested', $path] as $entry) {
-            $this->assertSame(100001, fileowner($entry));
-            $this->assertSame(100001, filegroup($entry));
-        }
-        $this->assertSame(0750, fileperms($path) & 0777);
-        $this->assertSame('kept', file_get_contents($path));
-        $before = filemtime($path);
-        $this->select($home, 100001);
-        $this->assertSame($before, filemtime($path), 'healthy rerun selects nothing');
+        // Root-owned payload in the account's data directory becomes the account's, with modes and content kept. Container owners
+        // (the account's subordinate range), links and multiply linked files stay as they are, and a second run changes nothing.
+        $m = $this->miniMachine();
+        $m->account('fixtur01', 1001);
+        $m->put('/home/fixtur01/data/nested/payload', 'kept', 0750);
+        $m->put('/home/fixtur01/data/container', 'kept', 0644);
+        $m->put('/home/fixtur01/data/shared', 'kept', 0644);
+        $m->put('/home/fixtur01/data/stranger', 'kept', 0644);
+        $m->put('/home/fixtur01/watch', 'kept', 0644);
+        $m->symlink('/home/fixtur01/data/link', '/etc/hostname');
+        $m->owner('/home/fixtur01', 1001, 1001);
+        $m->owner('/home/fixtur01/data/container', 2005, 2005);
+        $m->owner('/home/fixtur01/data/stranger', 1500, 1500);
+        $code = 'require "/scripts/lib/user/dataOwnershipRepair.php"; $c = pmssUserDataOwnershipRepairCommand("/home/fixtur01", 1001, 1001, [[2000, 100]]);'
+            .'if ($c === null) { echo "RESULT null\n"; exit(1); }'
+            .'link("/home/fixtur01/data/shared", "/home/fixtur01/data/shared-second-name");'
+            .'passthru($c, $rc); echo "RESULT ", json_encode([$rc]), "\n";';
+        $run = $this->phpIn($m, $code);
+        $this->assertSame([0], $this->resultOf($run), 'the repair ran to its end');
+        $this->assertSame([
+            'owner /home/fixtur01/data 0:0 -> 1001:1001',
+            'owner /home/fixtur01/data/nested 0:0 -> 1001:1001',
+            'owner /home/fixtur01/data/nested/payload 0:0 -> 1001:1001',
+            'owner /home/fixtur01/data/stranger 1500:1500 -> 1001:1001',
+        ], array_values(array_filter($run['changes'], static function (string $change): bool { return strpos($change, 'owner ') === 0; })),
+            'what the repair changed: '.implode(' | ', $run['changes']));
+        $this->assertSame('kept', $m->read('/home/fixtur01/data/nested/payload'));
+        $again = $m->run(['sh', '-c', 'sleep 1; cd /home/fixtur01/data && stat -c %Z nested/payload container; php -r '
+            .escapeshellarg('require "/scripts/lib/user/dataOwnershipRepair.php"; passthru(pmssUserDataOwnershipRepairCommand("/home/fixtur01", 1001, 1001, [[2000, 100]]), $rc); exit($rc);')
+            .'; echo "rc=$?"; stat -c %Z nested/payload container']);
+        $lines = explode("\n", $again['output']);
+        $this->assertSame(['rc=0'], [$lines[2] ?? ''], 'the second run did not reach its end: '.$again['output']);
+        $this->assertSame([], array_values(array_filter($again['changes'], static function (string $change): bool { return strpos($change, 'owner ') === 0; })), 'a healthy home is changed');
+        $this->assertSame(array_slice($lines, 0, 2), array_slice($lines, 3, 2), 'a healthy rerun touched files: '.$again['output']);
     }
-
     /** The repair finds files with the system's own find whatever PATH the caller holds. */
     public function testCommandKeepsFilesystemAndEnvironmentGuards(): void
     {
