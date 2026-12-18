@@ -85,10 +85,9 @@ PHP)));
     public function testSignalAndLoggerFaultsStopTheAuditAtTheOriginalBoundary(): void
     {
         $row = [true, [['scan', ['/fixture/proc', '/opt', '/fixture/net']], ['signal', 201, 9]]];
-        $this->assertSame([$row, $row], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
+        $this->assertSame([$row, $row], $this->pmssRunInlinePhpJson($this->fixtureScript().$this->pmssObservationRowsSource(<<<'PHP'
 $processes = [201 => ['app' => 'Radarr', 'uid' => 0, 'exe' => '/opt/Radarr/app', 'action' => 'kill', 'predicate' => 'uid0'],
     202 => ['app' => null, 'uid' => 0, 'exe' => '/fixture/unknown', 'action' => 'alert', 'predicate' => 'uid0']];
-$rows = [];
 foreach (['signal', 'log'] as $fault) {
     $events = [];
     $error = new \RuntimeException($fault);
@@ -101,7 +100,6 @@ foreach (['signal', 'log'] as $fault) {
             }, '/fixture/net');
     } catch (\Throwable $caught) { $rows[] = [$caught === $error, $events]; }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

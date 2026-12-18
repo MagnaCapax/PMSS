@@ -9,11 +9,10 @@ class ResourceFieldSelectionInputSafetyTest extends FunctionObservationTestCase
 {
     public function testMalformedEntriesRefuseTheWholeSelectionBeforeAnyRead(): void
     {
-        $this->assertSame(array_fill(0, 30, [[], [], [], []]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 30, [[], [], [], []]), $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 $stream = pmssTestingMemoryStreamCreate();
 $closed = pmssTestingClosedMemoryStreamCreate();
 $object = pmssTestingStringableValue('', new \RuntimeException('Unexpected selector conversion'));
-$rows = [];
 try {
     foreach ([null, false, true, 1.5, [], ['rss'], new \stdClass(), $object, $stream, $closed] as $invalid) {
         // A bad entry must refuse even a valid prefix, suffix or associative list.
@@ -27,8 +26,7 @@ try {
 } finally {
     fclose($stream);
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 

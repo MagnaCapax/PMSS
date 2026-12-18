@@ -51,16 +51,15 @@ PHP));
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$evidence = 'native'; $rows = [];
+            .'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
+$evidence = 'native';
 foreach ($cases as [$raw]) {
     $GLOBALS['capture']['stdout'] = $raw;
     foreach ([false, true] as $required) foreach ([false, true] as $positive) {
         $rows[] = fieldObserve($positive, $required);
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Observation faults keep their identity through both optional and required reads. */

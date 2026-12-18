@@ -34,7 +34,7 @@ function flock($handle, $operation) {
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['mode'] !== 'cleanup-false'); }
 PHP
-        , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS).<<<'PHP'
+        , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS).$this->pmssObservationRowsSource(<<<'PHP'
 $success = ['acquire', 'clear', 'backup', 'stop', 'repoint', 'restore', 'start', 'write-lastRun',
     'write-lastgood', 'enable', 'write-notice', 'unlock', 'close'];
 $recovery = ['acquire', 'clear', 'backup', 'stop', 'repoint', 'restore', 'start', 'stop-rollback',
@@ -55,7 +55,6 @@ foreach (['success' => $success, 'recovery' => $recovery] as $mode => $trace) {
     }
     $cases[] = [$mode, ['backup', 'unlock', 'close'], ['acquire', 'clear', 'backup', 'unlock', 'close'], null];
 }
-$rows = [];
 foreach ($cases as [$mode, $stages, $trace, $status]) foreach (caseKinds($stages, true, ' fault') as $kind) {
     $GLOBALS['mode'] = $mode; $GLOBALS['handle'] = null;
     $counts = []; $ops = ['versions' => ['5.1.0' => []]];
@@ -74,7 +73,6 @@ foreach ($cases as [$mode, $stages, $trace, $status]) foreach (caseKinds($stages
     $expectedError = $stages === [] ? null : $GLOBALS['faults'][end($stages)];
     $rows[] = [$status, true, false, $trace] === [$result['status'] ?? null, $caught === $expectedError, $live, $GLOBALS['events']];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

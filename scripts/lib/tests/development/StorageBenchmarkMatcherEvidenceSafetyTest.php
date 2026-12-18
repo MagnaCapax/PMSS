@@ -12,16 +12,14 @@ class StorageBenchmarkMatcherEvidenceSafetyTest extends FunctionObservationTestC
     {
         $values = [false, null, true, '0', '1', 0.0, 1.0, -1, 2, [], [0]];
         $this->assertSame(array_fill(0, count($values) + 3, $this->refusals()),
-            $this->pmssRunInlinePhpJson($this->fixture().'$values = '.var_export($values, true).';'.<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().'$values = '.var_export($values, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate('0');
 $values = array_merge($values, [$stream, new \stdClass(),
     \pmssTestingStringableValue('0', new \RuntimeException('unexpected conversion'))]);
-$rows = [];
 foreach ($values as $evidence) $rows[] = paths();
 if (\ftell($stream) !== 0) throw new \RuntimeException('consumed evidence');
 \fclose($stream);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testNativeNoMatchPreservesNormalizationAndPreparationOrder(): void
@@ -33,12 +31,10 @@ PHP));
                 [null, 'stop before allocation', [['free', 'df -PB1 '.escapeshellarg($path)
                     .' | awk '.escapeshellarg('NR==2 {print $4}')]]], [true, null, ['segments']]];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 $evidence = 0;
-$rows = [];
 foreach ($paths as $path) $rows[] = paths($path);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testNativeForbiddenBytesKeepTheirExistingRefusals(): void

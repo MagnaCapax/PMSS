@@ -51,7 +51,7 @@ PHP;
             'die(' => 'fixtureDie(', 'exit(0)' => 'fixtureExit(0)',
             'InvalidArgumentException' => '\\InvalidArgumentException',
         ]);
-        $script .= <<<'PHP'
+        $script .= $this->pmssObservationRowsSource(<<<'PHP'
 $cases = ['full' => ['1024', '200'], 'named' => ['', '', '--io-weight=300'],
     'welcome' => ['', '', '--welcome-message=<p>Fixture</p>'],
     'persist-failed' => ['1024', '200'], 'refresh-failed' => ['1024', '200', '--lighttpd-min-threads=18'],
@@ -60,7 +60,6 @@ $cases = ['full' => ['1024', '200'], 'named' => ['', '', '--io-weight=300'],
     'missing' => ['1024', '200'], 'system' => ['1024', '200'], 'no-home' => ['1024', '200'],
     'invalid-toggle' => ['1024', '200', '--docker-enabled=invalid'],
     'invalid-floor' => ['1024', '200', '--lighttpd-min-threads=-1']];
-$rows = [];
 foreach ($cases as $GLOBALS['case'] => $args) {
     $GLOBALS['events'] = []; $GLOBALS['stderr'] = ''; $GLOBALS['payload'] = null;
     $GLOBALS['existing'] = ['ramMiB' => 512, 'quota' => 100, 'quotaBurst' => 125, 'rtorrentPort' => 5000,
@@ -72,8 +71,7 @@ foreach ($cases as $GLOBALS['case'] => $args) {
     $rows[$GLOBALS['case']] = [$status, $stdout, $GLOBALS['stderr'], $GLOBALS['events'],
         $GLOBALS['payload'], $result === null ? null : [$result['configMode'], $result['user']['memory'], $result['user']['quota']], $result['user']['bonusQuotaGiB'] ?? null];
 }
-echo json_encode($rows);
-PHP;
+PHP);
         $rows = $this->pmssRunInlinePhpJson($script);
         $prefix = ['passwd', 'account', 'home', 'get'];
         foreach (['full' => ['full', 1024, 200], 'named' => ['named', 512, 100], 'clear' => ['full', 1024, 200]] as $case => $result) {
