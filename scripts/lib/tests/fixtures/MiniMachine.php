@@ -39,6 +39,8 @@ class MiniMachine
     private $opened = [];
     /** @var array<string, array{0:int,1:int}> host path => [uid, gid] that the next run gives it (see owner()) */
     private $owners = [];
+    /** @var bool whether the command's root is a mount of its own, entered with pivot_root instead of chroot (see ownRootMount()) */
+    private $pivot = false;
 
     /** Why a machine cannot be made here, or '' when it can (a test throws SkipTest with the text). */
     public static function unavailable(): string
@@ -120,6 +122,21 @@ class MiniMachine
             // An installation's scripts and skeleton are readable by every account, whatever the modes of the checkout were.
             $this->shell('chmod -R a+rX '.escapeshellarg($this->root.'/scripts').' '.escapeshellarg($this->root.'/etc'));
         }
+    }
+
+    /**
+     * Let the command see the machine's root as a mount of its own, as a real host has (a command that lists the mounts and makes each of them
+     * read-only then finds "/"), and enter it with pivot_root instead of chroot. A process in a chroot cannot create a user namespace, so a
+     * command that does (an account's own namespace for rsync) needs this. Everything else is the same as without it.
+     */
+    public function ownRootMount(): void
+    {
+        foreach (['pivot_root', 'umount'] as $tool) {
+            if (self::tool($tool) === '') {
+                throw new \RuntimeException('needs '.$tool);
+            }
+        }
+        $this->pivot = true;
     }
 
     /** Make the machine answer for a tool as a stand-in does: print $out and exit with $rc. Every call is recorded. */
@@ -204,6 +221,9 @@ class MiniMachine
         @unlink($this->root.'/.mini/calls');
         $mount = escapeshellarg(self::tool('mount'));
         $steps = [$mount.' --make-rprivate /'];
+        if ($this->pivot) {
+            $steps[] = $mount.' --bind '.escapeshellarg($this->root).' '.escapeshellarg($this->root);
+        }
         foreach ($this->readOnly as $name) {
             $steps[] = $mount.' --bind /'.$name.' '.escapeshellarg($this->root.'/'.$name);
             $steps[] = $mount.' -o remount,bind,ro '.escapeshellarg($this->root.'/'.$name);
@@ -225,8 +245,10 @@ class MiniMachine
         foreach (array_merge($environment, $env) as $key => $value) {
             $words[] = escapeshellarg($key.'='.$value);
         }
-        $steps[] = 'exec '.escapeshellarg(self::tool('chroot')).' '.escapeshellarg($this->root).' /usr/bin/timeout --kill-after=5s '.(int) $timeout
-            .' /usr/bin/env -i '.implode(' ', $words).' '.implode(' ', array_map('escapeshellarg', $argv));
+        $command = '/usr/bin/timeout --kill-after=5s '.(int) $timeout.' /usr/bin/env -i '.implode(' ', $words).' '.implode(' ', array_map('escapeshellarg', $argv));
+        $steps[] = $this->pivot
+            ? 'cd '.escapeshellarg($this->root).' && '.escapeshellarg(self::tool('pivot_root')).' . . && '.escapeshellarg(self::tool('umount')).' -l . && exec '.$command
+            : 'exec '.escapeshellarg(self::tool('chroot')).' '.escapeshellarg($this->root).' '.$command;
         $job = ['root' => $this->root, 'dir' => $this->dir, 'readOnly' => $this->readOnly, 'mounts' => $this->ownMounts(), 'opened' => $this->opened,
             'owners' => $this->owners, 'before' => $this->dir.'/before.json', 'after' => $this->dir.'/after.json'];
         file_put_contents($this->dir.'/job.json', json_encode($job));

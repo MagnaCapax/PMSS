@@ -164,6 +164,28 @@ class MiniMachineTest extends TestCase
         $this->assertSame(['content /home/fixtur01/note'], $run['changes']);
     }
 
+    public function testOwnRootMountListsTheRootAndLetsAnAccountMakeANamespace(): void
+    {
+        $reason = MiniMachine::ownersUnavailable();
+        if ($reason !== '') {
+            throw new SkipTest($reason);
+        }
+        $plain = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'));
+        $m = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'));
+        foreach ([$plain, $m] as $machine) {
+            $machine->account('fixtur01', 1001);
+            $machine->put('/home/fixtur01/note', "x\n");
+            $machine->owner('/home/fixtur01', 1001, 1001, true);
+        }
+        $m->ownRootMount();
+        $script = 'findmnt -nro TARGET -R / | head -1; runuser -u fixtur01 -- unshare -U sh -c "echo nested"; echo > /etc/written';
+        $run = $m->run(['/bin/sh', '-c', $script]);
+        $this->assertSame([0, "/\nnested"], [$run['rc'], $run['output']], 'the machine with its own root mount: '.json_encode($run));
+        $this->assertSame(['added /etc/written'], $run['changes']);
+        // The same account cannot make a namespace from inside a chroot, which is why the mode exists.
+        $chroot = $plain->run(['/bin/sh', '-c', 'runuser -u fixtur01 -- unshare -U sh -c "echo nested"']);
+        $this->assertTrue($chroot['rc'] !== 0, 'a user namespace was made inside a chroot: '.$chroot['output']);
+    }
     public function testAGitSourceCanBeClonedInsideAndTheRepoIsInstalledWhereAnInstallationHasIt(): void
     {
         $m = $this->machine(dirname(__DIR__, 4));
