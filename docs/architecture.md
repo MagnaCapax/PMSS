@@ -795,6 +795,12 @@ Keep the canonical installer/update details under `docs/install.md` and
   `LighttpdWatchdogNginxEventSafetyTest` covers parsing and recovery-state effects
   without reading logs or restarting services; execution stays on testing machines.
 - **scripts/lib/update/environment.php** – dpkg/apt guards plus helper to apply release-specific package selections.
+- `scripts/lib/update/dpkgRecovery.php` requires an array of query rows and native
+  regex match success before accepting reinstall-required package names. Invalid
+  containers retain the empty scan; invalid matches skip their rows. Successful
+  command bytes, row order, duplicate handling and exception propagation stay
+  unchanged. `DpkgRecoveryEvidenceSafetyTest` intercepts these boundaries and
+  checks pending-configuration continuation; execution stays on the testing VM/CI.
 - **scripts/lib/update/filesystem.php** – warning-only filesystem preflights, including `/home` inode density detection for media-stack-heavy hosts.
 - **scripts/lib/update/arrRootExecutionBlock.php** – occupies `/root/.config/<App>` with a regular file so a root launch cannot create its data directory and aborts before binding; leftover config directories are moved aside, never deleted. Root has no legitimate Servarr instance, and `/opt` stays fully usable by customers (ADR 0034). Backstopped by **scripts/lib/arrRootGuard.php**, which the every-2-minute media-stack cron uses to kill root-owned `/opt/<App>/` processes and any known ARR process holding its default listener.
 - **scripts/lib/update/kernelHardening.php** – module blacklist hardening that writes PMSS-owned `modprobe.d` entries and attempts runtime eviction so already-loaded modules do not silently persist. Interim blacklists such as `pmss-algif-blacklist.conf` are reverted by deleting the PMSS-owned file after patched kernels are deployed fleet-wide.

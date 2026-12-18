@@ -43,12 +43,12 @@ function pmssDpkgReinstallRequiredPackages(): array
     $out = [];
     $rc = 1;
     $result = exec("dpkg-query -W -f='\${db:Status-Abbrev} \${Package}\\n' 2>/dev/null", $out, $rc);
-    // Both execution and exit status must succeed before partial output can authorize a reinstall.
-    if (!is_string($result) || $rc !== 0) return [];
+    // Require native execution evidence and a row container before authorizing a reinstall.
+    if (!is_string($result) || $rc !== 0 || !is_array($out)) return [];
     $packages = [];
     foreach ($out as $line) {
         $parts = pmssObservedLineColumns($line);
-        if (count($parts) === 2 && strlen($parts[0]) === 3 && $parts[0][2] === 'R' && preg_match('/^[a-z0-9][a-z0-9+.:-]*$/', $parts[1])) {
+        if (count($parts) === 2 && strlen($parts[0]) === 3 && $parts[0][2] === 'R' && preg_match('/^[a-z0-9][a-z0-9+.:-]*$/', $parts[1]) === 1) {
             $packages[] = $parts[1];
         }
     }
