@@ -137,3 +137,19 @@ rclone mount pmss:data ~/mnt/seedbox
 
 - The SFTP backend may try remote shell commands to detect hashing support.
 - If the remote blocks that, retry with `--sftp-disable-hashcheck`.
+
+### WebDAV remote fails with `415 Unsupported Media Type`
+
+SFTP is the recommended backend. If you use a `webdav` remote instead,
+rclone 1.74 and later sends its directory listing request without a content
+type, and the server refuses it. `rclone about` sends the same kind of
+request on every rclone version. Keep `vendor = other` and add this line to
+the remote:
+
+    headers = Content-Type,application/xml
+
+On the command line the same setting is
+`--webdav-headers "Content-Type,application/xml"`.
+
+Do not switch to `vendor = rclone` to avoid the error: listing works, but
+every repeated copy uploads all files again, and `rclone about` still fails.
