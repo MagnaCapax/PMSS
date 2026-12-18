@@ -107,17 +107,17 @@ function pmssSystemdTimeSpanUsec(string $value): ?float
         return null;
     }
 
-    // Syntax success alone cannot certify extraction; require a native positive match count.
+    // Syntax success alone cannot certify extraction; require every reported match row.
     $count = preg_match_all('/(\d+(?:\.\d+)?)(us|ms|min|s|h)/i', $value, $parts, PREG_SET_ORDER);
-    if (!is_int($count) || $count < 1 || !is_array($parts) || $parts === []) return null;
+    if (!is_int($count) || $count < 1 || !is_array($parts) || count($parts) !== $count) return null;
     $multipliers = ['us' => 1, 'ms' => 1000, 's' => 1000000, 'min' => 60000000, 'h' => 3600000000];
     $usec = 0.0;
     foreach ($parts as $part) {
         // A corrupt row invalidates the whole duration, including any earlier valid components.
         if (!is_array($part) || !is_string($part[1] ?? null) || !is_string($part[2] ?? null)) return null;
         $unit = strtolower($part[2]);
-        if (!isset($multipliers[$unit])) return null;
-        $usec += (float) $part[1] * $multipliers[$unit];
+        if (!isset($multipliers[$unit]) || ($number = pmssFiniteNonNegativeFloat($part[1])) === null) return null;
+        $usec += $number * $multipliers[$unit];
     }
     return is_finite($usec) ? $usec : null;
 }

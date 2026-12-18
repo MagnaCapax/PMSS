@@ -42,6 +42,38 @@ echo json_encode([$valid]);
 PHP));
     }
 
+    public function testIncompleteDurationExtractionCannotPublishSumsOrQuotas(): void
+    {
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$override = true;
+$first = [1 => '1', 2 => 's'];
+$last = [1 => '500', 2 => 'ms'];
+$failures = [];
+// Native extraction reports two components; fewer or extra rows cannot certify that duration.
+foreach ([[], [$first], [$last], [$first, $last, $first], [$last, $first, $last],
+    [$first, $first, $last, $last]] as $index => $captures) {
+    if (pmssSystemdTimeSpanUsec('1s 500ms') !== null
+        || pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s 500ms']) !== null) $failures[] = $index;
+}
+echo json_encode($failures);
+PHP));
+    }
+
+    public function testMalformedDurationMagnitudesCannotPublishSumsOrQuotas(): void
+    {
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$override = true;
+$failures = [];
+// Neither numeric prefixes nor negative components may reduce or fabricate a usable quota.
+foreach (['', 'not-a-number', '500suffix', '-1', '-0.5', '1e9999'] as $index => $number) {
+    $captures = [[1 => '1', 2 => 's'], [1 => $number, 2 => 'ms']];
+    if (pmssSystemdTimeSpanUsec('1s 500ms') !== null
+        || pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s 500ms']) !== null) $failures[] = $index;
+}
+echo json_encode($failures);
+PHP));
+    }
+
     public function testContainersNeverInvokeHooksOrConsumeStreams(): void
     {
         $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(

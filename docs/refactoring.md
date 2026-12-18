@@ -1,5 +1,14 @@
 # Refactoring Guidelines
 
+Systemd duration decoding requires the extracted row count to match the reported
+match count and each magnitude to be finite and non-negative before summing.
+Incomplete captures and malformed magnitudes retain the existing unavailable
+`null` duration and CPU-quota results. Native units, sums, rounding and matcher
+throwables retain their behavior. `SystemdPropertyDecodedCaptureSafetyTest`
+covers both decoding paths without querying the host. Runtime LOC delta: 0;
+concepts delta: 0 (existing extraction guards strengthened). Tests remain on the
+testing VM/CI; devbox verification checks changed-file PHP syntax only.
+
 The whole-tree DRY scan at `b385da4db` inventoried 5,611 tracked paths and
 compared 2,526 source paths. Fifteen cleanup and completion suites now reuse
 `testing/outputFixture.php`'s existing `pmssTestingCaseRowsSource()` for case
