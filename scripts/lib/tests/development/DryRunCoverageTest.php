@@ -29,11 +29,11 @@ class DryRunCoverageTest extends TestCase
         'scripts/lib/cgroup/directIopsCycle.php' => ['DryRunIopsCronMachineTest', 'testIopsCronDryRunPrintsThePlanAndWritesNothingAndTheRealRunWritesTheCaps'],
         'scripts/lib/userTransfer/cliParse.php' => ['DryRunInstallCommandsMachineTest', 'testUserTransferDryRunPlansTheStepsAndTheRealRunReachesForTheRemoteEnd'],
         'etc/skel/bin/dockerInstallLsio.php' => ['DryRunInstallCommandsMachineTest', 'testDockerInstallDryRunPrintsTheStepsAndTheRealRunAsksDocker'],
+        'etc/skel/install-media-stack.sh' => ['DryRunMediaStackMachineTest', 'testMediaStackInstallerDryRunReachesItsEndAndChangesNothingButItsLog'],
     ];
 
     /** Files that name the flag and wait for a case => why. Remove an entry when its case lands. */
     const NO_CASE_YET = [
-        'etc/skel/install-media-stack.sh' => 'its dry run asks several download sites and parses their answers; the machine has none',
     ];
 
     /** @return string[] repository paths of the files that name the flag */
