@@ -2,59 +2,65 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 
 class UserPermissionsLargeHomeGuardTest extends TestCase
 {
-    public function testLargeHomePermissionWalksStayPrunedAndTargeted(): void
-    {
-        $dataPrune = <<<'PHP'
-escapeshellarg("/home/{$thisUser}/data").' -prune -o';
-PHP;
-        $localPrune = <<<'PHP'
-escapeshellarg("/home/{$thisUser}/.local").' -prune -o';
-PHP;
-        $uidFilter = <<<'PHP'
-pmssOwnerIdSetFindPredicate('-uid', (int) $userIds['uid'], $uidRanges)
-PHP;
-        $gidFilter = <<<'PHP'
-pmssOwnerIdSetFindPredicate('-gid', (int) $userIds['gid'], $gidRanges)
-PHP;
-        $ownerSpec = <<<'PHP'
-escapeshellarg($userIds['uid'].':'.$userIds['gid'])
-PHP;
+    use MiniMachineCaseTrait;
 
-        $source = $this->pmssReadRepoFile('scripts/lib/user/permissionsPolicy.php')
-            .$this->pmssReadRepoFile('scripts/lib/user/permissionsOwnership.php')
-            .$this->pmssReadRepoFile('scripts/lib/user/permissions.php');
-        $this->assertStringContainsAndOmitsStrings([
-            '["/home/{$thisUser}/data", 0750],',
-            '"/home/{$thisUser}/.resourceData",',
-            '"/home/{$thisUser}/.throttle",',
-            '["/home/{$thisUser}/.notifyEmail", 0640],',
-            '["/home/{$thisUser}/.notifyEmail", "root:{$thisUser}"],',
-            $dataPrune,
-            $localPrune,
-            '["/home/{$thisUser}/data", "{$thisUser}:{$thisUser}"],',
-            $uidFilter,
-            $gidFilter,
-            $ownerSpec,
-            "require_once __DIR__.'/subordinateIds.php';",
-            '-execdir chown -h %s {} +',
-            'find %s -xdev -ignore_readdir_race \( -path %s -o -path %s -o -type d -not -uid %d \) -prune -o -type d -not -perm 0750 -exec chmod 0750 {} +',
-            'escapeshellarg("/home/{$thisUser}/.config"),',
-            '["/home/{$thisUser}/.config", 0770, true, true],',
-            'find %s -xdev -ignore_readdir_race -type d -not -uid %d -prune -o -type f -links 1 -uid %d -perm /0111 -exec chmod a-x {} +',
-            '$predicate = !empty($item[2]) ? sprintf(',
-            '\( -not -user %s -o -not -group %s \)',
-            "pmssUserPermissionsOwnerApply(\$homeDir, \$path, \$owner, \$predicate, \$predicate !== '');",
-        ], [
-            '["/home/{$thisUser}/data", 0750, true],' => 'Expected data tree chmod to avoid recursive mode',
-            '["/home/{$thisUser}/.config", 0770, true],' => '~/.config is strip-only so owner-only modes survive (#1217)',
-            "pmssRun(sprintf('chown %s%s %s'" => 'Direct ownership command must stay out of the account tree',
-            "pmssRun(sprintf('chmod %s%o %s'" => 'Direct mode command must stay out of the account tree',
-        ], $source);
+    /** A string describing which of the machine's /home changes mention the path. @param string[] $changes */
+    private function touching(array $changes, string $path): array
+    {
+        return array_values(array_filter($changes, static function (string $change) use ($path): bool {
+            return strpos($change, $path) !== false;
+        }));
     }
 
+    public function testLargeHomePermissionWalksStayPrunedAndTargeted(): void
+    {
+        // The real permission command on a home with bulk payload and application-managed trees. Its owner walk never enters ~/data or
+        // ~/.local; its mode walk normalises only the directories the account owns and never touches payload files, ~/.local, or a
+        // directory of another owner with what lies in it. Where it is meant to work (the rest of the home) it does.
+        $m = $this->miniMachine();
+        $m->account('fixtur01', 1001);
+        foreach (['/run/pmss/locks' => 0700, '/var/log/pmss' => 0755, '/var/lib/pmss' => 0755] as $directory => $mode) {
+            $m->mkdir($directory, $mode);
+        }
+        $home = '/home/fixtur01';
+        $m->put($home.'/data/payload', "x\n", 0777);
+        $m->put($home.'/data/rootowned', "x\n", 0600);
+        $m->put($home.'/data/mine/file', "x\n", 0666);
+        $m->put($home.'/data/foreign/file', "x\n", 0666);
+        $m->put($home.'/data/foreign/deeper/file', "x\n", 0666);
+        $m->put($home.'/.local/share/app/state', "x\n", 0666);
+        $m->put($home.'/.local/share/rootfile', "x\n", 0600);
+        $m->put($home.'/watch/sub/file', "x\n", 0644);
+        $m->put($home.'/watch/foreign', "x\n", 0644);
+        $m->put($home.'/.bashrc', "# rc\n", 0777);
+        $m->put($home.'/www/index.php', "<?php\n", 0755);
+        $m->owner($home, 1001, 1001, true);
+        foreach (['/data/rootowned' => [0, 0], '/.local/share/rootfile' => [0, 0], '/data/foreign' => [2005, 2005], '/data/foreign/file' => [2005, 2005],
+            '/data/foreign/deeper' => [2005, 2005], '/data/foreign/deeper/file' => [2005, 2005], '/watch/foreign' => [2005, 2005]] as $path => [$uid, $gid]) {
+            $m->owner($home.$path, $uid, $gid);
+        }
+        $run = $m->run(['php', '/scripts/util/userPermissions.php', 'fixtur01']);
+        $this->assertSame(0, $run['rc'], 'exit code: '.$run['output']);
+        $changes = $run['changes'];
+        $inHome = $this->touching($changes, $home);
+        $this->assertTrue(in_array('mode /home/fixtur01 0755 -> 1770', $changes, true), 'the home itself is not repaired: '.implode(' | ', $inHome));
+        $this->assertTrue(in_array('mode /home/fixtur01/www/index.php 0755 -> 0644', $changes, true), 'served files keep an exec bit: '.implode(' | ', $inHome));
+        $this->assertTrue(in_array('mode /home/fixtur01/watch/sub/file 0644 -> 0750', $changes, true), 'the targeted walks did not run: '.implode(' | ', $inHome));
+        $this->assertTrue(in_array('owner /home/fixtur01/watch/foreign 2005:2005 -> 1001:1001', $changes, true), 'a foreign owner outside data is not repaired: '.implode(' | ', $inHome));
+        $this->assertTrue(in_array('owner /home/fixtur01/.bashrc 1001:1001 -> 0:0', $changes, true) && in_array('mode /home/fixtur01/.bashrc 0777 -> 0644', $changes, true), 'the managed shell file is not root\'s 0644');
+        $this->assertSame([], array_values(array_filter($changes, static function (string $change): bool {
+            return strpos($change, 'owner ') === 0 && strpos($change, '/home/fixtur01/data/') !== false;
+        })), 'the owner walk entered ~/data');
+        $this->assertSame([], $this->touching($changes, '/.local'), '~/.local was walked');
+        $this->assertSame([], array_values(array_filter($this->touching($changes, '/data/'), static function (string $change): bool {
+            return !in_array($change, ['mode /home/fixtur01/data/mine 0755 -> 0750'], true);
+        })), 'payload files, entries of another owner or what lies in them were changed: '.implode(' | ', $this->touching($changes, '/data/')));
+        $this->assertTrue(in_array('mode /home/fixtur01/data/mine 0755 -> 0750', $changes, true), 'a directory of the account in ~/data is not normalised');
+    }
     /** The legacy permission step hands the configuration files to root and sets their modes only through the checked owner and mode helpers. */
     public function testLegacyPermissionStepsSelectOnlyDirectRegularEntries(): void
     {
