@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class RuntimeCommandCwdEvidenceSafetyTest extends TextContainerTestCase
 {
@@ -30,15 +31,11 @@ PHP));
     public function testMalformedPathBytesStopBeforeDirectoryProbes(): void
     {
         $this->assertSame(array_fill(0, 10, [self::FAILURE, []]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
-foreach ([false, true] as $inherited) {
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource([false, true], <<<'PHP'
     foreach (['', "\0", "\0/fixture/work", "/fixture/wo\0rk", "/fixture/work\0"] as $path) {
-        $rows[] = captureObserve($path, $inherited);
+        $rows[] = captureObserve($path, $case);
     }
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Preserve literal paths and the inherited-terminal mode's existing omission of cwd. */
@@ -55,27 +52,19 @@ PHP));
             $expected[] = [$failure, $events];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .'$paths = '.var_export($paths, true).';'.<<<'PHP'
-$rows = [];
-foreach ([false, true] as $inherited) foreach ($paths as $path) {
-    $rows[] = captureObserve($path, $inherited);
-}
-echo json_encode($rows);
-PHP));
+            .'$paths = '.var_export($paths, true).';'.\pmssTestingCaseRowsSource([false, true], <<<'PHP'
+    foreach ($paths as $path) $rows[] = captureObserve($path, $case);
+PHP)));
     }
 
     /** Probe exceptions and errors keep their identity without process setup or retry. */
     public function testDirectoryProbeFaultsPropagateBeforeAnyLaunch(): void
     {
         $this->assertSame(array_fill(0, 4, [null, true, [['directory', '/fixture/work']]]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
-foreach ([false, true] as $inherited) {
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource([false, true], <<<'PHP'
     array_push($rows, ...operationFaultRows(['directory' => 'directory probe fault'],
-        __NAMESPACE__.'\\captureObserve', ['/fixture/work', $inherited]));
-}
-echo json_encode($rows);
-PHP));
+        __NAMESPACE__.'\\captureObserve', ['/fixture/work', $case]));
+PHP)));
     }
 
     /** Intercept scripts/lib/runtime/commandProcess.php before any real process can be acquired. */

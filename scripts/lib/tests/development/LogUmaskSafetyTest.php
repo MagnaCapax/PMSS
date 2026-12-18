@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Process-state fault coverage for scripts/lib/log.php without filesystem writes. */
 class LogUmaskSafetyTest extends InputObservationTestCase
@@ -77,9 +78,8 @@ function pmssFileWriteComplete($path, $bytes, $flags) {
 function chmod($path, $mode) { return observe('chmod', [$path, $mode], true); }
 PHP
             , ['caseKinds'], ['../log.php', '../log/text.php', '../log/json.php', '../log/append.php', '../log/jsonFiles.php'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$kind, $mode, $initial, $stage, $throws])
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+[$kind, $mode, $initial, $stage, $throws] = $case;
 foreach (caseKinds([$stage => 'boundary failure'], $throws) as $type) {
     $GLOBALS['stage'] = $stage;
     $GLOBALS['exists'] = $kind === 'append';
@@ -90,11 +90,10 @@ foreach (caseKinds([$stage => 'boundary failure'], $throws) as $type) {
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.($kind === 'create'
             ? 'pmssLogSharedFileIsOwn' : 'pmssLogAppendTimestampedLine'), $kind === 'create'
             ? ['/fixture/events.log', $mode] : ['/fixture/events.log', 'ready', 'ignored', '!', $mode]);
-        $results[] = [$result, \umask(), $GLOBALS['masks'], $GLOBALS['events'],
+        $rows[] = [$result, \umask(), $GLOBALS['masks'], $GLOBALS['events'],
             !is_resource($GLOBALS['stream']), $caught === $GLOBALS['faults'][$stage]];
     } finally { \umask($previous); }
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

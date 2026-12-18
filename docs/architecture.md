@@ -1222,6 +1222,10 @@ case matrices, shims and assertions stay local. Runtime LOC delta: 0; test PHP
 LOC delta: -22; behavior concepts delta: 0; duplicate envelopes: -16.
 Devbox verification checks changed-file PHP syntax and source preservation;
 tests run on the testing VM/CI. Protected and cooling-period files are unchanged.
+Block-device probe, host availability, logging-umask, private allocation and
+command-cwd suites also use the case-row assembler. Nested fault loops and
+availability bindings stay in child top-level scope; expected results and
+resource observations remain local to each scenario.
 Callable stdout fixtures require `testing/outputFixture.php` directly and call its global
 `pmssTestingStdoutCapture()`; operation arguments, fault snapshots, filtering and assertions stay local.
 Result/message fixtures use `pmssTestingOperationMessageCapture()` from that same

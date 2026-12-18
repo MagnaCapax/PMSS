@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 final class HostStatsAvailabilityProbeSafetyTest extends TextContainerTestCase
 {
@@ -24,33 +25,29 @@ PHP));
 
     public function testNativeBooleansRetainExactPathsOrderAndResults(): void
     {
-        $this->assertSame(array_fill(0, 36, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$checks = [];
-// Top-level loop bindings already supply the same-named globals read by the shims.
-foreach ([true, false] as $available) foreach (['/fixture/target', 'relative', '/', '0', '/fixture/target/', " /fixture/quote'\t"] as $path) {
+        $this->assertSame(array_fill(0, 36, true), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource([true, false], <<<'PHP'
+// Keep availability in child top-level scope for the namespace shims.
+$available = $case;
+foreach (['/fixture/target', 'relative', '/', '0', '/fixture/target/', " /fixture/quote'\t"] as $path) {
     foreach (['stats' => '0.0/na/na/na/na/0.6/na/na', 'disk' => 0.567, 'latency' => '1.3ms'] as $kind => $value) {
         $events = gateEvents($kind, $path);
         if ($available) $events[] = $kind === 'latency' ? ['latency', $path, true] : ['read', $path];
-        $checks[] = operationObserve(__NAMESPACE__.'\\'.functionName($kind), [$path])
+        $rows[] = operationObserve(__NAMESPACE__.'\\'.functionName($kind), [$path])
             === [$available ? $value : ($kind === 'disk' ? null : 'na'), $events];
     }
 }
-echo json_encode($checks);
-PHP));
+PHP)));
     }
 
     public function testMalformedSelectorsStillStopBeforeTheAvailabilityGate(): void
     {
-        $this->assertSame(array_fill(0, 18, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$checks = [];
-foreach (['', "\0", "\0/fixture", "/fix\0ture", "/fixture\0", "/fixture\0/target"] as $path) {
+        $this->assertSame(array_fill(0, 18, true), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource(
+            ['', "\0", "\0/fixture", "/fix\0ture", "/fixture\0", "/fixture\0/target"], <<<'PHP'
     foreach (['stats', 'disk', 'latency'] as $kind) {
-        $checks[] = operationObserve(__NAMESPACE__.'\\'.functionName($kind), [$path])
+        $rows[] = operationObserve(__NAMESPACE__.'\\'.functionName($kind), [$case])
             === [$kind === 'disk' ? null : 'na', $kind === 'latency' ? [['mode']] : []];
     }
-}
-echo json_encode($checks);
-PHP));
+PHP)));
     }
 
     public function testTestModeSkipsBothDirectoryAndLatencyProbes(): void
@@ -58,29 +55,25 @@ PHP));
         $this->assertSame(array_fill(0, 5, ['na', [['mode']]]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $GLOBALS['mode'] = true;
 $GLOBALS['faults']['gate'] = new \RuntimeException('unexpected availability probe');
-$rows = [];
-foreach (['/fixture/target', '/', 'relative', '', "\0"] as $path) {
-    $rows[] = operationObserve(__NAMESPACE__.'\\pmssSystemStatsIopingMs', [$path]);
-}
-echo json_encode($rows);
-PHP));
+PHP
+            .\pmssTestingCaseRowsSource(['/fixture/target', '/', 'relative', '', "\0"], <<<'PHP'
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssSystemStatsIopingMs', [$case]);
+PHP)));
     }
 
     public function testProbeFaultsKeepTheirIdentityAndStopLaterAcquisition(): void
     {
-        $this->assertSame(array_fill(0, 12, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$checks = [];
-foreach (['stats', 'disk', 'latency'] as $kind) foreach (['gate', 'acquire'] as $stage) {
-    foreach (operationFaultRows([$stage => 'probe failure'], __NAMESPACE__.'\\'.functionName($kind), ['/fixture/target'])
+        $this->assertSame(array_fill(0, 12, true), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource(['stats', 'disk', 'latency'], <<<'PHP'
+foreach (['gate', 'acquire'] as $stage) {
+    foreach (operationFaultRows([$stage => 'probe failure'], __NAMESPACE__.'\\'.functionName($case), ['/fixture/target'])
         as [$value, $sameFault, $events]) {
-        $expected = gateEvents($kind, '/fixture/target');
-        if ($stage === 'acquire') $expected[] = $kind === 'latency'
+        $expected = gateEvents($case, '/fixture/target');
+        if ($stage === 'acquire') $expected[] = $case === 'latency'
             ? ['latency', '/fixture/target', true] : ['read', '/fixture/target'];
-        $checks[] = $value === null && $sameFault && $events === $expected;
+        $rows[] = $value === null && $sameFault && $events === $expected;
     }
 }
-echo json_encode($checks);
-PHP));
+PHP)));
     }
 
     /** Load both real collectors beside intercepted acquisition; retain their shared parsers. */
