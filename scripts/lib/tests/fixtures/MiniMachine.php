@@ -43,6 +43,8 @@ class MiniMachine
     private $pivot = false;
     /** @var array<string, string> path below /proc => what the command reads there (see procFile()) */
     private $procFiles = [];
+    /** @var array<string, string> tool name => shell body that answers for it (see standInScript()) */
+    private $scripts = [];
 
     /** Why a machine cannot be made here, or '' when it can (a test throws SkipTest with the text). */
     public static function unavailable(): string
@@ -161,6 +163,16 @@ class MiniMachine
         $this->tools[$tool] = [$rc, $out];
     }
 
+    /**
+     * Make the machine answer for a tool with a shell script of the test's own, for a tool whose answer depends on its arguments (a downloader
+     * asked for several addresses). The call is recorded first, as for any stand-in; the body runs after it with the call's arguments.
+     */
+    public function standInScript(string $tool, string $body): void
+    {
+        $this->scripts[$tool] = $body;
+        $this->tools += [$tool => [0, '']];
+    }
+
     /** Write a file into the machine (parents are made); a path in a read-only folder is refused. */
     public function put(string $path, string $content, int $mode = 0644): void
     {
@@ -234,7 +246,10 @@ class MiniMachine
     public function run(array $argv, array $env = [], int $timeout = 120): array
     {
         $this->writeStandIns();
+        // Every account may append to the record: a stand-in is also called by commands that run as an account.
         @unlink($this->root.'/.mini/calls');
+        touch($this->root.'/.mini/calls');
+        chmod($this->root.'/.mini/calls', 0666);
         $mount = escapeshellarg(self::tool('mount'));
         $steps = [$mount.' --make-rprivate /'];
         if ($this->pivot) {
@@ -494,7 +509,7 @@ class MiniMachine
         }
         foreach ($this->tools as $name => list($rc, $out)) {
             $script = "#!/bin/sh\n{ printf '%s' \"\${0##*/}\"; for a in \"\$@\"; do printf '\\t%s' \"\$a\"; done; printf '\\n'; } >> /.mini/calls\n"
-                .($out === '' ? '' : 'printf \'%s\\n\' '.escapeshellarg($out)."\n").'exit '.$rc."\n";
+                .(isset($this->scripts[$name]) ? $this->scripts[$name]."\n" : ($out === '' ? '' : 'printf \'%s\\n\' '.escapeshellarg($out)."\n").'exit '.$rc."\n");
             file_put_contents($this->root.'/.mini/bin/'.$name, $script);
             chmod($this->root.'/.mini/bin/'.$name, 0755);
         }

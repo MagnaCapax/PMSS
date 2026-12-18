@@ -195,6 +195,21 @@ class MiniMachineTest extends TestCase
         $this->assertSame([], $run['changes']);
         $this->assertThrows(\InvalidArgumentException::class, function () use ($m): void { $m->procFile('/etc/passwd', 'x'); });
     }
+    public function testAStandInCanAnswerByItsArgumentsAndAnAccountCanCallIt(): void
+    {
+        $reason = MiniMachine::ownersUnavailable();
+        if ($reason !== '') {
+            throw new SkipTest($reason);
+        }
+        $m = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'));
+        $m->account('fixtur01', 1001);
+        $m->put('/home/fixtur01/note', "x\n");
+        $m->owner('/home/fixtur01', 1001, 1001, true);
+        $m->standInScript('curl', 'case "$1" in first) echo one ;; second) echo two; exit 3 ;; esac');
+        $run = $m->run(['/bin/sh', '-c', 'curl first; runuser -u fixtur01 -- curl second; echo "rc=$?"']);
+        $this->assertSame([0, "one\ntwo\nrc=3"], [$run['rc'], $run['output']], 'the answers');
+        $this->assertSame([['curl', 'first'], ['curl', 'second']], $run['calls'], 'the call made as the account is recorded too');
+    }
     public function testAGitSourceCanBeClonedInsideAndTheRepoIsInstalledWhereAnInstallationHasIt(): void
     {
         $m = $this->machine(dirname(__DIR__, 4));

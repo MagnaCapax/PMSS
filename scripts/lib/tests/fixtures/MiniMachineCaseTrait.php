@@ -36,6 +36,18 @@ trait MiniMachineCaseTrait
     }
 
     /**
+     * Run a command in the machine as the named account (with runuser, as the product's own commands do), with HOME set to the account's
+     * home, and return the run as MiniMachine::run() does.
+     *
+     * @param string[] $argv
+     * @return array{rc:int, output:string, calls:array<int, string[]>, changes:string[]}
+     */
+    private function asAccount(MiniMachine $machine, string $account, array $argv, int $timeout = 120): array
+    {
+        return $machine->run(array_merge(['runuser', '-u', $account, '--', 'env', 'HOME=/home/'.$account], $argv), [], $timeout);
+    }
+
+    /**
      * The value the code printed as a line "RESULT <json>" (the last such line); the test fails with the command's output when there
      * is none, which means the command stopped before its end.
      *
