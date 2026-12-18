@@ -33,7 +33,7 @@ class UpdatePackagePhaseCharacterizationTest extends InputObservationTestCase
     public function testHealthyPhaseTraceAndCompletionState(): void
     {
         $result = $this->phaseRun([]);
-        $this->assertSame(['trace' => self::HEALTHY_TRACE, 'ready' => true, 'sameFailure' => false], $result);
+        $this->assertSame(['trace' => self::HEALTHY_TRACE, 'ready' => true, 'converged' => true, 'sameFailure' => false], $result);
     }
 
     public function testBaselineRecoveryRetainsRetryGatesWarningsAndLaterSteps(): void
@@ -51,8 +51,10 @@ class UpdatePackagePhaseCharacterizationTest extends InputObservationTestCase
                 $insert[] = ['json', ['event' => 'package_phase', 'status' => 'warn', 'reason' => 'dpkg_baseline']];
             }
             array_splice($expected, 8, 0, $insert);
+            $converged = $recover && $retry;
+            if (!$converged) $expected[count($expected) - 1] = ['json', ['event' => 'package_phase', 'status' => 'error', 'reason' => 'dpkg_baseline']];
             $result = $this->phaseRun(['baseline' => [false, $retry], 'recover' => [$recover, false], 'message' => 'deferred repository diagnostic']);
-            $this->assertSame(['trace' => $expected, 'ready' => true, 'sameFailure' => false], $result);
+            $this->assertSame(['trace' => $expected, 'ready' => true, 'converged' => $converged, 'sameFailure' => false], $result);
         }
     }
 
@@ -64,7 +66,7 @@ class UpdatePackagePhaseCharacterizationTest extends InputObservationTestCase
         $expected[17] = ['json', ['event' => 'docker_package_versions', 'changed' => true,
             'before' => ['docker-ce' => '1'], 'after' => ['docker-ce' => '2']]];
         array_splice($expected, 18, 0, [['log', '[INFO] Docker runtime package versions changed; rootless daemons will restart during user maintenance']]);
-        $this->assertSame(['trace' => $expected, 'ready' => true, 'sameFailure' => false], $this->phaseRun(['after' => ['docker-ce' => '2']]));
+        $this->assertSame(['trace' => $expected, 'ready' => true, 'converged' => true, 'sameFailure' => false], $this->phaseRun(['after' => ['docker-ce' => '2']]));
     }
 
     public function testUnknownVersionIsPassedToRepositoryButNotToBaselineOrCompat(): void
@@ -73,7 +75,7 @@ class UpdatePackagePhaseCharacterizationTest extends InputObservationTestCase
         $expected[1][3] = ['debian', 0, 'logmsg'];
         $expected[2][3] = [null, true];
         foreach ([8, 9, 10] as $index) $expected[$index][3] = [null];
-        $this->assertSame(['trace' => $expected, 'ready' => true, 'sameFailure' => false], $this->phaseRun(['version' => 0]));
+        $this->assertSame(['trace' => $expected, 'ready' => true, 'converged' => true, 'sameFailure' => false], $this->phaseRun(['version' => 0]));
     }
 
     public function testThrownOperationsStopAtOriginalBoundaryWithoutMarkingComplete(): void
@@ -81,7 +83,7 @@ class UpdatePackagePhaseCharacterizationTest extends InputObservationTestCase
         foreach (['RuntimeException', 'Error'] as $class) {
             foreach ([1, 2, 7, 8, 12, 14, 17] as $index) {
                 $expected = array_slice(self::HEALTHY_TRACE, 0, $index + 1);
-                $this->assertSame(['trace' => $expected, 'ready' => false, 'sameFailure' => true],
+                $this->assertSame(['trace' => $expected, 'ready' => false, 'converged' => null, 'sameFailure' => true],
                     $this->phaseRun(['throwAt' => $index, 'throwClass' => $class]));
             }
         }
@@ -115,6 +117,6 @@ PHP
             .'[, $caught] = pmssTestingOperationCapture(__NAMESPACE__."\\\\pmssUpdateStep2PackagePhase", [["name" => "debian", "repoVersion" => $GLOBALS["options"]["version"],'
             .'"baselineVersion" => $GLOBALS["options"]["version"] > 0 ? $GLOBALS["options"]["version"] : null, "repoMessage" => $GLOBALS["options"]["message"]], ["docker-ce" => "1"]]);'
             .'if ($caught !== null && $caught !== $GLOBALS["failure"]) throw $caught;'
-            .'echo json_encode(["trace" => $GLOBALS["events"], "ready" => $GLOBALS["PMSS_PACKAGES_READY"], "sameFailure" => $caught !== null]);');
+            .'echo json_encode(["trace" => $GLOBALS["events"], "ready" => $GLOBALS["PMSS_PACKAGES_READY"], "converged" => $GLOBALS["PMSS_PACKAGES_CONVERGED"] ?? null, "sameFailure" => $caught !== null]);');
     }
 }

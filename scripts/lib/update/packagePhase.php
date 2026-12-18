@@ -62,6 +62,9 @@ function pmssUpdateStep2PackagePhase(array $distribution, array $dockerVersionsB
     }
 
     $GLOBALS['PMSS_PACKAGES_READY'] = true;
+    // A baseline that still failed after recovery means the package upgrades were not applied: the run is not converged.
+    // The phase still counts as finished, so the remaining steps run (fail soft); step2Finalize reports the failure at the end.
+    $GLOBALS['PMSS_PACKAGES_CONVERGED'] = (bool) $dpkgBaselineOk;
     putenv('PMSS_PACKAGE_PHASE=complete');
-    pmssLogJson(['event' => 'package_phase', 'status' => 'ok']);
+    pmssLogJson($dpkgBaselineOk ? ['event' => 'package_phase', 'status' => 'ok'] : ['event' => 'package_phase', 'status' => 'error', 'reason' => 'dpkg_baseline']);
 }

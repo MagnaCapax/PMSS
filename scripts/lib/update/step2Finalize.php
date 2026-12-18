@@ -46,10 +46,16 @@ $pmssRootCronRestored = true;
 // Cron setup can reload systemd too, overwriting the direct weights restored above.
 runStep('Restoring direct BFQ weights after root cron restore', '/scripts/cron/cgroupBfqWeightApply.php');
 
-// Record successful completion for MOTD/monitoring.
-pmssWriteManagedPathFile('/var/run/pmss/updated', date('Y-m-d H:i:s'), 'update completion marker', 'logmsg');
-// #1017: Persist the staged version that reached phase-2 completion.
-pmssWriteCompletedVersionMarker('/etc/seedbox/config/version', '/etc/seedbox/config/version.completed', 'logmsg');
+// A package baseline that failed after recovery is not a completed update (#1428): no completion stamps for this run.
+$pmssPackagesConverged = ($GLOBALS['PMSS_PACKAGES_CONVERGED'] ?? true) !== false;
+if ($pmssPackagesConverged) {
+    // Record successful completion for MOTD/monitoring.
+    pmssWriteManagedPathFile('/var/run/pmss/updated', date('Y-m-d H:i:s'), 'update completion marker', 'logmsg');
+    // #1017: Persist the staged version that reached phase-2 completion.
+    pmssWriteCompletedVersionMarker('/etc/seedbox/config/version', '/etc/seedbox/config/version.completed', 'logmsg');
+} else {
+    logmsg('[ERROR] The package step failed after recovery; update completion stamps are not written for this run');
+}
 
 // Account tasks that kept the realtime I/O class from the retired root.cron line go back to best-effort: one bounded pass per host, after root cron is restored and the completion markers are written (ADR 0352).
 pmssRunProfiledCallable('Returning account tasks to best-effort I/O', 'pmssIoPriorityAccountDemoteUpdateStep', [], PMSS_UPDATE_STEP_CLASS_SOFT_FAIL);
@@ -76,6 +82,15 @@ pmssRunProfiledCallable('Refreshing MOTD', ['Motd', 'motdGenerate']);
 $GLOBALS['PMSS_UPDATE_STEP2_COMPLETED'] = true;
 pmssProfileSummary();
 
+if (!$pmssPackagesConverged) {
+    // Every step above ran (fail soft); the run still ends as failed so no reader takes it for a converged update.
+    pmssLogJson(['event' => 'phase', 'name' => 'update-step2', 'status' => 'error', 'reason' => 'package_phase_not_converged']);
+    if ($pmssCorrelationId !== '') {
+        logmsg('PMSS correlation ID: '.$pmssCorrelationId);
+    }
+    logmsg('[ERROR] update-step2.php finished with a failed package step: the package upgrades were not applied');
+    exit(1);
+}
 pmssLogJson(['event' => 'phase', 'name' => 'update-step2', 'status' => 'end']);
 if ($pmssCorrelationId !== '') {
     logmsg('PMSS correlation ID: '.$pmssCorrelationId);

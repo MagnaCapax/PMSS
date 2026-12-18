@@ -31,7 +31,10 @@ Responsibilities:
 - Record the selected version under `/etc/seedbox/config/version` and
   `version.meta`.
   `version` means the snapshot was staged; `version.completed` equal to it means
-  update-step2 finished for that snapshot.
+  update-step2 finished for that snapshot. A run whose package step still failed
+  after recovery runs every later step, then writes neither `version.completed` nor
+  `/var/run/pmss/updated`, logs the final `update-step2` phase event as `error`
+  (`package_phase_not_converged`) and exits 1 (ADR 0383).
 - Re-run itself once if the fetched snapshot updated `update.php`.
 - Invoke phase 2 unless explicitly skipped.
 - Keep `/etc/cron.d/pmss` active through phase-1 staging; disable it only for

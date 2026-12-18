@@ -35,6 +35,31 @@ class UpdateStep2PhaseBehaviorTest extends TestCase
         }
     }
 
+    /** Refs #1428: a package baseline that still fails after recovery must not end as a normal, completed run. */
+    public function testPackageStepFailingAfterRecoveryEndsTheRunFailedWithoutCompletionStamps(): void
+    {
+        $endStatuses = static function (array $flow): array {
+            $statuses = [];
+            foreach ($flow['events'] as $event) {
+                if ($event[0] === 'phase' && $event[1] === 'update-step2') $statuses[] = $event[2];
+            }
+            return $statuses;
+        };
+        $healthy = $this->pmssRunUpdateStep2Flow([]);
+        $this->assertSame([0, ['start', 'end']], [$healthy['rc'], $endStatuses($healthy)]);
+        $this->assertTrue($this->updateStep2Position($healthy, 'marker', '/var/run/pmss/updated') > -1);
+        $this->assertTrue($this->updateStep2Position($healthy, 'marker', '/etc/seedbox/config/version') > -1);
+
+        $failed = $this->pmssRunUpdateStep2Flow(['baselineOk' => false]);
+        $this->assertSame([1, ['start', 'error']], [$failed['rc'], $endStatuses($failed)], 'Failed package step: the run must end with a failure status');
+        $this->assertSame(-1, $this->updateStep2Position($failed, 'marker', '/var/run/pmss/updated'), 'No update completion stamp for a run whose packages were not applied');
+        $this->assertSame(-1, $this->updateStep2Position($failed, 'marker', '/etc/seedbox/config/version'), 'No completed-version stamp for a run whose packages were not applied');
+        // Fail soft stays: every later step still ran before the run reported its failure.
+        $this->assertSame([true, null], [$failed['completed'], $failed['stopped']]);
+        $this->assertTrue($this->updateStep2Position($failed, 'step', 'Refreshing root cron configuration') > -1);
+        $this->assertTrue($this->updateStep2Position($failed, 'callable', 'Refreshing MOTD') > -1);
+    }
+
     public function testInstallerSelectionStaysSortedAndSkipsOnlyHelperModules(): void
     {
         $flow = $this->pmssRunUpdateStep2Flow(['apps' => array_map(static function (string $file): string {

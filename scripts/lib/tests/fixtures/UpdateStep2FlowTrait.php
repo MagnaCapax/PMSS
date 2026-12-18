@@ -21,9 +21,9 @@ trait UpdateStep2FlowTrait
     }
 
     /**
-     * Scenario: regenRc and refreshRc (exit status of the nginx regeneration and refresh steps), stopAt (a step label that ends the run).
+     * Scenario: regenRc and refreshRc (exit status of the nginx regeneration and refresh steps), stopAt (a step label that ends the run), baselineOk (false: the dpkg baseline fails on its first run and again after recovery).
      *
-     * @return array{events:array<int, array>, completed:mixed, pending:mixed, stopped:?string}
+     * @return array{events:array<int, array>, completed:mixed, pending:mixed, stopped:?string, rc:int}
      */
     protected function pmssRunUpdateStep2Flow(array $scenario = []): array
     {
@@ -54,7 +54,8 @@ function pmssRunProfiledCallable($label, $callable, $args = [], $class = null) {
     stopAt($label);
     if ($callable === 'pmssConfigureWebStack') return pmssConfigureWebStack();
     return ['Detecting distribution metadata' => ['name' => 'Debian', 'version' => '12', 'codename' => 'bookworm'],
-        'Applying distro dpkg baseline selections' => true,
+        'Applying distro dpkg baseline selections' => $GLOBALS['scenario']['baselineOk'] ?? true,
+        'Reapplying distro dpkg baseline selections' => $GLOBALS['scenario']['baselineOk'] ?? true,
         'Checking top-level root ownership invariant' => $GLOBALS['scenario']['ownership'] ?? true,
         'Running post-install storage benchmark' => $GLOBALS['scenario']['benchmarkRc'] ?? 0][$label] ?? null;
 }
@@ -98,14 +99,20 @@ function is_dir($path) { return false; }
 function is_file($path) { return $path === '/scripts/util/setupRootCron.php' && empty($GLOBALS['scenario']['missingCron']); }
 function posix_getpwnam($name) { return false; }
 PHP
+            // The flow report is also printed from a real shutdown function, so a run that ends with exit() still reports its events.
+            .'function flowReport(): void { if (!empty($GLOBALS["flowPrinted"])) return; $GLOBALS["flowPrinted"] = true;'
+            .' echo "\n@@FLOW@@".json_encode(["events" => $GLOBALS["events"], "completed" => $GLOBALS["PMSS_UPDATE_STEP2_COMPLETED"] ?? null,'
+            .' "pending" => $GLOBALS["PMSS_UPDATE_STEP2_WEB_REFRESH_PENDING"] ?? null, "stopped" => $GLOBALS["stopped"] ?? null]); }'
+            .'\register_shutdown_function(__NAMESPACE__."\\\\flowReport");'
             .'$stopped = null; try { eval('.var_export('namespace UpdateStep2FlowFixture;'.$source, true).'); } catch (Stop $stop) { $stopped = $stop->getMessage(); } catch (\RuntimeException $failure) { $stopped = $failure->getMessage(); }'
+            .'$GLOBALS["stopped"] = $stopped;'
             .'if (!empty($GLOBALS["scenario"]["runShutdown"])) foreach ($GLOBALS["shutdown"] ?? [] as $callback) $callback();'
-            .'echo "\n@@FLOW@@".json_encode(["events" => $GLOBALS["events"], "completed" => $GLOBALS["PMSS_UPDATE_STEP2_COMPLETED"] ?? null,'
-            .' "pending" => $GLOBALS["PMSS_UPDATE_STEP2_WEB_REFRESH_PENDING"] ?? null, "stopped" => $stopped]);';
+            .'flowReport();';
         $run = $this->pmssExecInlinePhp($script);
         $parts = explode('@@FLOW@@', $run['output']);
         $flow = json_decode((string) end($parts), true);
         $this->assertTrue(is_array($flow) && count($parts) > 1, 'update-step2 flow run failed: '.substr($run['output'], 0, 1500));
+        $flow['rc'] = $run['rc'];
         return $flow;
     }
 
