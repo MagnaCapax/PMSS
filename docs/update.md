@@ -732,6 +732,13 @@ Pinned installers share artifact acquisition without sharing one replacement pol
 These decisions belong to the callers and must survive any installer-controller
 consolidation. The mode-3 review stopped under the safety-uncertainty rule because
 it established no substantial safe reduction within 20 files/2,000 changed lines.
+The 2026-12-18 recheck also inspected older diagnostic catalogs, resource
+accumulation, terminal statistics and service-port transactions. These already
+separate acquisition, projection and execution responsibilities; the port
+preference path also retains the second locked recheck documented in
+[the allocator guide](portManager.md). Repeated customer/operator filesystem
+helpers cross the deployment boundary in [ADR 0016](adr/0016-customer-php-tree-separation-from-operator-scripts.md),
+so textual duplication alone does not justify sharing their include paths.
 Runtime LOC delta: 0; concepts delta: 0; no new behavior lock was added, and the
 simplification objective remains unmet. This record changes documentation only;
 cooling-period and protected harness files remain unchanged. Documentation
