@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Path and mode guards in scripts/lib/runtime/filesystemStream.php precede stream acquisition. */
 class RegularFileAcquisitionSafetyTest extends InputObservationTestCase
@@ -49,9 +50,8 @@ function fopen($path, $mode) {
 }
 function fstat($handle) { return observe(['fstat'], $GLOBALS['snapshot'], 'fstat'); }
 PHP, ['observe', 'operationObserve'], ['filesystemStream.php'])
-            .'$cases = '.var_export($paths, true).';$snapshots = '.var_export($snapshots, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as $path) {
+            .'$snapshots = '.var_export($snapshots, true).';'.\pmssTestingCaseRowsSource($paths, <<<'PHP'
+    $path = $case;
     foreach ($snapshots as $snapshot) {
         foreach ([false, true] as $supplied) {
             $GLOBALS['handle'] = null;
@@ -61,15 +61,13 @@ foreach ($cases as $path) {
                 [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssRegularFileOpenVerified',
                     [$path, $supplied ? $GLOBALS['snapshot'] : null, &$metadata]);
                 // Successful acquisition transfers a live stream to the caller.
-                $results[] = [$result === false, $result === $GLOBALS['handle'],
+                $rows[] = [$result === false, $result === $GLOBALS['handle'],
                     is_resource($GLOBALS['handle']), $metadata, $events];
             } finally {
                 pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
             }
         }
     }
-}
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

@@ -69,19 +69,17 @@ function proc_close($process) {
 }
 PHP
             , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
-            .'$ordinary = '.var_export($ordinary, true).';$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
+            .'$ordinary = '.var_export($ordinary, true).';$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $case) {
     foreach (caseKinds(caseFaultKeys($case, array_merge($ordinary, ['terminate-unavailable']))) as $kind) {
         // Distinct faults prove both cleanup ordering and throwable precedence.
         $GLOBALS['counts'] = []; $GLOBALS['launch'] = null;
         [$ok, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssUserWebRootMigrationRun',
             ['fixtur01', '/fixture/home', ['/fixture/home/data'], 'fixture-command', $case === 'input-refused' ? 'fixture-input' : null]);
-        $results[] = [$ok, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
+        $rows[] = [$ok, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             $live, $GLOBALS['events'], $GLOBALS['launch']];
     }
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

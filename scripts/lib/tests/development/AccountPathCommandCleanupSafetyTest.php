@@ -60,8 +60,7 @@ function pmssLogControlCharactersReplace($value) { return $value; }
 PHP
             , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accountPath.php', 'AccountCommandCleanupFixture')
-            .<<<'PHP'
-$results = [];
+            .$this->pmssObservationRowsSource(<<<'PHP'
 $cases = ['success', 'child-false', 'launch-false', 'launch', 'blocking-false', 'timeout', 'write', 'blocking', 'select',
     'stdin-close', 'status', 'reap', 'reaped', 'timeout-log', 'write+stdin-close', 'write+terminate',
     'write+group-terminate', 'write+reaped', 'write+terminate-false'];
@@ -76,14 +75,13 @@ foreach ([0, 5] as $timeout) {
                 ['fixtur01', '/fixture/home', ['/fixture/home/target'], 'fixture-command',
                     in_array($case, ['timeout', 'timeout-log'], true) ? null : 'payload', $timeout, &$timedOut, &$failure]);
             $open = array_map('is_resource', [$GLOBALS['handles'][0] ?? null, $GLOBALS['handles'][1] ?? null, $GLOBALS['process']]);
-            $results[] = [$timeout, $case, $ok, $caught === end($GLOBALS['faults']), $open, $failure, $timedOut, $GLOBALS['events']];
+            $rows[] = [$timeout, $case, $ok, $caught === end($GLOBALS['faults']), $open, $failure, $timedOut, $GLOBALS['events']];
             // Keep a failing implementation from leaking the fixture's memory streams.
             resourcesClose();
         }
     }
 }
-echo json_encode($results);
-PHP);
+PHP));
         $this->assertSame(58, count($results));
         foreach ($results as $row) {
             [$timeout, $case, , , , , , $events] = $row;

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../runtime/filesystemStream.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
 
@@ -98,9 +99,8 @@ function pmssSupportLocalRegularFilePathIsReadable($path) { return true; }
 PHP
             .\pmssTestingFunctionExport('pmssSupportLocalFileOpenWithUmask', 'CreationUmaskFixture'), ['caseStart'], ['directoryManaged.php'])
             .$this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/diagnostics.php', 'CreationUmaskFixture')
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$kind, $initial, $boundary, $fault]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$kind, $initial, $boundary, $fault] = $case;
     $GLOBALS['boundary'] = $boundary; $GLOBALS['fault'] = $fault;
     caseStart([$boundary => 'creation fault'], ['exception' => \RuntimeException::class, 'error' => \Error::class][$fault] ?? null);
     $GLOBALS['failure'] = $GLOBALS['faults'][$boundary];
@@ -115,15 +115,13 @@ foreach ($cases as [$kind, $initial, $boundary, $fault]) {
                 static function ($message) { observe('log', [$message]); }, 0751]
             : [['home' => '/fixture', 'body' => 'snapshot bytes'], ['snapshotDirectory' => '.support']]);
         // Observe state before fixture cleanup can conceal a mask or stream leak.
-        $results[] = [$result, \umask(), $GLOBALS['masks'], $GLOBALS['events'],
+        $rows[] = [$result, \umask(), $GLOBALS['masks'], $GLOBALS['events'],
             $caught === $GLOBALS['failure'], $caught === null ? null : $caught->getMessage(),
             is_resource($GLOBALS['handle'])];
     } finally {
         \umask($previous);
         \pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
     }
-}
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

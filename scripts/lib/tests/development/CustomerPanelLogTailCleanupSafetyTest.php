@@ -66,8 +66,7 @@ function fclose($handle) {
 }
 PHP
             , ['caseKinds'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
+            .'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach (['panel', 'apps'] as $reader) {
     foreach ($cases as $case) {
         foreach (caseKinds(['read' => 'I/O fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
@@ -75,11 +74,10 @@ foreach (['panel', 'apps'] as $reader) {
                 ? 'pmssMediaStackPanelLogTailRead' : 'pmssAppsLogTailRead'), $GLOBALS['handles'], $reader === 'panel' ? ['/fixture'] : ['/fixture', 'jellyfin']);
             $expectedFailure = in_array($case, ['close-throw', 'read-close-throw'], true)
                 ? $GLOBALS['faults']['close'] : $GLOBALS['faults']['read'];
-            $results[] = [$result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
+            $rows[] = [$result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
         }
     }
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

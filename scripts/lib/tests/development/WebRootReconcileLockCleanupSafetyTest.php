@@ -52,8 +52,7 @@ function pmssLockHandleRelease($handle) {
     \fclose($handle);
     if ($GLOBALS['releaseFault']) throw $GLOBALS['faults']['release'];
 }
-PHP, ['caseKinds']).<<<'PHP'
-$results = [];
+PHP, ['caseKinds']).$this->pmssObservationRowsSource(<<<'PHP'
 $cases = ['success' => ['ok', false, false], 'unsafe' => ['unsafe', false, false],
     'busy' => ['busy', false, false], 'acquire' => ['acquire', false, false],
     'refused' => ['refused', false, false], 'body' => ['body', false, false],
@@ -73,12 +72,11 @@ foreach ($cases as $case => [$mode, $summaryFault, $releaseFault]) {
         foreach (['body', 'summary', 'release'] as $step) {
             if ($caught === $GLOBALS['faults'][$step]) $failure = $step;
         }
-        $results[] = [$case, $mode, $kind, $result, $failure, (bool) $live, $GLOBALS['events'],
+        $rows[] = [$case, $mode, $kind, $result, $failure, (bool) $live, $GLOBALS['events'],
             $GLOBALS['arguments'], $GLOBALS['summaries'], $GLOBALS['releasedOwnedHandle']];
     }
 }
-echo json_encode($results);
-PHP);
+PHP));
         $this->assertSame(28, count($results));
         foreach ($results as [$case, $mode, $kind, $result, $failure, $live, $events, $arguments, $summaries, $released]) {
             $label = $case.'/'.$kind;

@@ -62,8 +62,7 @@ function __PREFIX__LockFileHandleMatchesPath($handle, $path, $entry, &$metadata)
 }
 PHP
                     ))
-                .'$cases = '.var_export($cases, true).';'.str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
-$results = [];
+                .'$cases = '.var_export($cases, true).';'.str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', $this->pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['snapshot'] = ['mode' => 0100644, 'dev' => 1, 'ino' => 2];
 foreach ($cases as [$match, $cleanup, $supplied, $retired]) {
     $GLOBALS['stream'] = null;
@@ -77,14 +76,13 @@ foreach ($cases as [$match, $cleanup, $supplied, $retired]) {
         [__NAMESPACE__.'\\__OPENER__', ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$GLOBALS['metadata']]]);
     $fault = $caught === null ? null : ($caught === $GLOBALS['cleanupFault'] ? 'cleanup' : 'match');
     $expectedFault = $fault === null ? null : $GLOBALS[$fault.'Fault'];
-    $results[] = [is_resource($result) && $result === $GLOBALS['stream'], $result === false,
+    $rows[] = [is_resource($result) && $result === $GLOBALS['stream'], $result === false,
         is_resource($GLOBALS['stream']), $GLOBALS['metadata'], $fault, $caught === $expectedFault, $events];
     // Successful transfers and simulated false closes remain live until after observation.
     pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
 }
-echo json_encode($results);
 PHP
-            )), $prefix.' acquisition');
+            ))), $prefix.' acquisition');
         }
     }
 }

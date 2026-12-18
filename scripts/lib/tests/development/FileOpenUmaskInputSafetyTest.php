@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Check runtime/filesystemStream.php and pmssSupport/localFilesystem.php with memory-only opens. */
 class FileOpenUmaskInputSafetyTest extends InputObservationTestCase
@@ -83,20 +84,17 @@ PHP)
 
     private function observeOpens(array $cases, string $prefix): array
     {
-        return $this->pmssRunInlinePhpJson($this->openFixture($prefix).'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$path, $mode, $outcome]) {
+        return $this->pmssRunInlinePhpJson($this->openFixture($prefix).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$path, $mode, $outcome] = $case;
     $GLOBALS['mask'] = 0022;
     $GLOBALS['stream'] = null;
     $GLOBALS['faults'] = ['open' => $outcome === 'RuntimeException' || $outcome === 'Error' ? new $outcome('open failure') : null];
     [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
         [$opener, [$path, $mode, 0077]]);
     $live = is_resource($GLOBALS['stream']);
-    $results[] = [is_resource($result) ? null : $result,
+    $rows[] = [is_resource($result) ? null : $result,
         $live && $result === $GLOBALS['stream'], $caught === $GLOBALS['faults']['open'], $GLOBALS['mask'], $events];
     pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
-}
-echo json_encode($results);
-PHP);
+PHP));
     }
 }

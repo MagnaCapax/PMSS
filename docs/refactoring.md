@@ -30,6 +30,13 @@ test LOC delta: -20; behavior concepts delta: 0; duplicated case envelopes: -15.
 The helper, protected harness and cooling-period files are unchanged. Tests run
 on the testing VM/CI; devbox verification checks changed-file PHP syntax only.
 
+Eight more stream-acquisition and cleanup suites reuse the existing case-row
+and reflected-observation row emitters. Scenarios, shims, assertions and cleanup
+remain local; child accumulators use the shared row name. Runtime LOC delta: 0;
+test LOC delta: -16; duplicated envelope sites: -8; behavior concepts delta: 0.
+Protected harness and cooling-period files remain unchanged. Devbox verification
+is changed-file PHP syntax; test execution stays on the testing VM/CI.
+
 Phase-2 orchestration is divided into lock, preflight/package, host-policy,
 service, application, account and finalization parts under `scripts/lib/update/step2*.php`.
 The public entrypoint retains dependency loading, recovery registration and lock
