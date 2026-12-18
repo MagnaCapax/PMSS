@@ -3,9 +3,15 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/MediaStackRunTrait.php';
 
 class MediaStackProxyRecoveryTest extends TestCase
 {
+    use MediaStackRunTrait;
+
+    /** @var string the installer text MediaStackRunTrait slices */
+    private $script = '';
+
     public function testExplicitFailureCommandFailureAndPromptEofPreserveStatus(): void
     {
         foreach (['exit 17' => 17, 'false' => 1, 'read -r answer </dev/null' => 1] as $failure => $status) {
@@ -59,14 +65,35 @@ class MediaStackProxyRecoveryTest extends TestCase
         $this->assertSame([], glob($home.'/.lighttpd/.media-stack-ports.*'));
     }
 
+    /**
+     * The installer's start, run up to its first configuration write with stand-ins for everything it calls: a run that
+     * fails at that write ends through the exit hook; a secure-app run (which returns before any configuration) does not.
+     */
     public function testExitHookIsArmedBeforeAnyFullInstallConfiguration(): void
     {
-        $source = $this->pmssReadRepoFile('etc/skel/install-media-stack.sh');
-        $this->assertOrderedStrings([
-            'if [[ -n "$SECURE_APP" ]]', 'SABNZBD_PORT=$(pick_existing_or_reserved_port',
-            'trap \'media_stack_install_exit "$?"\' EXIT', '# Kill existing tmux sessions per app first',
-            'sabnzbd_misc_value_set "$datadir/${app}.ini" port "$SABNZBD_PORT"',
-        ], $source);
+        $this->script = $this->pmssReadRepoFile('etc/skel/install-media-stack.sh');
+        $start = $this->msSlice("if [[ -n \"\$SECURE_APP\" ]]; then\n\tsecure_rc=0", "\tsabnzbd_misc_value_set \"\$datadir/\${app}.ini\" port \"\$SABNZBD_PORT\"");
+        foreach ([['', 17, ['config-write', 'exit-hook:17']], ['radarr', 3, ['secure-app']]] as [$secureApp, $rc, $steps]) {
+            $run = $this->msRun(implode("\n", [
+                'SECURE_APP='.escapeshellarg($secureApp).'; JELLYFIN_CONFIG_DIR="$HOME/.config/jellyfin/config"; MEDIA_STACK_STOP_SESSIONS=(); CLOUDPLOW_COMMIT=dummy; SABNZBD_URL=https://example.invalid/s.tar.gz; SABNZBD_VERSION=dummy',
+                'pick_existing_or_reserved_port() { echo 24000; }; existing_port_from_ini() { :; }; existing_port_from_xml_tag() { :; }; existing_value_from_ini() { :; }',
+                'media_stack_require_auth_seed_tools() { :; }; media_stack_credentials_password_for_app() { echo dummy-password; }',
+                'python3() { [[ "${1:-}" == -m && "${2:-}" == venv && "${3:-}" != --help ]] && mkdir -p "$3"; return 0; }',
+                'git() { [[ "${1:-}" == clone ]] && mkdir -p cloudplow; return 0; }',
+                'media_stack_session_kill_owned() { :; }; media_stack_sessions() { :; }; managed_install_path_reset() { :; }; media_stack_app_processes_kill() { :; }',
+                'python_venv_install_requirements() { :; }; fetch_verified_archive() { :; }; extract_tgz() { :; }',
+                'media_stack_secure_app() { echo secure-app; return 3; }; media_stack_install_exit() { echo "exit-hook:$1"; }',
+                'sabnzbd_misc_value_set() { echo config-write; exit 17; }',
+                $start,
+                // The slice stops inside the installer's configuration branch: close it.
+                'fi',
+            ]));
+            $this->assertSame($rc, $run['rc'], $secureApp.': '.$run['output']);
+            $seen = array_values(array_filter(array_map('trim', explode("\n", $run['output'])), static function (string $line): bool {
+                return $line === 'config-write' || $line === 'secure-app' || strpos($line, 'exit-hook:') === 0;
+            }));
+            $this->assertSame($steps, $seen, $run['output']);
+        }
     }
 
     private function fragment(string $home): string

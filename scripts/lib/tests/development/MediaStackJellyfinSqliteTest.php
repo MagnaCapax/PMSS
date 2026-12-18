@@ -3,9 +3,15 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../fixtures/MediaStackRunTrait.php';
 
 class MediaStackJellyfinSqliteTest extends TestCase
 {
+    use MediaStackRunTrait;
+
+    /** @var string the installer text MediaStackRunTrait slices */
+    private $script = '';
+
     public function testVerifiedLibraryReplacesOnlyJellyfinAndStagingIsCleaned(): void
     {
         foreach (['apply', 'apply-link'] as $mode) {
@@ -63,13 +69,46 @@ class MediaStackJellyfinSqliteTest extends TestCase
         }
     }
 
+    /**
+     * The installer's own steps run with the preflight and the swap in their places: a preflight that rules Jellyfin out
+     * is over before anyone is asked to reset the Jellyfin config; the swap runs after the build is unpacked and before
+     * the reset and the admin seed, and a failing swap leaves the customer's Jellyfin as it was.
+     */
     public function testPreflightPrecedesPromptAndSwapPrecedesConfigResetAndAuth(): void
     {
+        $this->script = $this->pmssReadRepoFile('etc/skel/install-media-stack.sh');
+        $step = $this->msSlice("\tjellyfin_sqlite_preflight\n", "\n\tif [[ \$DRY_RUN -eq 0 ]]; then\n\t\tconfig_dirs=");
+        foreach ([['ruled-out', false, '0', '0'], ['allowed', true, '1', '1']] as [$mode, $asked, $enabled, $reset]) {
+            $home = $this->pmssMakeTempDir('pmss-jellyfin-sqlite-prompt-');
+            $this->pmssWriteFile($home.'/.config/jellyfin/state.fixture', 'customer data');
+            $run = $this->msRun(implode("\n", [
+                'JELLYFIN_INSTALL_ENABLED=1; JELLYFIN_CONFIG_RESET=0; JELLYFIN_SKIP_REASON=',
+                'jellyfin_sqlite_preflight() { echo step:preflight; if [[ '.$mode.' == ruled-out ]]; then JELLYFIN_INSTALL_ENABLED=0; JELLYFIN_SKIP_REASON="no SSE4.1"; fi; }',
+                'preflight() {', $step, '}', 'preflight <<< y', 'echo "enabled=$JELLYFIN_INSTALL_ENABLED reset=$JELLYFIN_CONFIG_RESET"',
+            ]), [], $home);
+            $this->assertSame(0, $run['rc'], $run['output']);
+            $this->assertStringContainsString('enabled='.$enabled.' reset='.$reset, $run['output'], $mode);
+            $this->assertSame($asked, strpos($run['output'], 'WARNING:') !== false, $mode.' prompt');
+            if ($asked) $this->assertTrue(strpos($run['output'], 'step:preflight') < strpos($run['output'], 'WARNING:'), 'the preflight is over before the question');
+            $this->assertSame('customer data', file_get_contents($home.'/.config/jellyfin/state.fixture'));
+        }
+
+        $archive = $this->msTarball(['jellyfin.dll' => 'dll']);
+        $failing = $this->msJellyfinStep($archive, true, 1, '', 'jellyfin_sqlite_apply() { echo swap-failed; return 1; }');
+        $this->assertTrue($failing['rc'] !== 0, $failing['output']);
+        $this->assertStringContainsString('swap-failed', $failing['output']);
+        $this->assertStringNotContainsString('seeded', $failing['output']);
+        $this->assertSame('customer data', file_get_contents($failing['home'].'/.config/jellyfin/state.fixture'));
+        $working = $this->msJellyfinStep($archive, true, 1, '', 'jellyfin_sqlite_apply() { [[ -f "$HOME/.bin/jellyfin/jellyfin.dll" ]] && echo build-unpacked; [[ -f "$HOME/.config/jellyfin/state.fixture" ]] && echo config-kept; echo swapped; }');
+        $this->assertSame(0, $working['rc'], $working['output']);
+        $this->assertOrderedStrings(['build-unpacked', 'config-kept', 'swapped', 'seeded'], $working['output']);
+        $this->assertFalse(file_exists($working['home'].'/.config/jellyfin/state.fixture'), 'the reset ran after the swap');
+    }
+
+    /** Pins of the SQLite library and the words the installer prints and writes when Jellyfin is skipped. */
+    public function testSqliteLibraryPinsAndSkipMessagesAreShipped(): void
+    {
         $source = $this->pmssReadRepoFile('etc/skel/install-media-stack.sh');
-        $this->assertOrderedStrings(["\n\tjellyfin_sqlite_preflight\n", '# Safety check for existing Jellyfin config/data',
-            'Stopping existing sessions...', 'fetch_verified_archive "$JELLYFIN_URL"',
-            "extract_tgz \"\${app}.tar.gz\" \"\${app}\" 1\n\tjellyfin_sqlite_apply\n",
-            "\n\t\tjellyfin_config_dir_reset\n", 'Creating Jellyfin admin account locally...'], $source);
         $this->assertStringContainsAllStrings([
             'b7e9e18df72c812df2c4769b6ab685de0447f8080f39c5a28ab11145d79a36f0',
             '4dc77b4c5c49be108470ada98911a5db7af9be23e923fdc2d00e2b93f55d70ac',

@@ -54,9 +54,10 @@ trait MediaStackRunTrait
 
     /**
      * The Jellyfin install step (download, optional config reset, configure) with the download stood in by $archive
-     * ('' = the download fails). $existing creates a Jellyfin config the customer already has.
+     * ('' = the download fails). $existing creates a Jellyfin config the customer already has. $overrides is shell text that
+     * replaces installer functions (a stand-in for the SQLite swap, say) after the real ones are loaded.
      */
-    private function msJellyfinStep(string $archive, bool $existing, int $reset, string $ffmpeg = ''): array
+    private function msJellyfinStep(string $archive, bool $existing, int $reset, string $ffmpeg = '', string $overrides = ''): array
     {
         $home = $this->pmssMakeTempDir('pmss-media-run-home-');
         $this->pmssEnsureDir($home.'/.bin');
@@ -71,6 +72,7 @@ trait MediaStackRunTrait
             'OVR_JELLYFIN_FFMPEG='.escapeshellarg($ffmpeg),
             'fetch_verified_archive() { local src='.escapeshellarg($archive).'; [[ -n "$src" ]] || return 1; cp "$src" "$2"; }',
             'jellyfin_auth_seed() { grep -q "<EncoderAppPath>" "$JELLYFIN_CONFIG_DIR/encoding.xml" 2>/dev/null && echo encoder-set-before-seed; echo seeded; }',
+            $overrides,
             $step,
         ]), ['media_stack_home_path_is_safe', 'managed_install_path_reset', 'extract_tgz', 'jellyfin_sqlite_apply',
             'jellyfin_config_dir_reset', 'xml_escape', 'sed_replacement_escape', 'jellyfin_xml_tag_set', 'jellyfin_encoding_ffmpeg_set'], $home);
