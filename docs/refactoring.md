@@ -1,5 +1,15 @@
 # Refactoring Guidelines
 
+Cron lock acquisition transfers only live streams, including when a watchdog
+supplies the acquisition callback. Invalid results retain the existing skip
+callback, message and exit policy without converting or closing unrelated
+resources. PID recording requires a positive native integer before entering the
+payload writer, preserving the previous bytes and offset when lookup is unusable.
+Valid stream ownership and decimal PID payloads remain unchanged (ADR 0049).
+`RuntimeLockResultSafetyTest` exercises both boundaries using intercepted
+acquisition and memory streams. Tests run on the testing VM/CI; devbox checks
+changed-file PHP syntax only.
+
 Systemd duration decoding requires the extracted row count to match the reported
 match count and each magnitude to be finite and non-negative before summing.
 Incomplete captures and malformed magnitudes retain the existing unavailable

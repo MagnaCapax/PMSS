@@ -40,7 +40,8 @@ function pmssCronLockAcquire(string $name, ?callable $onBusy = null, ?callable $
 {
     $path = pmssRuntimeLockPath('pmss-'.$name.'.lock');
     $handle = $acquire === null ? pmssLockFileAcquire($path, true) : $acquire($path);
-    if ($handle !== false) return $handle;
+    // A failed or malformed acquisition cannot transfer a usable lock to the caller.
+    if (pmssStreamHandleIsOpen($handle)) return $handle;
     // Preserve legacy skip output and status, including silent and alerting jobs.
     $message = $name.' already running; skipping';
     if ($onBusy !== null) exit((int) $onBusy($message));
@@ -61,7 +62,12 @@ function pmssLockHandleWritePayload($handle, string $payload): bool
 }
 
 /** Record the current process id in an acquired lock handle. */
-function pmssLockHandleWritePid($handle): bool { return pmssLockHandleWritePayload($handle, (string) getmypid()); }
+function pmssLockHandleWritePid($handle): bool
+{
+    $pid = getmypid();
+    // Missing process identity must not truncate an existing lock payload.
+    return is_int($pid) && $pid > 0 && pmssLockHandleWritePayload($handle, (string) $pid);
+}
 
 /** Normalize and validate the basename before resolving its runtime lock path. */
 function pmssRuntimeLockPath(string $basename): string
