@@ -737,6 +737,13 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   `StorageHealthReportModelCharacterizationTest` and
   `StorageHealthReportTableCharacterizationTest` lock these contracts; execution
   stays on testing machines.
+  The RAID performance summary skips non-array records, non-null non-scalar
+  severity/array/operation fields, and flags containing non-scalar non-null values
+  before offset access or string conversion. Flags may retain their legacy scalar
+  form; object/resource flag containers are unavailable. Later valid findings
+  remain eligible, with scalar/null defaults, bitmap-only warnings, selection
+  order and notice payloads unchanged. `storageHealthPerformanceStatusTest`
+  covers these boundaries without host probes; execution stays on the testing VM.
 
 - `pmssStorageHealthSnapshotSpace()` requires native integer device IDs from
   both `/home` and `/` before their inequality can authorize a `/home` space

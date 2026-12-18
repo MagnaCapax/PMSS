@@ -99,7 +99,18 @@ function pmssStorageHealthRaidBitmapApply(array $entry, ?bool $bitmap): array
 function pmssStorageHealthPerformanceStatus(array $raidEntries): ?array
 {
     foreach ($raidEntries as $entry) {
-        $flags = (array) ($entry['flags'] ?? []);
+        // Supplied/history records must not invoke offset or text-conversion hooks.
+        if (!is_array($entry)) continue;
+        foreach (['severity', 'array', 'operation'] as $field) {
+            if (isset($entry[$field]) && !is_scalar($entry[$field])) continue 2;
+        }
+        $flags = $entry['flags'] ?? [];
+        if (!is_array($flags) && !is_scalar($flags)) continue;
+        $flags = (array) $flags;
+        // array_diff() converts elements to text; malformed flags cannot certify a notice.
+        foreach ($flags as $flag) {
+            if ($flag !== null && !is_scalar($flag)) continue 2;
+        }
         $isRebuild = in_array('rebuild_in_progress', $flags, true);
         // Bitmap warnings describe recovery risk, not current performance or redundancy.
         if ((($entry['severity'] ?? 'ok') === 'warn' && $flags !== []
