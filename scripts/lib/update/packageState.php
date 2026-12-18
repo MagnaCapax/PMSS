@@ -28,8 +28,9 @@ function pmssPackageQueryField(string $package, string $field): string
     $output = [];
     $rc = 1;
     $result = exec('dpkg-query -W -f='.escapeshellarg('${'.$field.'}').' '.escapeshellarg($package).' 2>/dev/null', $output, $rc);
-    // Require successful execution and check raw bytes before trim() can hide corruption.
-    return is_string($result) && $rc === 0 && strpos($output[0] ?? '', "\0") === false ? trim($output[0] ?? '') : '';
+    // Require a native selected line before string operations can coerce corrupt observations.
+    return is_string($result) && $rc === 0 && is_array($output) && is_string($output[0] ?? null)
+        && strpos($output[0], "\0") === false ? trim($output[0]) : '';
 }
 
 /** List packages whose daemon binaries can be skewed by an in-place Docker update. */
@@ -82,8 +83,9 @@ function pmssPackageAvailable(string $package): bool
         $rc = 1;
         $result = exec('apt-cache pkgnames 2>/dev/null', $out, $rc);
         $availableSet = [];
-        // An incomplete name set cannot prove absence; use the existing policy fallback.
-        if (is_string($result) && $rc === 0 && !empty($out) && strpos(implode("\n", $out), "\0") === false) {
+        // Validate every row before joining; an incomplete set must use the policy fallback.
+        if (is_string($result) && $rc === 0 && is_array($out) && !empty($out)
+            && array_filter($out, 'is_string') === $out && strpos(implode("\n", $out), "\0") === false) {
             foreach ($out as $name) {
                 $name = strtolower(trim($name));
                 if ($name !== '') {
@@ -100,8 +102,9 @@ function pmssPackageAvailable(string $package): bool
     $output = [];
     $rc = 1;
     $result = exec('apt-cache policy '.escapeshellarg($package).' 2>/dev/null', $output, $rc);
-    // Failed execution or corruption anywhere invalidates the captured observation.
-    if (!is_string($result) || $rc !== 0 || empty($output) || strpos(implode("\n", $output), "\0") !== false) {
+    // Failed execution or any non-string row invalidates the entire policy observation.
+    if (!is_string($result) || $rc !== 0 || !is_array($output) || empty($output)
+        || array_filter($output, 'is_string') !== $output || strpos(implode("\n", $output), "\0") !== false) {
         return $cache[$package] = false;
     }
 

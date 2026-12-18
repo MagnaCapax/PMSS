@@ -94,6 +94,32 @@ class PackageStateExecutionSafetyTest extends InputObservationTestCase
         ]));
     }
 
+    public function testMalformedCapturesCannotBeCoercedIntoPackageEvidence(): void
+    {
+        foreach ([null, false, true, 0, 1.5, 'plausible'] as $output) {
+            foreach (['pmssPackageStatus', 'pmssPackageVersion'] as $function) {
+                $this->assertSame(['', 1], $this->fixture($function, [[$output, 0, 'plausible']]));
+            }
+            $this->assertSame([[true, true], 2], $this->fixture('pmssPackageAvailable', [
+                [$output, 0, 'plausible'], [['Candidate: 1.2'], 0, 'Candidate: 1.2'],
+            ]));
+            $this->assertSame([[false, false], 2], $this->fixture('pmssPackageAvailable', [[[], 0, ''], [$output, 0, 'plausible']]));
+        }
+        foreach ([null, false, true, 0, 1.5, [], ['plausible']] as $row) {
+            foreach (['pmssPackageStatus', 'pmssPackageVersion'] as $function) {
+                $this->assertSame(['', 1], $this->fixture($function, [[[$row], 0, 'plausible']]));
+                $this->assertSame(['first', 1], $this->fixture($function, [[['first', $row], 0, 'plausible']]));
+            }
+            // A valid prefix or suffix cannot rescue an inventory or policy containing a malformed row.
+            foreach ([[$row, 'fixtur01'], ['fixtur01', $row]] as $names) {
+                $this->assertSame([[false, false], 2], $this->fixture('pmssPackageAvailable', [[$names, 0, ''], [['Candidate: (none)'], 0, '']]));
+            }
+            foreach ([[$row, 'Candidate: 1.2'], ['Candidate: 1.2', $row]] as $policy) {
+                $this->assertSame([[false, false], 2], $this->fixture('pmssPackageAvailable', [[[], 0, ''], [$policy, 0, '']]));
+            }
+        }
+    }
+
     /** Fresh child caches and intercepted exec calls keep every scenario independent of host tools. */
     private function fixture(string $function, array $responses, int $throwAt = 0): array
     {

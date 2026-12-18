@@ -1928,6 +1928,16 @@ read-only probes used by baseline sanitization and source-build guards.
 - pmssPackageStatus(string $package): string → dpkg status string or `''`.
 - pmssPackageAvailable(string $package): bool → checks cached `apt-cache pkgnames` set (fast path), falls back to `apt-cache policy` (cached).
 
+Package captures must be arrays of native strings before string processing.
+Field queries validate only the selected first line and return `''` when it is
+missing or malformed; ignored later lines retain their legacy behavior. A
+malformed row anywhere in a name inventory triggers the existing policy fallback;
+a malformed policy capture returns and caches `false`. Successful execution,
+NUL rejection, command bytes and valid-output cache semantics remain unchanged.
+`PackageStateExecutionSafetyTest` intercepts execution and promotes warnings to
+exceptions to cover malformed containers, rows and valid neighbouring lines.
+Tests run on the testing VM/CI; devbox verification checks changed-file PHP syntax.
+
 ---
 
 ## Version Helper - `scripts/lib/version.php`
