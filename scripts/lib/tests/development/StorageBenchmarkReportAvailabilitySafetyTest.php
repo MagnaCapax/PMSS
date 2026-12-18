@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class StorageBenchmarkReportAvailabilitySafetyTest extends TextContainerTestCase
 {
@@ -32,13 +33,10 @@ PHP));
                 : [1, '', [['file', $path], ['error', "No log at {$path}\n", 1]]];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .'$paths = '.var_export($paths, true).';'.<<<'PHP'
-$rows = [];
-foreach ([false, true] as $available) foreach ($paths as $path) {
-    $rows[] = reportObserve($path);
-}
-echo json_encode($rows);
-PHP));
+            .'$paths = '.var_export($paths, true).';'.\pmssTestingCaseRowsSource([false, true], <<<'PHP'
+    $available = $case;
+    foreach ($paths as $path) $rows[] = reportObserve($path);
+PHP)));
     }
 
     public function testMalformedPathsStopBeforeEvenPositiveFileEvidence(): void
@@ -61,16 +59,15 @@ PHP));
             if ($stage === 'read') $events[] = ['read', '/fixture/report.jsonl'];
             $expected = array_merge($expected, array_fill(0, 2, [null, true, $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
-$GLOBALS['available'] = true;
-foreach (['file', 'read'] as $stage) foreach (caseKinds([$stage => 'report fault']) as $type) {
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\reportObserve', ['/fixture/report.jsonl']]);
-    $rows[] = [$result, $caught === $GLOBALS['faults'][$stage], $events];
-}
-echo json_encode($rows);
-PHP));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$GLOBALS[\'available\'] = true;'
+            .\pmssTestingCaseRowsSource(['file', 'read'], <<<'PHP'
+    $stage = $case;
+    foreach (caseKinds([$stage => 'report fault']) as $type) {
+        [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
+            [__NAMESPACE__.'\\reportObserve', ['/fixture/report.jsonl']]);
+        $rows[] = [$result, $caught === $GLOBALS['faults'][$stage], $events];
+    }
+PHP)));
     }
 
     /** Intercept scripts/lib/storageBenchmark/report.php availability, reads and diagnostics. */

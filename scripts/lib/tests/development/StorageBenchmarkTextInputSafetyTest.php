@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class StorageBenchmarkTextInputSafetyTest extends StorageBenchmarkFioTestCase
 {
@@ -71,14 +72,11 @@ PHP));
     public function testMissingAndNullOptionalTextOptionsKeepOmission(): void
     {
         $this->assertSame(array_fill(0, 4, $this->expected(['name' => "'fixture'", 'rw' => "'read'"])),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
-foreach ([[], ['bs' => null], ['bssplit' => null], ['bs' => null, 'bssplit' => null]] as $options) {
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource(
+                [[], ['bs' => null], ['bssplit' => null], ['bs' => null, 'bssplit' => null]], <<<'PHP'
     unset($job['bs'], $job['bssplit']);
-    $rows[] = fioObserve('/fixture/data', 4096, 1, array_replace($job, $options));
-}
-echo json_encode($rows);
-PHP));
+    $rows[] = fioObserve('/fixture/data', 4096, 1, array_replace($job, $case));
+PHP)));
     }
 
     /** Pin the complete command and successful payload independently of fio's argument casts. */

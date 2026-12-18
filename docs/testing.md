@@ -25,6 +25,13 @@ here; execution stays on the testing VM/CI. Production runtime and behavior
 concepts are unchanged; test PHP shrinks by 54 lines and eighteen copied assembly
 sites are removed.
 
+Benchmark capture, fio capture/options, dd diagnostics and report availability
+fixtures also share this assembler for nine fixed case-loop envelopes. Child-local
+objects and streams keep their existing construction and cleanup; availability
+and status bindings stay at top level for shims. Expected results and fault checks
+stay local. Runtime LOC and behavior concepts are unchanged; test PHP delta: -18.
+Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
 PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.

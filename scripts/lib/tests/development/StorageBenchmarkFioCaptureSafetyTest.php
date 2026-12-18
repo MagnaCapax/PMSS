@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class StorageBenchmarkFioCaptureSafetyTest extends StorageBenchmarkFioTestCase
 {
@@ -30,22 +31,17 @@ PHP
             $expected[] = $this->expected($index < 3 ? 'fio failed' : ($index < 7 ? 'invalid fio JSON' : null),
                 $index < 3 ? ['trim'] : ['trim', ['decode', $payload]]);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$payloads = '.var_export($payloads, true).';'.<<<'PHP'
-$rows = [];
-foreach ($payloads as $payload) $rows[] = fioObserve($payload);
-echo json_encode($rows);
-PHP
-        ));
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($payloads, <<<'PHP'
+    $rows[] = fioObserve($case);
+PHP)));
     }
 
     public function testNonzeroOrNonnativeZeroStatusesStillSkipTextParsing(): void
     {
-        $this->assertSame(array_fill(0, 8, $this->expected('fio failed')), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
-foreach ([1, 124, 137, false, true, null, 0.0, '0'] as $rc) $rows[] = fioObserve($valid, $rc);
-echo json_encode($rows);
-PHP
-        ));
+        $this->assertSame(array_fill(0, 8, $this->expected('fio failed')), $this->pmssRunInlinePhpJson($this->fixture()
+            .\pmssTestingCaseRowsSource([1, 124, 137, false, true, null, 0.0, '0'], <<<'PHP'
+    $rows[] = fioObserve($valid, $case);
+PHP)));
     }
 
     /** Pin result, command bytes and cleanup order independently of capture validation. */
