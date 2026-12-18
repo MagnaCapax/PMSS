@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Memory-only acquisition faults for scripts/lib/user/restart.php. */
 class RestartUserLockCleanupSafetyTest extends InputObservationTestCase
@@ -59,9 +60,8 @@ function fclose($handle) {
     return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false');
 }
 PHP
-            , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS).'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$case, $falseAt, $busy, $stages]) {
+            , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$case, $falseAt, $busy, $stages] = $case;
     foreach (caseKinds($stages, true, ' fault') as $kind) {
         $GLOBALS['arguments'] = [];
         $GLOBALS['closedOwned'] = false;
@@ -76,8 +76,6 @@ foreach ($cases as [$case, $falseAt, $busy, $stages]) {
             $live, $transferred, $GLOBALS['closedOwned'], $GLOBALS['events'], $GLOBALS['arguments']];
         resourcesClose();
     }
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

@@ -3362,6 +3362,10 @@ expected rows come from parent cases rather than labels echoed by child results.
 Read-completion, quota-path, cgroup-root and RAID-text fixtures embed parent-owned
 case catalogs with `var_export()`. Ioping capture fields use the shared mutation
 iterator; expected results, traces and fault-identity checks remain caller-owned.
+Eight more block-device, ownership-scan, timeout, restart, memsw, watchdog,
+backup-part and support-snapshot fixtures use `pmssTestingCaseRowsSource()` for
+their list-case envelopes. Tuple unpacking stays at child top level before fault
+iteration; keyed catalogs, setup, cleanup and expected rows remain caller-owned.
 Reflected characterization fixtures share `pmssTestingFunctionExport()` and
 ordered `pmssTestingFunctionExports()` batches in
 `scripts/lib/testing/filesystem.php`, loaded by `TestCase.php`; fixtures need no

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Snapshot cleanup faults use memory streams and never create account files. */
 class SupportSnapshotCleanupSafetyTest extends InputObservationTestCase
@@ -69,19 +70,17 @@ function unlink($path) {
 }
 function pmssSupportLocalRegularFilePathIsReadable($path) { return observe('verify', true); }
 PHP
-            , ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve']).'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as [$case, $phase, $closeType])
+            , ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve']).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+[$case, $phase, $closeType] = $case;
 foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
     $GLOBALS['case'] = $case;
     if ($closeType !== '') $GLOBALS['faults']['close'] = new $closeType('close failure');
     $GLOBALS['removed'] = [];
     $GLOBALS['open'] = $GLOBALS['write'] = null;
-    $results[] = array_merge(operationMessageTrace(__NAMESPACE__.'\\pmssSupportSnapshotWrite',
+    $rows[] = array_merge(operationMessageTrace(__NAMESPACE__.'\\pmssSupportSnapshotWrite',
         [['home' => '/fixture/fixtur01', 'body' => "snapshot bytes\n"], ['snapshotDirectory' => '.support/requests']],
         $GLOBALS['faults']['close'] ?? $GLOBALS['faults'][$phase] ?? null), [$GLOBALS['removed'], $GLOBALS['open'], $GLOBALS['write']]);
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

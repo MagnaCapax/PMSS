@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Unpublished parts in etc/skel/www/scriptsIncBackup.php are cleaned after thrown I/O. */
 class CustomerBackupPartCleanupSafetyTest extends InputObservationTestCase
@@ -73,10 +74,7 @@ function is_link($path) { return caseObserve('link', false); }
 function unlink($path) { $GLOBALS['removed'][] = $path; return caseObserve('unlink'); }
 PHP
             , ['caseObserve', 'caseKinds', 'caseFaultKeys'])
-            .'$cases = '.var_export(array_keys($cases), true).';'
-            .<<<'PHP'
-$rows = [];
-foreach ($cases as $case) {
+            .\pmssTestingCaseRowsSource(array_keys($cases), <<<'PHP'
     foreach ([true, false] as $scheduled) {
         if (!$scheduled && in_array($case, ['mode', 'exists', 'published-mode', 'stat', 'size', 'file', 'link'], true)) continue;
         foreach (caseKinds(caseFaultKeys($case, ['ok'])) as $kind) {
@@ -89,8 +87,6 @@ foreach ($cases as $case) {
                 is_resource($GLOBALS['out']), is_resource($GLOBALS['pipe'])];
         }
     }
-}
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

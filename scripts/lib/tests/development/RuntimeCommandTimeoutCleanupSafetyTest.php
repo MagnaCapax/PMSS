@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class RuntimeCommandTimeoutCleanupSafetyTest extends InputObservationTestCase
 {
@@ -38,9 +39,8 @@ function pmssTimeoutFireLog(...$arguments) {
 }
 PHP
             , ['caseKinds', 'operationCaptureAndClose', 'observe', 'processOpen', 'release'], ['commandTimeoutClose.php'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$signal, $closeResult, $phases])
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+[$signal, $closeResult, $phases] = $case;
 foreach (caseKinds($phases, $phases !== []) as $kind) {
     // Distinct families expose which failure wins when termination and reaping both throw.
     if (count($phases) > 1) {
@@ -54,7 +54,6 @@ foreach (caseKinds($phases, $phases !== []) as $kind) {
     $expectedFault = $phases === [] ? null : $GLOBALS['faults'][end($phases)];
     $rows[] = [$result, $caught === $expectedFault, $live, $GLOBALS['events'], $GLOBALS['log']];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

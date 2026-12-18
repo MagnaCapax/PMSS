@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 // Also load the existing scripts/lib/user/homeOwnerScanState.php facade for dependency coverage.
 require_once __DIR__.'/../../user/homeOwnerScanState.php';
 
@@ -43,9 +44,8 @@ function pmssWriteManagedFile($path, $bytes, $owner, $group, $mode) {
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false'); }
 PHP
             , ['caseKinds', 'caseObserve', 'observe', 'releaseThenObserve'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$writer, $case, $faults])
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+[$writer, $case, $faults] = $case;
 foreach (caseKinds($faults, $faults !== []) as $kind) {
     $GLOBALS['writes'] = $GLOBALS['requests'] = [];
     $commit = $writer === 'commit';
@@ -54,8 +54,7 @@ foreach (caseKinds($faults, $faults !== []) as $kind) {
         $GLOBALS['handles'], ['/fixture/state', $commit ? ['events' => []] : 600, $commit ? 600 : 'fixture']);
     $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'], $GLOBALS['writes'], $GLOBALS['requests']];
 }
-echo json_encode($rows);
-PHP);
+PHP));
     }
 
     public function testSuccessAndOrdinaryRefusalsKeepTheirResultsAndOrder(): void

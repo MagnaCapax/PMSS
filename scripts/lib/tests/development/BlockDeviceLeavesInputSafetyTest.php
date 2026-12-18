@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class BlockDeviceLeavesInputSafetyTest extends InputObservationTestCase
 {
@@ -19,18 +20,16 @@ function is_file($path) {
 }
 PHP
             )
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
+            .<<<'PHP'
 $globber = static function ($pattern) {
     return observe(['glob', $pattern], $GLOBALS['mode'] === 'failed' ? false : [], 'glob');
 };
 $visit = static function ($name) { observe(['visit', $name], null, 'visit'); };
-$rows = [];
-foreach ($cases as $case) {
+PHP
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$root, $device, $GLOBALS['mode']] = $case + [1 => 'sda', 2 => 'leaf'];
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssBlockDeviceLeaves', [$device, $root, $globber, $visit]);
-}
-echo json_encode($rows);
-PHP
+PHP)
         );
     }
 

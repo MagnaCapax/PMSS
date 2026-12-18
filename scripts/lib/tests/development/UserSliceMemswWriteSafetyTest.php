@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class UserSliceMemswWriteSafetyTest extends InputObservationTestCase
 {
@@ -41,11 +42,10 @@ function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handl
 function proc_close($handle) { $GLOBALS['events'][] = 'reap'; \fclose($handle); return 0; }
 PHP
             , ['operationObserve'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
-foreach ($cases as [$file, $value, $accepted]) $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserSliceMemswWrite', [$file, $value]);
-echo json_encode($rows);
-PHP));
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$file, $value, $accepted] = $case;
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserSliceMemswWrite', [$file, $value]);
+PHP)));
     }
 
     public function testWriteFailuresStillCloseStdinAndReapTheChild(): void

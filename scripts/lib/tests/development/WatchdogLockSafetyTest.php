@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Verify scripts/lib/user/watchdogProcess.php lock ownership using memory streams only. */
 class WatchdogLockSafetyTest extends InputObservationTestCase
@@ -35,9 +36,7 @@ function pmssLockHandleExportChildCloseFds($handle) {
 function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
 PHP
             , ['caseKinds', 'observe'])
-            .'$cases = '.var_export(array_keys($cases), true).';'.<<<'PHP'
-$results = [];
-foreach ($cases as $case)
+            .\pmssTestingCaseRowsSource(array_keys($cases), <<<'PHP'
 foreach (caseKinds([$case], in_array($case, ['acquire', 'export'], true)) as $type) {
     $GLOBALS['case'] = $case;
     $GLOBALS['arguments'] = []; $GLOBALS['exports'] = [];
@@ -45,11 +44,10 @@ foreach (caseKinds([$case], in_array($case, ['acquire', 'export'], true)) as $ty
     [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserWatchdogLockAcquire', ['/fixture/watchdog.lock']);
     // Check ownership before fixture cleanup can hide a leak or premature close.
     $live = is_resource($GLOBALS['handle']);
-    $results[] = [$result === false, is_resource($result) && $result === $GLOBALS['handle'],
+    $rows[] = [$result === false, is_resource($result) && $result === $GLOBALS['handle'],
         $live, $caught === $GLOBALS['faults'][$case], $GLOBALS['events'], $GLOBALS['arguments'], $GLOBALS['exports']];
     pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }
