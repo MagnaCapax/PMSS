@@ -25,14 +25,14 @@ class DryRunCoverageTest extends TestCase
         'scripts/cron/cgroupUserSliceMemswApply.php' => ['DryRunCronCommandsMachineTest', 'testUserSliceMemswDryRunPlansTheLimitsAndWritesNothing'],
         'scripts/lib/cgroup/cliInput.php' => ['DryRunCronCommandsMachineTest', 'testUserConfigCgroupDryRunPrintsThePlanAndSetsNothing'],
         'scripts/lib/cgroup/cliDisplay.php' => ['DryRunCronCommandsMachineTest', 'testUserConfigCgroupDryRunPrintsThePlanAndSetsNothing'],
+        'scripts/cron/cgroupIopsLimitApply.php' => ['DryRunIopsCronMachineTest', 'testIopsCronDryRunPrintsThePlanAndWritesNothingAndTheRealRunWritesTheCaps'],
+        'scripts/lib/cgroup/directIopsCycle.php' => ['DryRunIopsCronMachineTest', 'testIopsCronDryRunPrintsThePlanAndWritesNothingAndTheRealRunWritesTheCaps'],
         'scripts/lib/userTransfer/cliParse.php' => ['DryRunInstallCommandsMachineTest', 'testUserTransferDryRunPlansTheStepsAndTheRealRunReachesForTheRemoteEnd'],
         'etc/skel/bin/dockerInstallLsio.php' => ['DryRunInstallCommandsMachineTest', 'testDockerInstallDryRunPrintsTheStepsAndTheRealRunAsksDocker'],
     ];
 
     /** Files that name the flag and wait for a case => why. Remove an entry when its case lands. */
     const NO_CASE_YET = [
-        'scripts/cron/cgroupIopsLimitApply.php' => 'needs the block device behind /home, which the machine does not have',
-        'scripts/lib/cgroup/directIopsCycle.php' => 'part of the IOPS cron, same case',
         'etc/skel/install-media-stack.sh' => 'its dry run asks several download sites and parses their answers; the machine has none',
     ];
 
