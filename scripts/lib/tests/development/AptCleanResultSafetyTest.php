@@ -21,6 +21,35 @@ class AptCleanResultSafetyTest extends InputObservationTestCase
         }
     }
 
+    /** A cast must not turn a malformed native status into successful cleanup. */
+    public function testNativeStatusRequiresIntegerEvidenceBeforeConversion(): void
+    {
+        foreach ([null, false, true, 0.0, 1.5, [], [0], '', '0', '00', '-0', '0suffix', "0\0", "0\n"] as $status) {
+            $this->assertSame([false, [self::EXEC,
+                ['log', '[WARN] apt-get clean execution failed; treating as failure']]],
+                $this->fixture(['execution' => '', 'status' => $status]));
+        }
+    }
+
+    /** Validate every captured row before implode() can warn or convert its contents. */
+    public function testNativeCaptureRequiresArrayOfStringsBeforeJoining(): void
+    {
+        $captures = [null, false, true, 0, 1.5, '', 'partial'];
+        foreach ([null, false, true, 0, 1.5, [], ['partial']] as $row) {
+            $captures[] = [$row, 'valid'];
+            $captures[] = ['valid', $row];
+        }
+        foreach ($captures as $output) foreach ([0, 100] as $status) {
+            $this->assertSame([false, [self::EXEC,
+                ['log', '[WARN] apt-get clean execution failed; treating as failure']]],
+                $this->fixture(['execution' => '', 'status' => $status, 'output' => $output]));
+        }
+        foreach ([[], [''], ['0'], ['first', 'last'], [7 => 'first', 3 => 'last']] as $output) {
+            $this->assertSame([true, [self::EXEC]],
+                $this->fixture(['execution' => '', 'status' => 0, 'output' => $output]));
+        }
+    }
+
     /** Native text is execution evidence, while output rows still supply the diagnostic. */
     public function testSuccessfulNativeExecutionRetainsEmptyAndZeroLikeText(): void
     {
@@ -87,7 +116,7 @@ function logMessage($message) { $GLOBALS['events'][] = ['log', $message]; }
 function exec($command, &$output, &$rc) {
     $GLOBALS['events'][] = ['exec', $command];
     if (isset($GLOBALS['state']['fault'])) throw $GLOBALS['fault'];
-    $output = $GLOBALS['state']['output'] ?? [];
+    $output = array_key_exists('output', $GLOBALS['state']) ? $GLOBALS['state']['output'] : [];
     if (array_key_exists('status', $GLOBALS['state'])) $rc = $GLOBALS['state']['status'];
     return $GLOBALS['state']['execution'];
 }

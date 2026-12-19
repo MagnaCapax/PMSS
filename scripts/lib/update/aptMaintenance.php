@@ -32,6 +32,7 @@ function pmssAptWriteValidUntilOverride(?callable $logger = null, ?string $path 
 
 /**
  * Run `apt-get clean` and log failures without aborting the update.
+ * Native execution requires an integer status and string rows before conversion.
  *
  * @param callable|null $runner Optional runner returning `array{rc:int,output:string}`.
  */
@@ -42,14 +43,21 @@ function pmssAptRunClean(?callable $logger = null, ?callable $runner = null): bo
         if ($runner === null) {
             $output = [];
             $rc = 1;
-            // A failed execution cannot certify cleanup even if an exit status was supplied.
-            if (!is_string(@exec(pmssAptDpkgEnvPrefix().' apt-get clean 2>&1', $output, $rc))) {
+            // Only native execution evidence may reach status or diagnostic conversion.
+            if (!is_string(@exec(pmssAptDpkgEnvPrefix().' apt-get clean 2>&1', $output, $rc))
+                || !is_int($rc) || !is_array($output)) {
                 $log('[WARN] apt-get clean execution failed; treating as failure');
                 return false;
             }
+            foreach ($output as $line) {
+                if (!is_string($line)) {
+                    $log('[WARN] apt-get clean execution failed; treating as failure');
+                    return false;
+                }
+            }
 
             $result = [
-                'rc' => (int) $rc,
+                'rc' => $rc,
                 'output' => trim(implode("\n", $output)),
             ];
         } else {
