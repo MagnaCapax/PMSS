@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../cgroup/dynamicIopsShadow.php';
 
@@ -104,15 +105,13 @@ function pmssCgroupDirectDeviceValueParse($raw, $device) { return 25; }
 function pmssUnsignedDecimalIntParse($raw) { return (int) $raw; }
 PHP);
         // Only acquisition helpers are replaced; the observer and held predicate run unchanged.
-        $script .= <<<'PHP'
-$rows = [];
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([-1, -900, PHP_INT_MIN, 0, 100] as $then) {
     $GLOBALS['then'] = $then;
     $row = pmssDynamicIopsContentionObserve(['fixtur01' => []], '8:0', 400, true);
     $rows[] = $row['held']['fixtur01'];
 }
-echo json_encode($rows);
-PHP;
+PHP);
         $this->assertSame([false, false, false, true, true], $this->pmssRunInlinePhpJson($script));
     }
 

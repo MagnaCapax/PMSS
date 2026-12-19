@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/user/scheduledConfigBackup.php';
 
@@ -83,16 +84,14 @@ PHP;
         $module = 'scripts/lib/user/scheduledConfigBackupCommand.php';
         $script .= $this->pmssInlinePhpLibraryInNamespace(is_file($this->pmssRepoPath($module))
             ? $module : 'scripts/lib/user/scheduledConfigBackup.php', 'ScheduledBackupCommandFixture');
-        $script .= <<<'PHP'
-$rows = [];
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[true], [false, true], [false, false]] as $executables) {
     $GLOBALS['executables'] = $executables;
     $GLOBALS['trace'] = [];
     $result = pmssScheduledConfigBackupCustomerAction('fixtur01', '/srv/pmss-fixture', 'prune', 3);
     $rows[] = [$result, $GLOBALS['argv'], $GLOBALS['trace'], PHP_BINARY];
 }
-echo json_encode($rows);
-PHP;
+PHP);
         $rows = $this->pmssRunInlinePhpJson($script);
         foreach ($rows as $index => [$result, $argv, $trace, $phpBinary]) {
             $this->assertSame(['ok' => true, 'message' => '', 'bytes' => 0, 'path' => '', 'keptCount' => 0, 'deletedCount' => 0], $result);

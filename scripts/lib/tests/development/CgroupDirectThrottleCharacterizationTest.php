@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -109,14 +110,12 @@ namespace CgroupDirectUidFixture;
 function posix_getpwnam($user) { return $GLOBALS['pwd']; }
 function syslog($level, $message) { $GLOBALS['messages'][] = $message; }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'CgroupDirectUidFixture').<<<'PHP'
-$rows = [];
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'CgroupDirectUidFixture').FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, ['uid' => 0], ['uid' => 'bad'], ['uid' => '1001'], ['uid' => 1002]] as $pwd) {
     $GLOBALS['pwd'] = $pwd; $GLOBALS['messages'] = []; $errors = 5;
     $uid = pmssCgroupDirectUserUidOrError('fixtur01', $errors);
     $rows[] = [$uid, $errors, $GLOBALS['messages']];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

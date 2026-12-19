@@ -48,8 +48,7 @@ PHP));
 
     public function testNativeIdentitiesPreserveSignedExtremesMismatchesAndSuppliedSnapshotPolicy(): void
     {
-        $script = <<<'PHP'
-$rows = [];
+        $script = $this->pmssObservationRowsSource(<<<'PHP'
 foreach ([0, 1, -1, PHP_INT_MIN, PHP_INT_MAX] as $dev) foreach ([0, 1, -1, PHP_INT_MIN, PHP_INT_MAX] as $ino) {
     $GLOBALS['opened'] = ['dev' => $dev, 'ino' => $ino, 'extension' => ['opaque']];
     foreach ([['dev' => $dev, 'ino' => $ino], ['dev' => $dev === 0 ? 1 : 0, 'ino' => $ino],
@@ -60,7 +59,8 @@ foreach ([0, 1, -1, PHP_INT_MIN, PHP_INT_MAX] as $dev) foreach ([0, 1, -1, PHP_I
 // Supplied snapshots retain strict comparison rather than the observed-lock validation policy.
 $GLOBALS['opened'] = $GLOBALS['named'] = [];
 $rows[] = matchObserve(true);
-echo json_encode($rows);
+PHP).<<<'PHP'
+
 \fclose($GLOBALS['stream']);
 PHP;
         $expected = [];

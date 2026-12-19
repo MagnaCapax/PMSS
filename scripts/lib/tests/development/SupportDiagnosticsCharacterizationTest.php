@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 
@@ -22,8 +23,7 @@ function pmssSupportLocalPathTargetIsSafe($path, $directory) {
     return observe(['safe', $path, $directory],
         $GLOBALS['case'] !== 'unsafe-all' && ($GLOBALS['case'] !== 'unsafe-home' || $path === '/passwd/home'), 'safe');
 }
-PHP).<<<'PHP'
-$rows = [];
+PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['environment', 'unsafe-home', 'mismatched-home', 'unsafe-user', 'invalid-passwd', 'invalid-root', 'unsafe-all'] as $case) {
     $GLOBALS['case'] = $case;
     $GLOBALS['root'] = $case === 'invalid-root' ? 'relative' : '/fixture/';
@@ -32,8 +32,7 @@ foreach (['environment', 'unsafe-home', 'mismatched-home', 'unsafe-user', 'inval
     if ($case === 'unsafe-user' || $case === 'invalid-passwd') $GLOBALS['env']['USER'] = '../invalid';
     $rows[$case] = operationObserve(__NAMESPACE__.'\\pmssSupportIdentityRead');
 }
-echo json_encode($rows);
-PHP);
+PHP));
         $this->assertSame([['username' => 'fixtur01', 'home' => '/fixture/fixtur01'],
             [['safe', '/fixture/fixtur01', true]]], $rows['environment']);
         $this->assertSame([['username' => 'fixtur01', 'home' => '/passwd/home'],
