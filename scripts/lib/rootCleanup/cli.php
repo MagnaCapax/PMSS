@@ -42,9 +42,13 @@ function pmssSafeRootCleanupMain(array $argv): int
     $jsonPath  = pmssCliOptionString($parsed, 'json', null, '/var/log/pmss/safe-root-cleanup.jsonl');
 
     $now      = time();
-    $rootFree = (int) @disk_free_space('/');
-    $rootTot  = (int) @disk_total_space('/');
-    $rootUsePct = pmssSafeRootCleanupRootUsePct($rootFree, $rootTot);
+    $rootFree = pmssSafeRootCleanupSpaceBytes(@disk_free_space('/'));
+    $rootTot  = pmssSafeRootCleanupSpaceBytes(@disk_total_space('/'));
+    // Failed free-space reads must use the existing unknown-capacity fallback, not certify 100% use.
+    $rootUsePct = $rootFree !== null && $rootTot !== null
+        ? pmssSafeRootCleanupRootUsePct($rootFree, $rootTot) : 0;
+    $rootFree = $rootFree ?? 0;
+    $rootTot = $rootTot ?? 0;
 
     if ($apply && !$force && $rootUsePct < $minPct) {
         if (!$quiet) {
@@ -85,7 +89,9 @@ function pmssSafeRootCleanupMain(array $argv): int
     if ($securityRemoved !== []) {
         $freed['security_logs'] = array_sum(array_column($securityRemoved, 0));
     }
-    $rootUsePctAfter = pmssSafeRootCleanupRootUsePct((int) @disk_free_space('/'), $rootTot);
+    $rootFreeAfter = pmssSafeRootCleanupSpaceBytes(@disk_free_space('/'));
+    // An unavailable audit reading follows the same unknown-use fallback as the initial gate.
+    $rootUsePctAfter = $rootFreeAfter !== null ? pmssSafeRootCleanupRootUsePct($rootFreeAfter, $rootTot) : 0;
     $entry = [
         'ts' => date('c'),
         'tool' => 'safeRootCleanup',

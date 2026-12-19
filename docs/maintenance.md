@@ -353,6 +353,13 @@ one stderr warning each (ADR 0357).
 If the free-space read fails or cannot be represented safely, that last tier
 stops and preserves the remaining security logs; an unknown reading is not zero free bytes.
 
+The initial and audit disk-space reads share that native-value guard. An unavailable
+initial reading uses the existing zero-percent unknown-capacity fallback instead
+of treating a failed free-space read as a full filesystem. The same fallback applies
+to an unavailable final reading. Valid readings, CLI thresholds, explicit overrides
+and output formats remain unchanged. `RootCleanupCliSpaceSafetyTest` exercises these
+boundaries without host I/O; execution stays on the testing VM/CI.
+
 Security-log removal also requires an integer modification time at the removal
 boundary. A failed read skips that log and continues with the remaining candidates,
 without manufacturing an epoch timestamp for its audit record. Log byte accounting

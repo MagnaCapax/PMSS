@@ -3,6 +3,8 @@
  * @license GPL-3.0-only
  */
 
+require_once __DIR__.'/spaceObservation.php';
+
 /** Run canonical commands first, then guarded file and scratch removals in discovery order. */
 function pmssSafeRootCleanupApply(array $candidates, int $journalMb): array
 {
@@ -53,13 +55,12 @@ function pmssSafeRootCleanupApplySecurityLogs(array $security, int $floorPct, in
         return [(int) @filemtime($a), $a] <=> [(int) @filemtime($b), $b];
     });
     foreach ($security as $path => $size) {
-        $free = @disk_free_space('/');
+        $free = pmssSafeRootCleanupSpaceBytes(@disk_free_space('/'));
         // An unavailable or unrepresentable reading cannot authorize deleting security history.
-        if ((!is_int($free) && !is_float($free)) || !is_finite((float) $free)
-            || $free < 0 || $free >= PHP_INT_MAX) {
+        if ($free === null) {
             break;
         }
-        $use = pmssSafeRootCleanupRootUsePct((int) $free, $totalBytes);
+        $use = pmssSafeRootCleanupRootUsePct($free, $totalBytes);
         if ($use < $floorPct) {
             break;
         }
