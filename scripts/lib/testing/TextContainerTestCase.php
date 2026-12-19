@@ -17,16 +17,31 @@ abstract class TextContainerTestCase extends InputObservationTestCase
     protected function pmssRunTextContainerRowsFixture(string $setup, string $text, string $scenario,
         array $captures = [], string $message = 'conversion fault'): array
     {
-        return $this->pmssRunTextContainerFixture($setup, $text,
-            '    $rows = [];'."\n".$scenario."\n    return \$rows;", $captures, $message);
+        return $this->pmssRunInlinePhpJson($setup.'echo json_encode('
+            .self::pmssTextContainerRowsCaptureSource(var_export($text, true), $scenario, $captures, $message).');');
     }
 
     /** Stateless assembly also serves other fixture bases; loaders, warning timing and fault messages stay local. */
     public static function pmssTextContainerSource(string $text, string $scenario,
         array $captures = [], string $message = 'conversion fault'): string
     {
-        return 'echo json_encode(\\pmssTestingTextContainerCapture('.var_export($text, true)
+        return 'echo json_encode('.self::pmssTextContainerCaptureSource(var_export($text, true), $scenario, $captures, $message).');';
+    }
+
+    /** Return capture source for a caller-owned child expression, leaving assignment and JSON projection local. */
+    public static function pmssTextContainerCaptureSource(string $textExpression, string $scenario,
+        array $captures = [], string $message = 'conversion fault'): string
+    {
+        return '\\pmssTestingTextContainerCapture('.$textExpression
             .', static function ($containers, $stream)'.($captures === [] ? '' : ' use ('.implode(', ', $captures).')')
-            .' {'."\n".$scenario."\n}, ".var_export($message, true).'));';
+            .' {'."\n".$scenario."\n}, ".var_export($message, true).')';
+    }
+
+    /** Keep row collection callback-local while callers retain capture expressions and outer result assembly. */
+    public static function pmssTextContainerRowsCaptureSource(string $textExpression, string $scenario,
+        array $captures = [], string $message = 'conversion fault'): string
+    {
+        return self::pmssTextContainerCaptureSource($textExpression,
+            '    $rows = [];'."\n".$scenario."\n    return \$rows;", $captures, $message);
     }
 }

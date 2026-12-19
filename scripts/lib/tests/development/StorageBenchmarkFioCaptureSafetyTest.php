@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
 class StorageBenchmarkFioCaptureSafetyTest extends StorageBenchmarkFioTestCase
@@ -10,16 +11,12 @@ class StorageBenchmarkFioCaptureSafetyTest extends StorageBenchmarkFioTestCase
     public function testNonTextReadsCannotReachNormalizationOrDecoding(): void
     {
         $this->assertSame([array_fill(0, 54, $this->expected('fio failed')), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture($valid, static function ($containers) {
-    $rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().'echo json_encode('
+            .TextContainerTestCase::pmssTextContainerRowsCaptureSource('$valid', <<<'PHP'
     foreach ([0, 1, 124] as $rc) foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $payload) {
         $rows[] = fioObserve($payload, $rc);
     }
-    return $rows;
-}));
-PHP
-        ));
+PHP).');'));
     }
 
     public function testTextReadsKeepFailuresOriginalBytesAndMetrics(): void

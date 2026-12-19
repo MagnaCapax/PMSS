@@ -3,7 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../storageHealth.php';
 
 class StorageHealthCaptureResultSafetyTest extends InputObservationTestCase
@@ -32,14 +32,12 @@ function snapshotObserve($raw) {
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
             .\pmssTestingFunctionExport('pmssStorageHealthSnapshotRaid', 'StorageHealthRaidReadFixture')
-            .'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
-$malformed = \pmssTestingTextContainerCapture($inputs[0], static function ($containers) {
-    $rows = [];
+            .'$inputs = '.var_export($inputs, true).';$malformed = '
+            .TextContainerTestCase::pmssTextContainerRowsCaptureSource('$inputs[0]', <<<'PHP'
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $raw) {
         $rows[] = snapshotObserve($raw);
     }
-    return $rows;
-});
+PHP).';'.<<<'PHP'
 $texts = [];
 foreach ($inputs as $raw) {
     $texts[] = snapshotObserve($raw);

@@ -9,36 +9,30 @@ class StorageBenchmarkMdSyncDiscoverySafetyTest extends TextContainerTestCase
     public function testMalformedDiscoveryContainersNeverReachPathProbesOrIteratorHooks(): void
     {
         $this->assertSame([array_fill(0, 20, [null, $this->scanEvents([])]), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture($path, static function ($containers) use ($path) {
+            $this->pmssRunInlinePhpJson($this->fixture().'echo json_encode('
+            .self::pmssTextContainerRowsCaptureSource('$path', <<<'PHP'
     $iterator = new class implements \IteratorAggregate {
         public function getIterator(): \Traversable { throw new \RuntimeException('unexpected iteration'); }
     };
-    $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN, '', $path,
         new \ArrayIterator([$path]), $iterator], array_filter($containers, static function ($value) {
             return !is_array($value);
         })) as $value) $rows[] = scanObserve($value);
-    return $rows;
-}));
-PHP));
+PHP, ['$path']).');'));
     }
 
     public function testMalformedPathsAreSkippedBeforeReadabilityChecksAndLaterArraysStillCount(): void
     {
         $this->assertSame([array_merge(...array_fill(0, 22, [
             [null, $this->scanEvents([])], ['md1 recover', $this->scanEvents(['md1'])],
-        ])), true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture($path, static function ($containers) use ($path, $later) {
-    $rows = [];
+        ])), true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().'echo json_encode('
+            .self::pmssTextContainerRowsCaptureSource('$path', <<<'PHP'
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN, '',
         "\0".$path, $path."\0", "/fixture/\0sys/block/md0/md/sync_action"], $containers) as $value) {
         $rows[] = scanObserve([$value]);
         $rows[] = scanObserve([9 => $value, 3 => $later]);
     }
-    return $rows;
-}));
-PHP));
+PHP, ['$path', '$later']).');'));
     }
 
     public function testOnlyNativeReadabilitySuccessAuthorizesReadsWithoutHidingLaterActivity(): void

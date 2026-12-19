@@ -3,7 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once dirname(__DIR__, 2).'/network/fireqos.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
@@ -36,15 +36,12 @@ class NetworkFireqosAppliedEvidenceSafetyTest extends InputObservationTestCase
     public function testMalformedReadsRemainUnknownBeforeAndAfterRebuild(): void
     {
         $this->assertSame([array_fill(0, 18, [$this->expected(true), $this->expected(false)]),
-            true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture($valid, static function ($containers) use ($valid) {
-    $rows = [];
+            true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().'echo json_encode('
+            .TextContainerTestCase::pmssTextContainerRowsCaptureSource('$valid', <<<'PHP'
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) {
         $rows[] = [reconcileObserve([$value, $valid]), reconcileObserve([false, $value])];
     }
-    return $rows;
-}));
-PHP));
+PHP, ['$valid']).');'));
     }
 
     public function testCorruptTextUsesSameRebuildAndVerificationFallback(): void

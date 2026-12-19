@@ -47,15 +47,13 @@ PHP));
         $pair = [[null, null, ['stat'], 0, true], [null, null, ['stat', 'open', 'close'], 0, true]];
         $this->assertCopiesSame([[array_merge(...array_fill(0, 23, $pair)), true, false, 0, 0, 0],
             ['data', ['mode' => 0100600, 'nlink' => 1, 'size' => 4, 'uid' => 17],
-                ['stat', 'open', 'read', 'close'], 0, true]], <<<'PHP'
-$refused = \pmssTestingTextContainerCapture('33152', static function ($containers) use ($reader) {
-    $rows = [];
+                ['stat', 'open', 'read', 'close'], 0, true]], '$refused = '
+            .TextContainerTestCase::pmssTextContainerRowsCaptureSource("'33152'", <<<'PHP'
     foreach (invalidModes($containers) as $mode) {
         // Path refusal must not open; opened-inode refusal must close without reading.
         foreach ([false, true] as $atOpen) $rows[] = readObserve($reader, $mode, $atOpen);
     }
-    return $rows;
-});
+PHP, ['$reader']).';'.<<<'PHP'
 echo json_encode([$refused, readObserve($reader, 0100600, false)]);
 PHP);
     }

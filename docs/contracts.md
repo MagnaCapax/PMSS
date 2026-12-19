@@ -3415,6 +3415,10 @@ Callback-local row collections use `TextContainerTestCase::pmssRunTextContainerR
 for array initialization and return. Scenarios retain explicit captures, fault
 messages, shim publication and cleanup; composite return values keep their own
 envelopes. The shared helper initializes rows before the scenario's setup.
+`pmssTextContainerRowsCaptureSource()` accepts a PHP text expression evaluated
+in the child, allowing captures to be assigned or combined before serialization.
+Both forms share `pmssTextContainerCaptureSource()` for callback assembly;
+literal-text callers still export their bytes through `pmssTextContainerSource()`.
 
 - Input-probe and GUI fixtures share `ProcessFixture\observe()` for event/result
   recording; tuple events pass their operation name as the scalar fault key.

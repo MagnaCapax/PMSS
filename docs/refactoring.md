@@ -1,5 +1,17 @@
 # Refactoring Guidelines
 
+The whole-tree DRY inventory examined 5,633 tracked paths and compared 2,527
+PHP, shell, JavaScript, CSS and PHP-bearing/shebang sources outside selected
+bundled trees.
+Six generated text-container callbacks across five suites now share the existing
+`TextContainerTestCase` assembler, including child-side text expressions and
+captures combined with later results. Scenario bodies, text expressions, capture
+lists and test method names pass static preservation checks; shared row setup
+precedes callback-local setup. Production runtime LOC delta: 0; test/support PHP
+delta: -1; behavior concepts delta: 0; duplicated capture builders: -6.
+Protected harness and cooling-period files are unchanged. Changed-file PHP syntax
+checks run here; execution remains on the testing VM/CI.
+
 Seven acquisition, metadata, convergence and account-effect suites reuse
 `FunctionObservationTestCase::pmssObservationRowsSource()` for nine more row/JSON
 envelopes. Static expansion reconstructs the original sources after removing the
