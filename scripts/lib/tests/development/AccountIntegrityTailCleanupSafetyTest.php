@@ -2,6 +2,7 @@
 /** Verify account-integrity tail stream cleanup and unchanged bounded-read results with memory fixtures. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -38,8 +39,7 @@ PHP, ['caseStart', 'caseKinds', 'caseObserve', 'observe', 'releaseThenObserve'])
             $expected = array_merge($expected, array_fill(0, in_array($phase, ['stat', 'seek', 'read'], true) ? 4 : 2,
                 [null, true, 0, $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['case'] = 'valid';
 $GLOBALS['content'] = "discard\nkeep\n";
 foreach (['stat', 'seek', 'read', 'close', 'mtime'] as $phase) {
@@ -52,8 +52,7 @@ foreach (['stat', 'seek', 'read', 'close', 'mtime'] as $phase) {
         }
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testOrdinaryRefusalsAndFalseReturnsKeepTheirResultsAndReadOrder(): void
@@ -69,8 +68,7 @@ PHP));
             [null, null, 0, array_merge($prefix, ['seek', 'read', 'close'])],
             [['text' => '', 'truncated' => true, 'mtime' => 123], null, 0,
                 array_merge($prefix, ['seek', 'read', 'close', 'mtime'])],
-        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        ], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['content'] = "discard\nkeep\n";
 foreach (['link', 'missing', 'open-false', 'stat-false', 'seek-false', 'read-false', 'close-false'] as $case) {
     caseStart([], null);
@@ -79,8 +77,7 @@ foreach (['link', 'missing', 'open-false', 'stat-false', 'seek-false', 'read-fal
         __NAMESPACE__.'\\pmssAccountIntegrityTailRead', $GLOBALS['handles'], ['/fixture/log', 5]);
     $rows[] = [$result, $caught, $live, $GLOBALS['events']];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testFullAndTruncatedReadsKeepBytesLimitsAndMetadata(): void

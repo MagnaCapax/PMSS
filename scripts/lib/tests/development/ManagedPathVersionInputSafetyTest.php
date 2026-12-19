@@ -2,6 +2,7 @@
 /** Guard completion-marker inputs in scripts/lib/update/managedPath.php without host I/O. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class ManagedPathVersionInputSafetyTest extends InputObservationTestCase
@@ -42,11 +43,9 @@ PHP
             $cases[] = ['/fixture/version', $contents];
             $expected[] = [false, [['read', '/fixture/version']], [$warning.'/fixture/version'], true];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $case) $rows[] = collect(...$case);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testValidSourcesRetainBytesWriteResultsAndThrowables(): void
@@ -69,14 +68,12 @@ PHP));
             $expected[] = [null, [['read', '/fixture/version']], [], true];
             $expected[] = [null, [['read', '/fixture/version'], $write('git/main')], [], true];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $case) $rows[] = collect(...$case);
 foreach ([new \RuntimeException('fixture'), new \Error('fixture')] as $failure) {
     $rows[] = collect('/fixture/version', 'git/main', true, $failure);
     $rows[] = collect('/fixture/version', 'git/main', true, null, $failure);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

@@ -2,6 +2,7 @@
 /** Verify inode-density capture validation without commands or filesystem observations. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -33,13 +34,11 @@ PHP
     {
         $raw = "4096 1024 128\nignored output";
         $this->assertSame(array_fill(0, strlen($raw) + 1, [null, array_merge(self::PROBE_EVENTS, self::PARSE_FAILURE_EVENTS)]),
-            $this->pmssRunInlinePhpJson($this->fixture().'$raw = '.var_export($raw, true).';'.<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().'$raw = '.var_export($raw, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (\pmssTestingNulInsertions($raw) as $value) {
     $rows[] = [pmssFilesystemStatLineParse($value), check(['stdout' => $value])];
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 
@@ -71,11 +70,9 @@ PHP)
                     'reason' => 'stat_failed', 'rc' => $rc]],
             ]);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$statuses = '.var_export($statuses, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$statuses = '.var_export($statuses, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($statuses as $rc) $rows[] = check(['stdout' => "4096 1024 128\0"], $rc);
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 

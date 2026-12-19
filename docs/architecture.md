@@ -1102,6 +1102,15 @@ Keep the canonical installer/update details under `docs/install.md` and
 - Tests that touch package logic should remain hermetic—seed inputs via temp files and environment overrides (e.g., `PMSS_OS_RELEASE_PATH`, `PMSS_APT_SOURCES_PATH`).
 
 ## Testing Layout
+Fifteen partition-discovery, log-lifetime, tail-metadata, resource-directory,
+private-temp, inode-density and version-marker suites share
+`FunctionObservationTestCase::pmssObservationRowsSource()` for 47 row-collection
+and JSON envelopes. Setup prefixes retain their original position, and expanded
+fixture source reconstructs all fifteen original files byte-for-byte. Runtime
+LOC delta: 0; test PHP LOC delta: -77; behavior concepts delta: 0; duplicated
+envelope sites: -47. Devbox checks changed-file PHP syntax; test execution stays
+on the testing VM/CI. Protected harness and cooling-period files are unchanged.
+
 - Development runner: `php scripts/lib/tests/development/Runner.php`
 - Production scaffolding: `php scripts/lib/tests/production/Runner.php`
 - Shared helpers: `scripts/lib/tests/common/`

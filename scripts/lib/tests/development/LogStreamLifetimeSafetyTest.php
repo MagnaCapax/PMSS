@@ -2,6 +2,7 @@
 /** Verify borrowed log stream lifetime across metadata observations using memory streams. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class LogStreamLifetimeSafetyTest extends InputObservationTestCase
@@ -14,8 +15,7 @@ class LogStreamLifetimeSafetyTest extends InputObservationTestCase
                 $expected[] = [false, null, $phase === 'stream' ? ['stream'] : ['stream', 'path'], false];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['stream', 'path'] as $retireAt) {
     foreach ([$valid, false, [], ['dev' => 7], ['dev' => 7, 'ino' => '19']] as $metadata) {
         $open = $file = $metadata;
@@ -26,8 +26,7 @@ foreach (['stream', 'path'] as $retireAt) {
         $events = [];
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testMetadataFaultsKeepIdentityAfterRetiringTheBorrowedStream(): void
@@ -35,8 +34,7 @@ PHP));
         $this->assertSame([
             [null, true, ['stream'], false], [null, true, ['stream'], false],
             [null, true, ['stream', 'path'], false], [null, true, ['stream', 'path'], false],
-        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        ], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['stream', 'path'] as $retireAt) {
     foreach (caseKinds([$retireAt => 'metadata fault']) as $kind) {
         $open = $file = $valid;
@@ -46,8 +44,7 @@ foreach (['stream', 'path'] as $retireAt) {
         $rows[] = [$result, $caught === $faults[$retireAt], $events, is_resource($handle)];
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testLiveStreamsRetainIdentityPolicyAndCallerOwnership(): void
@@ -56,8 +53,7 @@ PHP));
         foreach ([true, false, false, false, false] as $result) {
             $expected[] = [$result, null, ['stream', 'path'], true];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $retireAt = null;
 foreach ([$valid, ['dev' => 8, 'ino' => 19], ['dev' => 7, 'ino' => 20],
     ['dev' => 7, 'ino' => 0], false] as $file) {
@@ -72,8 +68,7 @@ foreach ([$valid, ['dev' => 8, 'ino' => 19], ['dev' => 7, 'ino' => 20],
     }
     $events = [];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/log/append.php metadata without touching standard streams or host files. */

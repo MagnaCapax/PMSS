@@ -2,6 +2,7 @@
 /** Validate acquired topology paths in scripts/lib/blockDeviceLeaves.php without host probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class BlockDeviceLeavesObservationSafetyTest extends TextContainerTestCase
@@ -35,26 +36,22 @@ PHP
         foreach ($paths as $phase => $path) {
             $expected = array_merge($expected, array_fill(0, strlen($path) + 2, $this->refusal($phase)));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($paths as $phase => $path) {
     foreach (array_merge([''], iterator_to_array(\pmssTestingNulInsertions($path))) as $value) {
         $rows[] = walkObserve($phase, $value);
     }
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 
     /** A singleton without the native glob index supplies no partition path. */
     public function testMissingParentIndexStopsBeforeDerivedProbes(): void
     {
-        $this->assertSame(array_fill(0, 3, $this->refusal('parent')), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 3, $this->refusal('parent')), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([-1, 7, 'parent'] as $key) $rows[] = walkObserve('parent', [$key => '/fixture/sys/sda/sda1/partition'], true);
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 
@@ -63,13 +60,11 @@ PHP
     {
         $events = array_merge($this->prefix('slave'), $this->leafEvents('sda'), $this->leafEvents('sdb'));
         $this->assertSame(array_fill(0, 6, [['leaves' => ['sda', 'sdb'], 'complete' => false], $events]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, false, 1, [], '', "/fixture/sys/dm-0/slaves/sda\0"] as $value) {
     $rows[] = walkObserve('slave', ['/fixture/sys/dm-0/slaves/sda', $value, '/fixture/sys/dm-0/slaves/sdb'], true);
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 

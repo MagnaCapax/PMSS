@@ -2,6 +2,7 @@
 /** Verify log target evidence and refusal order without host probes or writes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -10,15 +11,13 @@ final class LogWritePathEvidenceSafetyTest extends InputObservationTestCase
     public function testMatcherFailureCannotAuthorizePathProbes(): void
     {
         $this->assertSame(array_fill(0, 13, [false, ['match']]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Only integer zero proves absence of forbidden bytes, even for an otherwise valid path.
 foreach ([false, null, true, 1, 2, -1, '0', '1', 0.0, 1.0, [], [0], new \stdClass()] as $value) {
     $results['match'] = $value;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testDirectoryAndLinkEvidenceRequireNativeBooleans(): void
@@ -26,8 +25,7 @@ PHP));
         $directory = ['match', 'segments', 'target', 'directory'];
         $this->assertSame(array_merge(array_fill(0, 11, [false, $directory]),
             array_fill(0, 11, [false, array_merge($directory, ['link'])])),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['directory', 'link'] as $phase) {
     // Truthy directory values and falsey link values cannot replace native evidence.
     foreach ([null, 0, 1, '', '0', '1', 0.0, 1.0, [], [1], new \stdClass()] as $value) {
@@ -36,8 +34,7 @@ foreach (['directory', 'link'] as $phase) {
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testNativeRefusalsKeepTheirProbeOrder(): void
@@ -45,15 +42,13 @@ PHP));
         $this->assertSame([[false, ['match']], [false, ['match', 'segments']],
             [false, ['match', 'segments', 'target']], [false, ['match', 'segments', 'target', 'directory']],
             [false, ['match', 'segments', 'target', 'directory', 'link']]],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['match', 'segments', 'target', 'directory', 'link'] as $phase) {
     $results = ['match' => 0, 'segments' => true, 'target' => true, 'directory' => true, 'link' => false];
     $results[$phase] = $phase === 'match' ? 1 : ($phase === 'link');
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testNativeMatchingRetainsRawByteChecksAndTrimmedPaths(): void

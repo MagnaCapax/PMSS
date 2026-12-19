@@ -2,6 +2,7 @@
 /** Guard partition discovery in scripts/lib/cgroup/readIopsStorage.php without host probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class CgroupPartitionDiscoverySafetyTest extends TextContainerTestCase
@@ -28,27 +29,23 @@ PHP
     {
         $path = '/sys/block/sda/sda1/partition';
         $this->assertSame(array_fill(0, (strlen($path) + 2) * 2, [null, self::DISCOVERY_EVENTS]),
-            $this->pmssRunInlinePhpJson($this->fixture().'$path = '.var_export($path, true).';'.<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().'$path = '.var_export($path, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (array_merge([''], iterator_to_array(\pmssTestingNulInsertions($path))) as $value) {
     foreach ([false, true] as $injected) $rows[] = resolveObserve([$value], $injected);
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 
     /** A singleton with no native zero index is not evidence for a parent disk. */
     public function testMissingListIndexStopsBeforeReading(): void
     {
-        $this->assertSame(array_fill(0, 6, [null, self::DISCOVERY_EVENTS]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 6, [null, self::DISCOVERY_EVENTS]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[-1 => '/sys/block/sda/sda1/partition'], [7 => '/sys/block/sda/sda1/partition'],
     ['parent' => '/sys/block/sda/sda1/partition']] as $paths) {
     foreach ([false, true] as $injected) $rows[] = resolveObserve($paths, $injected);
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 
@@ -68,13 +65,11 @@ PHP
             "/sys/block/sda/sda1/partition\r", "/sys/block/sd\na/sda1/partition",
         ];
         $this->assertSame(array_fill(0, count($paths) * 2, [null, self::DISCOVERY_EVENTS]),
-            $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($paths as $path) {
     foreach ([false, true] as $injected) $rows[] = resolveObserve([$path], $injected);
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 
@@ -87,13 +82,11 @@ PHP
             array_push($expected, ...array_fill(0, 2,
                 ['8:0', array_merge(self::DISCOVERY_EVENTS, [['read', '/sys/block/'.$name.'/dev']])]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$names = '.var_export($names, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$names = '.var_export($names, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($names as $name) {
     foreach ([false, true] as $injected) $rows[] = resolveObserve(['/sys/block/'.$name.'/sda1/partition'], $injected);
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 
@@ -104,14 +97,12 @@ PHP
         foreach (['/sys/block/sda/dev', '/sys/block/sda1/dev', '/sys/block/sda1/dev', '/sys/block/sda1/dev'] as $path) {
             array_push($expected, ...array_fill(0, 2, ['8:0', array_merge(self::DISCOVERY_EVENTS, [['read', $path]])]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([['/sys/block/sda/sda1/partition'], [], false,
     ['/sys/block/sda/sda1/partition', '/sys/block/sdb/sda1/partition']] as $paths) {
     foreach ([false, true] as $injected) $rows[] = resolveObserve($paths, $injected);
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 

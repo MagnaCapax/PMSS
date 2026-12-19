@@ -2,6 +2,7 @@
 /** Verify opened-size boundaries in scripts/lib/cgroup/dynamicIopsShadow.php without host log access. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -10,15 +11,13 @@ class DynamicIopsTailMetadataSafetyTest extends InputObservationTestCase
     public function testMalformedOpenedSizesCloseBeforeSeekingOrReading(): void
     {
         $this->assertSame(array_fill(0, 18, [[], true, ['open', 'close'], 0]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $sizes = [null, false, true, -1, PHP_INT_MIN, 0.0, 1.0, 1.5, INF, -INF, NAN,
     '', '0', '65536', [], [1], new \stdClass()];
 foreach (array_merge([[]], array_map(static function ($size) { return ['size' => $size]; }, $sizes)) as $opened) {
     $rows[] = runTail();
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testNativeSizesRetainTailOffsetsAndCompleteRecordSelection(): void
@@ -52,8 +51,7 @@ PHP)));
             $expected = array_merge($expected, array_fill(0, 16,
                 [[], true, ['open', ['seek', $offset], ['read', 65536], 'close'], 0]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([0, 65537] as $size) {
     $GLOBALS['opened'] = ['size' => $size];
     $GLOBALS['bytes'] = "one\ntwo\npartial";
@@ -61,8 +59,7 @@ foreach ([0, 65537] as $size) {
         $rows[] = runTail();
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testRefusedSeeksAndThrowablesStillReleaseTheStream(): void
@@ -74,8 +71,7 @@ PHP));
             $events[] = 'close';
             array_push($expected, [null, true, $events, 0], [null, true, $events, 0]);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([-1, false, '0'] as $status) {
     $GLOBALS['opened'] = ['size' => PHP_INT_MAX];
     $GLOBALS['seekStatus'] = $status;
@@ -89,8 +85,7 @@ foreach (['seek', 'read', 'close'] as $phase) {
         $rows[] = runTail([$phase => $failure], $failure);
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept acquisition and metadata; native I/O touches private memory streams only. */

@@ -2,6 +2,7 @@
 /** Verify resource log directory refusal and path forwarding before file or command access. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime/commandShell.php';
 
@@ -9,16 +10,14 @@ class ResourceLogDirectoryInputSafetyTest extends InputObservationTestCase
 {
     public function testUnusableDirectoriesNeverReachPathChecksOrCommands(): void
     {
-        $this->assertSame(array_fill(0, 16, [[null, ''], []]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 16, [[null, ''], []]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', "\0", "\0/fixture/resources", "/fixture/resources\0", "/fixture/re\0sources",
     "/fixture/resources\0suffix", " \0 ", "\0\0"] as $directory) {
     foreach (['fixtur01', 'www-data'] as $user) {
         $rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$directory, $user, 1]);
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testUsableDirectoriesKeepPathsAndTailCommandBytes(): void
@@ -36,15 +35,13 @@ PHP));
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().'$directories = '.var_export($directories, true).';'.<<<'PHP'
-$rows = [];
+            $this->fixture().'$directories = '.var_export($directories, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($directories as $directory) {
     foreach (['fixtur01', 'www-data'] as $user) {
         $rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$directory, $user, 2]);
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testPathCheckRefusalsNeverResolveOrLaunchTail(): void
@@ -58,12 +55,12 @@ PHP));
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
             $this->fixture().'$directories = '.var_export($directories, true).';'.<<<'PHP'
 $GLOBALS['safe'] = false;
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($directories as $directory) {
     $rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$directory, 'fixtur01', 1]);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/resources.php path probes, command lookup and capture without host I/O. */

@@ -2,6 +2,7 @@
 /** Verify account-integrity tail metadata guards without opening host logs. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -10,15 +11,13 @@ class AccountIntegrityTailMetadataSafetyTest extends InputObservationTestCase
     public function testMalformedMetadataClosesBeforeSeekingReadingOrLookingUpMtime(): void
     {
         $this->assertSame(array_fill(0, 23, [null, true, 0, ['link', 'file', 'open', 'stat', 'close'], [], []]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $values = [null, true, 0, 1, 0.0, '', '12', [], new \stdClass()];
 $sizes = [null, false, true, -1, PHP_INT_MIN, 0.0, 1.0, INF, NAN, '', '0', '12', [], new \stdClass()];
 foreach (array_merge($values, array_map(static function ($size) { return ['size' => $size]; }, $sizes)) as $metadata) {
     $rows[] = runTail($metadata, "discard\nkeep\n", 5);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testNativeSizesKeepOffsetsByteLimitsPartialLinesAndFieldOrder(): void
@@ -56,13 +55,11 @@ PHP));
     public function testMetadataRefusalStillPropagatesCloseFaults(): void
     {
         $this->assertSame(array_fill(0, 2, [null, true, 0, ['link', 'file', 'open', 'stat', 'close'], [], []]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([new \RuntimeException('close'), new \Error('close')] as $failure) {
     $rows[] = runTail(['size' => -1], "keep\n", 5, true, $failure);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Timestamp observations must not invent freshness through scalar or container conversion. */
@@ -79,16 +76,14 @@ PHP));
                     $truncated ? [6] : [], [$truncated ? 7 : 5]];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, true, 0.0, 1.0, 1.5, INF, -INF, NAN, '', '0', '123', [], [123], new \stdClass(),
     false, 0, -1, 123, PHP_INT_MIN, PHP_INT_MAX] as $mtime) {
     $GLOBALS['mtime'] = $mtime;
     $rows[] = runTail(['size' => 5], "keep\n", 5);
     $rows[] = runTail(['size' => 13], "discard\nkeep\n", 7);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/accountIntegrity/logs.php; only private memory streams perform native I/O. */
