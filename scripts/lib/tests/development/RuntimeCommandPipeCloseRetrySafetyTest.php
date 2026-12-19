@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -80,8 +81,7 @@ function fclose($handle) {
     if ($slot === $GLOBALS['faultSlot']) throw $GLOBALS['fault'];
     return true;
 }
-PHP).<<<'PHP'
-$failures = [];
+PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, true, 0, 1, 1.0, '1', [], ['unused']] as $valueIndex => $value)
 foreach ([[], [0], [1], [2], [0, 2], [0, 1, 2]] as $slots)
 foreach ([null, 0, 1, 2] as $faultSlot)
@@ -110,9 +110,8 @@ foreach ([false, true] as $errorFirst) {
     }
     // Observe still-live streams before the fixture closes them with native fclose().
     if (!$expected || $result !== null || $live !== count($slots) || $GLOBALS['events'] !== $events
-        || !is_resource($context)) $failures[] = [$valueIndex, $slots, $faultSlot, $errorFirst];
+        || !is_resource($context)) $rows[] = [$valueIndex, $slots, $faultSlot, $errorFirst];
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 }

@@ -2,6 +2,7 @@
 /** Verify borrowed command-pipe lifetime boundaries with memory streams and intercepted polling. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
 
 final class RuntimeCommandPipeLifetimeSafetyTest extends RuntimeCommandPipeTestCase
@@ -59,7 +60,7 @@ PHP
 
     public function testClosedChannelsUseStreamFailureWithoutLosingCapturedBytesOrOtherStreams(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Each case declares accepted second-poll reads, poll count and optional completed channel.
 $cases = [
     ['eof', 1, 1, [], 1], ['eof', 1, 2, [], 1],
@@ -83,7 +84,6 @@ $cases = [
     ['none', 0, 0, [2], 2, 1], ['none', 0, 0, [1], 2, 2],
 ];
 $GLOBALS['prefix'] = [1 => "out\0bytes\n", 2 => "err\0bytes\n"];
-$failures = [];
 foreach ([[1 => '+out', 2 => '+err'], [1 => '', 2 => '']] as $suffix) foreach ([false, true] as $expired) {
 foreach ($cases as $case) foreach ([0, 3] as $limit) foreach (['', 'stream failed'] as $diagnostic) {
     foreach ([false, true] as $mirror) foreach ([0, 10] as $timeout) {
@@ -102,7 +102,7 @@ foreach ($cases as $case) foreach ([0, 3] as $limit) foreach (['', 'stream faile
                 || $GLOBALS['mirroredError'] !== ($mirror ? $text[2] : '')
                 || is_resource($pipes[1]) !== ($case[2] !== 1)
                 || is_resource($pipes[2]) !== ($case[2] !== 2)) {
-                $failures[] = [$case, $limit, $diagnostic, $mirror, $timeout, $suffix, $expired];
+                $rows[] = [$case, $limit, $diagnostic, $mirror, $timeout, $suffix, $expired];
             }
         } finally {
             // Only the fixture retires borrowed survivors; the runtime owns neither pipe.
@@ -111,7 +111,6 @@ foreach ($cases as $case) foreach ([0, 3] as $limit) foreach (['', 'stream faile
     }
 }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 }

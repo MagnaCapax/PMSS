@@ -2,6 +2,7 @@
 /** Exercise JSON Lines completion and cleanup faults with isolated memory streams. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class LogReaderCompletionSafetyTest extends InputObservationTestCase
@@ -48,8 +49,7 @@ function fclose($handle) {
     return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
         $GLOBALS['closeResult'] instanceof \Throwable ? $GLOBALS['closeResult'] : null, $GLOBALS['closeResult'] === true, 'close');
 }
-PHP, ['observe', 'caseFailures']).<<<'PHP'
-$results = [];
+PHP, ['observe', 'caseFailures']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $closeResult) {
     foreach (['valid', 'read-false', 'open-false', 'open', 'read', 'decode', 'handler', 'eof'] as $stage) {
         $throwing = in_array($stage, ['open', 'read', 'decode', 'handler', 'eof'], true);
@@ -63,15 +63,14 @@ foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $
                 }]);
             $acquired = $stage !== 'open' && $stage !== 'open-false';
             $expectedFailure = $acquired && $closeResult instanceof \Throwable ? $closeResult : $failure;
-            $results[] = [$result, $caught === $expectedFailure, (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']]),
+            $rows[] = [$result, $caught === $expectedFailure, (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']]),
                 $GLOBALS['events'], $seen];
         }
     }
 }
 // Collecting wrappers still retain delivered rows even when closure returns false.
 $GLOBALS['stage'] = 'valid'; $GLOBALS['faults'] = []; $GLOBALS['closeResult'] = false;
-$results[] = [pmssJsonLineFileRead('/fixture/events.jsonl'), pmssJsonLineFileLast('/fixture/events.jsonl')];
-echo json_encode($results);
-PHP));
+$rows[] = [pmssJsonLineFileRead('/fixture/events.jsonl'), pmssJsonLineFileLast('/fixture/events.jsonl')];
+PHP)));
     }
 }

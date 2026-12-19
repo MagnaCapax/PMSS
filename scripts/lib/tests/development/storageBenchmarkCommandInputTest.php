@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class StorageBenchmarkCommandInputTest extends InputObservationTestCase
@@ -13,14 +14,12 @@ namespace BenchmarkMdSyncInputFixture;
 function glob($pattern) { throw new \RuntimeException('unexpected discovery'); }
 PHP
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkMdSyncInputFixture').<<<'PHP'
-$cases = [];
+            'BenchmarkMdSyncInputFixture').FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (["\0", "\0/fixture/sys/block", "/fixture/sys/block\0", "/fixture/sys/\0block",
     "/fixture/sys/block\0suffix", "/fixture/sys/block/\0/"] as $root) {
-    $cases[] = storageBenchmarkMdSyncBusy($root);
+    $rows[] = storageBenchmarkMdSyncBusy($root);
 }
-echo json_encode($cases);
-PHP));
+PHP)));
     }
 
     public function testMdSyncScanFailureKeepsPathNormalizationAndNullResult(): void
@@ -53,20 +52,18 @@ function runCommand($command, $verbose) { return observe('execute', 0); }
 function file_get_contents($path) { return observe('read', '{"jobs":[{}]}'); }
 function unlink($path) { return observe('unlink', true); }
 PHP
-            , ['observe', 'operationObserve'], ['storageBenchmark/fio.php']).<<<'PHP'
+            , ['observe', 'operationObserve'], ['storageBenchmark/fio.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $job = ['name' => 'fixture', 'rw' => 'read', 'bs' => '4k', 'bssplit' => '4k/100',
     'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
-$cases = [];
 foreach (['', "\0", "\0/unused/data", "/unused/data\0", "/unused/da\0ta", "/unused/data\0suffix"] as $path) {
-    $cases[] = operationObserve(__NAMESPACE__.'\\fioRun', [$path, 4096, 1, $job]);
+    $rows[] = operationObserve(__NAMESPACE__.'\\fioRun', [$path, 4096, 1, $job]);
 }
 foreach (['name', 'rw', 'bs', 'bssplit'] as $key) {
     foreach (["\0", "\0".$job[$key], $job[$key]."\0", $job[$key]."\0suffix"] as $raw) {
-        $cases[] = operationObserve(__NAMESPACE__.'\\fioRun', ['/unused/data', 4096, 1, array_replace($job, [$key => $raw])]);
+        $rows[] = operationObserve(__NAMESPACE__.'\\fioRun', ['/unused/data', 4096, 1, array_replace($job, [$key => $raw])]);
     }
 }
-echo json_encode($cases);
-PHP));
+PHP)));
     }
 
     public function testFioRejectsMalformedIntegerOptionsBeforeSideEffects(): void
@@ -79,21 +76,19 @@ function runCommand($command, $verbose) { throw new \RuntimeException('unexpecte
 PHP
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkIntegerInputFixture', ['storageBenchmark/fio.php']).<<<'PHP'
+            'BenchmarkIntegerInputFixture', ['storageBenchmark/fio.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $job = ['name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
 $stream = fopen('php://memory', 'r+');
-$cases = [];
 try {
     // Every cast option must refuse malformed values without allocating or launching fio.
     foreach (\pmssTestingFieldMutations($job, ['runtime', 'iodepth', 'numjobs', 'direct', 'rwmixread'],
         [[], [1], new \stdClass(), $stream, "\0", "\0".'1', "1\0", "1\0suffix", "1\0002"]) as [, $options]) {
-        $cases[] = fioRun('/unused/data', 4096, 1, $options);
+        $rows[] = fioRun('/unused/data', 4096, 1, $options);
     }
 } finally {
     fclose($stream);
 }
-echo json_encode($cases);
-PHP));
+PHP)));
     }
 
     public function testFioRejectsNonFiniteIntegerOptionsBeforeSideEffects(): void
@@ -106,18 +101,16 @@ function runCommand($command, $verbose) { throw new \RuntimeException('unexpecte
 PHP
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkNonFiniteIntegerFixture', ['storageBenchmark/fio.php']).<<<'PHP'
+            'BenchmarkNonFiniteIntegerFixture', ['storageBenchmark/fio.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $job = ['name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
-$cases = [];
 // Refuse both native non-finite numbers and numeric strings that overflow a float.
 foreach (\pmssTestingFieldMutations($job, ['runtime', 'iodepth', 'numjobs', 'direct', 'rwmixread'],
     [NAN, INF, -INF, '1e309', '-1e309', '1E9999', '-1E9999',
         str_repeat('9', 400), '-'.str_repeat('9', 400),
         ' 1e309', '1e309 ', "\t-1e309\r\n", ' '.str_repeat('9', 400).' ']) as [, $options]) {
-    $cases[] = fioRun('/unused/data', 4096, 1, $options);
+    $rows[] = fioRun('/unused/data', 4096, 1, $options);
 }
-echo json_encode($cases);
-PHP));
+PHP)));
     }
 
     public function testValidFioArgumentsKeepCommandBytesMetricsAndCleanup(): void
@@ -170,13 +163,11 @@ function runCommand($command, $verbose) {
     return 0;
 }
 PHP
-            , ['observe', 'operationObserve'], ['storageBenchmark/device.php']).<<<'PHP'
-$cases = [];
+            , ['observe', 'operationObserve'], ['storageBenchmark/device.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', "\0", "\0/unused/data", "/unused/data\0", "/unused/da\0ta", "/unused/data\0suffix",
     '/dev/fixture', 'relative file', "relative file's data"] as $path) {
-    $cases[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDdSeqread', [$path, 2, 3]);
+    $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDdSeqread', [$path, 2, 3]);
 }
-echo json_encode($cases);
-PHP));
+PHP)));
     }
 }

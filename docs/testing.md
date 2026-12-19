@@ -10,6 +10,15 @@ delta: 0; test PHP delta: -78; behavior concepts delta: 0; envelope implementati
 42 → 1. Devbox checks changed-file PHP syntax and source preservation only;
 execution stays on the testing VM/CI.
 
+Fifteen process, stream, log and benchmark observation suites reuse the same
+assembler for thirty-seven more row envelopes. Child accumulators adopt its
+`$rows` binding; scenario order, shims, cleanup and assertions stay local.
+Static reconstruction recovers the original suites, including their former
+accumulator names. Production runtime LOC delta: 0; test PHP delta: -62;
+behavior concepts delta: 0; duplicated envelopes: -37. The shared helper,
+protected harness and cooling-period files are unchanged. Devbox checks
+changed-file PHP syntax; execution stays on the testing VM/CI.
+
 Fifteen input-observation suites share `pmssTestingCaseRowsSource()` from
 `scripts/lib/testing/outputFixture.php` for twenty-one exported case-table loops
 and JSON envelopes. Bindings remain in child top-level scope so observation shims

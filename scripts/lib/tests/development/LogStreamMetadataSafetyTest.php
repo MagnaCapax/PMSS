@@ -60,10 +60,9 @@ PHP));
     public function testMalformedFieldsCannotSuppressEitherConsoleStream(): void
     {
         $this->assertSame(array_fill(0, 240, [false, ['stream', '/fixture/log']]),
-            $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $handle = \fopen('php://memory', 'w+');
 $object = \pmssTestingStringableValue('', new \RuntimeException('unexpected metadata conversion'));
-$results = [];
 try {
     // Matching corrupt observations are the critical case: strict equality alone accepts them.
     foreach (['STDOUT', 'STDERR'] as $stream) {
@@ -72,23 +71,21 @@ try {
                 0.0, 1.0, 2.0, -1.0, INF, -INF, NAN, [], [1], $object, $handle]) as [, $invalid]) {
             foreach ([[$invalid, $valid], [$valid, $invalid], [$invalid, $invalid]] as $pair) {
                 [$GLOBALS['open'], $GLOBALS['file']] = $pair;
-                $results[] = operationObserve(__NAMESPACE__.'\\pmssLogStreamIsFile', [$stream, '/fixture/log']);
+                $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogStreamIsFile', [$stream, '/fixture/log']);
             }
         }
     }
 } finally {
     \fclose($handle);
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testNativeIntegerIdentitiesRetainMatchingAndZeroInodePolicy(): void
     {
         $expected = array_merge(array_fill(0, 5, [true, ['stream', '/fixture/log']]),
             array_fill(0, 3, [false, ['stream', '/fixture/log']]));
-        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$results = [];
+        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['STDOUT', 'STDERR'] as $stream) {
     foreach ([[$valid, $valid], [['dev' => 0, 'ino' => 2], ['dev' => 0, 'ino' => 2]],
         [['dev' => -1, 'ino' => -2], ['dev' => -1, 'ino' => -2]],
@@ -97,11 +94,10 @@ foreach (['STDOUT', 'STDERR'] as $stream) {
         [$valid, ['dev' => 3, 'ino' => 2]], [$valid, ['dev' => 1, 'ino' => 3]],
         [['dev' => 1, 'ino' => 0], ['dev' => 1, 'ino' => 0]]] as $pair) {
         [$GLOBALS['open'], $GLOBALS['file']] = $pair;
-        $results[] = operationObserve(__NAMESPACE__.'\\pmssLogStreamIsFile', [$stream, '/fixture/log']);
+        $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogStreamIsFile', [$stream, '/fixture/log']);
     }
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/log/append.php metadata without probing or modifying real files. */

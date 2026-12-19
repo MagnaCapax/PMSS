@@ -53,12 +53,11 @@ PHP)));
 
     public function testNativeMatchingRetainsRawByteChecksAndTrimmedPaths(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $results['match'] = 'native';
 // Raw CR/LF/NUL rejection precedes trim; tabs and spaces retain legacy normalization.
 foreach (['', '  ', "\t", "/fixture/a\n", "/fixture/a\r", "\0/fixture/a", "/fixture/a\0"] as $path) {
-    if (operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', [$path]) !== [false, ['match']]) $failures[] = 'refusal';
+    if (operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', [$path]) !== [false, ['match']]) $rows[] = 'refusal';
 }
 foreach ([['/fixture/events.log', '/fixture/events.log', '/fixture'],
     [" \t/fixture/events.log\t ", '/fixture/events.log', '/fixture'],
@@ -67,10 +66,9 @@ foreach ([['/fixture/events.log', '/fixture/events.log', '/fixture'],
     $paths = [];
     $observation = operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', [$path]);
     if ($observation !== [true, ['match', 'segments', 'target', 'directory', 'link']]
-        || $paths !== [$trimmed, $trimmed, $parent, $parent] || $matched !== $path) $failures[] = $path;
+        || $paths !== [$trimmed, $trimmed, $parent, $parent] || $matched !== $path) $rows[] = $path;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testObservationThrowablesRetainIdentity(): void

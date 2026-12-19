@@ -11,18 +11,16 @@ final class LogTextReplacementSafetyTest extends LibraryFixtureTestCase
 {
     public function testMalformedScalarResultsKeepExistingFallbacks(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $native = false;
 foreach ([null, false, true, 0, 1, -1, 0.0, 1.5, INF, -INF, NAN] as $replacement) {
     if ([pmssLogWhitespaceCollapse('raw'), pmssLogControlCharactersReplace('raw'),
         pmssLogLineCompact('raw'), pmssSnapshotWarnToken('raw'),
         pmssLogScalarText('raw', 'default')] !== ['', '', '', 'field', 'default']) {
-        $failures[] = gettype($replacement);
+        $rows[] = gettype($replacement);
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testContainersAreNeitherConvertedNorConsumed(): void

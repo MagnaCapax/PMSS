@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/log.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogNginxLogReader.php';
@@ -66,8 +67,7 @@ PHP
             ['observe', 'releaseThenObserve', 'caseFailures'],
             ['filesystemStream.php', '../log.php', '../log/text.php', '../log/json.php', '../log/append.php',
                 '../log/jsonFiles.php', '../lighttpd/watchdogNginxLogReader.php'])
-            .'[$cases, $path, $statePath] = '.var_export([$cases, $path, $root.'/state.json'], true).';'.<<<'PHP'
-$results = [];
+            .'[$cases, $path, $statePath] = '.var_export([$cases, $path, $root.'/state.json'], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['json', 'nginx'] as $reader) {
     foreach ($cases as $case) {
         foreach (caseFailures($case) as $failure) {
@@ -76,13 +76,12 @@ foreach (['json', 'nginx'] as $reader) {
                 ? 'pmssJsonLineFileEach' : 'pmssLighttpdWatchdogNginxActionsRead'), $GLOBALS['handles'], $reader === 'json'
                 ? [$path, static function ($row) use (&$seen) { $seen[] = $row; }]
                 : [$path, $statePath, [25000 => 'fixtur01']]);
-            $results[] = [$result, $caught === $failure, (bool) $live,
+            $rows[] = [$result, $caught === $failure, (bool) $live,
                 $GLOBALS['events'], $GLOBALS['modes'], $seen, count($GLOBALS['published'])];
         }
     }
 }
-echo json_encode($results);
-PHP));
+PHP)));
         $this->assertSame("{\"event\":\"ready\"}\n", file_get_contents($path));
     }
 

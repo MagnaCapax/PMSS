@@ -2,6 +2,7 @@
 /** Verify runtime availability evidence without executable or systemd host probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 final class RuntimeAvailabilityProbeSafetyTest extends TextContainerTestCase
@@ -44,32 +45,28 @@ PHP));
 
     public function testInvalidRuntimePathsNeverReachTheDirectoryProbe(): void
     {
-        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$checks = [];
+        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Even a successful probe must not certify invalid bytes; faults detect any accidental probe.
 $GLOBALS['evidence'] = true;
 $GLOBALS['faults']['directory'] = new \RuntimeException('unexpected directory probe');
 foreach (['', "\0", "\0/fixture/systemd", "/fixture/\0systemd", "/fixture/systemd\0", "/fixture/systemd\0/other"] as $path) {
-    $checks[] = operationObserve(__NAMESPACE__.'\\pmssSystemdRuntimeAvailable', [$path]) === [false, []];
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssSystemdRuntimeAvailable', [$path]) === [false, []];
 }
-echo json_encode($checks);
-PHP));
+PHP)));
     }
 
     public function testValidRuntimePathsRetainExactBytesAndNativeEvidencePolicy(): void
     {
-        $this->assertSame(array_fill(0, 36, true), $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$checks = [];
+        $this->assertSame(array_fill(0, 36, true), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([true, false, null, 0, 1, '1'] as $evidence) {
     // Preserve relative paths, separators and whitespace rather than normalizing the caller's path.
     foreach (['/fixture/systemd', 'relative/systemd', '/', '/fixture/systemd/', ' /fixture/systemd ', "\t/fixture/systemd\n"] as $path) {
-        $checks[] = operationObserve(__NAMESPACE__.'\\pmssSystemdRuntimeAvailable', [$path]) === [
+        $rows[] = operationObserve(__NAMESPACE__.'\\pmssSystemdRuntimeAvailable', [$path]) === [
             $evidence === true, [['directory', $path]],
         ];
     }
 }
-echo json_encode($checks);
-PHP));
+PHP)));
     }
 
     public function testInvalidLookupInputsAndCapturesNeverReachTheExecutableProbe(): void

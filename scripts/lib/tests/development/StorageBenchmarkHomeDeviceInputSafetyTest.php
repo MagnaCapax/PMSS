@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class StorageBenchmarkHomeDeviceInputSafetyTest extends InputObservationTestCase
@@ -39,27 +40,23 @@ PHP
             $result = array_replace(self::REFUSED_DEVICE, ['device' => $mountDevice]);
             $expected = array_merge($expected, array_fill(0, 6, [$result, []]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$cases = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, '/dev/fixture'] as $mountDevice) {
     foreach (["\0", "\0/fixture/sys", "/fixture/sys\0", "/fixture/\0sys",
         "/fixture/sys\0suffix", " \0/fixture/sys\0\n"] as $root) {
-        $cases[] = $resolve(['/home', $mountDevice, $root]);
+        $rows[] = $resolve(['/home', $mountDevice, $root]);
     }
 }
-echo json_encode($cases);
-PHP));
+PHP)));
     }
 
     public function testNulTargetsAreRefusedBeforeShellQuoting(): void
     {
-        $this->assertSame(array_fill(0, 6, [self::REFUSED_DEVICE, []]), $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$cases = [];
+        $this->assertSame(array_fill(0, 6, [self::REFUSED_DEVICE, []]), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (["\0", "\0/home", "/home\0", "/ho\0me", "/home\0suffix", " \0/home\0\n"] as $target) {
-    $cases[] = $resolve([$target, null, '/fixture/sys']);
+    $rows[] = $resolve([$target, null, '/fixture/sys']);
 }
-echo json_encode($cases);
-PHP));
+PHP)));
     }
 
     public function testValidPathsKeepProbeOrderAndExplicitDeviceIgnoresTarget(): void
@@ -75,16 +72,14 @@ PHP));
             }
             $expected[] = [$result, $events];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$cases = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([["/fixture/home's data", null, '/fixture/sys///'],
     ["/unused\0target", '/dev/fixture', '/fixture/sys'],
     ['', '/dev/fixture', ''], ['/home', '/dev/fixture', 'relative/sys'],
     ['-a', '/dev/fixture', '/fixture/sys'], ['--help', '/dev/fixture', '/fixture/sys']] as $args) {
-    $cases[] = $resolve($args);
+    $rows[] = $resolve($args);
 }
-echo json_encode($cases);
-PHP));
+PHP)));
     }
 
     public function testEmptyDiscoveryTargetCannotLaunchDf(): void
@@ -98,14 +93,12 @@ PHP));
     public function testOptionShapedDiscoveryTargetsCannotLaunchDf(): void
     {
         $this->assertSame(array_fill(0, 10, [self::REFUSED_DEVICE, []]),
-            $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$cases = [];
+            $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['-', '--', '-a', '--all', '--help', '--version', '--output=source', '-t',
     '--type=ext4', '-fixture mount'] as $target) {
-    $cases[] = $resolve([$target, null, '/fixture/sys']);
+    $rows[] = $resolve([$target, null, '/fixture/sys']);
 }
-echo json_encode($cases);
-PHP));
+PHP)));
     }
 
     public function testRelativeDiscoveryPathsKeepCommandBytes(): void
@@ -114,13 +107,11 @@ PHP));
         $expected = [];
         foreach ($targets as $target) $expected[] = [true, ['command',
             'df -P '.escapeshellarg($target)." | awk 'NR==2 {print $1}'"]];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().'$targets = '.var_export($targets, true).';'.<<<'PHP'
-$cases = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().'$targets = '.var_export($targets, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($targets as $target) {
     [$result, $events] = $resolve([$target, null, '/fixture/sys']);
-    $cases[] = [$result['ok'], $events[0]];
+    $rows[] = [$result['ok'], $events[0]];
 }
-echo json_encode($cases);
-PHP));
+PHP)));
     }
 }

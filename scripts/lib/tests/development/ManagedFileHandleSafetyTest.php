@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Verify acquisition ownership without opening or removing managed files. */
@@ -51,8 +52,7 @@ function fopen($path, $mode) {
 function pmssPathExistsOrLink($path) { return false; }
 function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
 function unlink($path) { $GLOBALS['unlinks'][] = $path; return true; }
-PHP, ['caseFailures', 'observe'], ['../lighttpd/userFileHandle.php']).'$checks = '.var_export($checks, true).';$cases = '.var_export(array_keys($cases), true).';'.<<<'PHP'
-$results = [];
+PHP, ['caseFailures', 'observe'], ['../lighttpd/userFileHandle.php']).'$checks = '.var_export($checks, true).';$cases = '.var_export(array_keys($cases), true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $oldUmask = umask(0022);
 try {
     foreach (['existing', 'temporary'] as $kind) {
@@ -67,7 +67,7 @@ try {
                     $kind === 'existing' ? ['/fixture/state', 'rbn'] : ['/fixture/state', &$tmp]);
                 // Observe leaks and transferred ownership before the fixture releases either.
                 $live = is_resource($GLOBALS['handle']);
-                $results[] = [$caught === $failure, $live, $live && $result === $GLOBALS['handle'],
+                $rows[] = [$caught === $failure, $live, $live && $result === $GLOBALS['handle'],
                     $tmp, umask(), $GLOBALS['events'], $GLOBALS['opens'], $GLOBALS['unlinks']];
                 \pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
             }
@@ -76,7 +76,6 @@ try {
 } finally {
     umask($oldUmask);
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

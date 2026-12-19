@@ -2,6 +2,7 @@
 /** Verify console-mirror failures in runtime/commandPipes.php with intercepted output and memory pipes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 final class RuntimeCommandMirrorSafetyTest extends LibraryFixtureTestCase
@@ -9,58 +10,50 @@ final class RuntimeCommandMirrorSafetyTest extends LibraryFixtureTestCase
     /** Coercion and tail limits cannot turn failed completion into successful collection. */
     public function testMalformedWriteAndFlushResultsRetainCaptureWithoutAnotherPoll(): void
     {
-        $this->assertSame([], $this->mirrorObservations(<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->mirrorObservations(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, true, 0, -1, 3, 5, '4', 4.0, [], new \stdClass()] as $value) {
     foreach ([0, 2] as $limit) foreach (['', 'stream failed'] as $diagnostic) {
-        if (!check(2, 'write', $value, false, null, true, true, $limit, $diagnostic)) $failures[] = 'write';
+        if (!check(2, 'write', $value, false, null, true, true, $limit, $diagnostic)) $rows[] = 'write';
     }
 }
 foreach ([false, null, 0, 1, '1', 1.0, [], new \stdClass()] as $value) foreach ([1, 2] as $slot) {
     foreach ([0, 2] as $limit) foreach (['', 'stream failed'] as $diagnostic) {
-        if (!check($slot, 'flush', $value, false, null, true, true, $limit, $diagnostic)) $failures[] = 'flush';
+        if (!check($slot, 'flush', $value, false, null, true, true, $limit, $diagnostic)) $rows[] = 'flush';
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Cover retirement before output, between output and flush, and during flush. */
     public function testRetiredSinksStopBeforeFurtherOutputOrFlush(): void
     {
-        $this->assertSame([], $this->mirrorObservations(<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->mirrorObservations(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[1, 'before'], [2, 'before'], [1, 'echo'], [2, 'write'], [1, 'flush'], [2, 'flush']] as [$slot, $phase]) {
-    if (!check($slot, $phase, true, true, null, true)) $failures[] = [$slot, $phase];
+    if (!check($slot, $phase, true, true, null, true)) $rows[] = [$slot, $phase];
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Stdout keeps echo buffering while stderr uses its own write sink. */
     public function testNativeSuccessPreservesBinaryBytesTailLimitsAndSinkSelection(): void
     {
-        $this->assertSame([], $this->mirrorObservations(<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->mirrorObservations(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([1, 2] as $slot) foreach ([0, 2] as $limit) foreach (['', 'stream failed'] as $diagnostic) {
-    if (!check($slot, 'none', true, false, null, false, true, $limit, $diagnostic)) $failures[] = [$slot, $limit];
+    if (!check($slot, 'none', true, false, null, false, true, $limit, $diagnostic)) $rows[] = [$slot, $limit];
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** A thrown observation keeps its identity and cannot transfer pipe ownership. */
     public function testWriteAndFlushThrowablesKeepTheirIdentityAndBorrowedPipes(): void
     {
-        $this->assertSame([], $this->mirrorObservations(<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->mirrorObservations(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[2, 'write'], [1, 'flush'], [2, 'flush']] as [$slot, $phase]) {
     foreach ([new \RuntimeException('mirror fault'), new \Error('mirror fault')] as $fault) {
-        if (!check($slot, $phase, true, false, $fault, false)) $failures[] = [$slot, $phase];
+        if (!check($slot, $phase, true, false, $fault, false)) $rows[] = [$slot, $phase];
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Ordinary collection must not depend on console availability when mirroring is disabled. */
