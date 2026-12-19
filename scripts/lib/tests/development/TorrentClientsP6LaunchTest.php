@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/torrentClientsResolve.php';
 
 final class TorrentClientsP6LaunchTest extends TestCase
@@ -14,7 +14,7 @@ final class TorrentClientsP6LaunchTest extends TestCase
         $commands = $this->pmssRunInlinePhpJson('namespace DelugeWatchdogFixture;'
             .'function pmssCronLockAcquire(...$args) { return true; } function pmssBuildUserServiceShellCommand($user, $command) { return $command; }'
             .'function pmssUserWatchdogRunService($label, $flag, $processes, $message, $specs, $check, $library) {'
-            .' $rows = []; foreach ($specs as $spec) $rows[$spec["processName"]] = $spec["command"]("fixtur01"); echo json_encode($rows); }'
+            .FunctionObservationTestCase::pmssObservationRowsSource('foreach ($specs as $spec) $rows[$spec["processName"]] = $spec["command"]("fixtur01");').'}'
             .'eval('.var_export('namespace DelugeWatchdogFixture;'.$source, true).');');
         $this->assertSame(['deluged', 'deluge-web'], array_keys($commands));
         foreach ([false, true] as $selected) {

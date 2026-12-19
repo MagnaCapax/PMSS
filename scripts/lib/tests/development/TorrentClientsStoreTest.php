@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/torrentClients/store.php';
 require_once dirname(__DIR__, 2).'/torrentClients/projection.php';
 // The runner's tracked-file inventory must also exercise this uncommitted addition.
@@ -68,9 +68,9 @@ final class TorrentClientsStoreTest extends TestCase
         // Only the namespaced filesystem probe is replaced; conversion uses the real library.
         $script = 'namespace StoreSpaceFixture; function disk_free_space($path) { return $GLOBALS["bytes"]; }';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/torrentClients/storePaths.php', 'StoreSpaceFixture');
-        $script .= '$results = []; foreach ([false, null, "42", [], -1, -0.5, INF, NAN, '
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource('foreach ([false, null, "42", [], -1, -0.5, INF, NAN, '
             .'(float) PHP_INT_MAX, PHP_INT_MAX * 2.0, 0, 0.0, 42.75, PHP_INT_MAX] as $bytes) {'
-            .'$GLOBALS["bytes"] = $bytes; $results[] = pmssTorrentClientsStoreFreeSpace(); } echo json_encode($results);';
+            .'$GLOBALS["bytes"] = $bytes; $rows[] = pmssTorrentClientsStoreFreeSpace(); }');
         $this->assertSame(array_merge(array_fill(0, 10, null), [0, 0, 42, PHP_INT_MAX]),
             $this->pmssRunInlinePhpJson($script));
     }

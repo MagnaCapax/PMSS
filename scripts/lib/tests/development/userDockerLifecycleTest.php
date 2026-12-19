@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Characterize the deployed CLI's output, exits, shell commands, signals and decision ordering. */
@@ -22,7 +23,7 @@ function userDockerRunAs($user, $command, $timeout, &$rc = null) {
     return '';
 }
 PHP);
-        $script .= <<<'PHP'
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $bind = static function ($source, $type = 'bind') { return ['Type' => $type, 'Source' => $source]; };
 $foreign = $bind('/run/user/2002/docker.sock');
 $cases = [
@@ -39,27 +40,25 @@ $cases = [
     'partial-inspect' => [[$foreign]],
     'success' => [[$foreign]],
 ];
-$results = [];
 foreach ($cases as $name => $mounts) {
     $GLOBALS['mounts'] = $name === 'invalid-json' ? "not json\nnull\n42" : implode("\n", array_map('json_encode', $mounts));
     $GLOBALS['commands'] = $GLOBALS['logs'] = $GLOBALS['errors'] = [];
     $GLOBALS['startRc'] = $name === 'success' ? 0 : 1;
     ob_start();
-    $rc = userDockerStartContainers('alice', '/run/user/1001', '/run/user/1001/docker.sock', [str_repeat('a', 64), str_repeat('b', 64)]);
-    $results[$name] = [$rc, ob_get_clean(), $GLOBALS['commands'], $GLOBALS['logs'], $GLOBALS['errors']];
+    $rc = userDockerStartContainers('fixtur01', '/run/user/1001', '/run/user/1001/docker.sock', [str_repeat('a', 64), str_repeat('b', 64)]);
+    $rows[$name] = [$rc, ob_get_clean(), $GLOBALS['commands'], $GLOBALS['logs'], $GLOBALS['errors']];
 }
-echo json_encode($results);
-PHP;
+PHP);
         $results = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(12, count($results));
         foreach ($results as $name => [$rc, $stdout, $commands, $logs, $errors]) {
             $success = $name === 'success';
             $count = in_array($name, ['foreign', 'twice', 'runtime-root', 'partial-inspect'], true) ? 1 : ($name === 'two-containers' ? 2 : 0);
             $this->assertSame($success ? 0 : 1, $rc, $name);
-            $this->assertSame("Started 1 of 2 container(s) for alice\n", $stdout, $name);
+            $this->assertSame("Started 1 of 2 container(s) for fixtur01\n", $stdout, $name);
             $this->assertSame($success ? 3 : 4, count($commands), $name);
             if (!$success) {
-                $this->assertSame('alice', $commands[2][0], $name);
+                $this->assertSame('fixtur01', $commands[2][0], $name);
                 $this->assertSame(30, $commands[2][2], $name);
                 $this->assertTrue(strpos($commands[2][1], "inspect --type container --format '{{json .Mounts}}'") !== false, $name);
                 $this->assertTrue(strpos($commands[2][1], '2>/dev/null | head -c 1048576') !== false, $name);
@@ -77,13 +76,13 @@ PHP;
     private function lifecycleExpectations(): array
     {
         $none = [];
-        $account = static function (string $timeout, string $needle): array { return ["'".$timeout."'", 'account-shell alice', $needle]; };
-        $inspect = ["'30s'", 'account-shell alice'];
+        $account = static function (string $timeout, string $needle): array { return ["'".$timeout."'", 'account-shell fixtur01', $needle]; };
+        $inspect = ["'30s'", 'account-shell fixtur01'];
         return [
             'usage' => [[1, null, 'Usage:', $none, $none], ['argv' => ['userDocker.php']]],
-            'invalid-action' => [[1, null, 'Invalid action: bad', $none, $none], ['argv' => ['userDocker.php', 'alice', 'bad']]],
-            'invalid-user' => [[1, null, 'Invalid user', $none, $none], ['argv' => ['userDocker.php', '../alice', 'start']]],
-            'unknown-user' => [[1, null, 'Unknown user: alice', $none, $none], ['unknown' => true]],
+            'invalid-action' => [[1, null, 'Invalid action: bad', $none, $none], ['argv' => ['userDocker.php', 'fixtur01', 'bad']]],
+            'invalid-user' => [[1, null, 'Invalid user', $none, $none], ['argv' => ['userDocker.php', '../fixtur01', 'start']]],
+            'unknown-user' => [[1, null, 'Unknown user: fixtur01', $none, $none], ['unknown' => true]],
             'root-account' => [[1, null, 'Unsafe user UID', $none, $none], ['uid' => 0]],
             'status-stopped' => [[0, 'docker process: not running', null, $none, $none], ['action' => 'status']],
             'status-running-debug' => [[0, 'docker process: running (pid(s): 39, 41)', null, $none, $none],
@@ -92,33 +91,33 @@ PHP;
                 ['action' => 'status', 'pgrep_missing' => true, 'ps_failure' => true]],
             'status-ps-fallback' => [[0, 'docker process: running (pid(s): 39)', null, $none, $none],
                 ['action' => 'status', 'pgrep_missing' => true, 'ps_running' => true, 'debug' => true]],
-            'start-disabled' => [[0, 'Docker start blocked for alice', null, $none, $none], ['disabled' => true]],
-            'start-running' => [[0, 'already running for alice (pid(s): 39, 41); skipping start', null, $none, $none], ['running' => true, 'debug' => true]],
+            'start-disabled' => [[0, 'Docker start blocked for fixtur01', null, $none, $none], ['disabled' => true]],
+            'start-running' => [[0, 'already running for fixtur01 (pid(s): 39, 41); skipping start', null, $none, $none], ['running' => true, 'debug' => true]],
             'start-socket-unknown' => [[0, 'process check failed; skipping start', null, $none, $none], ['socket' => true, 'pgrep_missing' => true, 'ps_failure' => true]],
-            'start-fresh' => [[0, 'Docker start requested for alice', null, $none, [["'300s'", 'slice-shell alice', 'nohup dockerd-rootless.sh']]], []],
-            'start-same-uid' => [[0, 'Docker start requested for alice', null, $none, [["'300s'", '/bin/bash -lc', 'nohup dockerd-rootless.sh']]], ['euid' => 1001]],
-            'start-linger' => [[0, 'Docker start requested for alice', null, $none, [['enable-linger'], ['start-user-manager'], ["'300s'", 'nohup dockerd-rootless.sh']]],
+            'start-fresh' => [[0, 'Docker start requested for fixtur01', null, $none, [["'300s'", 'slice-shell fixtur01', 'nohup dockerd-rootless.sh']]], []],
+            'start-same-uid' => [[0, 'Docker start requested for fixtur01', null, $none, [["'300s'", '/bin/bash -lc', 'nohup dockerd-rootless.sh']]], ['euid' => 1001]],
+            'start-linger' => [[0, 'Docker start requested for fixtur01', null, $none, [['enable-linger'], ['start-user-manager'], ["'300s'", 'nohup dockerd-rootless.sh']]],
                 ['runtime_missing' => true]],
-            'stop-normal' => [[0, 'Docker stop requested for alice', null, ['39:15'], $none], ['action' => 'stop']],
-            'stop-unit-fails' => [[0, 'Docker stop requested for alice', null, ['39:15'], [$account('5s', 'systemctl --user stop docker.service')]],
+            'stop-normal' => [[0, 'Docker stop requested for fixtur01', null, ['39:15'], $none], ['action' => 'stop']],
+            'stop-unit-fails' => [[0, 'Docker stop requested for fixtur01', null, ['39:15'], [$account('5s', 'systemctl --user stop docker.service')]],
                 ['action' => 'stop', 'unit' => true, 'unit_rc' => 3]],
-            'stop-disabled-unit' => [[0, 'Docker stop requested for alice', null, ['39:15'], [$account('5s', 'systemctl --user disable --now docker.service')]],
+            'stop-disabled-unit' => [[0, 'Docker stop requested for fixtur01', null, ['39:15'], [$account('5s', 'systemctl --user disable --now docker.service')]],
                 ['action' => 'stop', 'unit' => true, 'disabled' => true]],
             // The account's own docker processes are asked to stop, then killed; the unrelated process (pid 77) never gets a signal.
-            'stop-survivors' => [[1, null, 'Docker stop failed for alice: remaining pid(s): 39, 40, 41', ['39:15', '40:15', '41:15', '39:9', '40:9', '41:9'], $none],
+            'stop-survivors' => [[1, null, 'Docker stop failed for fixtur01: remaining pid(s): 39, 40, 41', ['39:15', '40:15', '41:15', '39:9', '40:9', '41:9'], $none],
                 ['action' => 'stop', 'survivors' => true]],
             // A process directory that no longer belongs to the account is never signalled.
             'stop-owner-changed' => [[0, null, null, $none, $none], ['action' => 'stop', 'owner' => 1003]],
-            'restart-normal' => [[0, 'Docker start requested for alice', null, ['39:15'], [["'300s'", 'nohup dockerd-rootless.sh']]], ['action' => 'restart']],
+            'restart-normal' => [[0, 'Docker start requested for fixtur01', null, ['39:15'], [["'300s'", 'nohup dockerd-rootless.sh']]], ['action' => 'restart']],
             'restart-scan-fails' => [[1, null, 'process check failed', ['39:15'], $none], ['action' => 'restart', 'scan_failure' => 2]],
-            'containers-invalid' => [[1, null, 'Invalid container ID list', $none, $none], ['argv' => ['userDocker.php', 'alice', 'start-containers', 'bad']]],
-            'containers-start' => [[0, 'Started 1 of 1 container(s) for alice', null, $none, [$account('5s', 'DOCKER_HOST'), $account('120s', 'DOCKER_HOST'), $account('30s', 'DOCKER_HOST')]],
+            'containers-invalid' => [[1, null, 'Invalid container ID list', $none, $none], ['argv' => ['userDocker.php', 'fixtur01', 'start-containers', 'bad']]],
+            'containers-start' => [[0, 'Started 1 of 1 container(s) for fixtur01', null, $none, [$account('5s', 'DOCKER_HOST'), $account('120s', 'DOCKER_HOST'), $account('30s', 'DOCKER_HOST')]],
                 ['action' => 'start-containers']],
-            'containers-disabled' => [[0, 'Docker start blocked for alice', null, $none, $none], ['action' => 'start-containers', 'disabled' => true]],
-            'containers-not-ready' => [[1, null, 'Docker not ready for alice; containers not started', $none, ['each' => $account('5s', 'docker info')]],
+            'containers-disabled' => [[0, 'Docker start blocked for fixtur01', null, $none, $none], ['action' => 'start-containers', 'disabled' => true]],
+            'containers-not-ready' => [[1, null, 'Docker not ready for fixtur01; containers not started', $none, ['each' => $account('5s', 'docker info')]],
                 ['action' => 'start-containers', 'not_ready' => true]],
             // A failed start adds the bounded, account-scoped mount inspection.
-            'containers-partial' => [[1, 'Started 1 of 1 container(s) for alice', null, $none, [$account('5s', 'DOCKER_HOST'), $account('120s', 'DOCKER_HOST'), $account('30s', 'DOCKER_HOST'), $inspect]],
+            'containers-partial' => [[1, 'Started 1 of 1 container(s) for fixtur01', null, $none, [$account('5s', 'DOCKER_HOST'), $account('120s', 'DOCKER_HOST'), $account('30s', 'DOCKER_HOST'), $inspect]],
                 ['action' => 'start-containers', 'container_rc' => 1]],
         ];
     }
@@ -128,7 +127,7 @@ PHP;
         foreach ($this->lifecycleExpectations() as $name => [$expected, $case]) {
             [$rc, $stdout, $stderr, $signals, $commands] = $expected;
             $action = $case['action'] ?? 'start';
-            $case['argv'] = $case['argv'] ?? ['userDocker.php', 'alice', $action];
+            $case['argv'] = $case['argv'] ?? ['userDocker.php', 'fixtur01', $action];
             if ($action === 'start-containers') $case['argv'][] = str_repeat('a', 64);
             if (!empty($case['debug'])) $case['argv'][] = '--debug';
             $result = $this->pmssExecShellCommand(escapeshellarg(PHP_BINARY).' '.escapeshellarg($this->pmssRepoPath('scripts/lib/tests/fixtures/userDockerLifecycle.php')).' '.escapeshellarg(json_encode($case)));

@@ -66,13 +66,13 @@ class NginxDefaultServerTest extends TestCase
 
     public function testSetupDirectoryFailuresUseStderrAndKeepExistingEntries(): void
     {
+        require_once __DIR__.'/../../testing/outputFixture.php';
         $root = $this->pmssMakeTempDir('pmss-nginx-setup-dir-', 0700);
         $this->pmssWriteFile($root.'/file', 'keep');
         $stderr = $root.'/stderr';
         $paths = [$root, $root.'/nested/dir', $root.'/file', $root.'/file/child',
             $root.'/file/child/deeper', '', $root."/nul\0dir"];
-        $script = '$results = []; foreach ('.var_export($paths, true).' as $path) {'
-            .' $results[] = pmssCreateNginxConfigSetupDirectory($path); } echo json_encode($results);';
+        $script = \pmssTestingCaseRowsSource($paths, '$path = $case; $rows[] = pmssCreateNginxConfigSetupDirectory($path);');
         $results = $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/nginxConfig/setup.php',
             $script, [], '2>'.escapeshellarg($stderr));
         $this->assertSame([true, true, false, false, false, false, false], $results);

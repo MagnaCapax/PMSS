@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogNginxLogReader.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
@@ -40,10 +41,9 @@ function fclose($handle) { $GLOBALS['closes']++; return \fclose($handle); }
 PHP
         , ['fault'])
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'NginxReadFixture')
-            .'[$logPath, $statePath] = '.var_export([$logPath, $statePath], true).';'.<<<'PHP'
+            .'[$logPath, $statePath] = '.var_export([$logPath, $statePath], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $original = file_get_contents($statePath);
 $logLine = file_get_contents($logPath);
-$results = [];
 foreach (['stat', 'path-stat', 'state', 'seek', 'read', 'parse', 'tell', 'open-false', 'stat-false', 'seek-false', 'read-false', 'tell-false', 'rewind-false'] as $stage) {
     file_put_contents($logPath, $stage === 'rewind-false' ? rtrim($logLine, "\n") : $logLine);
     foreach (['exception', 'error'] as $kind) {
@@ -56,15 +56,14 @@ foreach (['stat', 'path-stat', 'state', 'seek', 'read', 'parse', 'tell', 'open-f
         [$actions, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLighttpdWatchdogNginxActionsRead',
             [$logPath, $statePath, [25000 => 'fixtur01']]);
         if ($caught !== null) $actions = [];
-        $results[$stage.'-'.$kind] = [
+        $rows[$stage.'-'.$kind] = [
             $caught === $GLOBALS['failure'], !is_resource($GLOBALS['handle']),
             $GLOBALS['closes'], $actions, file_get_contents($statePath) === $original,
         ];
     }
 }
 file_put_contents($logPath, $logLine);
-echo json_encode($results);
-PHP);
+PHP));
         $this->assertSame(26, count($results));
         foreach ($results as $case => $result) {
             // Snapshot failures now precede acquisition, so no stream needs closing.

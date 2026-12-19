@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/storageHealth.php';
@@ -51,23 +52,21 @@ function pmssCommandCapture($command, $timeout) {
     return observe([$command, $timeout], ['rc' => 0, 'stdout' => "temperature : 42 C\nmedia_errors : 0\n"], 'capture');
 }
 PHP
-            ).<<<'PHP'
-$rows = [[]];
+            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+$metadataCases = [[]];
 foreach ([null, false, true, 0, 1, 1.5, NAN, INF, -INF, '', 'fixture'] as $value) {
-    $rows[] = array_fill_keys(['kname', 'model', 'serial', 'rota', 'size'], $value);
+    $metadataCases[] = array_fill_keys(['kname', 'model', 'serial', 'rota', 'size'], $value);
 }
-$results = [];
-foreach ($rows as $metadata) {
+foreach ($metadataCases as $metadata) {
     $disk = ['path' => '/dev/nvme0n1'] + $metadata;
     [$entry, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthSnapshotNvme', [$disk, [], 'fixture']);
     $command = "nvme smart-log '/dev/nvme0n1' 2>/dev/null";
-    $results[] = [$entry === pmssStorageHealthParseNvmeOutput(
+    $rows[] = [$entry === pmssStorageHealthParseNvmeOutput(
         "temperature : 42 C\nmedia_errors : 0\n", $disk, null, 'fixture'),
         $events[0] === ['nvme', (string) ($metadata['kname'] ?? ''), $command],
         $events[1] === [$command, 20]];
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testScalarNonNvmePathsKeepUnavailableResult(): void

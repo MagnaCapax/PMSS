@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/storageHealth.php';
 
@@ -129,7 +130,7 @@ function pmssStorageHealthParseNvmeOutput($out, $disk, $previous, $timestamp) {
     return \pmssStorageHealthParseNvmeOutput($out, $disk, $previous, $timestamp);
 }
 PHP
-            ).<<<'PHP'
+            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $disk = ['path' => '/dev/nvme0n1', 'kname' => 'nvme0n1'];
 $previous = ['media_errors' => 2];
 $healthy = "critical_warning : 0\ntemperature : 42 C\nmedia_errors : 5\n";
@@ -148,18 +149,16 @@ $cases = [
     'whitespace' => [" \t\n", false],
     'duplicate' => [$healthy."temperature : 99 C\n", false],
 ];
-$results = [];
 foreach ($cases as $label => [$output, $unavailable]) {
     $GLOBALS['output'] = $output;
     $GLOBALS['parseCalls'] = 0;
     $GLOBALS['capture'] = [];
     $entry = pmssStorageHealthSnapshotNvme($disk, ['nvme::/dev/nvme0n1' => ['metrics' => $previous]], 'fixture');
     $expected = $unavailable ? null : \pmssStorageHealthParseNvmeOutput($output, $disk, $previous, 'fixture');
-    $results[$label] = [$entry === $expected, $GLOBALS['parseCalls'] === ($unavailable ? 0 : 1),
+    $rows[$label] = [$entry === $expected, $GLOBALS['parseCalls'] === ($unavailable ? 0 : 1),
         $GLOBALS['capture'] === [["nvme smart-log '/dev/nvme0n1' 2>/dev/null", 20]]];
 }
-echo json_encode($results);
-PHP)));
+PHP))));
     }
 
     public function testSnapshotNvmeParsesMetricsAndFlags(): void

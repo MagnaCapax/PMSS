@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../user/qbittorrentWatchdog.php';
 require_once __DIR__.'/../../user/qbittorrentWatchdogPorts.php';
 
@@ -26,16 +26,14 @@ final class QbittorrentWatchdogPortsTest extends TestCase
         $source = $this->pmssReadRepoFile('scripts/lib/portManager/selection.php');
         $source = substr($source, strpos($source, 'function pmssPortManagerRequestServicePort('));
         $script .= $source;
-        $script .= <<<'PHP'
-$results = [];
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, 80, 1999, 38001, 45678, 65536, 25000, 26000, 27000, 24000, 28000] as $preferred) {
     $port = pmssPortManagerRequestServicePort('fixtur01', 'qbittorrent', $preferred);
-    $results[] = [$port, \file_get_contents(\getenv('PMSS_PORT_MANAGER_DIR').'/qbittorrent-fixtur01')];
+    $rows[] = [$port, \file_get_contents(\getenv('PMSS_PORT_MANAGER_DIR').'/qbittorrent-fixtur01')];
 }
-$results[] = pmssPortManagerRequestServicePort('../fixtur01', 'qbittorrent', 28000);
-$results[] = pmssPortManagerRequestServicePort('fixtur01', '../service', 28000);
-echo \json_encode($results);
-PHP;
+$rows[] = pmssPortManagerRequestServicePort('../fixtur01', 'qbittorrent', 28000);
+$rows[] = pmssPortManagerRequestServicePort('fixtur01', '../service', 28000);
+PHP);
         $result = $this->pmssRunInlinePhpJson($script, [
             'PMSS_PORT_MANAGER_DIR' => $directory, 'PMSS_PORT_MANAGER_LEGACY_DIR' => $directory.'/legacy',
         ]);

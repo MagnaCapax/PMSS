@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 
 /**
  * The client watchdogs hold the per-client switch lock on fd 9 while they launch. A daemon that
@@ -26,7 +26,7 @@ final class TorrentClientsWatchdogLockHandoffTest extends TestCase
             throw new SkipTest('flock(1) is required for the descriptor hand-off check');
         }
         $services = 'function pmssUserWatchdogRunService($label, $flag, $processes, $message, $specs, ...$rest) {'
-            .' $rows = []; foreach ($specs as $spec) $rows[$spec["processName"]] = $spec["command"]("fixtur01"); echo json_encode($rows); }';
+            .FunctionObservationTestCase::pmssObservationRowsSource('foreach ($specs as $spec) $rows[$spec["processName"]] = $spec["command"]("fixtur01");').'}';
         $deluge = $this->watchdogLaunchCommands('scripts/cron/checkDelugeInstances.php', $services);
         $qbittorrent = $this->watchdogLaunchCommands('scripts/cron/checkQbittorrentInstances.php', $services);
         $transmission = $this->watchdogLaunchCommands('scripts/cron/transmissionInstancesCheck.php', 'function pmssListManagedUsersResult() { return null; }'

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/userMediaStackPanel.php';
 
 class MediaStackPanelTest extends TestCase
@@ -26,8 +27,7 @@ class MediaStackPanelTest extends TestCase
             [12.5 * 1024 * 1024, 2, '12.5 MiB'],
             [12 * 1024 * 1024, 2, '12 MiB'],
         ];
-        $script = '$output = array(); foreach ('.var_export($cases, true).' as $case) {'
-            .' $output[] = pmssFormatBytes($case[0], $case[1], 2, true); } echo json_encode($output);';
+        $script = \pmssTestingCaseRowsSource($cases, '$rows[] = pmssFormatBytes($case[0], $case[1], 2, true);');
         $actual = $this->pmssRunRepoInlinePhpRequireJson('etc/skel/www/scriptsIncFormat.php', $script);
         $this->assertSame(array_column($cases, 2), $actual);
     }

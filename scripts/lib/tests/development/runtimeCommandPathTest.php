@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 3).'/lib/runtime.php';
 
@@ -54,7 +55,7 @@ function shell_exec($command) {
 }
 PHP
             ."require {$runtime};");
-        $script .= <<<'PHP'
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $path = PHP_BINARY;
 $cases = [
     [null, ''], [false, ''], ['', ''], [" \t\n", ''],
@@ -64,15 +65,13 @@ $cases = [
     [$path, $path], [$path."\n", $path], [" \t".$path."\r\n", $path],
     ['relative/path', ''], [$path."\nwarning", ''],
 ];
-$results = [];
 foreach ($cases as [$output, $expected]) {
     $GLOBALS['lookupOutput'] = $output;
     $GLOBALS['lookupCommands'] = [];
-    $results[] = [pmssCommandPath(' php ') === $expected,
+    $rows[] = [pmssCommandPath(' php ') === $expected,
         $GLOBALS['lookupCommands'] === ["command -v 'php' 2>/dev/null"]];
 }
-echo json_encode($results);
-PHP;
+PHP);
         $this->assertSame(array_fill(0, 16, [true, true]), $this->pmssRunInlinePhpJson($script));
     }
 

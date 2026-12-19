@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 
 class checkRtorrentContractTest extends LibraryFixtureTestCase
 {
@@ -11,9 +12,9 @@ class checkRtorrentContractTest extends LibraryFixtureTestCase
         $stubs = 'function pmssReadTorrentThrottle($user) { return $GLOBALS["throttle"]; }'
             .' function rtorrentScgiCall($socket, $method, $args, $timeout) { $GLOBALS["calls"][] = [$socket, $method, $args]; return $GLOBALS["accepted"] ? "ok" : false; }'
             .' function pmssUserLog($user, $message) { $GLOBALS["userLog"][] = $message; }';
-        $run = '$rows = []; foreach ([[null, true], [250, true], [250, false]] as [$GLOBALS["throttle"], $GLOBALS["accepted"]]) {'
+        $run = FunctionObservationTestCase::pmssObservationRowsSource('foreach ([[null, true], [250, true], [250, false]] as [$GLOBALS["throttle"], $GLOBALS["accepted"]]) {'
             .' $GLOBALS["calls"] = []; $GLOBALS["userLog"] = []; ob_start(); pmssCheckRtorrentApplyThrottle("fixtur01", "/socket", true);'
-            .' $rows[] = [$GLOBALS["calls"], $GLOBALS["userLog"], ob_get_clean()]; } echo json_encode($rows);';
+            .' $rows[] = [$GLOBALS["calls"], $GLOBALS["userLog"], ob_get_clean()]; }');
         $rows = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('RtorrentThrottleFixture', 'scripts/lib/rtorrent/watchdog.php', $stubs).$run);
 
         $this->assertSame([[], [], ''], $rows[0]);

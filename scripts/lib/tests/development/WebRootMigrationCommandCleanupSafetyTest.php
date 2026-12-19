@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/update/users/webRoot.php';
 
 /** Owned-child cleanup for scripts/lib/update/users/webRoot.php; testing machines only. */
@@ -69,8 +70,7 @@ function proc_close($process) {
 }
 PHP
             , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
-            .'$ordinary = '.var_export($ordinary, true).';$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as $case) {
+            .'$ordinary = '.var_export($ordinary, true).';'.\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseKinds(caseFaultKeys($case, array_merge($ordinary, ['terminate-unavailable']))) as $kind) {
         // Distinct faults prove both cleanup ordering and throwable precedence.
         $GLOBALS['counts'] = []; $GLOBALS['launch'] = null;
@@ -79,7 +79,6 @@ foreach ($cases as $case) {
         $rows[] = [$ok, $caught === ($GLOBALS['faults'] === [] ? null : end($GLOBALS['faults'])),
             $live, $GLOBALS['events'], $GLOBALS['launch']];
     }
-}
 PHP)));
     }
 }
