@@ -677,8 +677,11 @@ or JSON transport. Command timeouts share the required/forbidden fragment assert
 Resource-reader refusals use `pmssTestingTextContainerValues()` for the shared
 container batch, including throwing conversions and incomplete objects.
 RAID status and activity fixtures use `pmssTestingTextContainerCapture()` to
-observe stream ownership and conversion counts before shared cleanup. Home-device,
-benchmark capture and dpkg recovery fixtures use `operationObserve()` for trace
+observe stream ownership and conversion counts before shared cleanup.
+Seven status suites use `TextContainerTestCase::pmssAssertTextContainersUntouched()`
+for nine in-process captures, sharing stream non-consumption, ownership and zero
+conversion-hook assertions. Input matrices, warning scopes and result assertions
+remain local. Home-device, benchmark capture and dpkg recovery fixtures use `operationObserve()` for trace
 reset and result pairing; capturing a throwable inside it retains the partial trace.
 Quota refresh, dd range/summary and SMART output fixtures share that observation
 boundary too. Fio cleanup and access-log size fixtures compose raw fault capture;

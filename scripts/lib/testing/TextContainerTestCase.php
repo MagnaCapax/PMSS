@@ -1,11 +1,22 @@
 <?php
-/** Assemble isolated text-container observations after caller-owned setup. @license GPL-3.0-only */
+/** Share text-container assertions and isolated observations after caller-owned setup. @license GPL-3.0-only */
 namespace PMSS\Tests;
 
 require_once __DIR__.'/InputObservationTestCase.php';
 
 abstract class TextContainerTestCase extends InputObservationTestCase
 {
+    /** Run caller assertions before checking conversion hooks, stream ownership and non-consumption. */
+    protected function pmssAssertTextContainersUntouched(string $text, callable $assertions): void
+    {
+        require_once __DIR__.'/inputFixture.php';
+        $this->assertSame([[true, 0], true, false, 0, 0, 0],
+            \pmssTestingTextContainerCapture($text, static function ($containers, $stream) use ($assertions): array {
+                $assertions($containers);
+                return [is_resource($stream), ftell($stream)];
+            }));
+    }
+
     /** Keep scenarios, captured variable names and assertions local while sharing the callback and JSON envelope. */
     protected function pmssRunTextContainerFixture(string $setup, string $text, string $scenario,
         array $captures = [], string $message = 'conversion fault'): array

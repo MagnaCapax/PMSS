@@ -1,12 +1,12 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once dirname(__DIR__, 2).'/systemStatus.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 /** systemTest must flag a configured OpenVPN server that is restart-looping or down. */
-class SystemStatusOpenvpnServiceTest extends TestCase
+class SystemStatusOpenvpnServiceTest extends TextContainerTestCase
 {
     /** Build `systemctl show` output for openvpn@openvpn. */
     private function showOutput(string $active, string $sub, string $load = 'loaded', string $unitFile = 'enabled', string $restarts = '0'): string
@@ -87,13 +87,11 @@ class SystemStatusOpenvpnServiceTest extends TestCase
     public function testNonTextAnswersNeverConvertOrConsumeStreams(): void
     {
         $this->pmssAssertNoPhpWarnings(function (): void {
-            $this->assertSame([[true, 0], true, false, 0, 0, 0],
-                \pmssTestingTextContainerCapture($this->showOutput('active', 'running'), function ($containers, $stream): array {
-                    foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $value) {
-                        $this->assertSame(null, $this->check($value));
-                    }
-                    return [is_resource($stream), ftell($stream)];
-                }));
+            $this->pmssAssertTextContainersUntouched($this->showOutput('active', 'running'), function ($containers): void {
+                foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $value) {
+                    $this->assertSame(null, $this->check($value));
+                }
+            });
         });
     }
 

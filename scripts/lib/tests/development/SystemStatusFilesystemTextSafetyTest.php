@@ -2,29 +2,27 @@
 /** Verify scripts/lib/systemStatus.php filesystem text evidence without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../systemStatus.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-final class SystemStatusFilesystemTextSafetyTest extends TestCase
+final class SystemStatusFilesystemTextSafetyTest extends TextContainerTestCase
 {
     public function testMalformedReadsNeverConvertOrConsumeStreams(): void
     {
         $this->pmssAssertNoPhpWarnings(function (): void {
-            $this->assertSame([[true, 0], true, false, 0, 0, 0],
-                \pmssTestingTextContainerCapture('bookworm', function ($containers, $stream): array {
-                    foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $value) {
-                        foreach (['bookworm', ''] as $codename) {
-                            $rows = $this->observe($value, $value, $codename);
-                            $this->assertSources($rows, $codename, false);
-                            $this->assertUnreadableLinks($rows);
-                            $component = $this->observe($value, $value, $codename, false);
-                            $this->assertSame($rows['Component: apt.sources']['status'], $component['apt.sources']['status']);
-                            $this->assertSame($rows['Component: apt.sources']['detail'], $component['apt.sources']['detail']);
-                        }
+            $this->pmssAssertTextContainersUntouched('bookworm', function ($containers): void {
+                foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $value) {
+                    foreach (['bookworm', ''] as $codename) {
+                        $rows = $this->observe($value, $value, $codename);
+                        $this->assertSources($rows, $codename, false);
+                        $this->assertUnreadableLinks($rows);
+                        $component = $this->observe($value, $value, $codename, false);
+                        $this->assertSame($rows['Component: apt.sources']['status'], $component['apt.sources']['status']);
+                        $this->assertSame($rows['Component: apt.sources']['detail'], $component['apt.sources']['detail']);
                     }
-                    return [is_resource($stream), ftell($stream)];
-                }));
+                }
+            });
         });
     }
 

@@ -2,36 +2,32 @@
 /** Verify scripts/lib/systemStatus/probes.php path selectors and presence evidence without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../systemStatus.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-final class SystemStatusPathEvidenceSafetyTest extends TestCase
+final class SystemStatusPathEvidenceSafetyTest extends TextContainerTestCase
 {
     public function testMalformedSelectorsNeverConvertOrReachTheProbe(): void
     {
         $this->pmssAssertNoPhpWarnings(function (): void {
-            $this->assertSame([[true, 0], true, false, 0, 0, 0],
-                \pmssTestingTextContainerCapture('/fixture/config', function ($containers, $stream): array {
-                    foreach (array_merge([null, false, true, 0, 1, 1.5, INF, NAN, ''], $containers,
-                        iterator_to_array(\pmssTestingNulInsertions('/fixture/config'))) as $path) {
-                        $this->assertSame([$this->expected('', false), []], $this->observe($path, true));
-                    }
-                    return [is_resource($stream), ftell($stream)];
-                }));
+            $this->pmssAssertTextContainersUntouched('/fixture/config', function ($containers): void {
+                foreach (array_merge([null, false, true, 0, 1, 1.5, INF, NAN, ''], $containers,
+                    iterator_to_array(\pmssTestingNulInsertions('/fixture/config'))) as $path) {
+                    $this->assertSame([$this->expected('', false), []], $this->observe($path, true));
+                }
+            });
         });
     }
 
     public function testOnlyNativeTrueEvidenceCertifiesPresence(): void
     {
-        $this->assertSame([[true, 0], true, false, 0, 0, 0],
-            \pmssTestingTextContainerCapture('1', function ($containers, $stream): array {
-                foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $value) {
-                    $this->assertSame([$this->expected('/fixture/config', $value === true), ['/fixture/config']],
-                        $this->observe('/fixture/config', $value));
-                }
-                return [is_resource($stream), ftell($stream)];
-            }));
+        $this->pmssAssertTextContainersUntouched('1', function ($containers): void {
+            foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $value) {
+                $this->assertSame([$this->expected('/fixture/config', $value === true), ['/fixture/config']],
+                    $this->observe('/fixture/config', $value));
+            }
+        });
     }
 
     public function testValidSelectorsRetainBytesAndBothViews(): void

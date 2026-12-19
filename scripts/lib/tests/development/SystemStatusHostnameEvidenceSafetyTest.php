@@ -2,24 +2,22 @@
 /** Verify scripts/lib/systemStatus.php hostname evidence without host probes or conversions. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../systemStatus.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-final class SystemStatusHostnameEvidenceSafetyTest extends TestCase
+final class SystemStatusHostnameEvidenceSafetyTest extends TextContainerTestCase
 {
     public function testMalformedHostnameReadsNeverConvertOrConsumeStreams(): void
     {
         $this->pmssAssertNoPhpWarnings(function (): void {
-            $this->assertSame([[true, 0], true, false, 0, 0, 0],
-                \pmssTestingTextContainerCapture('fixture.invalid', function ($containers, $stream): array {
-                    foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $value) {
-                        [$rows, $events] = $this->observe($value);
-                        $this->assertSame($this->warning('hostname unknown'), $rows['OpenVPN client artifacts']);
-                        $this->assertSame([['read', '/etc/hostname']], $events);
-                    }
-                    return [is_resource($stream), ftell($stream)];
-                }));
+            $this->pmssAssertTextContainersUntouched('fixture.invalid', function ($containers): void {
+                foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $value) {
+                    [$rows, $events] = $this->observe($value);
+                    $this->assertSame($this->warning('hostname unknown'), $rows['OpenVPN client artifacts']);
+                    $this->assertSame([['read', '/etc/hostname']], $events);
+                }
+            });
         });
     }
 

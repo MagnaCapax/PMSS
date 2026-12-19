@@ -2,11 +2,11 @@
 /** Verify scripts/lib/systemStatus/probes.php binary evidence without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../systemStatus.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-final class SystemStatusBinaryEvidenceSafetyTest extends TestCase
+final class SystemStatusBinaryEvidenceSafetyTest extends TextContainerTestCase
 {
     public function testCorruptNamesStopBeforeLookup(): void
     {
@@ -18,13 +18,11 @@ final class SystemStatusBinaryEvidenceSafetyTest extends TestCase
 
     public function testNonTextCapturesNeverConvertOrReachExecutableProbes(): void
     {
-        $capture = \pmssTestingTextContainerCapture('/fixture/bin/php', function ($containers, $stream): array {
+        $this->pmssAssertTextContainersUntouched('/fixture/bin/php', function ($containers): void {
             foreach (array_merge([null, false, true, 0, 1, 0.0, 1.0, INF, NAN], $containers) as $value) {
                 $this->assertSame(['', [self::LOOKUP]], $this->resolveObserve($value, true));
             }
-            return [is_resource($stream), ftell($stream)];
         });
-        $this->assertSame([[true, 0], true, false, 0, 0, 0], $capture);
     }
 
     public function testCorruptAndUnusableCaptureTextNeverReachesExecutableProbes(): void
@@ -39,15 +37,13 @@ final class SystemStatusBinaryEvidenceSafetyTest extends TestCase
 
     public function testOnlyNativeTrueExecutableEvidenceCertifiesPresence(): void
     {
-        $capture = \pmssTestingTextContainerCapture('1', function ($containers, $stream): array {
+        $this->pmssAssertTextContainersUntouched('1', function ($containers): void {
             foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $value) {
                 $this->assertSame([$value === true ? '/fixture/bin/php' : '',
                     [self::LOOKUP, ['executable', '/fixture/bin/php']]],
                     $this->resolveObserve('/fixture/bin/php', $value));
             }
-            return [is_resource($stream), ftell($stream)];
         });
-        $this->assertSame([[true, 0], true, false, 0, 0, 0], $capture);
     }
 
     public function testValidPathsKeepTrimmingOrderAndOptionalProbePolicy(): void

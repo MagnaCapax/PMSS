@@ -2,11 +2,11 @@
 /** Verify scripts/lib/systemStatus.php localnet permission evidence without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../systemStatus.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-final class SystemStatusLocalnetPermissionSafetyTest extends TestCase
+final class SystemStatusLocalnetPermissionSafetyTest extends TextContainerTestCase
 {
     // Fixture order matches file metadata followed by each parent directory.
     private const MODES = ['/etc/seedbox/config/localnet' => 0664, '/etc/seedbox' => 0755, '/etc/seedbox/config' => 0755];
@@ -14,21 +14,18 @@ final class SystemStatusLocalnetPermissionSafetyTest extends TestCase
     public function testMalformedMetadataUsesUnreadableReportsWithoutConversion(): void
     {
         $this->pmssAssertNoPhpWarnings(function (): void {
-            $this->assertSame([[true, 0], true, false, 0, 0, 0],
-                \pmssTestingTextContainerCapture('511', function ($containers, $stream): array {
-                    // Integral floats and numeric strings must not certify permission bits.
-                    foreach (array_merge([null, false, true, 0.0, 511.0, INF, NAN, '', '0', '511', "511\0"], $containers) as $value) {
-                        foreach (array_keys(self::MODES) as $path) {
-                            [$row, $reads] = $this->observe(array_replace(self::MODES, [$path => $value]));
-                            $detail = $path === '/etc/seedbox/config/localnet' ? 'unable to read localnet file permissions'
-                                : 'unable to read permissions for '.$path;
-                            $this->assertSame(\pmssStatus('Seedbox localnet (config)', 'ERR', $detail), $row);
-                            $this->assertSame(array_keys(self::MODES), $reads);
-                        }
+            $this->pmssAssertTextContainersUntouched('511', function ($containers): void {
+                // Integral floats and numeric strings must not certify permission bits.
+                foreach (array_merge([null, false, true, 0.0, 511.0, INF, NAN, '', '0', '511', "511\0"], $containers) as $value) {
+                    foreach (array_keys(self::MODES) as $path) {
+                        [$row, $reads] = $this->observe(array_replace(self::MODES, [$path => $value]));
+                        $detail = $path === '/etc/seedbox/config/localnet' ? 'unable to read localnet file permissions'
+                            : 'unable to read permissions for '.$path;
+                        $this->assertSame(\pmssStatus('Seedbox localnet (config)', 'ERR', $detail), $row);
+                        $this->assertSame(array_keys(self::MODES), $reads);
                     }
-                    // The shared capture also checks conversion hooks and resource ownership.
-                    return [is_resource($stream), ftell($stream)];
-                }));
+                }
+            });
         });
     }
 

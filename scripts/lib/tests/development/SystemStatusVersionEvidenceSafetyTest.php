@@ -2,22 +2,20 @@
 /** Verify scripts/lib/systemStatus/probes.php version evidence with callbacks and isolated capture fixtures. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../systemStatus.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-final class SystemStatusVersionEvidenceSafetyTest extends TestCase
+final class SystemStatusVersionEvidenceSafetyTest extends TextContainerTestCase
 {
     public function testMalformedCapturesNeverConvertOrConsumeStreams(): void
     {
         $this->pmssAssertNoPhpWarnings(function (): void {
-            $this->assertSame([[true, 0], true, false, 0, 0, 0],
-                \pmssTestingTextContainerCapture('tool 1.0', function ($containers, $stream): array {
-                    foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $capture) {
-                        $this->assertSame([$this->expected('present'), self::EVENTS], $this->observe($capture));
-                    }
-                    return [is_resource($stream), ftell($stream)];
-                }));
+            $this->pmssAssertTextContainersUntouched('tool 1.0', function ($containers): void {
+                foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $capture) {
+                    $this->assertSame([$this->expected('present'), self::EVENTS], $this->observe($capture));
+                }
+            });
         });
     }
 
