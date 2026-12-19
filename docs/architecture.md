@@ -37,6 +37,23 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- The 2026-12-19 mode-3 survey reviewed older operator libraries and entrypoints
+  alongside the supplied candidates, including diagnostics, service setup,
+  durable account configuration, host statistics and direct cgroup-v1 controls.
+  The throttle writers retain different contracts: `directBandwidth.php` rejects
+  malformed reads before convergence or preview, compares the first device
+  record numerically, checks the environment dry-run flag and requires a complete
+  write. `directApply.php` retains read coercion, any-exact-line set matching,
+  first-record clear matching, mode-specific writability order and non-false
+  write success. `CgroupDirectThrottleCharacterizationTest`, `CgroupBandwidthTest`
+  and `CgroupBandwidthReadSafetyTest` execute these boundaries with intercepted
+  I/O. Reporting already shares `pmssCgroupThrottleResultLog()`. A shared writer
+  must preserve these policies; similar result arrays do not establish a simpler
+  common lifecycle. No safe, substantial net-negative arc was established within
+  20 files/2,000 changed lines, so the uncertainty stop applies. Runtime LOC delta:
+  0; concepts delta: 0; no new behavior lock; simplification remains unmet.
+  This survey changes documentation only; cooling-period files and the protected
+  harness remain untouched. Tests remain on the testing VM/CI.
 - `scripts/lib/storageHealth/raidHome.php` requires an array capture with a string
   array name after successful home-device matching. Malformed matcher observations
   return the existing `null` unavailable result without conversion. Native matches,
