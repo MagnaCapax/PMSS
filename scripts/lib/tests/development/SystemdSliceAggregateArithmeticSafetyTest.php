@@ -62,7 +62,6 @@ foreach ([[PHP_INT_MAX, 1], [PHP_INT_MAX - 1, 2], [1, PHP_INT_MAX],
     [PHP_INT_MAX, PHP_INT_MAX], [PHP_INT_MAX - 1024, 1025],
     [PHP_INT_MAX, 0], [PHP_INT_MAX - 1024, 1024], [0, PHP_INT_MAX],
     [14288, 10288], [24576, 0], [2048, 0]] as [$total, $balloon]) {
-    $GLOBALS['balloon'] = $balloon;
     $logs = [];
     [$ok, $events] = operationObserve(__NAMESPACE__.'\\pmssSystemdUserSliceAggregateInstall',
         ['/systemd/user-.slice.d', '/config', $total, 'v1', static function ($line) use (&$logs) { $logs[] = $line; }]);

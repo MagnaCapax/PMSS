@@ -72,7 +72,6 @@ PHP)));
 $GLOBALS['content'] = "discard\nkeep\n";
 foreach (['link', 'missing', 'open-false', 'stat-false', 'seek-false', 'read-false', 'close-false'] as $case) {
     caseStart([], null);
-    $GLOBALS['case'] = $case;
     [$result, $caught, $live] = \pmssTestingStreamOperationCapture(
         __NAMESPACE__.'\\pmssAccountIntegrityTailRead', $GLOBALS['handles'], ['/fixture/log', 5]);
     $rows[] = [$result, $caught, $live, $GLOBALS['events']];
@@ -98,7 +97,6 @@ PHP)));
     caseStart([], null);
     $GLOBALS['modes'] = [];
     $GLOBALS['case'] = 'valid';
-    $GLOBALS['content'] = $content;
     [$result, $caught, $live] = \pmssTestingStreamOperationCapture(
         __NAMESPACE__.'\\pmssAccountIntegrityTailRead', $GLOBALS['handles'], ['/fixture/log', $limit]);
     $rows[] = [$result, $caught, $live, $GLOBALS['modes'], $GLOBALS['events']];

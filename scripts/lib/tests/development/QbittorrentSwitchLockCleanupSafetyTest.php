@@ -56,7 +56,7 @@ foreach (['success' => $success, 'recovery' => $recovery] as $mode => $trace) {
     $cases[] = [$mode, ['backup', 'unlock', 'close'], ['acquire', 'clear', 'backup', 'unlock', 'close'], null];
 }
 foreach ($cases as [$mode, $stages, $trace, $status]) foreach (caseKinds($stages, true, ' fault') as $kind) {
-    $GLOBALS['mode'] = $mode; $GLOBALS['handle'] = null;
+    $GLOBALS['handle'] = null;
     $counts = []; $ops = ['versions' => ['5.1.0' => []]];
     foreach (['backup', 'stop', 'repoint', 'restore', 'start'] as $name) {
         $ops[$name] = static function () use ($name, &$counts, $mode) {

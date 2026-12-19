@@ -37,7 +37,6 @@ function pmssTrafficLimitLog($user, $message) { observe(['log', $user, $message]
 PHP)
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$safe, $written, $mode, $cap] = $case;
-    $GLOBALS['safe'] = $safe; $GLOBALS['written'] = $written; $GLOBALS['mode'] = $mode;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssTrafficLimitMarkerTouch', ['fixtur01', '/fixture/marker', $cap]);
 PHP)));
     }
@@ -75,7 +74,6 @@ function fwrite($stream, $text) { return observe(['stderr', $text], strlen($text
 PHP)
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$raw, $uid, $account, $dir, $link] = $case;
-    $GLOBALS['uid'] = $uid; $GLOBALS['account'] = $account; $GLOBALS['dir'] = $dir; $GLOBALS['link'] = $link;
     $exit = 99;
     [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssTrafficLimitResolveCliUserHome', [$raw, 'fixture usage', &$exit]);
     $rows[] = [$result, $exit, $events];

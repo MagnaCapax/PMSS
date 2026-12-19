@@ -43,7 +43,6 @@ foreach ($invalidIds as $id) $badStats[] = ['dev' => $id];
 foreach ($badStats as $bad) {
     foreach ([['/home' => $bad, '/' => ['dev' => 1]],
         ['/home' => ['dev' => 2], '/' => $bad], ['/home' => $bad, '/' => $bad]] as $stats) {
-        $GLOBALS['stats'] = $stats;
         [$entries, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthSnapshotSpace',
             ['fixture-time', ['/home', '/'], __NAMESPACE__.'\\capture']);
         $rows[] = [$entries === [$unknown, $root],
@@ -61,7 +60,6 @@ PHP)));
 foreach ($invalidIds as $bad) {
     foreach ([['/home' => $bad, '/' => 1], ['/home' => 2, '/' => $bad],
         ['/home' => $bad, '/' => $bad]] as $ids) {
-        $GLOBALS['ids'] = $ids;
         [$entries, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthSnapshotSpace',
             ['fixture-time', ['/home', '/'], __NAMESPACE__.'\\capture', __NAMESPACE__.'\\device']);
         $rows[] = [$entries === [$unknown, $root],
