@@ -97,8 +97,7 @@ function profileClean($profile) {
 }
 PHP
             )
-            .'[$probes, $cases] = '.var_export([$probes, $cases], true).';'.<<<'PHP'
-$rows = [];
+            .'[$probes, $cases] = '.var_export([$probes, $cases], true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($probes as $probe) {
     foreach ($cases as $case => $stage) {
         foreach (caseFailures($case, $stage) as $failure) {
@@ -120,7 +119,6 @@ foreach ($probes as $probe) {
         }
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

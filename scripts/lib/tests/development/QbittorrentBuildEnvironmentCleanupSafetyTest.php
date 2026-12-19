@@ -44,8 +44,7 @@ function proc_open($command, $descriptors, &$pipes, $cwd, $env) {
 function profileClean($profile) { observe(['clean', $profile], null, 'cleanup'); }
 PHP
             )
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+            .'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
     foreach ($cases as [$mkdirOk, $path, $environmentThrows, $cleanupThrows])
     foreach (caseKinds(['environment'], $environmentThrows) as $kind) {
@@ -55,7 +54,6 @@ foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $
         $rows[] = [$result, $caught === ($GLOBALS['faults']['cleanup'] ?? $GLOBALS['faults']['environment']), $GLOBALS['events']];
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

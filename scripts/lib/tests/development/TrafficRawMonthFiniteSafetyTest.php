@@ -2,6 +2,7 @@
 /** Verify finite monthly usage in scripts/lib/traffic/storage.php before consumers use it. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/user/traffic.php';
@@ -62,8 +63,7 @@ function pmssReadSerializedArrayFile($path) {
     return unserialize($GLOBALS['serialized'], ['allowed_classes' => false]);
 }
 PHP
-            ).<<<'PHP'
-$rows = [];
+            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([INF, -INF, NAN, '1e309', '-1e309', '9e99999', '-9e99999'] as $month) {
     $serialized = serialize(['raw' => ['month' => $month, 'week' => 1024]]);
     $rows[] = pmssTrafficReadRootOwnedStatsPayload('/fixture/stats/fixtur01', 'fixtur01') === null;
@@ -74,8 +74,7 @@ foreach ([0, '0', -12, '1536.4', PHP_FLOAT_MAX] as $month) {
     $serialized = serialize($payload);
     $rows[] = pmssTrafficReadRootOwnedStatsPayload('/fixture/stats/fixtur01', 'fixtur01') === $payload;
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testSerializedDisplayReaderKeepsItsZeroFallbackAndFiniteRounding(): void

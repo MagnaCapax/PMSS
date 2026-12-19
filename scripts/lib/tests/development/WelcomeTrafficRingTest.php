@@ -2,6 +2,7 @@
 /** Verify Welcome's own-account throttle ring reader, freshness and private-path source guard. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/WelcomeViewFixture.php';
 require_once dirname(__DIR__, 2).'/quotaSnapshot.php';
 
@@ -80,14 +81,12 @@ function file_get_contents($path) { $GLOBALS['paths'][] = $path; return $GLOBALS
 function pmssWelcomeTrafficDefaultCapMbitRead() { return 100; }
 function pmssCustomerPositiveIntegerFileRead($path) { return 999; }
 PHP
-            .$this->welcomeTrafficFixtureSource().'[$cases, $account, $link] = '.var_export([$cases, $account, $link], true).';'.<<<'PHP'
-$rows = [];
+            .$this->welcomeTrafficFixtureSource().'[$cases, $account, $link] = '.var_export([$cases, $account, $link], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $case) {
     $GLOBALS['paths'] = [];
     $GLOBALS['payload'] = is_array($case) ? json_encode($case) : $case;
     $rows[] = [pmssWelcomeTrafficBandwidthStateBuild('/home/fixtur02/.throttle'), $GLOBALS['paths']];
 }
-echo json_encode($rows);
-PHP);
+PHP));
     }
 }

@@ -2,6 +2,7 @@
 /** Guard saved nginx watchdog cursor and recovery fields before coercion and seeking. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class LighttpdNginxCursorInputSafetyTest extends InputObservationTestCase
@@ -98,7 +99,8 @@ PHP)
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
             .'$cases = '.var_export($cases, true).';$GLOBALS["text"] = '.var_export(self::LINE, true).';'.<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $case) {
     [$field, $value] = $case;
     $kind = $case[2] ?? '';
@@ -122,7 +124,6 @@ foreach ($cases as $case) {
     if (is_resource($extra)) \fclose($extra);
 }
 restore_error_handler();
-echo json_encode($rows);
-PHP);
+PHP));
     }
 }

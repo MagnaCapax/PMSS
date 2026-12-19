@@ -76,8 +76,7 @@ function proc_close($process) { observe('reap'); \fclose($process); return 0; }
 function profileClean($profile) { observe('profile-clean'); }
 PHP
             )
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+            .'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
     foreach ($cases as [$chunks, $exited]) {
         $GLOBALS['events'] = $GLOBALS['limits'] = [];
@@ -95,7 +94,6 @@ foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $
         }
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

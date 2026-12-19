@@ -2,6 +2,7 @@
 /** Verify stdin and close evidence in scripts/lib/cgroup/userSliceMemsw.php without processes or sysfs writes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class UserSliceMemswPipeEvidenceSafetyTest extends TextContainerTestCase
@@ -30,8 +31,7 @@ PHP));
     {
         // Even a termination fault must attempt reaping; the later fault keeps finally precedence.
         $this->assertSame(array_fill(0, 6, [null, true, ['open', 'terminate', 'reap'], false]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([['terminate'], ['reap'], ['terminate', 'reap']] as $stages) {
     foreach (caseKinds($stages) as $kind) {
         $GLOBALS['stage'] = 'stdin'; $GLOBALS['missing'] = true;
@@ -40,8 +40,7 @@ foreach ([['terminate'], ['reap'], ['terminate', 'reap']] as $stages) {
         resourcesClose();
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testOnlyNativeCloseSuccessCanCertifyAWrite(): void

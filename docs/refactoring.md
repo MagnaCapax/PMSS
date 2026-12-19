@@ -1420,6 +1420,13 @@ callers retain file guards, schema checks, and missing/malformed-data fallbacks.
 
 ## Helper Extraction Rules
 
+Ten process-cleanup, nginx-cursor, mount and traffic suites reuse the existing
+`FunctionObservationTestCase::pmssObservationRowsSource()` for ten more row
+envelopes. Static reconstruction recovers the original suites byte-for-byte,
+apart from the helper import. Runtime LOC delta: 0; test LOC delta: -10;
+behavior concepts delta: 0; duplicated envelopes: -10. PHP syntax passes on the
+devbox; execution remains on the testing VM/CI.
+
 Ten media-stack, cgroup, host-statistics, managed-backup, JSON-reader, rsyslog
 and quota suites reuse `testing/outputFixture.php`'s `pmssTestingCaseRowsSource()`
 for case serialization, top-level traversal and JSON output. Setup, tuple bindings,

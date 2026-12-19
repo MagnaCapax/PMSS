@@ -2,6 +2,7 @@
 /** Verify customer-local RAID mount acquisition without host filesystem observations. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class CustomerStorageHealthMountInputSafetyTest extends TextContainerTestCase
@@ -63,7 +64,8 @@ $cases = [
     [[$row], '', 'md1', '/dev/md1'],
     [[$row], '0', 'md1', '/dev/md1'],
 ];
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$mounts, $canonical, $expected, $source]) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', ['/fixture/mounts'])
         === [$expected, [['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES], ['canonical', $source]]];
@@ -77,8 +79,7 @@ foreach ([false, null, true, 0, 1.5, 'table', [], [''], ['/dev/md1 /other ext4 r
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', ['/fixture/mounts'])
         === [null, [['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES]]];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept etc/skel/www/storageHealthRaid.php reads; load no operator RAID implementation. */

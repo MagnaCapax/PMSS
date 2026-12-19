@@ -73,8 +73,7 @@ function unlink($path) { $GLOBALS['removed'][] = $path; return observe('unlink:'
 function rmdir($path) { $GLOBALS['removed'][] = $path; return observe('rmdir:'.basename($path)); }
 PHP
             , true)
-            .'[$cleaners, $cases] = '.var_export([$cleaners, $cases], true).';'.<<<'PHP'
-$rows = [];
+            .'[$cleaners, $cases] = '.var_export([$cleaners, $cases], true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($cleaners as $cleaner) {
     foreach ($cases as [$mode, $stage])
     foreach (in_array($mode, ['throw', 'combined'], true) ? [\RuntimeException::class, \Error::class, UnexpectedValueException::class] : [null] as $kind) {
@@ -94,7 +93,6 @@ foreach ($cleaners as $cleaner) {
             $GLOBALS['events'], $GLOBALS['removed'], $GLOBALS['directory'], $GLOBALS['order']];
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

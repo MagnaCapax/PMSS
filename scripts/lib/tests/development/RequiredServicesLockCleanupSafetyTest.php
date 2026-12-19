@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/services/systemd/recovery.php';
 
@@ -68,8 +69,7 @@ function pmssLockHandleRelease($handle) {
 }
 PHP
             , ['caseKinds', 'observe', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+            .'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $case => $stages) {
     foreach ([false, '', '7,9'] as $prior) {
         foreach (caseKinds($stages, true, ' fault') as $kind) {
@@ -83,7 +83,6 @@ foreach ($cases as $case => $stages) {
         }
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }
