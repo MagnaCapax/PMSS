@@ -821,6 +821,11 @@ Keep the canonical installer/update details under `docs/install.md` and
 - **scripts/lib/update/filesystem.php** – warning-only filesystem preflights, including `/home` inode density detection for media-stack-heavy hosts.
 - **scripts/lib/update/arrRootExecutionBlock.php** – occupies `/root/.config/<App>` with a regular file so a root launch cannot create its data directory and aborts before binding; leftover config directories are moved aside, never deleted. Root has no legitimate Servarr instance, and `/opt` stays fully usable by customers (ADR 0034). Backstopped by **scripts/lib/arrRootGuard.php**, which the every-2-minute media-stack cron uses to kill root-owned `/opt/<App>/` processes and any known ARR process holding its default listener.
 - **scripts/lib/update/kernelHardening.php** – module blacklist hardening that writes PMSS-owned `modprobe.d` entries and attempts runtime eviction so already-loaded modules do not silently persist. Interim blacklists such as `pmss-algif-blacklist.conf` are reverted by deleting the PMSS-owned file after patched kernels are deployed fleet-wide.
+  The Dirty Wrap entry blocks only `rtnl-link-bond` and `tcp-ulp-tls` autoload aliases.
+  Host bond members/declarations or unreadable bond surfaces skip that entry and
+  remove its stale block before any unload or flag write; installed module trees
+  are audited for additional non-bus aliases even when skipped or in dry-run mode.
+  Dependency loads remain available; residual/built-in TLS requires a fixed kernel.
 - **scripts/lib/update/repositories.php** retains repository refresh orchestration
   and the frozen MediaArea implementation. `repositoryDocker.php` and
   `repositorySonarr.php` own their respective prerequisites. The existing

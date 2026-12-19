@@ -3,11 +3,13 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/KernelHardeningTestCase.php';
 require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
+require_once __DIR__.'/../fixtures/KernelHardeningFixtureTrait.php';
 require_once dirname(__DIR__, 2).'/update/kernelHardening.php';
 
 class KernelHardeningAlgifAeadTest extends KernelHardeningTestCase
 {
     use UpdateStep2FlowTrait;
+    use KernelHardeningFixtureTrait;
 
     public function testWritesBlacklistAndRunsUnloadStep(): void
     {
@@ -86,6 +88,7 @@ class KernelHardeningAlgifAeadTest extends KernelHardeningTestCase
         $this->assertEquals([
             'Unloading Copy Fail algif_aead kernel module',
             'Unloading Dirty Frag modules (esp4_offload esp6_offload xfrm_interface esp4 esp6 rxrpc ipcomp ipcomp6 espintcp)',
+            'Unloading Dirty Wrap modules (bonding tls)',
         ], array_column($calls, 0));
     }
 
@@ -142,42 +145,6 @@ class KernelHardeningAlgifAeadTest extends KernelHardeningTestCase
         }
 
         return $env;
-    }
-
-    /**
-     * @return array<string, array{name:string,path:string,body:string,skip:string}>
-     */
-    private function dispatcherCases(string $dir): array
-    {
-        return [
-            'copyfail' => [
-                'name' => 'copyfail',
-                'path' => $dir.'/modprobe.d/pmss-algif-blacklist.conf',
-                'body' => \pmssAlgifAeadBlacklistBody(),
-                'skip' => 'Copy Fail algif_aead blacklist already up to date',
-            ],
-            'dirtyfrag' => [
-                'name' => 'dirtyfrag',
-                'path' => $dir.'/modprobe.d/dirtyfrag.conf',
-                'body' => \pmssDirtyFragBlacklistBody(),
-                'skip' => 'Dirty Frag blacklist already up to date',
-            ],
-        ];
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function dispatcherEnv(string $dir, string $lsmodOutput, string $kernelConfig): array
-    {
-        return [
-            'PMSS_ALGIF_MODPROBE_PATH' => $dir.'/modprobe.d/pmss-algif-blacklist.conf',
-            'PMSS_ALGIF_KERNEL_CONFIG_PATH' => $this->pmssWriteTempFile('algif-kernel-config', $kernelConfig),
-            'PMSS_DIRTYFRAG_MODPROBE_PATH' => $dir.'/modprobe.d/dirtyfrag.conf',
-            'PMSS_DIRTYFRAG_FLAG_PATH' => $dir.'/runtime/dirtyfrag-modules-loaded',
-            'PMSS_DIRTYFRAG_KERNEL_CONFIG_PATH' => $this->pmssWriteTempFile('dirtyfrag-kernel-config', "CONFIG_INET_ESP=m\n"),
-            'PMSS_LSMOD_OUTPUT_PATH' => $this->pmssWriteTempFile('lsmod', $lsmodOutput),
-        ];
     }
 
 }

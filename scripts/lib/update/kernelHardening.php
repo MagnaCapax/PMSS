@@ -3,39 +3,9 @@
 
 require_once __DIR__.'/runtime/commands.php';
 require_once __DIR__.'/managedPath.php';
-
-const PMSS_KERNEL_HARDENING = [
-    'copyfail' => [
-        'path' => ['PMSS_ALGIF_MODPROBE_PATH', '/etc/modprobe.d/pmss-algif-blacklist.conf'], 'rationale' => "# PMSS: block Copy Fail attack-surface module\n",
-        'modules' => ['algif_aead'], 'evict' => ['algif_aead'], 'label' => 'Copy Fail algif_aead blacklist', 'short' => 'Copy Fail', 'unload' => 'Unloading Copy Fail algif_aead kernel module',
-        'builtin_kconfig' => 'CONFIG_CRYPTO_USER_API_AEAD', 'builtin_config_env' => 'PMSS_ALGIF_KERNEL_CONFIG_PATH',
-        'builtin_warning' => 'algif_aead is built into this kernel; the PMSS modprobe blacklist is ineffective. '.'Install a patched kernel and reboot, or add initcall_blacklist=algif_aead_init until the patch lands.',
-    ],
-    'dirtyfrag' => [
-        'path' => ['PMSS_DIRTYFRAG_MODPROBE_PATH', '/etc/modprobe.d/dirtyfrag.conf'], 'rationale' => "# PMSS: block autoload of Dirty Frag attack-surface modules\n"."# Module set: V4bel PoC + AWS bulletin 2026-027 + Sysdig analysis\n"."# espintcp added 2026-05-13 (Fragnesia / copyfail 3.0, Sam James / v12-security PoC)\n"."# esp4_offload esp6_offload xfrm_interface added 2026-10-29 (standalone modules on the ESP/XFRM path)\n",
-        'modules' => ['esp4', 'esp6', 'rxrpc', 'ipcomp', 'ipcomp6', 'xfrm_user', 'espintcp', 'esp4_offload', 'esp6_offload', 'xfrm_interface'],
-        'evict' => ['esp4_offload', 'esp6_offload', 'xfrm_interface', 'esp4', 'esp6', 'rxrpc', 'ipcomp', 'ipcomp6', 'espintcp'], // Offloads first: they hold esp4/esp6. xfrm_user is blacklisted but pinned on live hosts.
-        'label' => 'Dirty Frag blacklist', 'short' => 'Dirty Frag', 'unload' => 'Unloading Dirty Frag modules (esp4_offload esp6_offload xfrm_interface esp4 esp6 rxrpc ipcomp ipcomp6 espintcp)',
-        'runtime_flag' => ['PMSS_DIRTYFRAG_FLAG_PATH', 'dirtyfrag-modules-loaded'],
-        // One kconfig symbol per blacklisted module; any of them =y means that module is in the kernel image.
-        'builtin_kconfig' => ['CONFIG_INET_ESP', 'CONFIG_INET6_ESP', 'CONFIG_AF_RXRPC', 'CONFIG_INET_IPCOMP', 'CONFIG_INET6_IPCOMP', 'CONFIG_XFRM_USER', 'CONFIG_INET_ESPINTCP', 'CONFIG_INET_ESP_OFFLOAD', 'CONFIG_INET6_ESP_OFFLOAD', 'CONFIG_XFRM_INTERFACE'],
-        'builtin_config_env' => 'PMSS_DIRTYFRAG_KERNEL_CONFIG_PATH',
-        'builtin_warning' => 'Dirty Frag modules (esp4, esp6, rxrpc, ipcomp, ipcomp6, xfrm_user, espintcp, esp4_offload, esp6_offload or xfrm_interface) are built into this kernel; the PMSS modprobe blacklist cannot block them. '.'Install a patched kernel and reboot.',
-    ],
-];
-
-function pmssModprobeBlacklistBody(array $spec): string
-{
-    $body = (string) $spec['rationale'];
-    foreach ($spec['modules'] as $module) {
-        $body .= 'install '.$module." /bin/false\n";
-    }
-    return $body;
-}
-
-function pmssDirtyFragBlacklistBody(): string { return pmssModprobeBlacklistBody(PMSS_KERNEL_HARDENING['dirtyfrag']); }
-function pmssAlgifAeadBlacklistBody(): string { return pmssModprobeBlacklistBody(PMSS_KERNEL_HARDENING['copyfail']); }
-function pmssAlgifAeadBuiltInKernelWarning(): string { return (string) PMSS_KERNEL_HARDENING['copyfail']['builtin_warning']; }
+require_once __DIR__.'/kernelHardeningRegistry.php';
+require_once __DIR__.'/kernelHardeningBond.php';
+require_once __DIR__.'/kernelHardeningTlsDrift.php';
 
 function pmssApplyKernelHardening(callable $log, ?callable $runner = null): void
 {
@@ -47,12 +17,22 @@ function pmssApplyKernelHardening(callable $log, ?callable $runner = null): void
 function pmssApplyModprobeBlacklist(array $spec, callable $log, ?callable $runner = null): void
 {
     $runner = $runner ?: 'runStep';
+    if (isset($spec['audit'])) call_user_func($spec['audit'], $log);
+    $reason = isset($spec['skip']) ? call_user_func($spec['skip']) : null;
+    if ($reason !== null) $log('[WARN] '.$spec['short'].' skipped: '.$reason.'.'.($spec['remedy'] ?? ''));
     if (pmssEnvFlagEnabled('PMSS_DRY_RUN')) {
         $log('[DRY-RUN] '.$spec['label'].': skipping all mutations');
         return;
     }
 
     $blacklistPath = pmssResolvePathFromEnv($spec['path'][0], $spec['path'][1]);
+    if ($reason !== null) {
+        // A stale autoload block would otherwise break a configured bond on its next start.
+        if (file_exists($blacklistPath) || is_link($blacklistPath)) {
+            pmssRemoveManagedPathFile($blacklistPath, $spec['label'], $log);
+        }
+        return;
+    }
     $blacklistBody = pmssModprobeBlacklistBody($spec);
     $existingBody = is_file($blacklistPath) ? (string) @file_get_contents($blacklistPath) : '';
     if ($existingBody === $blacklistBody) $log('[SKIP] '.$spec['label'].' already up to date at '.$blacklistPath);
@@ -69,8 +49,8 @@ function pmssApplyModprobeBlacklist(array $spec, callable $log, ?callable $runne
     }
     if (isset($spec['runtime_flag'])) {
         $flagPath = pmssResolvePathFromEnv($spec['runtime_flag'][0], pmssRuntimeDir().'/'.$spec['runtime_flag'][1]);
-        $loaded = pmssKernelHardeningLoadedModules($spec['modules']);
-        if ($loaded === null) { $log('[WARN] Unable to inspect '.$spec['short'].' modules after unload attempt'); return; }
+        $loaded = pmssKernelHardeningLoadedModules($spec['loaded'] ?? $spec['modules']);
+        if ($loaded === null) { $log('[WARN] Unable to inspect '.$spec['short'].' modules after unload attempt'.($spec['remedy'] ?? '')); return; }
         if ($loaded === []) {
             is_file($flagPath) && !pmssRemoveManagedPathFile($flagPath, $spec['short'].' runtime flag', $log);
             return;
@@ -78,7 +58,7 @@ function pmssApplyModprobeBlacklist(array $spec, callable $log, ?callable $runne
         $parts = [];
         $pinned = [];
         foreach ($loaded as $module => $useCount) { $parts[] = $module.'(use='.$useCount.')'; if ($useCount > 0) $pinned[] = $module."\t".$useCount; }
-        $log('[WARN] '.$spec['short'].' modules still loaded after unload attempt: '.implode(', ', $parts));
+        $log('[WARN] '.$spec['short'].' modules still loaded after unload attempt: '.implode(', ', $parts).($spec['remedy'] ?? ''));
         if ($pinned === []) {
             is_file($flagPath) && !pmssRemoveManagedPathFile($flagPath, $spec['short'].' runtime flag', $log);
             return;
