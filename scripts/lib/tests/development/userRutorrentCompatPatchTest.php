@@ -2,6 +2,7 @@
 namespace PMSS\Tests {
 
 require_once dirname(__DIR__, 2).'/update/users.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 
 class UserRutorrentCompatPatchTest extends TestCase
 {
@@ -389,8 +390,7 @@ PHP
         $source = $this->pmssReadRepoFile('etc/skel/www/rutorrent/plugins/httprpc/action.php');
         preg_match('/if\(\$req->success\((\$trusted && [^\n]+)\)\)/', $source, $match);
         $this->assertTrue(isset($match[1]), 'setprops trust decision must be present');
-        $script = '$decision = '.var_export($match[1], true).';'. <<<'PHP'
-$rows = [];
+        $script = '$decision = '.var_export($match[1], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $allowed = ['superseed', 'ulslots', 'pex', 'peers_min', 'peers_max', 'tracker_numwant'];
 $cases = array_merge([[], $allowed, ['pex', 'pex']], array_map(function ($s) { return [$s]; }, $allowed));
 foreach (['', 'custom1', 'execute', 'peers_max.set', 'peers_max=', 'PEX', 'peers_min ', '<methodName>execute</methodName>'] as $name) {
@@ -402,8 +402,7 @@ foreach ([0x908, 0xfff, 0x1000, 0x1019] as $version) {
     $trusted = $version >= 0x1000;
     foreach ($cases as $ss) $rows[] = [$version, $ss, eval('return '.$decision.';')];
 }
-echo json_encode($rows);
-PHP;
+PHP);
         foreach ($this->pmssRunInlinePhpJson($script) as [$version, $properties, $actual]) {
             $expected = $version >= 0x1000;
             foreach ($properties as $property) {

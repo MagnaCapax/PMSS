@@ -1,5 +1,11 @@
 # Testing Orchestration
 
+Five watchdog, mail, Docker and compatibility suites reuse the row-source assembler
+for thirteen more envelopes. Setup order, child scope, shims and assertions stay
+local; source-only expansion reconstructs the original files exactly. Runtime LOC
+delta: 0; test PHP delta: -13; behavior concepts delta: 0; duplicated envelopes: -13.
+Changed-file PHP syntax checks pass; execution stays on the testing VM/CI.
+
 Twenty-six reflected-function observation suites share
 `FunctionObservationTestCase::pmssObservationRowsSource()` for forty-two row
 initialization and JSON output envelopes. The assembler returns child source;

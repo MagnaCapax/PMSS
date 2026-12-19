@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/rootlessDockerConfig.php';
 
 /**
@@ -114,8 +115,8 @@ PHP);
             .' function pmssPackageVersion($name) { return "27"; }'
             .' function pmssUserRootlessDockerConfigConverge($user, $home, $uid, $gid, $options) { return ["ok" => true, "reason" => "", "removed_storage_driver" => false,'
             .' "configured_storage_driver" => false, "disabled_containerd_snapshotter" => false, "configured_bridge_mtu" => false]; }';
-        $run = '$rows = []; foreach (json_decode(getenv("HOMES"), true) as $name => $home) { \putenv("FIXTURE_HOME=".$home); $GLOBALS["seen"] = "unset";'
-            .' pmssEnsureDockerDependencies("fixtur01"); $rows[$name] = $GLOBALS["seen"]; } echo json_encode($rows);';
+        $run = FunctionObservationTestCase::pmssObservationRowsSource('foreach (json_decode(getenv("HOMES"), true) as $name => $home) { \putenv("FIXTURE_HOME=".$home); $GLOBALS["seen"] = "unset";'
+            .' pmssEnsureDockerDependencies("fixtur01"); $rows[$name] = $GLOBALS["seen"]; }');
         $seen = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('DockerDependencyFixture', 'scripts/lib/update/users/dockerDependencies.php', $stubs).$run,
             ['HOMES' => json_encode($homes)]);
 

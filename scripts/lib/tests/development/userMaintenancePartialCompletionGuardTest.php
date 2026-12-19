@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 
 class UserMaintenancePartialCompletionGuardTest extends TestCase
 {
@@ -47,12 +48,12 @@ $repoRoot = %s;
 putenv('PMSS_TEST_MODE=1');
 require $repoRoot.'/scripts/lib/update/userMaintenance.php';
 require $repoRoot.'/scripts/lib/testing/outputFixture.php';
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['pmssEnsureLingerAndDocker', 'pmssEnsureRootlessDockerInstalled', 'pmssEnsureDockerDependencies'] as $helper) {
     [, $rows[$helper]] = pmssTestingStdoutCapture($helper, ['bad;name']);
 }
-echo json_encode($rows);
-PHP,
+PHP),
             var_export($repoRoot, true)
         ), ['PATH' => $bin.':'.getenv('PATH')]);
 

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 
 /** Memory-only transport traces for pmssSupport/smtp.php and pmssSupport/sendmail.php. */
 class SupportMailTransportCharacterizationTest extends LibraryFixtureTestCase
@@ -38,8 +39,7 @@ function fclose($stream) {
     ++$GLOBALS['closes'];
     if ($GLOBALS['case'] === 'close-throw') throw $GLOBALS['fault'];
 }
-PHP, ['smtp.php']).<<<'PHP'
-$rows = [];
+PHP, ['smtp.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['ok', 'forwarded', 'multiline', 'host', 'connect', 'invalid', 'greeting', 'recipient', 'body', 'quit',
     'eof', 'timeout', 'command-write', 'body-write', 'quit-write', 'read-throw', 'close-throw'] as $case) {
     $GLOBALS['case'] = $case;
@@ -65,8 +65,7 @@ foreach (['ok', 'forwarded', 'multiline', 'host', 'connect', 'invalid', 'greetin
         is_resource($GLOBALS['stream']), $GLOBALS['open'], $GLOBALS['timeout'],
         $GLOBALS['writes'], $GLOBALS['reads'], $GLOBALS['closes']];
 }
-echo json_encode($rows);
-PHP);
+PHP));
         $wire = [["EHLO fixture.invalid\r\n", 'support SMTP command'],
             ["MAIL FROM:<sender@example.invalid>\r\n", 'support SMTP command'],
             ["RCPT TO:<support@example.invalid>\r\n", 'support SMTP command'],
@@ -122,8 +121,7 @@ function stream_get_contents($stream) {
     if ($GLOBALS['case'] === 'read') throw $GLOBALS['fault'];
     return $GLOBALS['case'] === 'read-false' ? false : " diagnostic \n";
 }
-PHP, ['sendmail.php']).<<<'PHP'
-$rows = [];
+PHP, ['sendmail.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['ok', 'open', 'exit', 'write', 'read', 'read-false'] as $case) {
     $GLOBALS['case'] = $case;
     $GLOBALS['events'] = $GLOBALS['handles'] = [];
@@ -135,8 +133,7 @@ foreach (['ok', 'open', 'exit', 'write', 'read', 'read-false'] as $case) {
         $caught === null || $caught->getMessage() !== 'injected failure' || $caught === $GLOBALS['fault'],
         is_resource($GLOBALS['process']), $GLOBALS['command'], $GLOBALS['events']];
 }
-echo json_encode($rows);
-PHP);
+PHP));
         $command = ["'/fixture/send mail' -t -i", ['fixture', 'w']];
         $write = ['write', "message\n", 'support mail message to sendmail'];
         foreach (['ok', 'read-false', 'exit', 'write', 'read'] as $case) {

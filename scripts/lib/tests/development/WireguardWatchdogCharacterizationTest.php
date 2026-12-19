@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 3).'/cron/checkWireguard.php';
 
 /**
@@ -13,8 +14,7 @@ class WireguardWatchdogCharacterizationTest extends TestCase
 {
     public function testMainKeepsConfigRefusalsQuietOnlyForMissingConfig(): void
     {
-        $results = $this->observe(<<<'PHP'
-$rows = [];
+        $results = $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['missing', 'not_regular', 'unreadable'] as $status) {
     foreach ([false, true] as $debug) {
         resetFixture(['users' => ['status' => $status, 'users' => ['fixtur01']]]);
@@ -22,9 +22,8 @@ foreach (['missing', 'not_regular', 'unreadable'] as $status) {
         $rows[] = [$rc, $output, $GLOBALS['fixture']['calls']];
     }
 }
-echo json_encode($rows);
 PHP
-        );
+        ));
         $expected = [];
         foreach (['missing', 'not_regular', 'unreadable'] as $status) {
             foreach ([false, true] as $debug) {
@@ -38,8 +37,7 @@ PHP
 
     public function testMainPreservesModuleRepairAndThreeServiceStates(): void
     {
-        $results = $this->observe(<<<'PHP'
-$rows = [];
+        $results = $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([true, false, null] as $active) {
     foreach ([false, true] as $debug) {
         foreach ([0, 7] as $showRc) {
@@ -55,9 +53,8 @@ foreach ([true, false, null] as $active) {
         }
     }
 }
-echo json_encode($rows);
 PHP
-        );
+        ));
         $expected = [];
         foreach ([true, false, null] as $active) {
             foreach ([false, true] as $debug) {
@@ -91,8 +88,7 @@ PHP
 
     public function testLoadedModuleAndSuccessfulActionsKeepTheirReports(): void
     {
-        $results = $this->observe(<<<'PHP'
-$rows = [];
+        $results = $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[true, true], [false, true], [null, true], [true, false]] as [$active, $loaded]) {
     $responses = [['rc' => 0, 'stdout' => $loaded ? 'wireguard 1 0' : 'wireguarded 1 0']];
     if (!$loaded) $responses[] = ['rc' => 0];
@@ -102,9 +98,8 @@ foreach ([[true, true], [false, true], [null, true], [true, false]] as [$active,
     [$rc, $output] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssWireguardCheckMain', [['checkWireguard.php']]);
     $rows[] = [$rc, $output, $GLOBALS['fixture']['calls']];
 }
-echo json_encode($rows);
 PHP
-        );
+        ));
         $base = [['users', '/fixture/wg0.conf'], ['command', 'lsmod', 30]];
         $this->assertSame([
             [0, '', array_merge($base, [['active', 'wg-quick@wg0'], ['keys', '/fixture/wg0.conf']])],
@@ -122,7 +117,8 @@ PHP
     {
         $results = $this->observe(<<<'PHP'
 $key = base64_encode(str_repeat("\0", 32));
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['configFailure', 'runningFailure', 'match', 'sync', 'restart'] as $mode) {
     resetFixture(['keys' => ['status' => $mode === 'configFailure' ? 'unreadable' : 'ok', 'keys' => [$key]],
         'responses' => [['rc' => $mode === 'runningFailure' ? 6 : 0, 'stdout' => $mode === 'match' ? $key : ''],
@@ -130,9 +126,8 @@ foreach (['configFailure', 'runningFailure', 'match', 'sync', 'restart'] as $mod
     [, $output] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssWireguardReconcileConfiguredPeers', ['/fixture/wg0.conf', ['fixtur01'], 'P ', true]);
     $rows[] = [$output, $GLOBALS['fixture']['calls']];
 }
-echo json_encode($rows);
 PHP
-        );
+        ));
         $read = [['keys', '/fixture/wg0.conf']];
         $running = array_merge($read, [['command', "wg 'show' 'wg0' 'peers'", 30]]);
         $attempt = "P wg0 missing 1 configured peer(s), attempting syncconf\n";
@@ -153,8 +148,7 @@ PHP
 
     public function testSyncconfRetainsTempfileGatesAndThrowableBoundary(): void
     {
-        $results = $this->observe(<<<'PHP'
-$rows = [];
+        $results = $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['strip', 'empty', 'temp', 'false', 'short', 'mode', 'sync', 'throw'] as $mode) {
     resetFixture(['temp' => $mode === 'temp' ? false : '/fixture/stage',
         'write' => $mode === 'false' ? false : ($mode === 'short' ? 1 : 8), 'chmod' => $mode !== 'mode',
@@ -163,9 +157,8 @@ foreach (['strip', 'empty', 'temp', 'false', 'short', 'mode', 'sync', 'throw'] a
     [$result, $error] = \pmssTestingOperationMessageCapture(__NAMESPACE__.'\\pmssWireguardSyncconfFromConfig', [], \RuntimeException::class);
     $rows[] = [$error ?? $result, $GLOBALS['fixture']['calls']];
 }
-echo json_encode($rows);
 PHP
-        );
+        ));
         $strip = [['command', "wg-quick 'strip' 'wg0'", 30]];
         $temp = array_merge($strip, [['temp', '/fixture/tmp', 'pmss-wg-sync-']]);
         $expected = [[['stage' => 'strip', 'rc' => 9], $strip], [['stage' => 'strip', 'rc' => 0], $strip],
@@ -181,8 +174,7 @@ PHP
 
     public function testSyncconfCleansAcquiredTempfileThroughExceptionsAndErrors(): void
     {
-        $results = $this->observe(<<<'PHP'
-$rows = [];
+        $results = $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['write', 'chmod', 'sync', 'unlink'] as $stage) {
     foreach ([\RuntimeException::class, \Error::class] as $type) {
         foreach ([false, true] as $cleanupThrows) {
@@ -200,9 +192,8 @@ foreach (['write', 'chmod', 'sync', 'unlink'] as $stage) {
 // An unsuccessful removal retains the existing successful sync result.
 resetFixture(['unlink' => false, 'responses' => [['rc' => 0, 'stdout' => 'stripped'], ['rc' => 0]]]);
 $rows[] = [pmssWireguardSyncconfFromConfig(), $GLOBALS['fixture']['calls']];
-echo json_encode($rows);
 PHP
-        );
+        ));
         $base = [['command', "wg-quick 'strip' 'wg0'", 30], ['temp', '/fixture/tmp', 'pmss-wg-sync-'],
             ['write', '/fixture/stage', 'stripped']];
         $expected = [];
@@ -232,16 +223,14 @@ PHP
         $this->assertSame([
             [['rc' => 1, 'stdout' => '', 'stderr' => ''], [['command', "fixture-tool 'two words' 'quote'\\''value'", 30]]],
             [['rc' => 7, 'stdout' => '0', 'stderr' => '1'], [['command', 'fixture-tool', 9]]],
-        ], $this->observe(<<<'PHP'
-$rows = [];
+        ], $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[[], ['two words', "quote'value"], 30], [['rc' => '7', 'stdout' => 0, 'stderr' => true], [], 9]] as [$result, $args, $timeout]) {
     resetFixture(['responses' => [$result]]);
     $result = pmssWireguardCommandCapture('fixture-tool', $args, $timeout);
     $rows[] = [$result, $GLOBALS['fixture']['calls']];
 }
-echo json_encode($rows);
 PHP
-        ));
+        )));
     }
 
     public function testRunningPeersKeepValidationDeduplicationAndFailureShape(): void
@@ -255,14 +244,14 @@ PHP
         ], $this->observe(<<<'PHP'
 $first = base64_encode(str_repeat("\0", 32));
 $second = base64_encode(str_repeat("\1", 32));
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[0, " \t".$second."\r\ninvalid\n".$first."\n".$second."\n"], [6, $first], [0, " \r\n"]] as [$rc, $stdout]) {
     resetFixture(['responses' => [['rc' => $rc, 'stdout' => $stdout]]]);
     $rows[] = pmssWireguardRunningPeerPublicKeys();
 }
-echo json_encode($rows);
 PHP
-        ));
+        )));
     }
 
     /** Export the real watchdog definitions with synthetic command and filesystem boundaries. */
