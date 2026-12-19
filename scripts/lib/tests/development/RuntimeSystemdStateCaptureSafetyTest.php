@@ -2,6 +2,7 @@
 /** Verify state capture evidence in scripts/lib/runtime/system.php without systemd or command execution. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 final class RuntimeSystemdStateCaptureSafetyTest extends TextContainerTestCase
@@ -38,41 +39,36 @@ PHP));
     public function testNulAnywhereCannotSupplyARecognizedState(): void
     {
         $this->assertSame([], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().<<<'PHP'
-$failures = [];
+            $this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['is-active', 'is-enabled'] as $action) {
     foreach (['active', 'inactive', 'failed', 'masked', 'enabled', 'enabled-runtime', ''] as $text) {
         foreach (\pmssTestingNulInsertions($text) as $offset => $state) {
-            if (pmssSystemdUnitState($action, 'fixture.service') !== '') $failures[] = [$action, $text, $offset];
+            if (pmssSystemdUnitState($action, 'fixture.service') !== '') $rows[] = [$action, $text, $offset];
         }
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testValidTextPreservesTrimmingCommandBytesAndLegacyUnknownStates(): void
     {
         $this->assertSame([], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().<<<'PHP'
-$failures = [];
+            $this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['is-active', 'is-enabled'] as $action) foreach (['fixture.service', ' fixture@unit.timer '] as $unit) {
     foreach (['', " \t\r\n", 'active', 'inactive', 'failed', 'masked', 'enabled-runtime', '0',
         " \t enabled \r\n", "unknown\nextra"] as $state) {
         if (operationObserve(__NAMESPACE__.'\\pmssSystemdUnitState', [$action, $unit]) !== [trim($state), [
             ['runtime', '/run/systemd/system'], ['capture', 'systemctl '.$action.' '.escapeshellarg($unit).' 2>/dev/null'],
-        ]]) $failures[] = [$action, $unit, $state];
+        ]]) $rows[] = [$action, $unit, $state];
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testRejectedGatesKeepNullAndNeverCapture(): void
     {
         $this->assertSame([], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().<<<'PHP'
-$failures = [];
+            $this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([
     ['restart', 'fixture.service', true, []],
     ['is-active ', 'fixture.service', true, []],
@@ -82,23 +78,20 @@ foreach ([
     ['is-enabled', '-fixture.service', true, [['runtime', '/run/systemd/system']]],
     ['is-active', "fixture.service\0", true, [['runtime', '/run/systemd/system']]],
 ] as $index => [$action, $unit, $available, $events]) {
-    if (operationObserve(__NAMESPACE__.'\\pmssSystemdUnitState', [$action, $unit]) !== [null, $events]) $failures[] = $index;
+    if (operationObserve(__NAMESPACE__.'\\pmssSystemdUnitState', [$action, $unit]) !== [null, $events]) $rows[] = $index;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testCaptureFaultsKeepTheirOriginalIdentity(): void
     {
         $this->assertSame([], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().<<<'PHP'
-$failures = [];
+            $this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['state'] = '';
 foreach (['is-active', 'is-enabled'] as $action) foreach (operationFaultRows(['capture' => 'capture fault'],
     __NAMESPACE__.'\\pmssSystemdUnitState', [$action, 'fixture.service']) as [$result, $identity]) {
-    if ($result !== null || !$identity) $failures[] = $action;
+    if ($result !== null || !$identity) $rows[] = $action;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 }

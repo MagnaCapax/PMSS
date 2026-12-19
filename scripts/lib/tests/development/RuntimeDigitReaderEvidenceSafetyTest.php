@@ -36,8 +36,7 @@ PHP)));
     /** Keep whitespace normalization, leading zeroes, raw corruption checks and exact integer bounds. */
     public function testNativeFileResultsKeepStringAndIntegerPoliciesDistinct(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach ([[null, null, 97], ['', null, 97], [' ', null, 97], ['0', '0', 0], ['000', '000', 0],
     ['0012', '0012', 12], [" \t0012\r\n", '0012', 12],
     [(string) PHP_INT_MAX, (string) PHP_INT_MAX, PHP_INT_MAX],
@@ -46,62 +45,55 @@ foreach ([[null, null, 97], ['', null, 97], [' ', null, 97], ['0', '0', 0], ['00
     as $index => [$raw, $digits, $integer]) {
     $GLOBALS['raw'] = $raw;
     if ([pmssReadRegularFileDigits('/fixture/counter'), pmssReadRegularFileInt('/fixture/counter', 97)]
-        !== [$digits, $integer]) $failures[] = $index;
+        !== [$digits, $integer]) $rows[] = $index;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Defaults require native false, while overflow remains unavailable even with a default. */
     public function testNativeSystemdResultsKeepDefaultsAndUnitGrammar(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach ([['0', 0], ['0012', 12], [12, 12], [true, 1], [false, 97], ['', 97], ['bad', 97],
     [' 12 ', 97], [(string) PHP_INT_MAX, PHP_INT_MAX], [PHP_INT_MAX.'0', null], ["12\0", null]] as [$raw, $value]) {
     $result = pmssMapSystemdIntProperties(['Count' => $raw], ['Count' => 'count'], ['Count' => 97]);
-    if ($result !== ($value === null ? null : ['count' => $value])) $failures[] = 'counter';
+    if ($result !== ($value === null ? null : ['count' => $value])) $rows[] = 'counter';
 }
 foreach ([['0', 0.0], ['0012', 12.0], [" \t12\r\n", 12.0], ['1us', 1.0], ['1.5ms', 1500.0],
     ['1min 2s', 62000000.0], ['1h', 3600000000.0], ['', null], ['infinity', null], ['[not set]', null],
     ['-1', null], ['1.5', null], ['bad', null], ["12\0", null], [str_repeat('9', 400), null]] as [$raw, $value]) {
-    if (pmssSystemdTimeSpanUsec($raw) !== $value) $failures[] = 'duration';
+    if (pmssSystemdTimeSpanUsec($raw) !== $value) $rows[] = 'duration';
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Raw corruption and missing reads must short-circuit before the validator. */
     public function testUnavailableFileBytesDoNotReachValidation(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach ([null, "\0".'12', "12\0", "1\0".'2'] as $raw) {
     $GLOBALS['raw'] = $raw;
     if (operationObserve(__NAMESPACE__.'\\pmssReadRegularFileDigits', ['/fixture/counter']) !== [null, ['read']]) {
-        $failures[] = 'unexpected validation';
+        $rows[] = 'unexpected validation';
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Both throwable families retain identity; no fallback may swallow a validator fault. */
     public function testValidatorFaultsPropagateUnchanged(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach ([['pmssReadRegularFileDigits', ['/fixture/counter'], ['read', ['digits', '0012']]],
     ['pmssReadRegularFileInt', ['/fixture/counter', 97], ['read', ['digits', '0012']]],
     ['pmssMapSystemdIntProperties', [['Count' => '0012'], ['Count' => 'count'], ['Count' => 97]], [['digits', '0012']]],
     ['pmssSystemdTimeSpanUsec', ['12ms'], [['digits', '12ms']]]] as [$reader, $arguments, $expected]) {
     foreach (operationFaultRows(['digits' => 'digit fault'], __NAMESPACE__.'\\'.$reader,
         $arguments) as [, $identity, $events]) {
-        if (!$identity || $events !== $expected) $failures[] = ['fault', $reader];
+        if (!$identity || $events !== $expected) $rows[] = ['fault', $reader];
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Export the real readers from filesystemRead.php and systemdProperties.php beside memory-only shims. */

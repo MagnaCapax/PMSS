@@ -62,31 +62,27 @@ PHP)));
 
     public function testNativeTextKeepsTrimmingAndExistingExitStatusPolicy(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().$this->pmssObservationRowsSource(<<<'PHP'
 foreach (['tool 1.0', " \ttool 1.0\r\n", '0', '', " \t\r\n", "tool 1.0\nsecond line"] as $stdout) {
     // Version probes historically retain output even when a command exits nonzero.
     foreach ([[], ['rc' => 0], ['rc' => 1], ['rc' => 124], ['rc' => 127]] as $fields) {
         if (runObserve($fields + ['stdout' => $stdout, 'stderr' => new \stdClass()]) !==
-            [trim($stdout), [['capture', 'fixture version', 15]]]) $failures[] = $stdout;
+            [trim($stdout), [['capture', 'fixture version', 15]]]) $rows[] = $stdout;
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testCaptureFaultsPropagateWithTheirOriginalIdentity(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().$this->pmssObservationRowsSource(<<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $kind) {
     $fault = $GLOBALS['faults']['capture'] = new $kind('capture fault');
     [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\runObserve', [['stdout' => 'tool 1.0']]);
     if ($result !== null || $caught !== $fault || $GLOBALS['events'] !==
-        [['capture', 'fixture version', 15]]) $failures[] = $kind;
+        [['capture', 'fixture version', 15]]) $rows[] = $kind;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testInjectedRunnerStillBypassesNativeCapture(): void

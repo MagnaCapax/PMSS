@@ -2,6 +2,7 @@
 /** Verify systemd property capture shapes without querying the host. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -48,30 +49,30 @@ PHP));
 $override = true;
 $first = [1 => '1', 2 => 's'];
 $last = [1 => '500', 2 => 'ms'];
-$failures = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Native extraction reports two components; fewer or extra rows cannot certify that duration.
 foreach ([[], [$first], [$last], [$first, $last, $first], [$last, $first, $last],
     [$first, $first, $last, $last]] as $index => $captures) {
     if (pmssSystemdTimeSpanUsec('1s 500ms') !== null
-        || pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s 500ms']) !== null) $failures[] = $index;
+        || pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s 500ms']) !== null) $rows[] = $index;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testMalformedDurationMagnitudesCannotPublishSumsOrQuotas(): void
     {
         $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $override = true;
-$failures = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Neither numeric prefixes nor negative components may reduce or fabricate a usable quota.
 foreach (['', 'not-a-number', '500suffix', '-1', '-0.5', '1e9999'] as $index => $number) {
     $captures = [[1 => '1', 2 => 's'], [1 => $number, 2 => 'ms']];
     if (pmssSystemdTimeSpanUsec('1s 500ms') !== null
-        || pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s 500ms']) !== null) $failures[] = $index;
+        || pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s 500ms']) !== null) $rows[] = $index;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testContainersNeverInvokeHooksOrConsumeStreams(): void

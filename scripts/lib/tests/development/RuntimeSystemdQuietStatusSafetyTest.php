@@ -2,6 +2,7 @@
 /** Verify quiet status evidence in scripts/lib/runtime/system.php without systemd or command execution. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 final class RuntimeSystemdQuietStatusSafetyTest extends TextContainerTestCase
@@ -42,44 +43,39 @@ PHP));
     public function testOnlyIntegerZeroStatusAuthorizesNativeTextResults(): void
     {
         $this->assertSame([], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().<<<'PHP'
-$failures = [];
+            $this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', '0', 'ignored output', " \t\r\n", "ignored\0output"] as $result) {
     foreach ([null, false, true, 0, 1, 3, 127, -1, '0', 0.0, [], new \stdClass()] as $status) {
         foreach (['is-active', 'is-enabled'] as $action) {
-            if (pmssSystemdUnitQuietStatus($action, 'fixture.service') !== ($status === 0)) $failures[] = $action;
+            if (pmssSystemdUnitQuietStatus($action, 'fixture.service') !== ($status === 0)) $rows[] = $action;
         }
     }
 }
 // An executor that does not publish an exit status must not leave an undefined read or reuse success.
 $GLOBALS['assignStatus'] = false;
-if (pmssSystemdUnitQuietStatus('is-active', 'fixture.service') !== false) $failures[] = 'missing status';
+if (pmssSystemdUnitQuietStatus('is-active', 'fixture.service') !== false) $rows[] = 'missing status';
 restore_error_handler();
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testWrappersPreserveActionsUnitBytesAndProbeOrder(): void
     {
         $this->assertSame([], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().<<<'PHP'
-$failures = [];
+            $this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['pmssSystemdUnitIsActive' => 'is-active', 'pmssSystemdUnitIsEnabled' => 'is-enabled'] as $name => $action) {
     foreach (['fixture.service', ' fixture@unit.timer ', 'fixture'] as $unit) foreach ([0, 3] as $status) {
         if (operationObserve(__NAMESPACE__.'\\'.$name, [$unit]) !== [$status === 0, [
             ['runtime', '/run/systemd/system'], ['execute', 'systemctl '.$action.' --quiet '.escapeshellarg($unit)],
-        ]]) $failures[] = [$name, $unit, $status];
+        ]]) $rows[] = [$name, $unit, $status];
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testRejectedGatesKeepNullWithoutExecution(): void
     {
         $this->assertSame([], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().<<<'PHP'
-$failures = [];
+            $this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([
     ['restart', 'fixture.service', true, []], ['is-active ', 'fixture.service', true, []],
     ['is-active', 'fixture.service', false, [['runtime', '/run/systemd/system']]],
@@ -88,22 +84,19 @@ foreach ([
     ['is-enabled', '-fixture.service', true, [['runtime', '/run/systemd/system']]],
     ['is-active', "fixture.service\0", true, [['runtime', '/run/systemd/system']]],
 ] as $index => [$action, $unit, $available, $events]) {
-    if (operationObserve(__NAMESPACE__.'\\pmssSystemdUnitQuietStatus', [$action, $unit]) !== [null, $events]) $failures[] = $index;
+    if (operationObserve(__NAMESPACE__.'\\pmssSystemdUnitQuietStatus', [$action, $unit]) !== [null, $events]) $rows[] = $index;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testObservationFaultsKeepTheirOriginalIdentity(): void
     {
         $this->assertSame([], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().<<<'PHP'
-$failures = [];
+            $this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (operationFaultRows(array_fill_keys(['runtime', 'execute'], 'observation fault'),
     __NAMESPACE__.'\\pmssSystemdUnitQuietStatus', ['is-active', 'fixture.service']) as [$result, $identity]) {
-    if ($result !== null || !$identity) $failures[] = 'observation fault';
+    if ($result !== null || !$identity) $rows[] = 'observation fault';
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 }

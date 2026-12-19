@@ -2,6 +2,7 @@
 /** Verify free-space capture completeness without commands or host observations. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -11,12 +12,12 @@ class StorageHealthSpaceCaptureSafetyTest extends TextContainerTestCase
     {
         $this->assertSame(array_fill(0, 9, null), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $override = true;
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, false, true, 0, 1.5, '4096', [], [0 => 'unused'], new \stdClass()] as $captures) {
     $rows[] = pmssStorageHealthSpaceParse('4096 1000 200 100 1000 900');
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testEveryRequiredCounterRejectsMissingOrNonTextCaptures(): void
@@ -24,17 +25,17 @@ PHP));
         $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $override = true;
 $base = [0 => 'unused', 1 => '4096', 2 => '1000', 3 => '200', 4 => '100', 5 => '1000', 6 => '900'];
-$failures = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (range(1, 6) as $field) {
     $captures = $base;
     unset($captures[$field]);
-    if (pmssStorageHealthSpaceParse('4096 1000 200 100 1000 900') !== null) $failures[] = $field;
+    if (pmssStorageHealthSpaceParse('4096 1000 200 100 1000 900') !== null) $rows[] = $field;
 }
 foreach (\pmssTestingFieldMutations($base, range(1, 6), [null, false, true, 0, 1.5, [], ['900']]) as [$field, $captures]) {
-    if (pmssStorageHealthSpaceParse('4096 1000 200 100 1000 900') !== null) $failures[] = $field;
+    if (pmssStorageHealthSpaceParse('4096 1000 200 100 1000 900') !== null) $rows[] = $field;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testContainersAndCounterValuesAreNeverConvertedOrConsumed(): void

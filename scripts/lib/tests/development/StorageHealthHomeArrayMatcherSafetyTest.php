@@ -2,6 +2,7 @@
 /** Verify home-array matcher captures and statuses without filesystem access. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -32,41 +33,37 @@ PHP));
     {
         $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $captures = [0 => '/md7', 1 => 'md7'];
-$failures = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Plausible leftover captures do not override the match status.
 foreach ([0, false, null, true, '1', 1.0, 2, -1, [], [1], 'matched'] as $index => $status) {
     [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve');
-    if ($result !== null || $events !== $expectedEvents) $failures[] = $index;
+    if ($result !== null || $events !== $expectedEvents) $rows[] = $index;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testNativeMatchingKeepsCanonicalAndDirectDeviceSelection(): void
     {
         $this->assertSame(['md7', 'md1', 'md1', 'md1', null, null],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // False and falsey canonical results keep the existing direct-device fallback.
 foreach (['/dev/md7', false, '', '0', '/dev/vda1', '/dev/md/home'] as $canonical) {
     $rows[] = pmssStorageHealthHomeArrayResolve();
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testMatcherThrowablesRetainIdentityAndObservationOrder(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Both throwable families must escape as the original object after the same probes.
 foreach (caseKinds(['match' => 'matcher fault']) as $kind) {
     [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
         [__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', []]);
-    if ($result !== null || $caught !== $GLOBALS['faults']['match'] || $events !== $expectedEvents) $failures[] = $kind;
+    if ($result !== null || $caught !== $GLOBALS['faults']['match'] || $events !== $expectedEvents) $rows[] = $kind;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/storageHealth/raidHome.php observations while running the real resolver. */

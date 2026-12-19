@@ -38,20 +38,19 @@ PHP)));
     /** Valid acquired streams transfer unchanged, without invoking skip handling or closing. */
     public function testLiveStreamsRetainIdentityContentsAndOwnership(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = []; $GLOBALS['lockResult'] = \pmssTestingMemoryStreamCreate('previous pid');
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+$GLOBALS['lockResult'] = \pmssTestingMemoryStreamCreate('previous pid');
 try {
     foreach ([null, static function ($path) { return observe(['callback', $path], $GLOBALS['lockResult'], 'callback'); }] as $acquire) {
         [$handle, $events] = operationObserve(__NAMESPACE__.'\\pmssCronLockAcquire', ['fixture',
             static function (): void { throw new \Error('unexpected skip'); }, $acquire]);
         if ($handle !== $GLOBALS['lockResult'] || !is_resource($handle) || ftell($handle) !== 0
             || stream_get_contents($handle) !== 'previous pid' || $events !== [['path', 'pmss-fixture.lock'],
-                $acquire === null ? ['acquire', '/fixture/lock', true] : ['callback', '/fixture/lock']]) $failures[] = 'transfer';
+                $acquire === null ? ['acquire', '/fixture/lock', true] : ['callback', '/fixture/lock']]) $rows[] = 'transfer';
         \rewind($handle);
     }
 } finally { \fclose($GLOBALS['lockResult']); }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Failed or malformed PID lookup must preserve both bytes and the caller's current offset. */
@@ -76,20 +75,18 @@ PHP)));
     /** Positive native PIDs keep decimal bytes without a newline and preserve caller ownership. */
     public function testNativePidsRetainPayloadReplacement(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach ([1, 123, 123456, PHP_INT_MAX] as $pid) {
     $GLOBALS['pid'] = $pid; $handle = \pmssTestingMemoryStreamCreate('previous longer pid');
     try {
         \fseek($handle, 5);
         if (operationObserve(__NAMESPACE__.'\\pmssLockHandleWritePid', [$handle]) !== [true, ['pid']]
-            || !is_resource($handle) || ftell($handle) !== strlen((string) $pid)) $failures[] = 'write';
+            || !is_resource($handle) || ftell($handle) !== strlen((string) $pid)) $rows[] = 'write';
         \rewind($handle);
-        if (stream_get_contents($handle) !== (string) $pid) $failures[] = 'bytes';
+        if (stream_get_contents($handle) !== (string) $pid) $rows[] = 'bytes';
     } finally { \fclose($handle); }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Observation failures propagate unchanged before skip callbacks or payload mutation. */

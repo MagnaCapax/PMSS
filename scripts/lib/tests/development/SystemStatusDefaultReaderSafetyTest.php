@@ -44,77 +44,67 @@ PHP)));
     public function testTextKeepsExactBytesIncludingCallerValidatedCorruption(): void
     {
         // Report assembly owns NUL rejection; the reader must not trim or normalize its evidence.
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().$this->pmssObservationRowsSource(<<<'PHP'
 foreach (['', '0', 'bookworm', " \tbookworm\r\n", 'relative/target', "/fixture/quote'target", "\0bookworm\0"] as $response) {
     foreach (['readFile', 'readLink'] as $kind) {
-        if (runObserve($kind, $response) !== [$response, [[$kind, '/fixture/value']]]) $failures[] = [$kind, $response];
+        if (runObserve($kind, $response) !== [$response, [[$kind, '/fixture/value']]]) $rows[] = [$kind, $response];
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testUnusablePathsSkipBothNativeReaders(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().$this->pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['faults']['read'] = new \Error('unexpected read');
 $paths = array_merge([''], iterator_to_array(\pmssTestingNulInsertions('/fixture/value')));
 foreach ($paths as $path) {
     foreach (['readFile', 'readLink'] as $kind) {
-        if (runObserve($kind, 'bookworm', $path) !== ['', []]) $failures[] = [$kind, $path];
+        if (runObserve($kind, 'bookworm', $path) !== ['', []]) $rows[] = [$kind, $path];
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testUsableSelectorsKeepExactBytesAndSingleRead(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().$this->pmssObservationRowsSource(<<<'PHP'
 foreach (['/fixture/value', 'relative/value', '/', '0', ' ', " /fixture/value\n", "/fixture/quote'value"] as $path) {
     foreach (['readFile', 'readLink'] as $kind) {
-        if (runObserve($kind, 'bookworm', $path) !== ['bookworm', [[$kind, $path]]]) $failures[] = [$kind, $path];
+        if (runObserve($kind, 'bookworm', $path) !== ['bookworm', [[$kind, $path]]]) $rows[] = [$kind, $path];
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testReadFaultsKeepTheirOriginalIdentity(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().$this->pmssObservationRowsSource(<<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $class) {
     foreach (['readFile', 'readLink'] as $kind) {
         $fault = $GLOBALS['faults']['read'] = new $class('read fault');
         [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\runObserve', [$kind, 'bookworm']);
         if ($result !== null || $caught !== $fault || $GLOBALS['events'] !== [[$kind, '/fixture/value']]) {
-            $failures[] = [$class, $kind];
+            $rows[] = [$class, $kind];
         }
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testInjectedReadersRetainTheirOwnInputAndOutputPolicy(): void
     {
         // Overrides bypass native reads and remain responsible for their selectors and result types.
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().$this->pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['faults']['read'] = new \Error('unexpected native read');
 foreach (['readFile', 'readLink'] as $kind) {
     $value = new \stdClass();
     $read = static function ($path) use ($value) { return observe(['override', $path], $value, 'override'); };
     foreach (['', "/fixture/\0value", '/fixture/value'] as $path) {
-        if (runObserve($kind, 'ignored', $path, [$kind => $read]) !== [$value, [['override', $path]]]) $failures[] = $kind;
+        if (runObserve($kind, 'ignored', $path, [$kind => $read]) !== [$value, [['override', $path]]]) $rows[] = $kind;
     }
-    if (pmssStatusContextResolve([$kind => $read])[$kind] !== $read) $failures[] = $kind;
+    if (pmssStatusContextResolve([$kind => $read])[$kind] !== $read) $rows[] = $kind;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 }

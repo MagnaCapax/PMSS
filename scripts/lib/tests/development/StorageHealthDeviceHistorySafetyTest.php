@@ -2,6 +2,7 @@
 /** Verify SMART/NVMe history record guards and retained counter-growth findings without device access. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 final class StorageHealthDeviceHistorySafetyTest extends TextContainerTestCase
@@ -29,8 +30,7 @@ PHP));
 
     public function testArrayHistoryKeepsGrowthFindingsAndSmartAliasPrecedence(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([
     [[], ['pending_sectors'], []],
     [['metrics' => []], ['pending_sectors'], []],
@@ -45,10 +45,9 @@ foreach ([
 ] as $index => [$history, $smartFlags, $nvmeFlags]) {
     [$entries, $events] = operationObserve(__NAMESPACE__.'\\snapshots', [$history]);
     if ([$entries[0]['flags'], $entries[1]['flags']] !== [$smartFlags, $nvmeFlags]
-        || $events !== $GLOBALS['expectedEvents']) $failures[] = $index;
+        || $events !== $GLOBALS['expectedEvents']) $rows[] = $index;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/storageHealth/deviceProbe.php acquisition; keep both real parsers. */

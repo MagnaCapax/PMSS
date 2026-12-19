@@ -2,6 +2,7 @@
 /** Verify canonical path and probe evidence in scripts/lib/runtime/cli.php without host filesystem access. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 final class RuntimeCliResolutionEvidenceSafetyTest extends TextContainerTestCase
@@ -70,27 +71,25 @@ PHP));
 
     public function testValidCanonicalPathsKeepExactBytesAndContainment(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['/fixture/canonical', '/fixture/canonical space', '/fixture/canonical/'] as $base) {
     foreach (['util/target.php', 'util/target space.php'] as $relative) {
         $script = rtrim($base, '/').'/'.$relative;
         $expected = [$script, [['realpath', '/fixture/base'], ['directory', $base],
             ['realpath', $script], ['file', $script]]];
-        if (resolveObserve('/fixture/base', $relative) !== $expected) $failures[] = [$base, $relative];
+        if (resolveObserve('/fixture/base', $relative) !== $expected) $rows[] = [$base, $relative];
     }
 }
 $base = '/fixture/canonical';
 foreach (['/fixture/outside.php', '/fixture/canonical-sibling/target.php'] as $script) {
-    if (resolveObserve()[0] !== 'Unsafe CLI entrypoint script path') $failures[] = $script;
+    if (resolveObserve()[0] !== 'Unsafe CLI entrypoint script path') $rows[] = $script;
 }
 $base = '/';
-if (resolveObserve() !== ['Unsafe CLI entrypoint base directory', [['realpath', '/fixture/base']]]) $failures[] = 'root';
+if (resolveObserve() !== ['Unsafe CLI entrypoint base directory', [['realpath', '/fixture/base']]]) $rows[] = 'root';
 foreach (['', "\0/fixture/base"] as $invalid) {
-    if (resolveObserve($invalid) !== ['Unsafe CLI entrypoint base directory', []]) $failures[] = 'base input';
-    if (resolveObserve($invalid, '../target.php') !== ['Unsafe CLI entrypoint relative path', []]) $failures[] = 'relative precedence';
+    if (resolveObserve($invalid) !== ['Unsafe CLI entrypoint base directory', []]) $rows[] = 'base input';
+    if (resolveObserve($invalid, '../target.php') !== ['Unsafe CLI entrypoint relative path', []]) $rows[] = 'relative precedence';
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 }

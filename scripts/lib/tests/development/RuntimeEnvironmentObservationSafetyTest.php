@@ -2,6 +2,7 @@
 /** Guard environment reads in scripts/lib/runtime/environment.php without changing process state. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 final class RuntimeEnvironmentObservationSafetyTest extends TextContainerTestCase
@@ -40,8 +41,7 @@ PHP));
     /** Defaults remain verbatim; native text retains the existing trim policy, including NUL handling. */
     public function testTrimmedTextAndUnsetObservationsKeepDefaultAndWhitespaceRules(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[false, ' default '], ['', ' default '], [" \t\r\n", ' default '],
     ['0', '0'], [' 0012 ', '0012'], [' /fixture/path/ ', '/fixture/path/'],
     ["a\nb", "a\nb"], ["\0value\0", 'value'], ["a\0b", "a\0b"]] as [$value, $expected]) {
@@ -49,17 +49,15 @@ foreach ([[false, ' default '], ['', ' default '], [" \t\r\n", ' default '],
     $events = [['get', 'PMSS_TEST_OBSERVATION']];
     if (is_string($value)) $events[] = ['trim', $value];
     if (operationObserve(__NAMESPACE__.'\\pmssEnvTrimmed', ['PMSS_TEST_OBSERVATION', ' default '])
-        !== [$expected, $events]) $failures[] = $value;
+        !== [$expected, $events]) $rows[] = $value;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** The raw-digit reader deliberately differs from the range-checked decimal parser. */
     public function testDigitTextKeepsRawGrammarZeroLeadingZeroesAndSaturation(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[false, null], ['', null], ['0', 0], ['000', 0], ['0012', 12],
     [(string) PHP_INT_MAX, PHP_INT_MAX], [str_repeat('9', 40), PHP_INT_MAX],
     [' 12', null], ['12 ', null], ['-1', null], ['+1', null], ['1.5', null],
@@ -68,28 +66,26 @@ foreach ([[false, null], ['', null], ['0', 0], ['000', 0], ['0012', 12],
     $events = [['get', 'PMSS_TEST_OBSERVATION']];
     if (is_string($value)) $events[] = ['digits', $value];
     if (operationObserve(__NAMESPACE__.'\\pmssEnvReadDigits', ['PMSS_TEST_OBSERVATION'])
-        !== [$expected, $events]) $failures[] = $value;
+        !== [$expected, $events]) $rows[] = $value;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** The type guard must not catch acquisition faults or replace a decoder's original throwable. */
     public function testAcquisitionAndDecoderThrowablesRetainIdentityAndStopTheTrace(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$failures = []; $value = '123';
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+$value = '123';
 foreach (['pmssEnvTrimmed' => 'trim', 'pmssEnvReadDigits' => 'digits'] as $reader => $decoder) {
     foreach (['get', $decoder] as $stage) {
         $expected = [['get', 'PMSS_TEST_OBSERVATION']];
         if ($stage === $decoder) $expected[] = [$decoder, '123'];
         foreach (operationFaultRows([$stage => 'environment observation fault'], __NAMESPACE__.'\\'.$reader,
             ['PMSS_TEST_OBSERVATION']) as [, $identity, $events]) {
-            if (!$identity || $events !== $expected) $failures[] = [$reader, $stage];
+            if (!$identity || $events !== $expected) $rows[] = [$reader, $stage];
         }
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 }

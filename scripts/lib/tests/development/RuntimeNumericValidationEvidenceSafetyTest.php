@@ -2,6 +2,7 @@
 /** Verify native numeric and finite-validation evidence in scripts/lib/runtime/values.php. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class RuntimeNumericValidationEvidenceSafetyTest extends TextContainerTestCase
@@ -49,30 +50,27 @@ PHP));
     /** Keep integer truncation, signed numeric grammar, binary units and overflow policies distinct. */
     public function testNativeBooleansPreserveExistingConversions(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[0, 0, 0.0], ['0012', 12, 12.0], ['-1.5', -1, -1.5], ['+2', 2, 2.0],
     ['1e3', 1000, 1000.0], ['', null, null], ['bad', null, null], [null, null, null],
     [false, null, null], [[], null, null], [INF, 0, null], [NAN, 0, null]] as [$raw, $integer, $finite]) {
     if (pmssNumericInt($raw) !== $integer || pmssFiniteFloat($raw) !== $finite
         || pmssFiniteNonNegativeFloat($raw) !== ($finite !== null && $finite >= 0 ? $finite : null)) {
-        $failures[] = 'numeric';
+        $rows[] = 'numeric';
     }
 }
 foreach ([['1MB', 1048576.0, 1], ['1MiB', 1048576.0, null], ['0', 0.0, null], ['1.5 MiB', 1572864.0, null],
     ['2MB', 2097152.0, 2], ['1048576e0', null, 1], ['-1048576', null, -1],
     ["1MiB\0", null, null], [str_repeat('9', 400).'GB', null, null]] as [$raw, $bytes, $mib]) {
-    if (pmssParseSizeToBytes($raw) !== $bytes || pmssParseSizeToMiB($raw) !== $mib) $failures[] = 'size';
+    if (pmssParseSizeToBytes($raw) !== $bytes || pmssParseSizeToMiB($raw) !== $mib) $rows[] = 'size';
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Numeric and finite probe throwables retain their original identity and event order. */
     public function testValidationFaultsPropagateUnchanged(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([['pmssNumericInt', '12', 'numeric', ['numeric']],
     ['pmssFiniteFloat', '12', 'finite', ['numeric', 'finite']],
     ['pmssParseSizeToBytes', '1MiB', 'finite', ['finite']],
@@ -80,11 +78,10 @@ foreach ([['pmssNumericInt', '12', 'numeric', ['numeric']],
     ['pmssParseSizeToMiB', '1048576e0', 'finite', ['numeric', 'finite']]] as [$reader, $raw, $phase, $expected]) {
     foreach (operationFaultRows([$phase => 'validation fault'], __NAMESPACE__.'\\'.$reader,
         [$raw]) as [, $identity, $events]) {
-        if (!$identity || $events !== $expected) $failures[] = ['fault', $reader];
+        if (!$identity || $events !== $expected) $rows[] = ['fault', $reader];
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Intercept validation only; the real conversion and size parsers remain loaded together. */

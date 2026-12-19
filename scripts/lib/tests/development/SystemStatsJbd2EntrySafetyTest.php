@@ -2,6 +2,7 @@
 /** Verify journal directory-entry types and acquisition refusal without host probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once dirname(__DIR__, 2).'/systemStats/jbd2.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
@@ -52,8 +53,7 @@ PHP));
 
     public function testNativeDiscoveryRetainsInfoReadOrderAndMissingFallback(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[], ['.', '..'], ['md2-8'], ['md1-8', 'md1-9'], ['md1-8', 'md1-8'],
     ['md1-8'], [9 => 'md1-8', 2 => 'md11-8']] as $index => $entries) {
     $events = discoveryEvents();
@@ -62,10 +62,9 @@ foreach ([[], ['.', '..'], ['md2-8'], ['md1-8', 'md1-9'], ['md1-8', 'md1-8'],
         $events[] = ['read', '/fixture/journal/md1-8/info'];
         $expected = '0/0/na/na/na/na/na/na/na';
     }
-    if (readObserve($entries) !== [$expected, $events]) $failures[] = $index;
+    if (readObserve($entries) !== [$expected, $events]) $rows[] = $index;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Load scripts/lib/systemStats/observe.php beside synthetic discovery reads and the real selector. */

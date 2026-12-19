@@ -2,6 +2,7 @@
 /** Verify native digit-validation evidence in the shared decimal and environment readers. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class RuntimeDecimalValidationEvidenceSafetyTest extends TextContainerTestCase
@@ -30,8 +31,7 @@ PHP));
     /** Preserve each reader's existing grammar instead of making their conversion policies identical. */
     public function testNativeBooleansKeepDistinctWhitespaceAndOverflowPolicies(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([['0', 0, 0, 0], ['000', 0, 0, 0], ['0012', 12, 12, 12],
     [(string) PHP_INT_MAX, PHP_INT_MAX, PHP_INT_MAX, PHP_INT_MAX],
     ['000'.PHP_INT_MAX, PHP_INT_MAX, PHP_INT_MAX, PHP_INT_MAX],
@@ -44,17 +44,16 @@ foreach ([['0', 0, 0, 0], ['000', 0, 0, 0], ['0012', 12, 12, 12],
     as [$raw, $exact, $normalized, $environment]) {
     $GLOBALS['raw'] = $raw;
     if ([pmssUnsignedDecimalIntParse($raw), pmssUnsignedDecimalIntParse($raw, true),
-        pmssEnvReadDigits('PMSS_TEST_DECIMAL')] !== [$exact, $normalized, $environment]) $failures[] = $raw;
+        pmssEnvReadDigits('PMSS_TEST_DECIMAL')] !== [$exact, $normalized, $environment]) $rows[] = $raw;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Refusal must not catch validation faults or replace their original objects. */
     public function testValidatorFaultsRetainIdentityAndObservationOrder(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = []; $raw = '0012';
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+$raw = '0012';
 foreach (['pmssUnsignedDecimalIntParse', 'pmssEnvReadDigits'] as $reader) {
     $arguments = [$reader === 'pmssEnvReadDigits' ? 'PMSS_TEST_DECIMAL' : $raw];
     // Only the environment reader acquires text before validation.
@@ -62,11 +61,10 @@ foreach (['pmssUnsignedDecimalIntParse', 'pmssEnvReadDigits'] as $reader) {
     $expected[] = ['digits', $raw];
     foreach (operationFaultRows(['digits' => 'digit validation fault'], __NAMESPACE__.'\\'.$reader,
         $arguments) as [, $identity, $events]) {
-        if (!$identity || $events !== $expected) $failures[] = ['fault', $reader];
+        if (!$identity || $events !== $expected) $rows[] = ['fault', $reader];
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/runtime/environment.php and values.php without process-environment changes. */
