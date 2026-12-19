@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 
 /** Exercise restore's process observation with in-memory handles and recorded reads. */
 class CustomerBackupRestoreProbeTest extends InputObservationTestCase
@@ -51,18 +52,16 @@ function closedir($handle) {
     \pmssTestingMemoryStreamClose($handle, $GLOBALS['events']);
 }
 PHP)
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
+            .'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure')] as $failure) {
     foreach ($cases as $case) {
         $GLOBALS['entries'] = $case === 'empty' ? ['.', '..', 'self'] : ['self', '123', '456'];
         $GLOBALS['handle'] = null;
         [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
             [__NAMESPACE__.'\\pmssCustomerBackupRestoreRtorrentProcRunning', ['/fixture/proc/']]);
-        $results[] = [$case, $result, $caught === $failure, is_resource($GLOBALS['handle']), $events];
+        $rows[] = [$case, $result, $caught === $failure, is_resource($GLOBALS['handle']), $events];
     }
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

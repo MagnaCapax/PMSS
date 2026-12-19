@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 
 final class SystemdPropertyBoundaryCharacterizationTest extends TestCase
 {
@@ -14,14 +15,12 @@ final class SystemdPropertyBoundaryCharacterizationTest extends TestCase
 
     public function testCounterDefaultsShareTheSuccessPathWithoutMaskingOverflow(): void
     {
-        $actual = $this->properties(<<<'PHP'
-$results = [];
+        $actual = $this->properties(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[], ['X' => '007'], ['X' => null], ['X' => '-1'], ['X' => true], ['X' => 1.0],
     ['X' => '9999999999999999999999999999'], ['X' => ' 7 '], ['X' => []]] as $props) {
-    $results[] = pmssMapSystemdIntProperties($props, ['X' => 'first', 'Y' => 'second'], ['X' => 9, 'Y' => 4]);
+    $rows[] = pmssMapSystemdIntProperties($props, ['X' => 'first', 'Y' => 'second'], ['X' => 9, 'Y' => 4]);
 }
-echo json_encode($results);
-PHP
+PHP)
         );
         $this->assertSame([
             ['first' => 9, 'second' => 4], ['first' => 7, 'second' => 4],

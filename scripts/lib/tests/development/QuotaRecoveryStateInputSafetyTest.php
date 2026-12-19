@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Check quota observations and header completion without live quota I/O. */
@@ -37,8 +38,7 @@ function pmssQuotaCommandRun(...$args) {
     return ['rc' => 0, 'output' => 'user quota on /home (/dev/fixture0) is off'];
 }
 PHP
-            , ['caseKinds', 'fault', 'releaseThenObserve']).<<<'PHP'
-$results = [];
+            , ['caseKinds', 'fault', 'releaseThenObserve']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([hex2bin('111fc0d900000000'), hex2bin('111fc0d901000000'),
     hex2bin('111fc0d902000000'), hex2bin('2719c0d900000000'), str_repeat("\0", 8), '', 'short', false] as $header) {
     foreach ([true, false] as $closed) {
@@ -49,13 +49,12 @@ foreach ([hex2bin('111fc0d900000000'), hex2bin('111fc0d901000000'),
                 [$commands, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssQuotaFixCheckCommands',
                     [false, null, null, '/fixture/fstab', '/fixture/quota']);
                 $expectedFailure = $phases === [] ? null : end($GLOBALS['faults']);
-                $results[] = [$commands, $caught === $expectedFailure, $GLOBALS['closes'], is_resource($GLOBALS['stream'])];
+                $rows[] = [$commands, $caught === $expectedFailure, $GLOBALS['closes'], is_resource($GLOBALS['stream'])];
             }
         }
     }
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testCorruptObservationsCannotAuthorizeRecoveryOrHeaderReads(): void

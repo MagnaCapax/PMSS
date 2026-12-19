@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 
 /** Exercise projection read boundaries without accessing the installed catalog. */
 final class TorrentClientsProjectionReadSafetyTest extends InputObservationTestCase
@@ -23,17 +24,15 @@ PHP
 
     public function testInvalidPathsReturnUnavailableWithoutFilesystemCalls(): void
     {
-        $actual = $this->fixture(<<<'PHP'
-$results = [];
+        $actual = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', null, false, 123, [], new \stdClass(), "\0/catalog", "/cat\0alog", "/catalog\0"] as $path) {
     [$values, $events] = operationObserve(static function () use ($path) {
         return [pmssConfigureTorrentClientProjectionRead($path), pmssConfigureTorrentClientVersionsAvailable($path),
             pmssConfigureTorrentClientVersionsRead($path), pmssConfigureTorrentClientNotInstalledRead($path)];
     });
-    $results[] = array_merge($values, [$events]);
+    $rows[] = array_merge($values, [$events]);
 }
-echo json_encode($results);
-PHP
+PHP)
         );
         $zero = ['qbittorrent' => 0, 'rtorrent' => 0, 'deluge' => 0, 'transmission' => 0];
         $this->assertSame(array_fill(0, 9, [null, false, [], $zero, []]), $actual);
@@ -41,8 +40,7 @@ PHP
 
     public function testReadCapSurvivesUnavailableOrStaleSizeObservations(): void
     {
-        $actual = $this->fixture(<<<'PHP'
-$results = [];
+        $actual = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $entry = ['client' => 'qbittorrent', 'version' => 'system', 'kind' => 'system'];
 $base = json_encode(['versions' => [$entry], 'notInstalled' => ['qbittorrent' => 2]]);
 foreach ([false, 0, 65536, 65537] as $size) {
@@ -52,13 +50,12 @@ foreach ([false, 0, 65536, 65537] as $size) {
             $GLOBALS['size'] = $size;
             // Whitespace padding keeps the JSON valid on both sides of the byte boundary.
             $GLOBALS['raw'] = $base.str_repeat(' ', $bytes - strlen($base));
-            $results[] = array_merge([$size, $bytes, $reader],
+            $rows[] = array_merge([$size, $bytes, $reader],
                 operationObserve(__NAMESPACE__.'\\'.$reader, ['/fixture/catalog ']));
         }
     }
 }
-echo json_encode($results);
-PHP
+PHP)
         );
         $entry = ['client' => 'qbittorrent', 'version' => 'system', 'kind' => 'system'];
         $zero = ['qbittorrent' => 0, 'rtorrent' => 0, 'deluge' => 0, 'transmission' => 0];
@@ -80,15 +77,13 @@ PHP
 
     public function testFailedReadsAndMalformedSchemasKeepEmptyVersionResults(): void
     {
-        $actual = $this->fixture(<<<'PHP'
-$results = [];
+        $actual = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, '', '{', 'null', 'false', '1', '"text"', '{}', '{"versions":null}',
     '{"versions":false}', '{"versions":"invalid"}', '{"versions":[]}'] as $raw) {
     $GLOBALS['raw'] = $raw;
-    $results[] = pmssConfigureTorrentClientVersionsRead('/fixture/catalog');
+    $rows[] = pmssConfigureTorrentClientVersionsRead('/fixture/catalog');
 }
-echo json_encode($results);
-PHP
+PHP)
         );
         $this->assertSame(array_fill(0, 12, []), $actual);
     }

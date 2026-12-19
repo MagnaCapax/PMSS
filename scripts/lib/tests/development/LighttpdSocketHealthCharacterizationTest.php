@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogSocketProbe.php';
 
 /** Lock the former inline cron decision, including diagnostic bytes and side-effect order. */
@@ -65,17 +66,15 @@ function pmssLighttpdWatchdogRecordSocketFailure($user) {
 function pmssLighttpdWatchdogClearSocketFailure($user) { $GLOBALS['trace'][] = ['clear', $user]; }
 PHP
             .'require '.var_export($this->pmssRepoPath('scripts/lib/lighttpd/watchdogSocketProbe.php'), true).';')
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
+            .'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $name => $case) {
     [$running, $paths, $GLOBALS['probes'], $GLOBALS['listeners'], $GLOBALS['failure']] = $case;
     $GLOBALS['trace'] = [];
     [$restart, $output] = pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssLighttpdWatchdogSocketRestartRequired',
         ['account', '/home/account', $paths, $running]);
-    $results[$name] = [$restart, $output, $GLOBALS['trace']];
+    $rows[$name] = [$restart, $output, $GLOBALS['trace']];
 }
-echo json_encode($results);
-PHP);
+PHP));
         foreach ($cases as $name => $case) $this->assertSame($case[5], $results[$name], $name);
     }
 
@@ -88,16 +87,14 @@ PHP);
 function pmssLighttpdWatchdogSocketProbeWithRetry($path) { throw $GLOBALS['failure']; }
 function pmssLighttpdWatchdogRecordSocketFailure($user) { throw new \LogicException('unexpected write'); }
 function pmssLighttpdWatchdogClearSocketFailure($user) { throw new \LogicException('unexpected clear'); }
-PHP).<<<'PHP'
-$results = [];
+PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([new \RuntimeException('probe'), new \Error('probe')] as $failure) {
     $GLOBALS['failure'] = $failure;
     [[, $caught], $output] = pmssTestingStdoutCapture('pmssTestingOperationCapture',
         [__NAMESPACE__.'\\pmssLighttpdWatchdogSocketRestartRequired', ['account', '/home/account', ['/socket-0'], true]]);
-    $results[] = [$caught === $failure, $output];
+    $rows[] = [$caught === $failure, $output];
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testFailureStateRequiresCompletePersistenceBeforeRestart(): void
@@ -112,15 +109,13 @@ function pmssFileWriteComplete($path, $payload, $flags) {
     $GLOBALS['trace'][] = ['write', $path, $payload, $flags];
     return $GLOBALS['case'][2];
 }
-PHP).<<<'PHP'
-$results = [];
+PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[false, 2, true], [true, 2, false], [true, 0, true], [true, 2, true], [true, -2, true]] as $case) {
     $GLOBALS['case'] = $case;
     $GLOBALS['trace'] = [];
-    $results[] = [pmssLighttpdWatchdogRecordSocketFailure('account', ['runtimeDir' => '/runtime', 'threshold' => 3]), $GLOBALS['trace']];
+    $rows[] = [pmssLighttpdWatchdogRecordSocketFailure('account', ['runtimeDir' => '/runtime', 'threshold' => 3]), $GLOBALS['trace']];
 }
-echo json_encode($results);
-PHP);
+PHP));
         $path = '/runtime/checkLighttpdInstances-socket-account.count';
         $directory = ['directory', '/runtime', 0755];
         $read = ['read', $path];

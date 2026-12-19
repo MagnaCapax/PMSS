@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 
 class StorageHealthHomeActivityInputSafetyTest extends TextContainerTestCase
 {
@@ -61,7 +62,8 @@ PHP), $path);
 $degraded = ['array' => 'md1', 'flags' => ['degraded']];
 $activity = ['array' => 'md1', 'resync' => " \trecovery = 7.5% finish=60.0min speed=2000K/sec\r\n"];
 $summary = ['operation' => 'recovery', 'progress' => '7.5%', 'eta' => '60.0min', 'speed' => '2000K/sec', 'array' => 'md1'];
-$results = [];
+PHP
+            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[[], null], [[['array' => 'md1']], null], [[['array' => 'md1', 'resync' => null]], null],
     [[['array' => 'md0', 'resync' => 'check = 50%']], null], [[$degraded], $degraded],
     [[array_replace($degraded, ['resync' => null])], $degraded],
@@ -69,10 +71,9 @@ foreach ([[[], null], [[['array' => 'md1']], null], [[['array' => 'md1', 'resync
     [[$activity], $summary], [[$degraded, $activity], $summary], [[$activity, $degraded], $summary],
     [[array_replace($activity, ['flags' => ['degraded', 'rebuild_in_progress']])], $summary],
     [[$activity, ['array' => 'md1', 'resync' => 'check = 50%']], $summary]] as [$entries, $expected]) {
-    $results[] = pmssStorageHealthHomeRaidActivity('/fixture/mounts', $entries) === $expected;
+    $rows[] = pmssStorageHealthHomeRaidActivity('/fixture/mounts', $entries) === $expected;
 }
-echo json_encode($results);
-PHP), $path);
+PHP)), $path);
         }
     }
 

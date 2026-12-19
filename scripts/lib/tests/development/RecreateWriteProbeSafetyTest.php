@@ -61,8 +61,7 @@ function unlink($path) {
     return $removed;
 }
 PHP, ['observe', 'caseFailures', 'releaseThenObserve'], ['Throwable' => '\\Throwable', 'RuntimeException' => '\\RuntimeException'])
-            .'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
-$results = [];
+            .'$inputs = '.var_export($inputs, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($inputs as $case => $phase) {
     foreach (caseFailures($case, $phase) as $failure) {
         $GLOBALS['opens'] = []; $GLOBALS['payloads'] = []; $GLOBALS['unlinks'] = [];
@@ -72,13 +71,12 @@ foreach ($inputs as $case => $phase) {
             // Count leaks before native cleanup; the process mask remains observable.
             [, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRecreateRequireWritableDirectories',
                 $GLOBALS['handles'], [['/fixture/first', '/fixture/second']]);
-            $results[] = [$case, $caught === $failure, $caught === null ? null : $caught->getMessage(),
+            $rows[] = [$case, $caught === $failure, $caught === null ? null : $caught->getMessage(),
                 (bool) $live, $GLOBALS['exists'], umask(), $GLOBALS['events'], $GLOBALS['opens'],
                 $GLOBALS['payloads'], $GLOBALS['unlinks']];
         } finally { umask($oldUmask); }
     }
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

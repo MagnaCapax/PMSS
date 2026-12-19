@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 
 class WatchdogProcessLivenessTest extends LibraryFixtureTestCase
 {
@@ -52,14 +53,14 @@ foreach (["\0".'17', '1'."\0".'7', "17\0", " \t17\0\n", "\0".'17'."\0"] as $inde
 foreach (['R', 'S', 'D', 'T', 't', 'I'] as $state) {
     $cases['state-'.$state] = [['17'], 0, ['/proc/17/status' => "State:\t".$state."\n"], true];
 }
-$results = [];
+PHP
+            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $name => $case) {
     $GLOBALS['reads'] = $GLOBALS['commands'] = [];
     $running = pmssUserWatchdogProcessRunning('fixtur01', 'deluged');
-    $results[$name] = [$case[3], $running, $GLOBALS['reads'], $GLOBALS['commands']];
+    $rows[$name] = [$case[3], $running, $GLOBALS['reads'], $GLOBALS['commands']];
 }
-echo json_encode($results);
-PHP);
+PHP));
         $this->assertSame(31, count($results));
         foreach ($results as $name => $result) {
             $this->pmssAssertArraySubsetSame([1 => $result[0],

@@ -1107,6 +1107,11 @@ Keep the canonical installer/update details under `docs/install.md` and
 - Tests that touch package logic should remain hermetic—seed inputs via temp files and environment overrides (e.g., `PMSS_OS_RELEASE_PATH`, `PMSS_APT_SOURCES_PATH`).
 
 ## Testing Layout
+Quota, restore, discovery, watchdog, socket, logging, projection and property
+fixtures also share the row/JSON assembler below. Setup prefixes stay before
+row initialization; keyed results, scenario loops and assertions remain local.
+Only child accumulator names change to the shared `$rows` convention.
+
 Six file-identity, stream-cleanup, live-statistics and iostat suites reuse
 `FunctionObservationTestCase::pmssObservationRowsSource()` for eleven more
 row/JSON envelopes. Static expansion reconstructs their original sources after

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/pathSafety.php';
 
 /** Corrupt rewrite paths must be refused before probing or mutating any file. */
@@ -13,8 +14,7 @@ class InodeSafeRewriteInputSafetyTest extends LibraryFixtureTestCase
             $this->pmssLibraryFixture('InodeSafeRewriteInputFixture', ['scripts/lib/runtime/filesystem.php', 'scripts/lib/pathSafety.php'], <<<'PHP'
 function clearstatcache($clear, $path) { throw new \RuntimeException('unexpected filesystem access'); }
 PHP
-            ).<<<'PHP'
-$results = [];
+            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $invalid = ["\0", "\0/fixture/state", "/fixture/sta\0te", "/fixture/state\0", "/fixture/state\0suffix"];
 foreach ($invalid as $value) {
     foreach ([[$value, '/fixture/state'], ['/fixture', $value], [$value, $value]] as [$root, $path]) {
@@ -23,11 +23,10 @@ foreach ($invalid as $value) {
             $called = true;
             return 'replacement';
         });
-        $results[] = [$result, $called];
+        $rows[] = [$result, $called];
     }
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testValidRewritesRetainBytesInodeAndMetadata(): void

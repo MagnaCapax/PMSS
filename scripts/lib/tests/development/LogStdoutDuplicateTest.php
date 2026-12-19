@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 
 /** A cron job whose output is appended to its own log file must not get each Logger line twice. */
 class LogStdoutDuplicateTest extends InputObservationTestCase
@@ -12,12 +13,12 @@ class LogStdoutDuplicateTest extends InputObservationTestCase
             $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/log.php',
             'require_once '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
-$results = [];
+PHP
+            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', 'PMSS_TEST_UNDEFINED_LOG_STREAM', 'PHP_INT_MAX', 'PHP_VERSION'] as $stream) {
-    $results[] = pmssLogStreamIsFile($stream, '/dev/null');
+    $rows[] = pmssLogStreamIsFile($stream, '/dev/null');
 }
-echo json_encode($results);
-PHP, [], '2>&1'));
+PHP), [], '2>&1'));
     }
 
     public function testClosedStandardStreamsReturnFalse(): void
@@ -40,13 +41,11 @@ function fstat($handle) { throw new \RuntimeException('unexpected stream probe')
 function stat($path) { throw new \RuntimeException('unexpected path probe'); }
 PHP
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php',
-            'LogStreamPathFixture', ['log/append.php']).<<<'PHP'
-$results = [];
+            'LogStreamPathFixture', ['log/append.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', "\0", "\0/unused/log", "/unused/log\0", "/unused/lo\0g", "/unused/log\0suffix"] as $path) {
-    $results[] = pmssLogStreamIsFile('STDOUT', $path);
+    $rows[] = pmssLogStreamIsFile('STDOUT', $path);
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testOnlyCompleteMatchingMetadataSuppressesConsoleMirroring(): void
@@ -64,7 +63,9 @@ PHP
             , ['observe', 'operationObserve', 'warningsThrow'], ['log/append.php']).<<<'PHP'
 warningsThrow();
 $valid = ['dev' => 1, 'ino' => 2];
-$pairs = $results = [];
+PHP
+            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+$pairs = [];
 foreach ([false, [], ['dev' => 1], ['ino' => 2], ['dev' => null, 'ino' => 2],
     ['dev' => 1, 'ino' => null]] as $invalid) {
     array_push($pairs, [$invalid, $valid], [$valid, $invalid], [$invalid, $invalid]);
@@ -73,10 +74,9 @@ foreach ([false, [], ['dev' => 1], ['ino' => 2], ['dev' => null, 'ino' => 2],
 foreach (array_merge($pairs, [[$valid, $valid], [$valid, ['dev' => 3, 'ino' => 2]],
     [$valid, ['dev' => 1, 'ino' => 3]], [['dev' => 1, 'ino' => 0], ['dev' => 1, 'ino' => 0]],
     [['dev' => 0, 'ino' => 2], ['dev' => 0, 'ino' => 2]], [$valid, ['dev' => '1', 'ino' => 2]]]) as [$GLOBALS['open'], $GLOBALS['file']]) {
-    $results[] = operationObserve(__NAMESPACE__.'\\pmssLogStreamIsFile', ['STDOUT', '/unused/log']);
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogStreamIsFile', ['STDOUT', '/unused/log']);
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testLineIsWrittenOnceWhenOutputIsAppendedToTheLogFile(): void

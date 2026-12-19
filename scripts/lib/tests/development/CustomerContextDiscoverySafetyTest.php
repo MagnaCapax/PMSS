@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/customerContext/files.php';
 
 /** Stream ownership for scripts/lib/testing/customerContext/files.php. */
@@ -46,18 +47,18 @@ PHP
 $discovery = new class {
     use PmssCustomerContextFiles { shebangPhpFiles as public discover; }
 };
-$results = [];
+PHP
+            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $case) {
     foreach (caseKinds(['read' => 'read/open fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
         $GLOBALS['case'] = $case;
         [$result, $caught, $live] = pmssTestingStreamOperationCapture([$discovery, 'discover'], $GLOBALS['handles'], [$root]);
         $expectedFailure = in_array($case, ['close-throw', 'read-close-throw'], true)
             ? $GLOBALS['faults']['close'] : $GLOBALS['faults']['read'];
-        $results[] = [$result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
+        $rows[] = [$result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
     }
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testDiscoveryRetainsShebangMatchingAndSortedPaths(): void
