@@ -11,10 +11,8 @@ class LiveStatsReadTextSafetyTest extends TextContainerTestCase
     {
         $events = [['tail', 1024], 'close', ['ring', '/fixture/ring.json']];
         $this->assertSame([array_fill(0, 18, [null, [], $events, false]), true, false, 0, 0, 0],
-            $this->pmssRunTextContainerFixture($this->fixture(), "{\"samples\":[{\"t\":1}]}\n", <<<'PHP'
-    $rows = [];
+            $this->pmssRunTextContainerRowsFixture($this->fixture(), "{\"samples\":[{\"t\":1}]}\n", <<<'PHP'
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $payload) $rows[] = observe($payload);
-    return $rows;
 PHP
         ));
     }

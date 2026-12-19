@@ -12,14 +12,12 @@ class StorageBenchmarkReportAvailabilitySafetyTest extends TextContainerTestCase
         $refused = [1, '', [['file', '/fixture/report.jsonl'],
             ['error', "No log at /fixture/report.jsonl\n", 1]]];
         $this->assertSame([array_fill(0, 22, $refused), true, false, 0, 0, 0],
-            $this->pmssRunTextContainerFixture($this->fixture(), 'available', <<<'PHP'
-    $rows = [];
+            $this->pmssRunTextContainerRowsFixture($this->fixture(), 'available', <<<'PHP'
     foreach (array_merge([null, false, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1', 'true'],
         $containers) as $value) {
         $GLOBALS['available'] = $value;
         $rows[] = reportObserve('/fixture/report.jsonl');
     }
-    return $rows;
 PHP));
     }
 

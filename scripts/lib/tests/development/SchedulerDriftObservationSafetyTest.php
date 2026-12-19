@@ -14,8 +14,7 @@ class SchedulerDriftObservationSafetyTest extends TextContainerTestCase
         $expected = [[null, $this->events(['sda'])], [null, $this->events(['sda', 'sdb'])],
             [null, $this->events(['sda', 'sdb'])]];
         $this->assertSame([array_merge(...array_fill(0, 19, $expected)), true, false, 0, 0, 0],
-            $this->pmssRunTextContainerFixture($this->fixture(), '[bfq]', <<<'PHP'
-    $rows = [];
+            $this->pmssRunTextContainerRowsFixture($this->fixture(), '[bfq]', <<<'PHP'
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $raw) {
         foreach ([['sda' => $raw], ['sda' => '[bfq] none', 'sdb' => $raw, 'sdc' => 'bfq [none]'],
             ['sda' => 'bfq [none]', 'sdb' => $raw, 'sdc' => '[bfq] none']] as $schedulers) {
@@ -24,7 +23,6 @@ class SchedulerDriftObservationSafetyTest extends TextContainerTestCase
                 ['/home', '/dev/sda', '/fixture/sys']);
         }
     }
-    return $rows;
 PHP));
     }
 

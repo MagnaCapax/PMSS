@@ -13,8 +13,7 @@ class StorageHealthHistoryMetadataSafetyTest extends TextContainerTestCase
     {
         // Includes conversion traps and resources; the guard must not consume them.
         $this->assertSame([array_fill(0, count(self::FIELDS) * 9, [true, true, true]), true, false, 0, 0, 0],
-            $this->pmssRunTextContainerFixture($this->fixture().'$fields = '.var_export(self::FIELDS, true).';', 'metadata', <<<'PHP'
-    $rows = [];
+            $this->pmssRunTextContainerRowsFixture($this->fixture().'$fields = '.var_export(self::FIELDS, true).';', 'metadata', <<<'PHP'
     $first = ['kind' => 'smart', 'device' => '/dev/fixture0', 'timestamp' => '2025-01-01'];
     $later = ['kind' => 'raid', 'array' => 'md0', 'timestamp' => '2025-01-02'];
     foreach (\pmssTestingFieldMutations($first, $fields, $containers) as [, $bad]) {
@@ -26,7 +25,6 @@ class StorageHealthHistoryMetadataSafetyTest extends TextContainerTestCase
             \pmssStorageHealthReportModelBuild($history, null, false) === [
                 'groups' => ['smart' => [$first], 'raid' => [$later], 'fs' => []], 'timestamp' => '2025-01-02']];
     }
-    return $rows;
 PHP, ['$fields']));
     }
 

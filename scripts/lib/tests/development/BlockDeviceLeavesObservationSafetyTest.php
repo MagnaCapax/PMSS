@@ -14,15 +14,13 @@ class BlockDeviceLeavesObservationSafetyTest extends TextContainerTestCase
         foreach (['parent', 'slave', 'real'] as $phase) {
             $expected = array_merge($expected, array_fill(0, 18, $this->refusal($phase)));
         }
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture(
             $this->fixture(), '/fixture/sys/sda/sda1/partition', <<<'PHP'
-    $rows = [];
     foreach (['parent', 'slave', 'real'] as $phase) {
         foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) {
             $rows[] = walkObserve($phase, $value);
         }
     }
-    return $rows;
 PHP
         ));
     }

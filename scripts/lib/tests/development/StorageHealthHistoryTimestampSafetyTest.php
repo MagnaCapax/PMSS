@@ -11,8 +11,7 @@ class StorageHealthHistoryTimestampSafetyTest extends TextContainerTestCase
     {
         // All nine malformed containers are refused without conversion or resource consumption.
         $this->assertSame([array_fill(0, 9, [true, true, true]), true, false, 0, 0, 0],
-            $this->pmssRunTextContainerFixture($this->fixture(), 'timestamp', <<<'PHP'
-    $rows = [];
+            $this->pmssRunTextContainerRowsFixture($this->fixture(), 'timestamp', <<<'PHP'
     $first = ['kind' => 'smart', 'device' => '/dev/fixture0', 'timestamp' => '2025-01-01'];
     $later = ['kind' => 'raid', 'array' => 'md0', 'timestamp' => '2025-01-02'];
     foreach (\pmssTestingFieldMutations($first, ['timestamp'], $containers) as [, $bad]) {
@@ -23,7 +22,6 @@ class StorageHealthHistoryTimestampSafetyTest extends TextContainerTestCase
             \pmssStorageHealthReportModelBuild($history, null, false) === [
                 'groups' => ['smart' => [$first], 'raid' => [$later], 'fs' => []], 'timestamp' => '2025-01-02']];
     }
-    return $rows;
 PHP
         ));
     }

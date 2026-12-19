@@ -13,6 +13,14 @@ abstract class TextContainerTestCase extends InputObservationTestCase
         return $this->pmssRunInlinePhpJson($setup.$this->pmssTextContainerSource($text, $scenario, $captures, $message));
     }
 
+    /** Collect callback-local rows without changing captures, warning timing or container cleanup. */
+    protected function pmssRunTextContainerRowsFixture(string $setup, string $text, string $scenario,
+        array $captures = [], string $message = 'conversion fault'): array
+    {
+        return $this->pmssRunTextContainerFixture($setup, $text,
+            '    $rows = [];'."\n".$scenario."\n    return \$rows;", $captures, $message);
+    }
+
     /** Stateless assembly also serves other fixture bases; loaders, warning timing and fault messages stay local. */
     public static function pmssTextContainerSource(string $text, string $scenario,
         array $captures = [], string $message = 'conversion fault'): string

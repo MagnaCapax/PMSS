@@ -11,8 +11,7 @@ class CgroupBfqSchedulerInputSafetyTest extends TextContainerTestCase
     public function testMalformedSchedulerReadsKeepUnknownResultWithoutConversion(): void
     {
         $this->assertSame([array_fill(0, 25, [null, $this->events(['sda'])]), true, false, 0, 0, 0],
-            $this->pmssRunTextContainerFixture($this->fixtureScript().'\PMSS\Testing\ProcessFixture\warningsThrow();', '[bfq]', <<<'PHP'
-    $rows = [];
+            $this->pmssRunTextContainerRowsFixture($this->fixtureScript().'\PMSS\Testing\ProcessFixture\warningsThrow();', '[bfq]', <<<'PHP'
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN,
         "\0[bfq]", "[bfq]\0", "mq\0 [bfq]", "[none] bfq\0", "\0", "[bfq]\0ignored"],
         $containers) as $raw) {
@@ -20,7 +19,6 @@ class CgroupBfqSchedulerInputSafetyTest extends TextContainerTestCase
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountBfqActive',
             ['/home', '/dev/sda', '/fixture/sys']);
     }
-    return $rows;
 PHP
         ));
     }

@@ -46,14 +46,12 @@ PHP));
         $this->assertSame([array_merge(...array_fill(0, 22, [
             [null, $this->scanEvents(['md0'], ['md0'])],
             ['md1 recover', $this->scanEvents(['md0', 'md1'], ['md0'])],
-        ])), true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), 'readable', <<<'PHP'
-    $rows = [];
+        ])), true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), 'readable', <<<'PHP'
     foreach (array_merge([null, false, 0, 1, -1, 1.5, INF, NAN, '', '0', '1', [], ['1']],
         $containers) as $value) {
         $rows[] = scanObserve([$path], [$path => $value]);
         $rows[] = scanObserve([$path, $later], [$path => $value]);
     }
-    return $rows;
 PHP, ['$path', '$later']));
     }
 

@@ -54,12 +54,10 @@ PHP)));
     public function testMalformedDiagnosticsCannotCertifyPlausibleStdoutOrInvokeConversion(): void
     {
         $this->assertSame([array_fill(0, 17, [[null, null, null], self::CAPTURE_EVENTS]), true, false, 0, 0, 0],
-            $this->pmssRunTextContainerFixture($this->fixture(), 'diagnostic', <<<'PHP'
-    $rows = [];
+            $this->pmssRunTextContainerRowsFixture($this->fixture(), 'diagnostic', <<<'PHP'
     foreach (array_merge([false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $stderr) {
         $rows[] = captureObserve(['rc' => 0, 'stdout' => '1048576', 'stderr' => $stderr]);
     }
-    return $rows;
 PHP));
     }
 

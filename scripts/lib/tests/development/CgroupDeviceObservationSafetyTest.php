@@ -34,8 +34,7 @@ PHP)
             $expected[] = [null, $this->events($injected, true)];
         }
         $this->assertSame([array_fill(0, 17, $expected), true, false, 0, 0, 0],
-            $this->pmssRunTextContainerFixture($this->fixture(), '8:0', <<<'PHP'
-    $rows = [];
+            $this->pmssRunTextContainerRowsFixture($this->fixture(), '8:0', <<<'PHP'
     foreach (array_merge([null, false, true, 0, 1, 1.0, INF, NAN], $containers) as $raw) {
         $GLOBALS['raw'] = $raw;
         $results = [];
@@ -47,7 +46,6 @@ PHP)
         }
         $rows[] = $results;
     }
-    return $rows;
 PHP
         ));
     }

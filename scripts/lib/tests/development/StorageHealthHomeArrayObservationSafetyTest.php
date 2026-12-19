@@ -10,8 +10,7 @@ class StorageHealthHomeArrayObservationSafetyTest extends TextContainerTestCase
     public function testMalformedRowsInvalidateTheWholeTableWithoutConversionsOrLookups(): void
     {
         $this->assertSame([array_fill(0, 36, [null, [['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES]]]),
-            true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '/dev/md1 /home ext4 rw 0 0', <<<'PHP'
-    $rows = [];
+            true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), '/dev/md1 /home ext4 rw 0 0', <<<'PHP'
     $row = '/dev/md1 /home ext4 rw 0 0';
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $bad) {
         // Even a valid first /home row cannot certify a corrupt later observation.
@@ -20,7 +19,6 @@ class StorageHealthHomeArrayObservationSafetyTest extends TextContainerTestCase
             $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', ['/fixture/mounts']);
         }
     }
-    return $rows;
 PHP));
     }
 
@@ -28,16 +26,14 @@ PHP));
     {
         $this->assertSame([array_fill(0, 26, [null, [
             ['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES], ['canonical', '/dev/md1'],
-        ]]), true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
+        ]]), true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture(
             $this->fixture().'$mounts = [\'/dev/md1 /home ext4 rw 0 0\'];', '/dev/md7', <<<'PHP'
-    $rows = [];
     $badValues = array_merge([null, true, 0, 1, -1, 1.5, INF, NAN], $containers,
         iterator_to_array(\pmssTestingNulInsertions('/dev/md7')));
     foreach ($badValues as $canonical) {
         $GLOBALS['canonical'] = $canonical;
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', ['/fixture/mounts']);
     }
-    return $rows;
 PHP));
     }
 

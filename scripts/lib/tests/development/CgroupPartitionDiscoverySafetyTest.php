@@ -14,12 +14,10 @@ class CgroupPartitionDiscoverySafetyTest extends TextContainerTestCase
     public function testMalformedSingletonEntriesStopBeforeReading(): void
     {
         $this->assertSame([array_fill(0, 36, [null, self::DISCOVERY_EVENTS]), true, false, 0, 0, 0],
-            $this->pmssRunTextContainerFixture($this->fixture(), '/sys/block/sda/sda1/partition', <<<'PHP'
-    $rows = [];
+            $this->pmssRunTextContainerRowsFixture($this->fixture(), '/sys/block/sda/sda1/partition', <<<'PHP'
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) {
         foreach ([false, true] as $injected) $rows[] = resolveObserve([$value], $injected);
     }
-    return $rows;
 PHP
         ));
     }

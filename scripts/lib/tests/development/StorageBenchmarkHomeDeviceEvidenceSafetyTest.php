@@ -15,8 +15,7 @@ class StorageBenchmarkHomeDeviceEvidenceSafetyTest extends TextContainerTestCase
             array_fill(0, 20, $this->expected('exists', null, 'unable to read md array status'))
         );
         // No object conversion or stream consumption is needed to reject non-booleans.
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixtureScript(), '1', <<<'PHP'
-    $rows = [];
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixtureScript(), '1', <<<'PHP'
     // Isolate each boundary so an earlier refusal cannot hide a later coercion.
     foreach (\pmssTestingFieldMutations(['device' => true, 'directory' => true, 'exists' => false],
         ['device', 'directory', 'exists'],
@@ -24,7 +23,6 @@ class StorageBenchmarkHomeDeviceEvidenceSafetyTest extends TextContainerTestCase
         $GLOBALS['probes'] = $probes;
         $rows[] = operationObserve($resolve);
     }
-    return $rows;
 PHP, ['$resolve']));
     }
 

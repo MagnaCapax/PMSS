@@ -58,8 +58,7 @@ class RuntimeDirectoryEntriesTest extends TextContainerTestCase
         $invalid = array_merge($invalid, iterator_to_array(\pmssTestingNulInsertions('entry')));
         $this->assertSame([array_fill(0, 3 * (count($invalid) + 9),
             [false, [['scan', '/fixture/directory']]]), true, false, 0, 0, 0],
-            $this->pmssRunTextContainerFixture($this->scanFixture().'$invalid = '.var_export($invalid, true).';', 'entry', <<<'PHP'
-    $rows = [];
+            $this->pmssRunTextContainerRowsFixture($this->scanFixture().'$invalid = '.var_export($invalid, true).';', 'entry', <<<'PHP'
     foreach (array_merge($GLOBALS['invalid'], $containers) as $entry) {
         // Corruption before, between or after valid children must not become an empty/partial success.
         foreach ([0, 1, 2] as $position) {
@@ -68,7 +67,6 @@ class RuntimeDirectoryEntriesTest extends TextContainerTestCase
             $rows[] = scanObserve($entries);
         }
     }
-    return $rows;
 PHP));
     }
 

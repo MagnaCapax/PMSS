@@ -21,11 +21,9 @@ class HomeInodeDensityCaptureSafetyTest extends TextContainerTestCase
     public function testNonTextCapturesKeepParseWarningWithoutConversion(): void
     {
         $this->assertSame([array_fill(0, 19, array_merge(self::PROBE_EVENTS, self::PARSE_FAILURE_EVENTS)), true, false, 0, 0, 0],
-            $this->pmssRunTextContainerFixture($this->fixture(), '4096 1024 128', <<<'PHP'
-    $rows = [];
+            $this->pmssRunTextContainerRowsFixture($this->fixture(), '4096 1024 128', <<<'PHP'
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) $rows[] = check(['stdout' => $value]);
     $rows[] = check([]);
-    return $rows;
 PHP
         ));
     }

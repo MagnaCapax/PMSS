@@ -12,12 +12,10 @@ class NetworkFireqosObservationTypeSafetyTest extends TextContainerTestCase
         $later = ['fixtur02' => ['uid' => 1002, 'cap' => null]];
         $fallback = ['fixtur01' => ['uid' => 1001, 'cap' => 90]] + $later;
         $this->assertSame([array_fill(0, 18, [[$later, $this->events(false)], [$fallback, $this->events()]]),
-            true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '1001', <<<'PHP'
-    $rows = [];
+            true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), '1001', <<<'PHP'
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) {
         $rows[] = [capsObserve($value, '25'), capsObserve('1001', $value)];
     }
-    return $rows;
 PHP));
     }
 
