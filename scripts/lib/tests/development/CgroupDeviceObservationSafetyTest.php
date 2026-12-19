@@ -2,6 +2,7 @@
 /** Verify raw device discovery in scripts/lib/cgroup/readIopsStorage.php without host probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -11,8 +12,7 @@ class CgroupDeviceObservationSafetyTest extends TextContainerTestCase
     public function testNulPathsAreRejectedBeforeDiscovery(): void
     {
         $this->assertSame(array_merge(array_fill(0, 12, ['', []]), array_fill(0, 9, [null, []])),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (\pmssTestingNulInsertions('/home') as $path) {
     foreach ([null, static function () { throw new \RuntimeException('unexpected runner'); }] as $runner) {
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountSourceResolve', [$path, $runner]);
@@ -21,8 +21,7 @@ foreach (\pmssTestingNulInsertions('/home') as $path) {
 foreach (\pmssTestingNulInsertions('/dev/sda') as $source) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountBfqActive', ['/home', $source, '/fixture/sys']);
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 

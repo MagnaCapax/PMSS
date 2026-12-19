@@ -2,6 +2,7 @@
 /** Verify lock descriptor discovery lifetimes with intercepted observations and memory streams. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 final class RuntimeLockFdLifetimeSafetyTest extends InputObservationTestCase
@@ -65,8 +66,7 @@ function stat($path) {
 PHP
             , ['warningsThrow'], ['filesystemStream.php'])
             .'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
-            .'[$stops, $types] = '.var_export([$stops, $types], true).';'.<<<'PHP'
-$rows = [];
+            .'[$stops, $types] = '.var_export([$stops, $types], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($stops as $stop) foreach ($types as $type) {
     $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate('state');
     $GLOBALS['events'] = [];
@@ -80,7 +80,6 @@ foreach ($stops as $stop) foreach ($types as $type) {
         \pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
     }
 }
-echo json_encode($rows);
-PHP);
+PHP));
     }
 }

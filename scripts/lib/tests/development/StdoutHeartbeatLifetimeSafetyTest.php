@@ -2,6 +2,7 @@
 /** Verify process-handle lifetimes in scripts/lib/runtime/stdoutHeartbeat.php without real children. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 final class StdoutHeartbeatLifetimeSafetyTest extends InputObservationTestCase
@@ -15,13 +16,11 @@ final class StdoutHeartbeatLifetimeSafetyTest extends InputObservationTestCase
                 $expected[] = [null, true, false, false, $events, $events, true];
             }
         }
-        $this->assertSame($expected, $this->observe(<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['register', 'status'] as $phase) foreach ([true, false] as $running) {
     $rows[] = check($phase, true, $running);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Preserve original faults and clean up only a surviving child. */
@@ -36,15 +35,13 @@ PHP));
                 }
             }
         }
-        $this->assertSame($expected, $this->observe(<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['register', 'status'] as $phase) foreach ([true, false] as $retire) {
     foreach ([\RuntimeException::class, \Error::class] as $kind) {
         $rows[] = check($phase, $retire, true, new $kind('observation failure'));
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Native running and stopped observations retain their existing ownership policies. */

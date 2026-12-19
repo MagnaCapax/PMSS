@@ -2,6 +2,7 @@
 /** Verify resource tail counts reject containers and handles while preserving scalar command arguments. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime/commandShell.php';
 
@@ -16,7 +17,7 @@ $stringable = pmssTestingStringableValue('42');
 $throwing = pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
 $stream = pmssTestingMemoryStreamCreate();
 $closed = pmssTestingClosedMemoryStreamCreate();
-$rows = [];
+PHP."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 try {
     foreach ([[], [42], new \stdClass(), $stringable, $throwing, $stream, $closed,
         stream_context_create()] as $count) {
@@ -27,8 +28,7 @@ try {
 } finally {
     fclose($stream);
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 
@@ -42,15 +42,13 @@ PHP
         $expected = [];
         foreach ($cases as $case) $expected[] = $this->expectedRow($case[1]);
         $expected[] = $this->expectedRow(10080);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$count, $expected]) {
     $rows[] = array_merge([pmssResourceTailLineCount($count)], operationObserve([$stats, 'getData'], ['fixtur01', $count]));
 }
 // The ordinary call still uses the maximum when the caller omits a count.
 $rows[] = array_merge([PMSS_RESOURCE_LOG_TAIL_LINES_MAX], operationObserve([$stats, 'getData'], ['fixtur01']));
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 

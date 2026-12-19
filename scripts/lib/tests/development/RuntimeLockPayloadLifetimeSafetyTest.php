@@ -2,6 +2,7 @@
 /** Verify scripts/lib/runtime/locks.php payload lifetime gates using intercepted memory-stream operations. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 final class RuntimeLockPayloadLifetimeSafetyTest extends InputObservationTestCase
@@ -48,8 +49,7 @@ function ftruncate($handle, $length) { return retire('truncate', $handle, \ftrun
 function fwrite($handle, $payload) { return retire('write', $handle, \fwrite($handle, $payload)); }
 function fflush($handle) { return retire('flush', $handle, \fflush($handle)); }
 PHP
-            , ['warningsThrow'], ['filesystemStream.php']).'[$payloads, $types] = '.var_export([$payloads, $types], true).';'.<<<'PHP'
-$rows = [];
+            , ['warningsThrow'], ['filesystemStream.php']).'[$payloads, $types] = '.var_export([$payloads, $types], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($payloads as $payload) foreach ($types as $type) {
     foreach (['rewind', 'truncate', 'write', 'flush', 'none'] as $phase) {
         $handle = \pmssTestingMemoryStreamCreate('previous state');
@@ -67,7 +67,6 @@ foreach ($payloads as $payload) foreach ($types as $type) {
         }
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

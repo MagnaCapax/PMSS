@@ -2,6 +2,7 @@
 /** Verify directory lifetimes in scripts/lib/runtime/commandDiagnostics.php without host reads. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -28,16 +29,14 @@ PHP));
 
     public function testReadFaultsKeepTheirIdentityAndCloseOnlySurvivingHandles(): void
     {
-        $rows = $this->observe(<<<'PHP'
-$rows = [];
+        $rows = $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $kind) foreach ([null, 1] as $retireAt) {
     $GLOBALS['failure'] = new $kind('directory read fault');
     [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\scan', [['17', '99']]);
     $rows[] = [$caught === $GLOBALS['failure'], $GLOBALS['events'], $GLOBALS['entries'],
         is_resource($GLOBALS['directory'])];
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         $pair = [[true, ['open', 'read', 'close'], ['99'], false],
             [true, ['open', 'read'], ['99'], false]];

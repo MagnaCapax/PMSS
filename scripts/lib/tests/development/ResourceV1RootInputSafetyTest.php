@@ -2,6 +2,7 @@
 /** Verify cgroup-v1 root refusals and valid-root probes without reading host counters. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 class ResourceV1RootInputSafetyTest extends LibraryFixtureTestCase
@@ -13,8 +14,7 @@ class ResourceV1RootInputSafetyTest extends LibraryFixtureTestCase
         for ($i = 0; $i < 5; ++$i) {
             foreach ([[], [], [], null, []] as $sample) $expected[] = [$sample, []];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->rootFixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->rootFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', "\0", "\0/fixture/cgroup", "/fixture/cg\0roup", "/fixture/cgroup\0"] as $root) {
     foreach ([null, [], ['cpu_usage_nsec']] as $wanted) {
         $GLOBALS['calls'] = [];
@@ -25,8 +25,7 @@ foreach (['', "\0", "\0/fixture/cgroup", "/fixture/cg\0roup", "/fixture/cgroup\0
     $GLOBALS['calls'] = [];
     $rows[] = [pmssUserMetricsCollect(1234, $root), $GLOBALS['calls']];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testValidRootsPreserveSelectionDefaultsAndPressurePaths(): void
@@ -47,8 +46,7 @@ PHP));
                     ['pressure', $root.'/unified'.$slice.'memory.pressure']],
             ];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->rootFixture().'$roots = '.var_export($roots, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->rootFixture().'$roots = '.var_export($roots, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($roots as $root) {
     $GLOBALS['calls'] = [];
     $selected = pmssResourceV1ReadMetrics(1234, $root, ['cpu_usage_nsec', 'mem_rss']);
@@ -57,8 +55,7 @@ foreach ($roots as $root) {
     $telemetry = pmssUserMetricsCollect(1234, $root);
     $rows[] = [$selected, $selectedCalls, $telemetry, count($GLOBALS['calls']), array_slice($GLOBALS['calls'], -3)];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Load real collectors behind reader stubs, including scripts/lib/resources/v1.php. */

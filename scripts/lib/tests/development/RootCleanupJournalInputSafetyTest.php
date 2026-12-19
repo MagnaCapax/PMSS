@@ -2,6 +2,7 @@
 /** Verify root-cleanup journal selectors reject corrupt machine IDs without host I/O. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class RootCleanupJournalInputSafetyTest extends InputObservationTestCase
@@ -14,14 +15,12 @@ class RootCleanupJournalInputSafetyTest extends InputObservationTestCase
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['raw'], 'read'); }
 PHP
             )
-            .'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
-$rows = [];
+            .'$inputs = '.var_export($inputs, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($inputs as $raw) {
     $GLOBALS['raw'] = $raw;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupDefaultJournalDir');
 }
-echo json_encode($rows);
-PHP);
+PHP));
     }
 
     /** Leading, embedded and trailing NULs cannot identify the default journal namespace. */

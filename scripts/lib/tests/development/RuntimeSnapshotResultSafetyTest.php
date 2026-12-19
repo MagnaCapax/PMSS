@@ -2,6 +2,7 @@
 /** Verify callback result evidence in scripts/lib/runtime/snapshot.php with memory-only boundaries. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/RuntimeSnapshotFixture.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
@@ -50,14 +51,12 @@ PHP));
     public function testMalformedStatusDoesNotSuppressCloseFaults(): void
     {
         $this->assertSame(array_fill(0, 2, [null, true, 0, 0027, ['callback', 'close'], "snapshot\n"]), $this->pmssRunInlinePhpJson(
-            $this->fixture().<<<'PHP'
-$rows = [];
+            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $type) {
     $failure = new $type('close fault');
     $rows[] = snapshotObserve(null, false, true, true, $failure);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept host state and pathname work; the callback writes only to a private memory stream. */

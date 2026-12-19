@@ -2,6 +2,7 @@
 /** Verify live-statistics tail completion with isolated stream and closure faults. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class LiveStatsTailCompletionSafetyTest extends InputObservationTestCase
@@ -50,8 +51,7 @@ function fclose($handle) {
 }
 PHP
             , ['caseFailures', 'observe'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+            .'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $closeResult) {
     foreach ($cases as $case) {
         foreach (caseFailures($case) as $operationFault) {
@@ -64,7 +64,6 @@ foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $
         }
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

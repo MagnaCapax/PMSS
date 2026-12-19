@@ -2,6 +2,7 @@
 /** Verify descriptor input boundaries in scripts/lib/runtime/lockDescriptors.php without host probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -11,8 +12,7 @@ final class RuntimeLockDescriptorInputSafetyTest extends InputObservationTestCas
     {
         $values = [null, false, 0, 1, -1, 0.0, 1.0, '', '0', '1', [], [1]];
         $this->assertSame(array_fill(0, count($values) + 2, [false, ['directory'], true]),
-            $this->pmssRunInlinePhpJson($this->fixture().'$values = '.var_export($values, true).';'.<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().'$values = '.var_export($values, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $handle = \pmssTestingMemoryStreamCreate();
 try {
     foreach (array_merge($values, [new \stdClass(), $handle]) as $value) {
@@ -25,8 +25,7 @@ try {
 } finally {
     \fclose($handle);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testOversizedNamesAreSkippedBeforeStatAndValidAliasesRemainSorted(): void

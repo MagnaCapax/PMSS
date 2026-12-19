@@ -2,6 +2,7 @@
 /** Verify ioping target refusal and valid command forwarding without host probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class IopingTargetInputSafetyTest extends InputObservationTestCase
@@ -9,8 +10,7 @@ class IopingTargetInputSafetyTest extends InputObservationTestCase
     public function testMalformedTargetsStopBeforeAcquisitionAcrossAllWrappers(): void
     {
         $this->assertSame(array_fill(0, 20, [[null, null, null], []]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['-', '--', '--help', '-W', '-c1000000', '--interval=0', "-\npath",
     "\0/fixture", "/fixture\0", "/fix\0ture"] as $target) {
     foreach ([false, true] as $keep) {
@@ -19,18 +19,15 @@ foreach (['-', '--', '--help', '-W', '-c1000000', '--interval=0', "-\npath",
         });
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testMissingAndBlankTargetsStillReturnUnavailableWithoutCapture(): void
     {
         $this->assertSame(array_fill(0, 4, [null, [['lookup', 'ioping']]]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, '', ' ', "\t\n"] as $target) $rows[] = operationObserve(__NAMESPACE__.'\\pmssIopingProbeOutput', [$target]);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testFailedLockNameReplacementStopsAllConsumersBeforeLockOrCapture(): void
@@ -73,14 +70,13 @@ PHP));
     {
         $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $GLOBALS['flock'] = true;
-$rows = [];
+PHP."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([new \RuntimeException('replacement fault'), new \Error('replacement fault')] as $fault) {
     $GLOBALS['faults'] = ['replace' => $fault];
     [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssIopingProbeOutput', ['/fixture/data']);
     $rows[] = $caught === $fault;
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testValidTargetsKeepCommandBytesKeepFlagLockAndTimeout(): void
@@ -109,14 +105,12 @@ PHP));
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().'$targets = '.var_export($targets, true).';'.<<<'PHP'
-$rows = [];
+            $this->fixture().'$targets = '.var_export($targets, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, true] as $GLOBALS['flock'])
 foreach ($targets as $target) {
     foreach ([false, true] as $keep) $rows[] = operationObserve(__NAMESPACE__.'\\pmssIopingProbeOutput', [$target, $keep]);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/runtime/ioping.php acquisition while using real quoting helpers. */

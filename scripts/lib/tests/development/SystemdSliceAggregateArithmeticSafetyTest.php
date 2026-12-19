@@ -2,6 +2,7 @@
 /** Guard integer arithmetic in scripts/lib/update/systemPrep/systemdSliceAggregate.php. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep/systemdSliceAggregate.php';
 
@@ -56,8 +57,7 @@ function pmssRefreshManagedPathFile($path, $body, $label, $log, $options, &$read
     $ready = true;
 }
 PHP
-            ).<<<'PHP'
-$rows = [];
+            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[PHP_INT_MAX, 1], [PHP_INT_MAX - 1, 2], [1, PHP_INT_MAX],
     [PHP_INT_MAX, PHP_INT_MAX], [PHP_INT_MAX - 1024, 1025],
     [PHP_INT_MAX, 0], [PHP_INT_MAX - 1024, 1024], [0, PHP_INT_MAX],
@@ -68,8 +68,7 @@ foreach ([[PHP_INT_MAX, 1], [PHP_INT_MAX - 1, 2], [1, PHP_INT_MAX],
         ['/systemd/user-.slice.d', '/config', $total, 'v1', static function ($line) use (&$logs) { $logs[] = $line; }]);
     $rows[] = [$ok, $events, $logs];
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
         $this->assertSame(11, count($rows));
         $this->assertSame(array_fill(0, 5, [false, [], [

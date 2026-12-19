@@ -2,6 +2,7 @@
 /** Verify restart audit metadata refusals and cleanup without host filesystem operations. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
@@ -52,14 +53,12 @@ class RestartUserLogMetadataSafetyTest extends TextContainerTestCase
             [true, ['open', 'fstat', 'lstat', 'lock', 'write', 'flush', 'close'], false, $payload],
             [true, ['open', 'fstat', 'lstat', 'chmod', 'chgrp', 'lock', 'write', 'flush', 'close'], false, $payload],
         ];
-        $this->assertSame(array_merge(...array_fill(0, 25, $pair)), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame(array_merge(...array_fill(0, 25, $pair)), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([PHP_INT_MIN, -1, 0, 1, PHP_INT_MAX] as $dev) foreach ([PHP_INT_MIN, -1, 0, 2, PHP_INT_MAX] as $ino) {
     $stat = ['mode' => 0100640, 'dev' => $dev, 'ino' => $ino];
     foreach ([false, true] as $created) $rows[] = auditObserve($stat, $stat, $created);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Native identity mismatches still refuse rather than repairing or writing a replaced target. */

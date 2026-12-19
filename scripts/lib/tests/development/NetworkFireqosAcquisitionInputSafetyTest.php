@@ -2,6 +2,7 @@
 /** Verify raw UID and cap observations in scripts/lib/network/fireqos.php without host probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
@@ -87,8 +88,7 @@ function pmssReadRegularFileContentsVerified($path, $owner, $limit) {
 }
 PHP
             )
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+            .'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $case) {
     $GLOBALS['uidOutputs'] = [$case[0], "1002\n"];
     $GLOBALS['storedCap'] = $case[1];
@@ -98,7 +98,6 @@ foreach ($cases as $case) {
         [$case[3] ?? ['throttle' => ['max' => 90]], ['fixtur01', 'fixtur02']]);
 }
 restore_error_handler();
-echo json_encode($rows);
-PHP);
+PHP));
     }
 }

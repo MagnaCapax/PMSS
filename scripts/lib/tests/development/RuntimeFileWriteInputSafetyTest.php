@@ -2,6 +2,7 @@
 /** Verify complete-write path refusals and writer contracts without filesystem writes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -9,8 +10,7 @@ class RuntimeFileWriteInputSafetyTest extends InputObservationTestCase
 {
     public function testUnusablePathsNeverReachEitherWriter(): void
     {
-        $this->assertSame(array_fill(0, 20, [false, []]), $this->pmssRunInlinePhpJson($this->writeFixture().<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 20, [false, []]), $this->pmssRunInlinePhpJson($this->writeFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', "\0", "\0/fixture/output", "/fixture/out\0put", "/fixture/output\0"] as $path) {
     foreach (['', 'payload'] as $bytes) {
         foreach ([null, $writer] as $callback) {
@@ -19,8 +19,7 @@ foreach (['', "\0", "\0/fixture/output", "/fixture/out\0put", "/fixture/output\0
         }
     }
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 

@@ -2,6 +2,7 @@
 /** Verify representable memory counters in scripts/lib/runtime/commandDiagnostics.php. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 class RuntimeForkDiagnosticsCounterSafetyTest extends LibraryFixtureTestCase
@@ -29,8 +30,7 @@ function file_get_contents($path, $includePath, $context, $offset, $length) {
     return $GLOBALS['meminfo'];
 }
 function pmssCgroupSelfPath() { return ''; }
-PHP, ['values.php']).'$fields = '.var_export(array_keys($fields), true).';$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+PHP, ['values.php']).'$fields = '.var_export(array_keys($fields), true).';$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $case => [$raw]) {
     foreach ($fields as $field) {
         $GLOBALS['meminfo'] = '';
@@ -43,8 +43,7 @@ foreach ($cases as $case => [$raw]) {
         $rows[] = [$logs, $GLOBALS['reads']];
     }
 }
-echo json_encode($rows);
-PHP
+PHP)
         );
 
         $expectedRows = [];

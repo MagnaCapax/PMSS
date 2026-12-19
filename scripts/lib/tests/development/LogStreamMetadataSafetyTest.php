@@ -2,6 +2,7 @@
 /** Verify native log stream identities before console mirroring can be suppressed. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class LogStreamMetadataSafetyTest extends InputObservationTestCase
@@ -11,8 +12,7 @@ class LogStreamMetadataSafetyTest extends InputObservationTestCase
     {
         $this->assertSame(array_merge(array_fill(0, 6, [true, true, ['first', 'last']]),
             array_fill(0, 2, [true, true, ['first']])), $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('OperationObserverFixture', ['observe', 'operationObserve']).<<<'PHP'
-$rows = [];
+            \PMSS\Testing\ProcessFixture\source('OperationObserverFixture', ['observe', 'operationObserve']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, false, 0, '', [], ['nested' => [null]], new \RuntimeException('fixture'), new \Error('fixture')] as $value) {
     $GLOBALS['events'] = ['stale'];
     [$result, $caught] = pmssTestingOperationCapture('PMSS\\Testing\\ProcessFixture\\operationObserve', [static function ($value) {
@@ -23,8 +23,7 @@ foreach ([null, false, 0, '', [], ['nested' => [null]], new \RuntimeException('f
     $rows[] = $value instanceof \Throwable ? [$result === null, $caught === $value, $GLOBALS['events']]
         : [$result === [$value, ['first', 'last']], $caught === null, $GLOBALS['events']];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Pin processFixtureCapture.php phase/type/argument order, references, identity and negative outcomes. */

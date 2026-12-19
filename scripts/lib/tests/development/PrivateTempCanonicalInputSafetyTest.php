@@ -2,6 +2,7 @@
 /** Guard allocated and canonical workspace paths before probes, ownership transfer or removal. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class PrivateTempCanonicalInputSafetyTest extends TextContainerTestCase
@@ -42,13 +43,11 @@ PHP);
             ['/fixture/pmss-temp-token', array_merge($base, ['allocate', 'link', 'candidate-real', 'file-probe'])],
             ['/fixture/pmss-temp-token', $directory],
             [0, array_merge($directory, [['run', 'fixture removal', "rm -rf '/fixture/pmss-temp-token'"]])],
-        ], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$rows = [];
+        ], $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['base', 'file', 'directory', 'remove'] as $mode) {
     $rows[] = runCase($mode, $mode === 'base' ? '/fixture/' : '/fixture/pmss-temp-token');
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testValidAllocatedPathsRetainBytesAndProbeOrder(): void

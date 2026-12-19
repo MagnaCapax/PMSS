@@ -2,6 +2,7 @@
 /** Verify FireQOS applied-cap evidence without reading policies or rebuilding network rules. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/network/fireqos.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
@@ -51,15 +52,13 @@ PHP));
         // String observations reach the decoder; neither corrupt observation may certify convergence.
         $rows = array_fill(0, 6, [$this->expected(true, true), $this->expected(false, false, true)]);
         $rows[] = ['', [['read', '/fixture/policy'], 'decode']];
-        $this->assertSame($rows, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($rows, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (["\0".$valid, $valid."\0", "# ignored\0comment\n".$valid,
     str_replace('25Mbit', "25Mbit\0", $valid), '', " \t\r\n"] as $text) {
     $rows[] = [reconcileObserve([$text, $valid]), reconcileObserve([false, $text])];
 }
 $rows[] = reconcileObserve([$valid]);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     private function expected(bool $verified, bool $firstText = false, bool $secondText = false): array

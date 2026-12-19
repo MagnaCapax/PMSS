@@ -2,6 +2,7 @@
 /** Verify complete discovery scopes in scripts/lib/blockDeviceLeaves.php without host probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class BlockDeviceLeavesDiscoveryScopeSafetyTest extends InputObservationTestCase
@@ -93,13 +94,11 @@ function glob($pattern) {
 PHP
             )
             .'$phase = '.var_export($phase, true).'; $root = '.var_export($root, true)
-            .'; $paths = '.var_export($paths, true).';'.<<<'PHP'
-$rows = [];
+            .'; $paths = '.var_export($paths, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($paths as $value) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssBlockDeviceLeaves', [$phase === 'parent' ? 'sda1' : 'top0',
         $root, __NAMESPACE__.'\\glob', static function ($name) { observe(['visit', $name], null, 'visit'); }]);
 }
-echo json_encode($rows);
-PHP);
+PHP));
     }
 }
