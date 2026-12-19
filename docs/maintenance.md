@@ -359,6 +359,15 @@ reads skip that log; a rotated log disappearing during metadata lookup does not
 abort the remaining scan. Valid age boundaries, path guards and candidate order
 stay unchanged. `RootCleanupLogMetadataSafetyTest` covers these boundaries with
 intercepted filesystem operations; execution belongs on the testing machine.
+
+Root-cleanup deletion predicates reject empty or NUL-containing selectors before
+filesystem probes. Resolved paths must be intact native strings, and per-file
+cleanup requires native regular-file success before applying the existing
+whitelist. The pure whitelist also rejects NUL bytes. Valid path decisions and
+the separate scratch prefix policy remain unchanged (ADR 0224).
+`RootCleanupPathPolicySafetyTest` intercepts resolution and classification to
+cover these guards; tests run on the testing VM/CI, with changed-file PHP lint here.
+
 Rotated-log iterator acquisition failures also return no candidates, and file
 classification or pathname lookup failures skip the affected entry. The existing
 non-following iterator flags and successful scan order remain unchanged.

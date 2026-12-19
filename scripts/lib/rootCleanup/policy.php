@@ -84,7 +84,7 @@ function pmssSafeRootCleanupIsRotatedLog(string $path): bool
  */
 function pmssSafeRootCleanupPathIsWhitelisted(string $real): bool
 {
-    if ($real === '' || $real[0] !== '/') {
+    if ($real === '' || $real[0] !== '/' || strpos($real, "\0") !== false) {
         return false;
     }
     foreach (pmssSafeRootCleanupDenyPrefixes() as $deny) {
@@ -111,13 +111,20 @@ function pmssSafeRootCleanupPathIsWhitelisted(string $real): bool
  */
 function pmssSafeRootCleanupIsDeletableFile(string $path): bool
 {
+    // Reject malformed selectors before filesystem calls can interpret their bytes.
+    if ($path === '' || strpos($path, "\0") !== false) return false;
     $real = @realpath($path);
-    return $real !== false && is_file($real) && pmssSafeRootCleanupPathIsWhitelisted($real);
+    // Only intact native path evidence may reach the regular-file and whitelist gates.
+    return is_string($real) && $real !== '' && strpos($real, "\0") === false
+        && is_file($real) === true && pmssSafeRootCleanupPathIsWhitelisted($real);
 }
 
 /** A /var/tmp/mkinitramfs_* scratch dir/file (dist-upgrade leftover)? */
 function pmssSafeRootCleanupIsDistUpgradeTmp(string $path): bool
 {
+    // Scratch removal needs the same raw-byte gate as per-file cleanup.
+    if ($path === '' || strpos($path, "\0") !== false) return false;
     $real = @realpath($path);
-    return $real !== false && strncmp($real, '/var/tmp/mkinitramfs_', 21) === 0;
+    return is_string($real) && strpos($real, "\0") === false
+        && strncmp($real, '/var/tmp/mkinitramfs_', 21) === 0;
 }
