@@ -2125,6 +2125,19 @@ rule. Runtime LOC delta and concepts delta are both 0; no new behavior lock was
 added, and the net-negative objective remains unmet. Test execution stays on the
 testing VM/CI.
 
+The 2026-12-19 mode-3 resurvey compared tracked runtime file sizes and inspected
+older diagnostics, resource metering, report rendering, CLI parsing, SCGI and
+RAID-check modules alongside the supplied candidates. The WireGuard guide
+candidate still reaches the credential-transport prerequisite above:
+`wgDerivePublicKey()` builds a shell pipeline containing the private key, and
+`wgKeyMaterialResolve()` passes it to `pmssCommandCapture()`. Moving guide
+functions would preserve that transport; changing it needs the security-focused
+behavior lock described above. The architectural-stop rule applies before
+implementation. Runtime LOC delta: 0; concepts delta: 0; no behavior lock added;
+the net-negative simplification objective remains unmet. This record changes
+documentation only. Cooling-period and protected harness files are untouched;
+test execution remains on the testing VM/CI.
+
 Unsigned decimal values that must fit a PHP integer use
 `pmssUnsignedDecimalIntParse()` from the runtime value module. It rejects raw
 whitespace, signs, non-digits, and overflow before casting, while accepting zero
