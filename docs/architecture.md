@@ -1107,6 +1107,14 @@ Keep the canonical installer/update details under `docs/install.md` and
 - Tests that touch package logic should remain hermetic—seed inputs via temp files and environment overrides (e.g., `PMSS_OS_RELEASE_PATH`, `PMSS_APT_SOURCES_PATH`).
 
 ## Testing Layout
+Six file-identity, stream-cleanup, live-statistics and iostat suites reuse
+`FunctionObservationTestCase::pmssObservationRowsSource()` for eleven more
+row/JSON envelopes. Static expansion reconstructs their original sources after
+normalizing child accumulator names and rejoining one setup string. Runtime LOC
+delta: 0; test LOC delta: -14; behavior concepts delta: 0; duplicate envelopes:
+-11. Changed-file PHP syntax passes; execution stays on the testing VM/CI.
+Protected harness, shared helpers and cooling-period files remain unchanged.
+
 Fifteen partition-discovery, log-lifetime, tail-metadata, resource-directory,
 private-temp, inode-density and version-marker suites share
 `FunctionObservationTestCase::pmssObservationRowsSource()` for 47 row-collection

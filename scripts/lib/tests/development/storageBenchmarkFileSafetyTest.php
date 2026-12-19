@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 require_once dirname(__DIR__, 2).'/storageBenchmark/file.php';
@@ -60,8 +61,7 @@ function unlink($path) { ++$GLOBALS['unlinks']; return true; }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/file.php', 'BenchmarkFileSnapshotFixture')
-            .'$snapshots = '.var_export($snapshots, true).';'.<<<'PHP'
-$rows = [];
+            .'$snapshots = '.var_export($snapshots, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($snapshots as $snapshot) {
     $GLOBALS['snapshot'] = $snapshot;
     $GLOBALS['closes'] = 0;
@@ -75,8 +75,7 @@ foreach ($snapshots as $snapshot) {
     }
     $rows[] = [$reserved, $GLOBALS['closes'], is_resource($GLOBALS['handle']), $cleanups];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testReservationClosesItsStreamWhenMetadataInspectionThrows(): void
@@ -96,8 +95,7 @@ function fclose($handle) {
 }
 PHP
             , ['observe', 'releaseThenObserve'])
-            .<<<'PHP'
-$results = [];
+            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // A false close cannot certify a reservation or swallow a metadata failure.
 // A thrown close retains PHP's finally precedence over a metadata throwable.
 foreach ([true, false, new \RuntimeException('close failure'), new \Error('close failure')] as $closeResult) {
@@ -110,11 +108,10 @@ foreach ([true, false, new \RuntimeException('close failure'), new \Error('close
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\storageBenchmarkFileReserve',
                 ['/unused/reserved.dat']);
             $expectedFailure = $closeResult instanceof \Throwable ? $closeResult : $failure;
-            $results[] = [$result, $caught === $expectedFailure, $GLOBALS['closes'], is_resource($GLOBALS['handle'])];
+            $rows[] = [$result, $caught === $expectedFailure, $GLOBALS['closes'], is_resource($GLOBALS['handle'])];
         }
     }
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

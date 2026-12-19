@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime/commandPipes.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
@@ -28,8 +29,7 @@ function fclose($handle) {
         !$GLOBALS['returnFalse'], $index);
 }
 PHP
-            .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';', ['operationObserve']).<<<'PHP'
-$results = [];
+            .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';', ['operationObserve']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[], [0], [1], [2], [0, 1], [1, 2], [2, 0, 1]] as $slots) {
     foreach ([false, true] as $errorFirst) {
         foreach ([false, true] as $returnFalse) {
@@ -47,12 +47,11 @@ foreach ([[], [0], [1], [2], [0, 1], [1, 2], [2, 0, 1]] as $slots) {
                 [__NAMESPACE__.'\\pmssProcessPipesClose', &$handles, [[$handles[0], null, $closed, $context, $handles[1],
                     false, [], new \stdClass(), $handles[2], $handles[0], $handles[1], $handles[2]]]]);
             $expected = $slots === [] ? null : $GLOBALS['failures'][min($slots)];
-            $results[] = [$caught === $expected, $live, $events, $result];
+            $rows[] = [$caught === $expected, $live, $events, $result];
         }
     }
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testInvalidChannelsLeaveTheOtherStreamUnreadAndOpen(): void

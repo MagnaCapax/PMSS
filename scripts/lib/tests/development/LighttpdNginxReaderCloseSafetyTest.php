@@ -2,6 +2,7 @@
 /** Guard nginx watchdog cursor publication and recovery actions after stream observation failures. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class LighttpdNginxReaderCloseSafetyTest extends InputObservationTestCase
@@ -119,7 +120,8 @@ function pmssAtomicJsonFileWrite($path, $state, $mode) {
 PHP, ['caseStart', 'observe', 'releaseThenObserve', 'operationTrace'])
             .'$cases = '.var_export($cases, true).';'.<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $case) {
     [$mode, $closeResult, $faults, $kind] = $case;
     caseStart($faults, $kind);
@@ -135,7 +137,6 @@ foreach ($cases as $case) {
         ['/fixture/access.log', '/fixture/state.json', [25000 => 'fixtur01']]), [$GLOBALS['published'], strlen($line)]);
 }
 restore_error_handler();
-echo json_encode($rows);
-PHP);
+PHP));
     }
 }

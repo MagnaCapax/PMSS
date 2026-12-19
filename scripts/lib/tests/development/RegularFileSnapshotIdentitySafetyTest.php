@@ -2,6 +2,7 @@
 /** Verify native identity evidence before regular-file acquisition in both filesystem copies. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
@@ -68,8 +69,7 @@ function fopen($path, $mode) {
 function fstat($handle) { return observe('fstat', $GLOBALS['snapshot']); }
 PHP
             , ['observe', 'operationObserve'], $prefix === 'pmss' ? ['filesystemStream.php'] : [])
-            .'$snapshots = '.var_export($snapshots, true).';'.str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
-$results = [];
+            .'$snapshots = '.var_export($snapshots, true).';'.str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($snapshots as $snapshot) {
     // Cover both observed and explicitly supplied snapshots with the same evidence.
     foreach ([false, true] as $supplied) {
@@ -78,7 +78,7 @@ foreach ($snapshots as $snapshot) {
         try {
             [$result, $events] = operationObserve(__NAMESPACE__.'\\__OPENER__',
                 ['/fixture/state', $supplied ? $snapshot : null, &$metadata]);
-            $results[] = [$result === false, is_resource($result) && $result === $GLOBALS['handle'],
+            $rows[] = [$result === false, is_resource($result) && $result === $GLOBALS['handle'],
                 $metadata, $events];
         } finally {
             // Successful acquisition transfers ownership; only the fixture closes its stream.
@@ -86,8 +86,7 @@ foreach ($snapshots as $snapshot) {
         }
     }
 }
-echo json_encode($results);
 PHP
-        ));
+        )));
     }
 }

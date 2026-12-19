@@ -2,6 +2,7 @@
 /** Verify live-statistics read boundaries without probing host files. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class LiveStatsReadBoundarySafetyTest extends InputObservationTestCase
@@ -13,35 +14,29 @@ namespace LiveStatsReadPathFixture;
 function is_link($path) { throw new \RuntimeException('unexpected link probe'); }
 function is_file($path) { throw new \RuntimeException('unexpected file probe'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsReadPathFixture').<<<'PHP'
-$results = [];
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsReadPathFixture').FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', "\0", "\0/fixture/log", "/fixture/log\0", "/fixture/\0log"] as $path) {
-    $results[] = [pmssLiveStatsLastLine($path), pmssLiveStatsRingRead($path)];
+    $rows[] = [pmssLiveStatsLastLine($path), pmssLiveStatsRingRead($path)];
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testUnusableSizesCloseWithoutSeekingOrReading(): void
     {
-        $this->assertSame(array_fill(0, 12, [null, ['size', 'close'], false]), $this->pmssRunInlinePhpJson($this->tailFixture().<<<'PHP'
-$results = [];
+        $this->assertSame(array_fill(0, 12, [null, ['size', 'close'], false]), $this->pmssRunInlinePhpJson($this->tailFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, -1, PHP_INT_MIN, 0.0, 7.5, '7', true, [], new \stdClass(), INF, NAN] as $size) {
-    $results[] = tailObserve(['size' => $size]);
+    $rows[] = tailObserve(['size' => $size]);
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testUnusableHandleMetadataClosesWithoutSeekingOrReading(): void
     {
-        $this->assertSame(array_fill(0, 8, [null, ['size', 'close'], false]), $this->pmssRunInlinePhpJson($this->tailFixture().<<<'PHP'
-$results = [];
+        $this->assertSame(array_fill(0, 8, [null, ['size', 'close'], false]), $this->pmssRunInlinePhpJson($this->tailFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, [], ['ino' => 7], true, '7', 7, new \stdClass()] as $metadata) {
-    $results[] = tailObserve($metadata);
+    $rows[] = tailObserve($metadata);
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testValidSizesPreserveOffsetsReadBudgetAndResult(): void
@@ -50,13 +45,11 @@ PHP));
         foreach ([0, 7, 1024, 1025, 2048, PHP_INT_MAX] as $size) {
             $expected[] = ['latest', ['size', ['seek', max(0, $size - 1024)], ['read', 1024], 'close'], false];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->tailFixture().<<<'PHP'
-$results = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->tailFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([0, 7, 1024, 1025, 2048, PHP_INT_MAX] as $size) {
-    $results[] = tailObserve(['size' => $size], 'relative.log');
+    $rows[] = tailObserve(['size' => $size], 'relative.log');
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testRingPathsAndUnavailablePayloadsKeepTheirResults(): void
@@ -78,15 +71,13 @@ function is_file($path) { return observe(['file', $path], $GLOBALS['case'] !== '
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['payload'], 'read'); }
 PHP
             )
-            .'[$paths, $cases] = '.var_export([$paths, $cases], true).';'.<<<'PHP'
-$results = [];
+            .'[$paths, $cases] = '.var_export([$paths, $cases], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($paths as $path) {
     foreach ($cases as $case => $payload) {
-        $results[] = operationObserve(__NAMESPACE__.'\\pmssLiveStatsRingRead', [$path]);
+        $rows[] = operationObserve(__NAMESPACE__.'\\pmssLiveStatsRingRead', [$path]);
     }
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     /** Replace acquisition and observations; only a private memory stream is opened. */
