@@ -1,5 +1,22 @@
 # Refactoring Guidelines
 
+The 2026-12-19 mode-3 runtime survey also checked older resource acquisition,
+aggregation, host-statistics parsing, diagnostic collection and web-config
+generation alongside the supplied candidates. Resource window/day aggregation
+already shares its sum/average calculation; SMART/NVMe parsing already shares
+counter extraction and finding rules; diagnostic acquisition already uses one
+recursive spec traversal. The LinuxServer.io builder's expanded rows and exported
+source fields serve distinct interfaces: the exported snapshot must load without
+panel dependencies (`appsCatalogCharacterizationTest.php`). A static scan of
+operator libraries found only three repeated four-statement windows of at least
+180 characters, including overlapping account-identity setup and shared imports;
+this is an exact-text observation, not proof that architectural duplication is
+absent. No safe, substantial arc was established within 20 files/2,000 changed
+lines, so the uncertainty stop applies. Runtime LOC delta: 0; concepts delta: 0;
+no new behavior lock was added, and the simplification objective remains unmet.
+Only this survey record changed; no PHP/shell syntax checks or deleted-symbol
+searches are applicable. Test execution remains on the testing VM/CI.
+
 The whole-tree DRY inventory examined 5,633 tracked paths and compared 2,527
 PHP, shell, JavaScript, CSS and PHP-bearing/shebang sources outside selected
 bundled trees.
