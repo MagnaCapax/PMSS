@@ -2,6 +2,7 @@
 /** Verify home-array observation types in scripts/lib/storageHealth/raidHome.php without host reads. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class StorageHealthHomeArrayObservationSafetyTest extends TextContainerTestCase
@@ -56,15 +57,15 @@ $cases = [
     [[$row], '', 'md1', '/dev/md1'],
     [[$row], '0', 'md1', '/dev/md1'],
 ];
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$mounts, $canonical, $expected, $source]) {
     [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', ['/fixture/mounts']);
     $rows[] = [$result === $expected, $events === [
         ['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES], ['canonical', $source],
     ]];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testUnavailableTablesAndDefaultPathsKeepTheirReadContracts(): void
@@ -73,8 +74,7 @@ PHP));
             array_fill(0, 9, [null, [['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES]]]),
             array_fill(0, 2, ['md1', [['read', '/proc/mounts', FILE_IGNORE_NEW_LINES], ['canonical', '/dev/md1']]]),
             array_fill(0, 2, [null, []])
-        ), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        ), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, false, true, 0, 1.5, 'table', [], [''], ['/dev/md1 /other ext4 rw 0 0']] as $mounts) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', ['/fixture/mounts']);
 }
@@ -85,8 +85,7 @@ foreach ([null, ''] as $path) {
 foreach (["\0", "/fixture/mounts\0suffix"] as $path) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', [$path]);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept both filesystem observations; global runtime helpers retain their normal implementation. */

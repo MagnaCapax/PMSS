@@ -2,6 +2,7 @@
 /** Verify SMART, NVMe and RAID capture-result guards without device or command access. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../storageHealth.php';
 
@@ -95,7 +96,8 @@ $stripe = $raidBase[2] + ['write_intent_bitmap' => null];
 $commands = [["smartctl -n standby -H -A -i '/dev/nvme0n1'", 25],
     ["nvme smart-log '/dev/nvme0n1' 2>/dev/null", 20],
     ["LC_ALL=C mdadm --detail '/dev/md1'", 30], ["LC_ALL=C mdadm --detail '/dev/md2'", 30]];
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $index => $response) {
     [[$smart, $nvme, $raid], $events] = operationObserve(__NAMESPACE__.'\\snapshots', [$disk]);
     $rows['malformed '.$index] = [$smart === $unavailable, $nvme === null,
@@ -134,7 +136,6 @@ foreach ([0, 75, 124, '75', null] as $rc) {
 }
 fclose($stream);
 restore_error_handler();
-echo json_encode($rows);
-PHP)));
+PHP))));
     }
 }

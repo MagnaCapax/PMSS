@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Corrupt text at scripts/lib/storageHealth/deviceProbe.php must never prove device health. */
@@ -41,7 +42,8 @@ foreach (['', " \t\r\n", $passed, "SMART Health Status: FAILED\n", "Device is in
     $cases[] = [$text, ''];
     $cases[] = ['', $text];
 }
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $index => [$stdout, $stderr]) {
     foreach ([0, 1, 2, 4, 8, 16, 32, 64, 128, 124, 75] as $rc) {
         $GLOBALS['response'] = ['rc' => $rc, 'stdout' => $stdout, 'stderr' => $stderr];
@@ -62,7 +64,6 @@ foreach ($cases as $index => [$stdout, $stderr]) {
             'command and timeout contract' => $observed === $events];
     }
 }
-echo json_encode($rows);
-PHP)));
+PHP))));
     }
 }

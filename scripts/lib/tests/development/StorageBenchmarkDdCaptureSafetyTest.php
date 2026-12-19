@@ -2,6 +2,7 @@
 /** Verify dd capture stream types and unchanged publication without running storage probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -54,10 +55,10 @@ $captures = [
     ['rc' => 1, 'stdout' => $summary], ['rc' => 124, 'stderr' => $summary],
     ['stdout' => "\0".$summary], ['stderr' => $summary."\0"],
 ];
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($captures as $capture) $rows[] = observeCapture($capture + ['rc' => 0]);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testNulBytesInEitherStreamCannotHideBehindAValidPeerSummary(): void
@@ -78,15 +79,13 @@ PHP)));
 
     public function testCommandThrowablesStillPropagateUnchanged(): void
     {
-        $this->assertSame(array_fill(0, 2, [true, $this->expected()[2]]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 2, [true, $this->expected()[2]]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // The guard must not convert command faults into an ordinary unavailable observation.
 foreach (operationFaultRows(['execute' => 'command fault'], __NAMESPACE__.'\\observeCapture',
     [['rc' => 0, 'stdout' => $summary]]) as [, $sameFault, $events]) {
     $rows[] = [$sameFault, $events];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Pin measurement, publication shape and command bytes independently of stream selection. */

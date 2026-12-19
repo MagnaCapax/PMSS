@@ -2,6 +2,7 @@
 /** Verify native boolean evidence at the mounted-device inspection boundary without host probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class StorageBenchmarkHomeDeviceEvidenceSafetyTest extends TextContainerTestCase
@@ -39,8 +40,7 @@ PHP, ['$resolve']));
             $this->expected('exists', null, 'unable to read md array status'),
             $this->expected('status', array_replace($md, ['degraded' => 2])),
             $this->expected('status', array_replace($md, ['level' => 'raid10'])),
-        ], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$rows = [];
+        ], $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Missing counters are tolerated only for nonredundant arrays; present counters skip the existence probe.
 foreach ([['device' => false], ['directory' => false], [], ['exists' => true],
     ['level' => 'linear'], ['level' => 'raid10'], ['exists' => true, 'degraded' => '0002'],
@@ -50,8 +50,7 @@ foreach ([['device' => false], ['directory' => false], [], ['exists' => true],
         'level' => 'raid0', 'degraded' => false], $case);
     $rows[] = operationObserve($resolve);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Pin the result fields and the last permitted observation independently of the inspector. */

@@ -2,6 +2,7 @@
 /** Verify benchmark inode identity types before reservation or removal, without filesystem mutations. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class StorageBenchmarkFileIdentitySafetyTest extends InputObservationTestCase
@@ -60,8 +61,7 @@ PHP));
     public function testEitherMalformedSnapshotRefusesComparisonAndRemoval(): void
     {
         $this->assertSame(array_fill(0, 28, [false, ['clear', 'current']]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $valid = ['dev' => 7, 'ino' => 19];
 foreach (\pmssTestingFieldMutations($valid, ['dev', 'ino'],
     [null, false, true, '7', 7.0, [], new \stdClass()]) as [, $malformed]) {
@@ -69,8 +69,7 @@ foreach (\pmssTestingFieldMutations($valid, ['dev', 'ino'],
         $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup', ['/fixture/reserved.dat', $identity]);
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testIntegerIdentitiesRetainValuesClosureAndReplacementGuard(): void
@@ -84,8 +83,7 @@ PHP));
                 [[true, ['clear', 'current', 'compare', 'unlink']],
                     [false, ['clear', 'current', 'compare']], [false, ['clear', 'current', 'compare']]]];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$identities = '.var_export($identities, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$identities = '.var_export($identities, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($identities as $identity) {
     $GLOBALS['snapshot'] = $identity;
     [$reserved, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
@@ -96,7 +94,6 @@ foreach ($identities as $identity) {
     }
     $rows[] = [$reservation, $cleanups];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

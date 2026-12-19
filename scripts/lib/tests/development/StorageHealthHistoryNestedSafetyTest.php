@@ -2,6 +2,7 @@
 /** Guard consumed nested report values in scripts/lib/storageHealth/common.php before history replacement. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class StorageHealthHistoryNestedSafetyTest extends TextContainerTestCase
@@ -39,13 +40,13 @@ PHP));
     {
         $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $first = ['kind' => 'fs', 'device' => '/fixture/mount'];
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', 'not-a-number', '1GB', '12suffix', '0x10', '1 2'] as $value) {
     $GLOBALS['entries'] = [$first, $first + ['metrics' => ['free_bytes' => $value]]];
     $rows[] = pmssStorageHealthReadLastEntries('/fixture/history.jsonl') === ['fs::/fixture/mount' => $first];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testCompatibleNestedValuesKeepRecordsOrderAndTableCells(): void

@@ -2,6 +2,7 @@
 /** Verify RAID activity raw-value guards and scan ordering through isolated filesystem probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class StorageBenchmarkMdSyncValueSafetyTest extends TextContainerTestCase
@@ -21,8 +22,7 @@ PHP, ['$scan']));
     public function testNulValuesCannotBecomeRecognizedActivitiesAfterTrimming(): void
     {
         $this->assertSame(array_fill(0, 25, [null, $this->scanEvents(['md0'])]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($actions as $action) {
     foreach (["\0".$action, $action."\0", " \0".$action."\0\n", $action."\0suffix",
         substr($action, 0, 2)."\0".substr($action, 2)] as $raw) {
@@ -30,8 +30,7 @@ foreach ($actions as $action) {
         $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkMdSyncBusy', ['/fixture/sys/block']);
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testValidActivityNamesKeepWhitespaceNormalizationAndResultBytes(): void
@@ -40,16 +39,14 @@ PHP));
         foreach (self::ACTIONS as $action) {
             $expected = array_merge($expected, array_fill(0, 3, ['md0 '.$action, $this->scanEvents(['md0'])]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($actions as $action) {
     foreach ([$action, $action."\n", " \t".$action."\r\n"] as $raw) {
         $GLOBALS['values'] = [$first => $raw];
         $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkMdSyncBusy', ['/fixture/sys/block///']);
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testUnavailableAndInactiveValuesKeepNullAndContinueToTheFirstBusyArray(): void

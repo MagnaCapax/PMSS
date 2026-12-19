@@ -2,6 +2,7 @@
 /** Cover raw inventory rejection in scripts/lib/storageHealth/common.php without device probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/storageHealth/common.php';
@@ -76,14 +77,14 @@ foreach (['rc' => [null, false, true, 0.0, 0.5, -0.5, '0', 'success', '', [], $o
 // stderr is unused: even non-string diagnostics cannot invalidate a valid inventory.
 $cases[] = ['rc' => 0, 'stdout' => $row];
 foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => $row], ['stderr'], $badFields) as [, $capture]) $cases[] = $capture;
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $result) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthDiskInventoryRead');
 }
 fclose($stream);
 restore_error_handler();
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testCommandReaderKeepsFailureResultsAndExactCaptureArguments(): void

@@ -2,6 +2,7 @@
 /** Guard nonfinite free-byte history in scripts/lib/storageHealth/common.php without host probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../storageHealth/common.php';
 
@@ -19,7 +20,8 @@ foreach (['1e400', '-1e400', '9'.str_repeat('0', 399), '-9'.str_repeat('0', 399)
 $first = ['kind' => 'fs', 'device' => '/fixture/mount', 'metrics' => ['free_bytes' => 1000000000]];
 $other = ['kind' => 'smart', 'device' => '/dev/fixture0'];
 $last = array_replace($first, ['metrics' => ['free_bytes' => 2000000000]]);
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($values as $value) {
     $bad = array_replace($first, ['metrics' => ['free_bytes' => $value]]);
     $GLOBALS['entries'] = [$first, $bad, array_replace($bad, ['device' => '/fixture/other']), $other];
@@ -31,14 +33,12 @@ foreach ($values as $value) {
     $rows[] = pmssStorageHealthReadLastEntries('/fixture/history.jsonl')
         === ['fs::/fixture/mount' => $last, 'smart::/dev/fixture0' => $other];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testFiniteScalarsAndUnconsumedMetricsKeepTheirContracts(): void
     {
-        $this->assertSame(array_fill(0, 22, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 22, true), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, false, true, 0, 1, -1, PHP_INT_MAX, PHP_INT_MIN, PHP_FLOAT_MAX, -PHP_FLOAT_MAX,
     1.5, -1.5, '0', '-1.5', '1e300', '1e-400', '-1e-400', '0001000000000'] as $value) {
     $first = ['kind' => 'fs', 'device' => '/fixture/mount'];
@@ -52,8 +52,7 @@ foreach (['smart', 'nvme', 'raid', 'unknown'] as $kind) {
     $GLOBALS['entries'] = [$entry];
     $rows[] = pmssStorageHealthReadLastEntries('/fixture/history.jsonl') === [$kind.'::/fixture/device' => $entry];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testPersistedExponentOverflowCannotReplaceAUsableRecord(): void

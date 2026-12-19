@@ -2,6 +2,7 @@
 /** Verify fio cleanup completion and throwable precedence without file or process acquisition. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
 
 class StorageBenchmarkFioCleanupResultSafetyTest extends StorageBenchmarkFioTestCase
@@ -10,8 +11,7 @@ class StorageBenchmarkFioCleanupResultSafetyTest extends StorageBenchmarkFioTest
     {
         $this->assertSame(array_fill(0, 81, [
             ['ok' => false, 'error' => 'fio failed'], null, ['allocate', 'execute', 'read', 'unlink'],
-        ]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        ]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, 0, 1, '1', 'true', [], [true], new \stdClass()] as $removed) {
     foreach ([0, 1, 124] as $rc) {
         foreach ([$valid, '{', false] as $payload) {
@@ -19,8 +19,7 @@ foreach ([false, null, 0, 1, '1', 'true', [], [true], new \stdClass()] as $remov
         }
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testNativeRemovalSuccessKeepsMetricsAndEarlierFailureShapes(): void
@@ -45,8 +44,7 @@ PHP));
                 : ['allocate', 'execute', 'read', 'unlink'];
             $expected = array_merge($expected, array_fill(0, 4, [null, true, $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['execute', 'read'] as $stage) {
     foreach (caseKinds([$stage => 'original']) as $type) {
         foreach ([false, true] as $removed) {
@@ -54,8 +52,7 @@ foreach (['execute', 'read'] as $stage) {
         }
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testRemovalThrowablesKeepFinallyPrecedence(): void
@@ -66,16 +63,14 @@ PHP));
                 : ['allocate', 'execute', 'read', 'unlink'];
             $expected = array_merge($expected, array_fill(0, 2, [null, true, $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, 'execute', 'read'] as $stage) {
     foreach (caseKinds(['unlink' => 'cleanup']) as $type) {
         if ($stage !== null) $GLOBALS['faults'][$stage] = new \RuntimeException('original');
         $rows[] = fioObserve(false, 0, $valid, $GLOBALS['faults']['unlink']);
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/storageBenchmark/fio.php lifetime operations; native unlink never runs. */

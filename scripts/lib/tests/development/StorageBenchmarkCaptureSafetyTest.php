@@ -2,6 +2,7 @@
 /** Verify storage benchmark capture types before field decoding without running commands. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -22,10 +23,10 @@ foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => '1048576'], ['rc'],
 $text = \pmssTestingStringableValue('1048576');
 foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => '1048576'], ['stdout'],
     [null, false, true, 1048576, 1048576.0, INF, NAN, [], ['1048576'], new \stdClass(), $text]) as [, $capture]) $captures[] = $capture;
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($captures as $capture) $rows[] = captureObserve($capture);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testNativeSuccessPreservesTextIntegerBoundsAndDeviceSize(): void
@@ -83,14 +84,12 @@ PHP)));
     public function testCaptureThrowablesPropagateUnchanged(): void
     {
         $this->assertSame(array_fill(0, 4, [true, [['fixture command', 30]]]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (operationFaultArgumentRows(['capture' => 'capture fault'], __NAMESPACE__.'\\storageBenchmarkCommandFieldRead',
     [['fixture command', false], ['fixture command', true]]) as [, $sameFault, $events]) {
     $rows[] = [$sameFault, $events];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/storageBenchmark.php captures and load its device-size consumer. */

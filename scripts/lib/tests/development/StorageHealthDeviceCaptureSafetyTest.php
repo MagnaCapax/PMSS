@@ -2,6 +2,7 @@
 /** Guard SMART health and NVMe temperature captures with hermetic matcher observations. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -15,15 +16,15 @@ class StorageHealthDeviceCaptureSafetyTest extends InputObservationTestCase
 $offsets = new class extends \ArrayObject {
     public function offsetExists($key): bool { throw new \RuntimeException('Unexpected offset inspection'); }
 };
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['smart', 'nvme'] as $kind) {
     $results = [];
     foreach ([null, false, true, 0, 1, 1.5, '', 'capture', new \stdClass,
         new \ArrayObject([1 => '343', 2 => 'K']), $offsets] as $capture) $results[] = parseObserve($kind);
     $rows[] = $results;
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Text captures must remain strings even when a scalar cast would appear usable. */
@@ -34,7 +35,8 @@ PHP));
 $conversion = new class {
     public function __toString() { throw new \RuntimeException('Unexpected conversion'); }
 };
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['smart', 'nvme'] as $kind) {
     $results = [];
     foreach ([null, false, true, 0, 1, 1.5, INF, NAN, [], new \stdClass, $conversion] as $value) {
@@ -45,22 +47,19 @@ foreach (['smart', 'nvme'] as $kind) {
     $results[] = parseObserve($kind);
     $rows[] = $results;
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Corrupt units invalidate only temperature, retaining the independent warning counter. */
     public function testMalformedUnitsLeaveIndependentMetricsAndFindingsAvailable(): void
     {
         $this->assertSame(array_fill(0, 9, [null, 1, ['nvme_critical_warning']]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, true, 0, 1, 1.5, INF, [], new \stdClass, new \ArrayObject] as $unit) {
     $capture = [1 => '343', 2 => $unit];
     $rows[] = parseObserve('nvme');
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** A rejected primary capture must not hide an intact alternate health declaration. */
@@ -69,10 +68,10 @@ PHP));
         $this->assertSame(array_fill(0, 5, ['OK', 2, ['pending_sectors']]),
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $firstOnly = true;
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, [], [1 => null], [1 => false], [1 => new \stdClass]] as $capture) $rows[] = parseObserve('smart');
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Successful parsing keeps first-match precedence, overflow rejection and optional-unit defaults. */

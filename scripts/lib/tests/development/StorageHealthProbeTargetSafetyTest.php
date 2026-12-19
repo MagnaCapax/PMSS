@@ -2,6 +2,7 @@
 /** Verify SMART/NVMe target refusal and command forwarding without device or process access. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/storageHealth.php';
@@ -105,11 +106,11 @@ PHP
 set_error_handler(static function ($level, $message) { throw new \RuntimeException($message); });
 $GLOBALS['output'] = $backend === 'smart' ? "SMART Health Status: PASSED\n" : "temperature : 42 C\n";
 $probe = __NAMESPACE__.'\\pmssStorageHealthSnapshot'.ucfirst($backend);
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Reset each trace so a prior successful probe cannot conceal a later acquisition.
 foreach ($paths as $path) $rows[] = operationObserve($probe, [['path' => $path, 'kname' => 'nvme0n1'], [], 'fixture']);
-echo json_encode($rows);
-PHP
+PHP)
         );
     }
 }

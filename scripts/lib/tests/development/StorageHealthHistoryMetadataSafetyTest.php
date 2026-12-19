@@ -2,6 +2,7 @@
 /** Verify top-level storage-health report metadata cannot corrupt retained history. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class StorageHealthHistoryMetadataSafetyTest extends TextContainerTestCase
@@ -32,8 +33,7 @@ PHP, ['$fields']));
     public function testMissingNullAndScalarMetadataKeepExactRecordsAndOrder(): void
     {
         $this->assertSame(array_fill(0, count(self::FIELDS) * 8, [true, true]),
-            $this->pmssRunInlinePhpJson($this->fixture().'$fields = '.var_export(self::FIELDS, true).';'.<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().'$fields = '.var_export(self::FIELDS, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($fields as $field) {
     foreach ([[], [$field => null], [$field => ''], [$field => 'fixture'],
         [$field => false], [$field => true], [$field => 42], [$field => 1.5]] as $metadata) {
@@ -47,23 +47,20 @@ foreach ($fields as $field) {
             $events === [['read', '/fixture/history.jsonl']]];
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testLaterValidRaidRecordReplacesHistoryAfterMalformedMetadata(): void
     {
         $this->assertSame(array_fill(0, count(self::FIELDS), true),
-            $this->pmssRunInlinePhpJson($this->fixture().'$fields = '.var_export(self::FIELDS, true).';'.<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().'$fields = '.var_export(self::FIELDS, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $first = ['kind' => 'raid', 'array' => 'md0', 'timestamp' => '2025-01-01'];
 $last = $first + ['severity' => 'warn', 'detail' => 'fixture detail'];
 foreach (\pmssTestingFieldMutations($first, $fields, [[]]) as [, $bad]) {
     $GLOBALS['entries'] = [$first, $bad, $last];
     $rows[] = pmssStorageHealthReadLastEntries('/fixture/history.jsonl') === ['raid::md0' => $last];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/storageHealth/common.php traversal with in-memory records. */

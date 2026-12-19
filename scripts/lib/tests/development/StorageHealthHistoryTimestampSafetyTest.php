@@ -2,6 +2,7 @@
 /** Verify storage-health history timestamp guards before report selection without filesystem access. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class StorageHealthHistoryTimestampSafetyTest extends TextContainerTestCase
@@ -30,8 +31,7 @@ PHP
     public function testMissingNullAndScalarTimestampsKeepLastRecordAndReportContracts(): void
     {
         $this->assertSame(array_merge(array_fill(0, 8, [true, true, true]), [true]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[], ['timestamp' => null], ['timestamp' => ''], ['timestamp' => '2025-01-03'],
     ['timestamp' => false], ['timestamp' => true], ['timestamp' => 42], ['timestamp' => 1.5]] as $fields) {
     $first = ['kind' => 'smart', 'device' => '/dev/fixture0', 'timestamp' => '2025-01-01'];
@@ -46,8 +46,7 @@ foreach ([[], ['timestamp' => null], ['timestamp' => ''], ['timestamp' => '2025-
 $last = array_replace($first, ['timestamp' => '2024-01-01']);
 $GLOBALS['entries'] = [$first, array_replace($first, ['timestamp' => []]), $last];
 $rows[] = pmssStorageHealthReadLastEntries('/fixture/history.jsonl') === ['smart::/dev/fixture0' => $last];
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 

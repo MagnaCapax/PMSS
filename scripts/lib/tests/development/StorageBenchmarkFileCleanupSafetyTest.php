@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** File-backed benchmark faults release reservations without running disk probes. */
@@ -63,8 +64,7 @@ function storageBenchmarkFioJobsRun(...$arguments) {
 }
 PHP
             , ['caseKinds', 'observe'], ['../storageBenchmark/file.php'])
-            .'$stages = '.var_export($stages, true).';'.<<<'PHP'
-$rows = [];
+            .'$stages = '.var_export($stages, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($stages as $stage) {
     foreach (['owned', 'replacement', 'unlink-false'] as $kind) {
         foreach (caseKinds($stage === null ? [] : [$stage => 'benchmark fault']) as $type) {
@@ -81,7 +81,6 @@ foreach ($stages as $stage) {
         }
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

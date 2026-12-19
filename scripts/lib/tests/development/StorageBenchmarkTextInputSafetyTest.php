@@ -2,6 +2,7 @@
 /** Verify fio text-option container refusals and legacy text conversions without probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -40,14 +41,12 @@ PHP));
         foreach (\pmssTestingFieldMutations(['name' => "'fixture'", 'rw' => "'read'", 'bs' => "'4k'", 'bssplit' => "'4k/100'"],
             self::TEXT_FIELDS,
             ["'fixture'", "''", "'a'\\''b'", "' spaced \t'", "'0'", "'12'", "'1.5'", "''", "'1'", "'fixture'"]) as [, $options]) $expected[] = $this->expected($options);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$values = '.var_export($values, true).';'.<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$values = '.var_export($values, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $values[] = pmssTestingStringableValue('fixture');
 foreach (\pmssTestingFieldMutations($job, $fields, $values) as [, $options]) {
     $rows[] = fioObserve('/fixture/data', 4096, 1, $options);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testTextQuotingThrowablesKeepIdentityAndCleanup(): void
@@ -56,8 +55,7 @@ PHP));
         foreach ([1, 3, 4, 5] as $quotes) {
             foreach ([0, 1] as $_) $expected[] = [true, array_merge(['allocate'], array_fill(0, $quotes, 'quote'), ['unlink'])];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $value = pmssTestingStringableValue('fixture');
 foreach (\pmssTestingFieldMutations($job, $fields, [$value]) as [, $options]) {
     foreach (operationFaultRows(['quote' => 'quoting fault'], __NAMESPACE__.'\\fioRun',
@@ -65,8 +63,7 @@ foreach (\pmssTestingFieldMutations($job, $fields, [$value]) as [, $options]) {
         $rows[] = [$sameFault, $events];
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testMissingAndNullOptionalTextOptionsKeepOmission(): void

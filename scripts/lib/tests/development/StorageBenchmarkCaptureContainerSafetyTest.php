@@ -2,6 +2,7 @@
 /** Verify benchmark capture containers before offset access with intercepted command and publication boundaries. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class StorageBenchmarkCaptureContainerSafetyTest extends TextContainerTestCase
@@ -42,15 +43,13 @@ PHP));
             'params' => ['bs' => '1M', 'count' => 2, 'skip_blocks' => 3], 'ok' => true,
             'metrics' => ['seqread_MBps' => 2.1, 'elapsed_s' => 0.5]];
         $expected[] = $row;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[], ['stdout' => null, 'stderr' => null], ['rc' => 0, 'stdout' => '1048576'],
     ['rc' => 0, 'stdout' => " 001048576\n", 'stderr' => null],
     ['rc' => 0, 'stdout' => 'ignored', 'stderr' => '2097152 bytes copied, 0.5 s, 2.1 MB/s']] as $capture) {
     $rows[] = captureObserve($capture, 0);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Pin missing fields, retained status and the failed publication shape independently. */

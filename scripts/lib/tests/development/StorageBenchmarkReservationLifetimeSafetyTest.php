@@ -2,6 +2,7 @@
 /** Guard benchmark reservation stream lifetimes without filesystem mutations or commands. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class StorageBenchmarkReservationLifetimeSafetyTest extends InputObservationTestCase
@@ -59,7 +60,8 @@ PHP));
         $this->assertSame(array_fill(0, 9, [null, true, [self::OPEN, 'stat'], false]),
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $GLOBALS['retire'] = true;
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, [], ['dev' => 7, 'ino' => 19]] as $metadata) {
     $GLOBALS['metadata'] = $metadata;
     foreach ([null, 'RuntimeException', 'Error'] as $type) {
@@ -70,22 +72,19 @@ foreach ([false, [], ['dev' => 7, 'ino' => 19]] as $metadata) {
         $rows[] = [$result, $caught === $failure, $events, is_resource($GLOBALS['handle'])];
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testLiveMetadataFaultsStillCloseBeforePropagation(): void
     {
         $this->assertSame(array_fill(0, 2, [null, true, [self::OPEN, 'stat', 'close'], false]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (caseKinds(['stat' => 'metadata fault']) as $type) {
     [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
         [__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']]);
     $rows[] = [$result, $caught === $GLOBALS['faults']['stat'], $events, is_resource($GLOBALS['handle'])];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Zero, signed and extreme native identities retain their bytes and native close-success requirement. */
@@ -98,14 +97,12 @@ PHP));
             $expected[] = [$closed ? $identity : null, [self::OPEN, 'stat', 'close'], false];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .'$identities = '.var_export($identities, true).';'.<<<'PHP'
-$rows = [];
+            .'$identities = '.var_export($identities, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($identities as $metadata) foreach ([true, false] as $closed) {
     $GLOBALS['metadata'] = $metadata; $GLOBALS['closeResult'] = $closed;
     [$result, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
     $rows[] = [$result, $events, is_resource($GLOBALS['handle'])];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

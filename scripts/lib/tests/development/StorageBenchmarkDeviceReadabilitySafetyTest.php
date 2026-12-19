@@ -2,6 +2,7 @@
 /** Verify block-device readability evidence and probe ordering without host filesystem access. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class StorageBenchmarkDeviceReadabilitySafetyTest extends TextContainerTestCase
@@ -36,30 +37,26 @@ PHP));
     {
         $expected = [[true, $this->events('type')], [false, $this->events('readable')]];
         $expected = array_merge($expected, array_fill(0, 6, [false, $this->events('type')]));
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[true, 'block'], [false, 'block'], [true, 'file'], [true, 'link'],
     [true, 'dir'], [true, 'fifo'], [true, 'char'], [true, false]] as [$readable, $type]) {
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDeviceIsReadableBlock', ['/dev/fixture']);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testUnsafePathsAndRefusedSegmentsStopBeforeReadability(): void
     {
         $expected = array_fill(0, 8, [false, []]);
         $expected[] = [false, $this->events('segments')];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', '/', '/tmp/fixture', 'dev/fixture', '-fixture', "/dev/fixt\0ure",
     "/dev/fixture\n", "/dev/\rfixture"] as $path) {
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDeviceIsReadableBlock', [$path]);
 }
 $GLOBALS['segments'] = false;
 $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDeviceIsReadableBlock', ['/dev/fixture']);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testProbeThrowablesRetainTheirIdentityAndStopLaterProbes(): void

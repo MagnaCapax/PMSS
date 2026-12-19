@@ -2,6 +2,7 @@
 /** Verify SMART inventory type guards without device access or command execution. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class StorageHealthSmartInventorySafetyTest extends TextContainerTestCase
@@ -84,7 +85,8 @@ $disks[] = ['path' => '/fixture/device', 'extra' => new \stdClass()];
 foreach ([false, true, 0, 1, 1.5, NAN, INF, -INF, '', '/fixture/device', " /fixture/'device "] as $path) {
     $disks[] = ['path' => $path];
 }
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($disks as $disk) {
     [$entry, $observed] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthSnapshotSmart', [$disk, [], 'fixture']);
     $path = (string) $disk['path'];
@@ -101,8 +103,7 @@ foreach ($disks as $disk) {
     }
     $rows[] = [$entry === $expected, $observed === $events];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/storageHealth/deviceProbe.php filesystem and probe boundaries. */

@@ -2,6 +2,7 @@
 /** Verify storage-health report path refusal and valid/default path contracts without host I/O. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
@@ -63,8 +64,7 @@ function pmssStorageHealthReadLastEntries($path) { return observe(['read', $path
 function pmssCliReturnWithStderr($message, $exitCode = 1) { return observe(['error', $message, $exitCode], $exitCode, 'error'); }
 PHP
         )
-            .'$arguments = '.var_export($arguments, true).'; $GLOBALS["exists"] = '.var_export($exists, true).';'.<<<'PHP'
-$rows = [];
+            .'$arguments = '.var_export($arguments, true).'; $GLOBALS["exists"] = '.var_export($exists, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 try {
     foreach ($arguments as $options) {
         [$captured, $events] = operationObserve('pmssTestingStdoutCapture',
@@ -74,7 +74,6 @@ try {
 } finally {
     restore_error_handler();
 }
-echo json_encode($rows);
-PHP);
+PHP));
     }
 }

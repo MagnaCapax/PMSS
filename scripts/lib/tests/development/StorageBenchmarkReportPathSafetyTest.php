@@ -2,6 +2,7 @@
 /** Verify saved benchmark report path refusals and unchanged valid-path observations. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
@@ -52,8 +53,7 @@ function pmssJsonLineFileRead($path) { return observe(['read', $path], [], 'read
 function pmssCliReturnWithStderr($message, $exitCode = 1) { return observe(['error', $message, $exitCode], $exitCode, 'error'); }
 PHP
         )
-            .'$paths = '.var_export($paths, true).'; $GLOBALS["exists"] = '.var_export($exists, true).';'.<<<'PHP'
-$rows = [];
+            .'$paths = '.var_export($paths, true).'; $GLOBALS["exists"] = '.var_export($exists, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 try {
     foreach ($paths as $path) {
         [$captured, $events] = operationObserve('pmssTestingStdoutCapture', [__NAMESPACE__.'\\storageBenchmarkShowLast', [$path]]);
@@ -62,7 +62,6 @@ try {
 } finally {
     restore_error_handler();
 }
-echo json_encode($rows);
-PHP);
+PHP));
     }
 }
