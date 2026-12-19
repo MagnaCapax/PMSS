@@ -394,6 +394,14 @@ lowercase hexadecimal IDs and ordinary whitespace retain their selection policy.
 `RootCleanupJournalInputSafetyTest` intercepts the machine-ID read without host I/O;
 execution stays on the testing machine.
 
+Atop-log and dist-upgrade scratch discovery require an array of glob results and
+skip non-string entries before filesystem probes or typed path guards. Atop
+selectors also reject empty and NUL-containing strings; resolved paths must be
+intact strings before prefix matching. Failed discovery retains the empty scan,
+and valid entries retain order, duplicate handling, age checks and removal policy
+(ADR 0224). `RootCleanupGlobEvidenceSafetyTest` exercises these collectors with
+intercepted filesystem calls; execution stays on the testing VM/CI.
+
 ## 5. Confirm Version Metadata
 After a real run, `/etc/seedbox/config/version` contains the canonical spec plus
 the fetched content timestamp when one is known, e.g.

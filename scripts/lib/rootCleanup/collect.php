@@ -84,10 +84,15 @@ function pmssSafeRootCleanupCollectAtopLogs(int $olderThanDays, int $now): array
     $cutoff = $now - ($olderThanDays * 86400);
     // Keep the same exact-age requirement as the rotated-log scan before glob.
     if ($olderThanDays < 0 || !is_int($cutoff)) return $out;
-    foreach (glob('/var/log/atop/atop_*') ?: [] as $path) {
+    $paths = glob('/var/log/atop/atop_*');
+    // Unknown discovery evidence cannot supply filesystem selectors.
+    if (!is_array($paths)) return $out;
+    foreach ($paths as $path) {
         // A failed timestamp read is unknown age, never evidence of an old log.
-        if (!is_file($path) || !is_int($mtime = @filemtime($path)) || $mtime > $cutoff
-            || strncmp((string) realpath($path), '/var/log/atop/atop_', 19) !== 0) {
+        if (!is_string($path) || $path === '' || strpos($path, "\0") !== false
+            || !is_file($path) || !is_int($mtime = @filemtime($path)) || $mtime > $cutoff
+            || !is_string($real = realpath($path)) || strpos($real, "\0") !== false
+            || strncmp($real, '/var/log/atop/atop_', 19) !== 0) {
             continue;
         }
         $size = @filesize($path);
@@ -100,8 +105,11 @@ function pmssSafeRootCleanupCollectAtopLogs(int $olderThanDays, int $now): array
 function pmssSafeRootCleanupCollectDistUpgradeTmp(): array
 {
     $out = [];
-    foreach (glob('/var/tmp/mkinitramfs_*') ?: [] as $path) {
-        if (!pmssSafeRootCleanupIsDistUpgradeTmp($path)) {
+    $paths = glob('/var/tmp/mkinitramfs_*');
+    // A failed discovery is empty; malformed rows cannot reach the typed path gate.
+    if (!is_array($paths)) return $out;
+    foreach ($paths as $path) {
+        if (!is_string($path) || !pmssSafeRootCleanupIsDistUpgradeTmp($path)) {
             continue;
         }
         $out[$path] = pmssSafeRootCleanupPathBytes($path);
