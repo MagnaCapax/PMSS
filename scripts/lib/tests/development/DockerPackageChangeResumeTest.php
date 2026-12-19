@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /**
@@ -47,17 +48,15 @@ PHP
             .'$GLOBALS["root"] = '.var_export($root, true).';'
             .'\putenv("PMSS_TEST_MODE=1"); \putenv("PMSS_DRY_RUN=0");'
             .'\putenv("PMSS_LOG_DIR=".$GLOBALS["root"]); \putenv("PMSS_USER_REFRESH_STATE_DIR=".$GLOBALS["root"]."/state");',
-            ['users/refreshState.php', 'users/legacyCpuQuota.php', 'users/maintenanceAccount.php', 'users/http.php', '../testing/outputFixture.php']).<<<'PHP'
-$runs = [];
+            ['users/refreshState.php', 'users/legacyCpuQuota.php', 'users/maintenanceAccount.php', 'users/http.php', '../testing/outputFixture.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Two passes with no Docker change, then one after a Docker package change.
 foreach (['0', '0', '1'] as $dockerChanged) {
     \putenv('PMSS_DOCKER_PACKAGES_CHANGED='.$dockerChanged);
     $GLOBALS['resumed'] = $GLOBALS['docker'] = [];
     pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUpdateAllUsers', ['index-sha']);
-    $runs[] = [$GLOBALS['resumed'], $GLOBALS['docker']];
+    $rows[] = [$GLOBALS['resumed'], $GLOBALS['docker']];
 }
-echo json_encode($runs);
-PHP);
+PHP));
         $both = ['fixtur01', 'fixtur02'];
         // [skipped as done, rootless Docker step reached]
         $this->assertSame([[[], $both], [$both, []], [[], $both]], $runs,

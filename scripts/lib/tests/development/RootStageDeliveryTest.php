@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Exercise fallback policy and routing without quota commands or root publication. */
@@ -91,8 +92,7 @@ PHP
 
     public function testSharedFallbackReturnsAttemptResultsAndCountsDeliveries(): void
     {
-        $result = $this->runFixture(<<<'PHP'
-$results = [];
+        $result = $this->runFixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[null, true], ['root reserve low', true], ['over quota', true], ['home full', false]] as [$reason, $stageOk]) {
     $events = []; $logs = [];
     $ops = [
@@ -103,10 +103,9 @@ foreach ([[null, true], ['root reserve low', true], ['over quota', true], ['home
         'log' => function ($line) use (&$logs) { $logs[] = $line; },
     ];
     $ok = pmssUpdateUserRootStageFallback('1001', '/fixture/1001', '/fixture/1001/file', 'panel', $ops);
-    $results[] = [$ok, $events, $logs, pmssUpdateUserRootStageCounts('1001')];
+    $rows[] = [$ok, $events, $logs, pmssUpdateUserRootStageCounts('1001')];
 }
-echo json_encode($results);
-PHP
+PHP)
         );
         foreach ($result as $index => $row) {
             $events = [['1001', '/fixture/1001', 5]];
@@ -125,8 +124,7 @@ PHP
         $home = $this->pmssEnsureDir($root.'/1001');
         $source = $this->pmssWriteFile($root.'/source', 'panel');
         $script = '$source = '.var_export($source, true).'; $target = '.var_export($home.'/file', true).';';
-        $script .= <<<'PHP'
-$results = [];
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[true, null, true], [false, 'over quota', true], [false, null, true],
     [false, 'home full', false], [false, 'root reserve low', true]] as [$accountOk, $reason, $stageOk]) {
     $events = []; $logs = []; $GLOBALS['stageCalls'] = []; $GLOBALS['stageOk'] = $stageOk;
@@ -137,10 +135,9 @@ foreach ([[true, null, true], [false, 'over quota', true], [false, null, true],
         'log' => function ($line) use (&$logs) { $logs[] = $line; },
     ];
     $ok = \copyToUserSpace($source, $target, '1001', $ops);
-    $results[] = [$ok, $events, $logs, $GLOBALS['stageCalls'], \pmssUpdateUserRootStageCounts('1001')];
+    $rows[] = [$ok, $events, $logs, $GLOBALS['stageCalls'], \pmssUpdateUserRootStageCounts('1001')];
 }
-echo json_encode($results);
-PHP;
+PHP);
         $result = $this->runFixture($script, ['PMSS_HOME_DIR' => $root]);
         foreach ($result as $index => $row) {
             $events = [['1001', $home, $home.'/file', 'panel', 0755, true]];

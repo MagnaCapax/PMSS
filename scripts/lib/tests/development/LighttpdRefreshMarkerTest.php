@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Verify HTTP failures reach the real maintenance marker decision and step profiler. */
@@ -50,8 +51,7 @@ PHP
             .'$GLOBALS["root"] = '.var_export($root, true).';'
             .'\putenv("PMSS_TEST_MODE=1"); \putenv("PMSS_DRY_RUN=0"); \putenv("PMSS_DOCKER_PACKAGES_CHANGED=0");'
             .'\putenv("PMSS_LOG_DIR=".$GLOBALS["root"]); \putenv("PMSS_USER_REFRESH_STATE_DIR=".$GLOBALS["root"]."/state");',
-            ['users/refreshState.php', 'users/legacyCpuQuota.php', 'users/maintenanceAccount.php', 'users/http.php', '../testing/outputFixture.php']).<<<'PHP'
-$runs = [];
+            ['users/refreshState.php', 'users/legacyCpuQuota.php', 'users/maintenanceAccount.php', 'users/http.php', '../testing/outputFixture.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([1, 1, 0] as $fixtur01Rc) {
     $GLOBALS['results'] = ['fixtur01' => $fixtur01Rc, 'fixtur02' => 0];
     $GLOBALS['attempted'] = $GLOBALS['PMSS_PROFILE'] = $GLOBALS['continued'] = $GLOBALS['logs'] = [];
@@ -59,14 +59,13 @@ foreach ([1, 1, 0] as $fixtur01Rc) {
     $steps = array_values(array_filter($GLOBALS['PMSS_PROFILE'], static function ($row) {
         return $row['description'] === 'Configuring lighttpd vhost';
     }));
-    $runs[] = ['summary' => $summary, 'attempted' => $GLOBALS['attempted'], 'steps' => $steps,
+    $rows[] = ['summary' => $summary, 'attempted' => $GLOBALS['attempted'], 'steps' => $steps,
         'continued' => $GLOBALS['continued'], 'logs' => $GLOBALS['logs'], 'status' => $GLOBALS['summaryStatus'],
         'marked' => [pmssUserRefreshAlreadyDone('fixtur01', pmssUserRefreshSignature('index-sha')),
             pmssUserRefreshAlreadyDone('fixtur02', pmssUserRefreshSignature('index-sha'))],
         'fixtur01MarkerExists' => \file_exists($GLOBALS['root'].'/state/fixtur01')];
 }
-echo json_encode($runs);
-PHP);
+PHP));
         foreach ([0, 1] as $index) {
             $this->pmssAssertArraySubsetSame(['total' => 2, 'processed' => 2, 'skipped' => 0, 'skip_reasons' => []], $runs[$index]['summary']);
             $this->pmssAssertArraySubsetSame(['status' => 'warn', 'marked' => [false, true], 'fixtur01MarkerExists' => false], $runs[$index]);

@@ -1107,6 +1107,17 @@ Keep the canonical installer/update details under `docs/install.md` and
 - Tests that touch package logic should remain hermetic—seed inputs via temp files and environment overrides (e.g., `PMSS_OS_RELEASE_PATH`, `PMSS_APT_SOURCES_PATH`).
 
 ## Testing Layout
+Fifteen backup, delivery, permissions, Docker, bind-probe, log, storage and
+diagnostic suites reuse `FunctionObservationTestCase::pmssObservationRowsSource()`
+for 27 child result-collection and JSON envelopes. Setup prefixes stay before
+row initialization; keyed results, fault identity, cleanup and assertions remain
+local. Static expansion preserves the original fixture bytes after normalizing
+only child accumulator names, and reversing the substitutions reconstructs all
+fifteen original files byte-for-byte. Runtime LOC delta: 0; test PHP LOC delta:
+-37; behavior concepts delta: 0; duplicated envelopes: -27. Changed-file PHP
+syntax checks run on the devbox; execution stays on the testing VM/CI. Shared
+helpers, protected harness and cooling-period files are unchanged.
+
 Quota, restore, discovery, watchdog, socket, logging, projection and property
 fixtures also share the row/JSON assembler below. Setup prefixes stay before
 row initialization; keyed results, scenario loops and assertions remain local.

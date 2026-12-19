@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Isolate metadata inspection and mutation; no account files or permissions change. */
@@ -30,20 +31,18 @@ function pmssUserPermissionsFailed($command) { $GLOBALS['events'][] = ['failed']
 function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events']); }
 PHP
             , ['caseFailures']);
-        $observe = <<<'PHP'
-$results = [];
+        $observe = FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($inputs as $repair => $cases) {
     $operation = __NAMESPACE__.'\\'.($repair === 'mode' ? 'pmssUserPermissionsOpenedModeSet' : 'pmssUserPermissionsOpenedGroupSet');
     $arguments = ['fixtur01', '/home/fixtur01', '/fixture/state', $repair === 'mode' ? 0640 : 'fixture-group', 7];
     foreach ($cases as $case => $phase) {
         foreach (caseFailures($case, $phase) as $failure) {
             [$result, $caught, $live] = \pmssTestingStreamOperationCapture($operation, $GLOBALS['handles'], $arguments);
-            $results[] = [$phase === null ? $result : $caught === $failure, !$live, $GLOBALS['events']];
+            $rows[] = [$phase === null ? $result : $caught === $failure, !$live, $GLOBALS['events']];
         }
     }
 }
-echo json_encode($results);
-PHP;
+PHP);
         $inputs = $expected = [];
         foreach (['mode', 'group'] as $repair) {
             $action = $repair === 'mode' ? 'chmod' : 'chgrp';

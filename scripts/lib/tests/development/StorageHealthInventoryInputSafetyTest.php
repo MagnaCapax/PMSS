@@ -90,16 +90,14 @@ PHP)));
     public function testCommandReaderKeepsFailureResultsAndExactCaptureArguments(): void
     {
         $this->assertSame(array_merge([[[self::DISK], self::EVENTS]], array_fill(0, 6, [[], self::EVENTS])),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$entries = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // A successful process can still return corrupt data; failed partial data stays unavailable.
 foreach ([[0, $row], [0, "\0".$row], [0, $row."\0"], [0, ''],
     [1, $row], [75, $row], [124, $row]] as [$rc, $stdout]) {
     $GLOBALS['result'] = ['rc' => $rc, 'stdout' => $stdout, 'stderr' => 'fixture diagnostic'];
-    $entries[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthDiskInventoryRead');
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthDiskInventoryRead');
 }
-echo json_encode($entries);
-PHP));
+PHP)));
     }
 
     /** Share scripts/lib/storageHealth/common.php capture interception without device or command access. */

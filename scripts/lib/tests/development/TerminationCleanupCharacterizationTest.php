@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../fixtures/TerminateUserFlowTrait.php';
 
@@ -38,21 +39,21 @@ $purge = [];
 foreach (array_keys($paths) as $label) {
     $purge['remove_'.$label.'_initial'] = $purge['clear_immutable_'.$label] = $purge['remove_'.$label.'_leftovers'] = 0;
 }
-$results = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[false, false, true, true], [false, false, true, false], [false, true, true, true],
     [true, false, true, true], [false, false, false, true]] as [$live, $dry, $linger, $removeOk]) {
     $calls = [];
     $cleared = pmssTerminateUserClearLinger('user1234', $dry);
-    $results[] = [$cleared, $linger, $calls, pmssTerminateUserCompletion('user1234', $paths, $purge, $dry)['line']];
+    $rows[] = [$cleared, $linger, $calls, pmssTerminateUserCompletion('user1234', $paths, $purge, $dry)['line']];
 }
 $live = false;
 foreach (['', '../user1234', "user1234\0other", 'user1234/other', 'user1234;other'] as $invalid) {
     $calls = [];
-    try { pmssTerminateUserClearLinger($invalid, false); $results[] = 'accepted'; }
-    catch (\InvalidArgumentException $error) { $results[] = [$error->getMessage(), $calls]; }
+    try { pmssTerminateUserClearLinger($invalid, false); $rows[] = 'accepted'; }
+    catch (\InvalidArgumentException $error) { $rows[] = [$error->getMessage(), $calls]; }
 }
-echo json_encode($results);
-PHP));
+PHP)));
 
         // The cleanup runs once, after the final removal steps and not in the initial account-only phase, including on a resumed run.
         foreach (['normal', 'resume'] as $scenario) {
@@ -114,19 +115,17 @@ function unlink($path) { return $path !== 'failed'; }
 function rmdir($path) { return $path !== 'failed'; }
 PHP
             , ['termination/filesystem.php'])
-            .<<<'PHP'
-$results = [];
+            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['pmssTerminateUserUnlinkPath', 'pmssTerminateUserRemoveEmptyDir'] as $operation) {
     $call = __NAMESPACE__.'\\'.$operation;
     foreach ([true, false] as $dry) {
         foreach (["bad\0path", 'missing', 'scan-failed', 'nonempty', 'failed', 'present'] as $path) {
             $GLOBALS['events'] = [];
-            $results[] = [$call('user1234', 'phase', $path, $dry), $GLOBALS['events']];
+            $rows[] = [$call('user1234', 'phase', $path, $dry), $GLOBALS['events']];
         }
     }
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testIopsBudgetStateIsRemovedOnlyOnceTheNameIsUnassigned(): void

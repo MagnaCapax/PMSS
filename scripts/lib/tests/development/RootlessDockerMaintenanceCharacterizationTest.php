@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Lock config results and maintenance effects through recording dependencies only. */
@@ -50,15 +51,13 @@ function pmssJsonEncodePretty($data) { return !empty($GLOBALS['case']['encodeFai
 function pmssReplaceAccountFile(...$args) { $GLOBALS['effects'][] = ['write', $args]; return empty($GLOBALS['case']['writeFailure']); }
 PHP
             , ['rootlessDockerPolicy.php'])
-            .'$cases = '.var_export($input, true).';'.<<<'PHP'
-$results = [];
+            .'$cases = '.var_export($input, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $GLOBALS['case']) {
     $GLOBALS['effects'] = [];
     $result = pmssUserRootlessDockerConfigConverge('fixtur01', '/srv/pmss-fixture', 1234, 1235, $GLOBALS['case']['policy']);
-    $results[] = [$result, $GLOBALS['effects']];
+    $rows[] = [$result, $GLOBALS['effects']];
 }
-echo json_encode($results);
-PHP);
+PHP));
         $path = '/srv/pmss-fixture/.config/docker/daemon.json';
         foreach ($cases as $index => $case) {
             $expected = array_replace([
@@ -96,18 +95,16 @@ function pmssUserLog($user, $message) { $GLOBALS['logs'][] = $message; }
 function pmssBuildUserShellCommand($user, $command) { return 'account:'.$user.':'.$command; }
 function pmssCommandCapture(...$args) { $GLOBALS['calls'][] = $args; return $GLOBALS['result']; }
 PHP)
-            .<<<'PHP'
-$results = [];
+            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[0, "out\n", "err\n", true], [127, '', 'Failed to start process', false], [127, 'partial', '', false], [9, '', '', false]] as $case) {
     $GLOBALS['result'] = ['rc' => $case[0], 'stdout' => $case[1], 'stderr' => $case[2]];
     $GLOBALS['calls'] = $GLOBALS['logs'] = [];
     $rc = pmssRunAndLog('fixtur01', 'fixture', 'fixture-command', $case[3]);
-    $results[] = [$rc, $GLOBALS['calls'], $GLOBALS['logs']];
+    $rows[] = [$rc, $GLOBALS['calls'], $GLOBALS['logs']];
 }
 $GLOBALS['calls'] = $GLOBALS['logs'] = [];
-$results[] = [pmssRunAndLog('bad;name', 'fixture', 'fixture-command'), $GLOBALS['calls'], $GLOBALS['logs']];
-echo json_encode($results);
-PHP));
+$rows[] = [pmssRunAndLog('bad;name', 'fixture', 'fixture-command'), $GLOBALS['calls'], $GLOBALS['logs']];
+PHP)));
     }
 
     public function testMaintenancePreservesStartRestartAndLingerOnlyOrder(): void
@@ -140,17 +137,15 @@ function pmssRunAndLog($user, $label, $command, $asUser = false) { $GLOBALS['cal
 function pmssEnsureRootlessDockerInstalled($user) { $GLOBALS['calls'][] = ['install', $user]; }
 function pmssEnsureDockerDependencies($user) { $GLOBALS['calls'][] = ['dependencies', $user]; }
 PHP)
-            .<<<'PHP'
-$results = [];
+            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[true, true, '0'], [true, true, '1'], [false, true, '0'], [false, false, '0']] as $case) {
     [$GLOBALS['enabled'], $GLOBALS['linger'], $changed] = $case;
     putenv('PMSS_DOCKER_PACKAGES_CHANGED='.$changed);
     $GLOBALS['calls'] = [];
     pmssEnsureLingerAndDocker('fixtur01');
-    $results[] = $GLOBALS['calls'];
+    $rows[] = $GLOBALS['calls'];
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testFuseProbeCachesFirstExecutableIncludingItsFailure(): void

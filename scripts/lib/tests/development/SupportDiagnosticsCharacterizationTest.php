@@ -67,12 +67,11 @@ function pmssSupportOwnBillingMarkerRead($home, $names) {
 function is_file($path) { return $GLOBALS['case'] !== 'absent'; }
 function file_get_contents($path) { return observe(['read', $path], "  git/main@fixture\n", 'read'); }
 function gmdate($format) { return '2001-02-03T04:05:06+00:00'; }
-PHP).<<<'PHP'
-$results = [];
+PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['stored', 'markers', 'absent'] as $case) {
     $GLOBALS['case'] = $case;
     $index = 0;
-    $results[] = operationObserve(__NAMESPACE__.'\\pmssSupportDiagnosticsBuild', [" \r\nNeed help\rDetails\n ", function ($argv) use (&$index) {
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssSupportDiagnosticsBuild', [" \r\nNeed help\rDetails\n ", function ($argv) use (&$index) {
         $GLOBALS['events'][] = ['command', $argv];
         ++$index;
         if ($index === 1) return ['rc' => 0, 'output' => "  up\n now  "];
@@ -80,8 +79,7 @@ foreach (['stored', 'markers', 'absent'] as $case) {
         return [];
     }]);
 }
-echo json_encode($results);
-PHP);
+PHP));
         foreach (['stored', 'markers', 'absent'] as $index => $case) {
             $service = $case === 'stored' ? 42 : ($case === 'markers' ? 7 : 0);
             $client = $case === 'stored' ? 99 : ($case === 'markers' ? 9 : 0);

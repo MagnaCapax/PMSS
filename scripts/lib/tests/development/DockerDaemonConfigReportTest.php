@@ -2,6 +2,7 @@
 /** Hermetic Docker daemon-age, ownership and report integration fixtures. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/agentDiagnostics/dockerDaemonConfigReport.php';
 
@@ -63,16 +64,14 @@ function lstat($path) {
 function is_readable($path) { return $GLOBALS['kind'] !== 'home'; }
 function is_file($path) { return true; }
 PHP
-            ).'$home = '.var_export($home, true).';'.<<<'PHP'
-$result = [];
+            ).'$home = '.var_export($home, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Directory stats simulate account ownership; the real file has a different UID.
 $GLOBALS['uid'] = \fileowner($home) + 1;
 foreach (['directory', 'file', 'home'] as $kind) {
     $GLOBALS['kind'] = $kind;
-    $result[] = pmssDockerDaemonConfigInspect(['uid' => $GLOBALS['uid'], 'dir' => $home])['reason'];
+    $rows[] = pmssDockerDaemonConfigInspect(['uid' => $GLOBALS['uid'], 'dir' => $home])['reason'];
 }
-echo json_encode($result);
-PHP));
+PHP)));
         $this->assertSame('{}', file_get_contents($path));
     }
 

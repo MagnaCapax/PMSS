@@ -2,6 +2,7 @@
 /** Cover kernel bind probe extraction and allocator range policy with socket-free shims. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 final class NetworkPortProbeTest extends LibraryFixtureTestCase
@@ -63,32 +64,31 @@ PHP);
     {
         $rows = $this->pmssRunInlinePhpJson($this->safetyFixture().<<<'PHP'
 $retired = \fopen('php://memory', 'w+'); \fclose($retired);
-$checks = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, true, 0, 1, 1.0, '', 'fixture-stream', [], new \stdClass(), $retired] as $invalid) {
     foreach ([0, 1] as $position) {
         $memory = \fopen('php://memory', 'w+');
         $servers = [$memory, $memory]; $servers[$position] = $invalid;
         $binds = []; $closes = []; $closeResults = [true, true];
-        $checks[] = pmssNetworkPortBindIsAvailable(45678) === false
+        $rows[] = pmssNetworkPortBindIsAvailable(45678) === false
             && count($binds) === $position + 1 && count($closes) === $position;
         // The unvisited second stream remains owned by this fixture.
         if (is_resource($memory)) \fclose($memory);
     }
 }
-echo json_encode($checks);
-PHP);
+PHP));
         $this->assertSame(array_fill(0, 22, true), $rows);
     }
 
     public function testOnlyNativeCloseSuccessAllowsTheProbeToContinue(): void
     {
-        $rows = $this->pmssRunInlinePhpJson($this->safetyFixture().<<<'PHP'
-$checks = [];
+        $rows = $this->pmssRunInlinePhpJson($this->safetyFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([true, false, null, 0, 1, 0.0, 1.0, '', '1', [], new \stdClass()] as $evidence) {
     foreach ([0, 1] as $position) {
         $servers = [\fopen('php://memory', 'w+'), \fopen('php://memory', 'w+')];
         $binds = []; $closes = []; $closeResults = [true, true]; $closeResults[$position] = $evidence;
-        $checks[] = pmssNetworkPortBindIsAvailable(45678) === ($evidence === true)
+        $rows[] = pmssNetworkPortBindIsAvailable(45678) === ($evidence === true)
             && count($binds) === ($evidence === true ? 2 : $position + 1)
             && $closes === array_fill(0, count($binds), 'stream');
         foreach ($servers as $stream) if (is_resource($stream)) \fclose($stream);
@@ -97,11 +97,10 @@ foreach ([true, false, null, 0, 1, 0.0, 1.0, '', '1', [], new \stdClass()] as $e
 // Close faults retain their identity and stop before the wildcard probe.
 foreach ([new \RuntimeException('close fault'), new \Error('close fault')] as $fault) {
     $servers = [\fopen('php://memory', 'w+')]; $binds = []; $closes = [];
-    try { pmssNetworkPortBindIsAvailable(45678); $checks[] = false; }
-    catch (\Throwable $caught) { $checks[] = $caught === $fault && count($binds) === 1 && $closes === ['stream']; }
+    try { pmssNetworkPortBindIsAvailable(45678); $rows[] = false; }
+    catch (\Throwable $caught) { $rows[] = $caught === $fault && count($binds) === 1 && $closes === ['stream']; }
 }
-echo json_encode($checks);
-PHP);
+PHP));
         $this->assertSame(array_fill(0, 24, true), $rows);
     }
 }

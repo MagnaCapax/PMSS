@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/lighttpd/accessLog.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
@@ -99,8 +100,7 @@ function fclose($handle) {
     return $GLOBALS['stage'] === 'close-false' ? false : $closed;
 }
 PHP
-        , ['fault']).'$path = '.var_export($this->pmssMakeTempPath('pmss-lighttpd-access-log-io-'), true).';'.<<<'PHP'
-$results = [];
+        , ['fault']).'$path = '.var_export($this->pmssMakeTempPath('pmss-lighttpd-access-log-io-'), true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['open-false', 'lock-false', 'identity-false', 'truncate-false', 'flush-false',
     'close-false', 'normal', 'lock-throw', 'identity-throw', 'truncate-throw',
     'flush-throw', 'close-throw'] as $stage) {
@@ -114,7 +114,7 @@ foreach (['open-false', 'lock-false', 'identity-false', 'truncate-false', 'flush
         $GLOBALS['closeCalls'] = 0;
         $GLOBALS['handle'] = null;
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLighttpdAccessLogTrimFile', [$path, 64]);
-        $results[$stage.'-'.$kind] = [
+        $rows[$stage.'-'.$kind] = [
             $result,
             $GLOBALS['failure'] !== null && $caught === $GLOBALS['failure'],
             $GLOBALS['closeCalls'],
@@ -122,8 +122,7 @@ foreach (['open-false', 'lock-false', 'identity-false', 'truncate-false', 'flush
         ];
     }
 }
-echo json_encode($results);
-PHP);
+PHP));
         foreach ($results as $case => $result) {
             $throws = strpos($case, '-throw-') !== false;
             $openFails = strpos($case, 'open-false-') === 0;

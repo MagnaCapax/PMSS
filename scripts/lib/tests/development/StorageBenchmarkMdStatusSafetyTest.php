@@ -2,6 +2,7 @@
 /** Verify mounted-device md status completeness with intercepted observations. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -59,20 +60,18 @@ PHP, ['$resolve']
             'mode' => 'home-device', 'ok' => false, 'error' => 'unable to read md array status'];
         $reads = ['/fixture/sys/md0/queue/rotational', '/fixture/sys/md0/md/array_state',
             '/fixture/sys/md0/md/level', '/fixture/sys/md0/md/degraded'];
-        $this->assertSame(array_fill(0, 108, [$result, $reads]), $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$cases = [];
+        $this->assertSame(array_fill(0, 108, [$result, $reads]), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Exercise both present counters and the nonredundant missing-counter fallback.
 foreach (['raid10', 'raid0', 'linear'] as $level) {
     foreach (['0', '1', false] as $degraded) {
         foreach (\pmssTestingFieldMutations(['rotational' => "0\n",
             'array_state' => "clean\n", 'level' => $level."\n", 'degraded' => $degraded],
             ['array_state', 'level'], [false, '', ' ', "\n", "\t\r\n", " \t\n \r"]) as [, $metadata]) {
-            $cases[] = operationObserve($resolve);
+            $rows[] = operationObserve($resolve);
         }
     }
 }
-echo json_encode($cases);
-PHP
+PHP)
         ));
     }
 

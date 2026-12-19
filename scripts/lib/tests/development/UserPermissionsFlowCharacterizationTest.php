@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Permission convergence traces use synthetic observations and never run a repair command. */
@@ -42,8 +43,7 @@ function pmssUserPermissionsModeApply($user, $home, $uid, $path, $mode, $recursi
 function file_exists($path) { observeNumbered(['exists', $path]); return $GLOBALS['ssh']; }
 PHP
         , ['observeNumbered']);
-        $script .= <<<'PHP'
-$results = [];
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, true] as $ssh) {
     $GLOBALS['events'] = $GLOBALS['faults'] = [];
     pmssUserPermissionsConverge('fixtur01', '/home/fixtur01', ['uid' => 1001, 'gid' => 1002]);
@@ -56,10 +56,9 @@ foreach ([false, true] as $ssh) {
             $observations[] = [$position, $caught === $failure, $GLOBALS['events']];
         }
     }
-    $results[] = [$trace, $observations];
+    $rows[] = [$trace, $observations];
 }
-echo json_encode($results);
-PHP;
+PHP);
         $ids = ['uid' => 1001, 'gid' => 1002];
         $expected = [
             ['prepare', 'fixtur01', '/home/fixtur01', $ids],
@@ -123,17 +122,15 @@ function pmssUserLog($user, $message) { $GLOBALS['calls'][] = ['log', $user, $me
 function pmssUserPermissionsRun($command) { $GLOBALS['calls'][] = ['command', $command]; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/permissionsOwnership.php', 'PermissionWalkFixture');
-        $script .= <<<'PHP'
-$results = [];
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([['uid' => [], 'gid' => []], ['uid' => [[100000, 65536]], 'gid' => [[200000, 10]]]] as $ranges) {
     $GLOBALS['calls'] = [];
     pmssUserPermissionsOwnerWalk('fixtur01', ['uid' => 1001, 'gid' => 1002],
         ['normal' => '/fixture/normal', 'local' => '/fixture/local',
             'ingress' => '/fixture/ingress', 'ingressLocal' => '/fixture/ingress-local']);
-    $results[] = $GLOBALS['calls'];
+    $rows[] = $GLOBALS['calls'];
 }
-echo json_encode($results);
-PHP;
+PHP);
         $command = "find '/home/fixtur01' -xdev -ignore_readdir_race -mindepth 1 -path '/home/fixtur01/.local' -prune -o"
             ." -path '/home/fixtur01/data' -prune -o";
         foreach (['/home/fixtur01/.quota', '/home/fixtur01/.planDisplay', '/home/fixtur01/.resourceData', '/home/fixtur01/.throttle',
@@ -175,18 +172,16 @@ function pmssEnsureUserHomeDir($user, $home, $relative, $mode) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/permissionsHome.php', 'PermissionHomeFixture');
-        $script .= <<<'PHP'
-$results = [];
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[1001, 1002, true, false, false], [false, 0, true, false, false],
     [0, false, true, false, false], [0, 0, false, true, false],
     [1001, 1002, false, false, true], [1001, 1002, false, false, false]] as $case) {
     [$owner, $group, $directories, $created, $fallback] = $case;
     $GLOBALS['calls'] = [];
     pmssUserPermissionsHomePrepare('fixtur01', '/home/fixtur01', ['uid' => 1001, 'gid' => 1002]);
-    $results[] = $GLOBALS['calls'];
+    $rows[] = $GLOBALS['calls'];
 }
-echo json_encode($results);
-PHP;
+PHP);
         $created = $fallback = $failed = [];
         foreach (['.bin', 'bin'] as $name) {
             $mkdir = ['mkdir', ['/home/fixtur01/'.$name], "mkdir -m 750 -- '/home/fixtur01/".$name."'"];

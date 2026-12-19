@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../common/TestCase.php';
 
 /** Lock archive publication and padded reads without touching account files or launching tar. */
@@ -80,8 +81,7 @@ PHP;
 
     public function testArchiveExceptionsCloseOutputAndReapStartedPipes(): void
     {
-        $actual = $this->fixture(<<<'PHP'
-$results = [];
+        $actual = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['case'] = 'ok';
 foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure')] as $failure) {
     foreach (['mode', 'pipe', 'copy', 'close'] as $stage) {
@@ -94,14 +94,13 @@ foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure'
             [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCustomerBackupArchiveWrite',
                 ['unused', '/fixture/archive', $scheduled]);
             $events = array_column($GLOBALS['events'], 0);
-            $results[] = [$caught === $failure, is_resource($GLOBALS['out']),
+            $rows[] = [$caught === $failure, is_resource($GLOBALS['out']),
                 is_resource($GLOBALS['pipe']), count(array_keys($events, 'close', true)),
                 count(array_keys($events, 'reap', true)), in_array('rename', $events, true)];
         }
     }
 }
-echo json_encode($results);
-PHP
+PHP)
         );
         // Both throwable classes preserve identity; failures before pipe startup cannot reap.
         $expected = [[true, false, false, 1, 0, false]];
@@ -112,8 +111,7 @@ PHP
 
     public function testTarInspectionClosesOnExceptionsAndNormalReturns(): void
     {
-        $actual = $this->fixture(<<<'PHP'
-$results = [];
+        $actual = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // One metadata header forces the scanner through its padded payload reader.
 $header = substr_replace(str_repeat("\0", 512), '00000000001', 124, 11);
 $header[156] = 'L';
@@ -128,11 +126,10 @@ foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure'
         if ($stage === 'truncated') $GLOBALS['chunks'] = [$header, ''];
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCustomerBackupRestoreTarMemberTypesRead',
             ['/unused/archive']);
-        $results[] = [$result, $caught === $failure, is_resource($GLOBALS['gzip']), $GLOBALS['events']];
+        $rows[] = [$result, $caught === $failure, is_resource($GLOBALS['gzip']), $GLOBALS['events']];
     }
 }
-echo json_encode($results);
-PHP
+PHP)
         );
         $closed = [['gzip-close']];
         $expected = array_merge(array_fill(0, 3, [null, true, false, $closed]),
@@ -142,8 +139,7 @@ PHP
 
     public function testFailedTarHeaderReadsDiscardPartialListsAndKeepRestoreFailureText(): void
     {
-        $actual = $this->fixture(<<<'PHP'
-$results = [];
+        $actual = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $header = substr_replace(str_repeat("\0", 512), '.rtorrent.rc', 0, 12);
 $header = substr_replace($header, '00000000000', 124, 11);
 foreach ([[], [$header]] as $prefix) {
@@ -152,19 +148,18 @@ foreach ([[], [$header]] as $prefix) {
         $GLOBALS['events'] = $GLOBALS['reads'] = [];
         $GLOBALS['chunks'] = array_merge($prefix, [$ending]);
         $types = pmssCustomerBackupRestoreTarMemberTypesRead('/unused/archive');
-        $results[] = [$types, is_resource($GLOBALS['gzip']), $GLOBALS['events']];
+        $rows[] = [$types, is_resource($GLOBALS['gzip']), $GLOBALS['events']];
         if ($ending === false) {
             $GLOBALS['chunks'] = array_merge($prefix, [$ending]);
             $skipped = 99;
             $error = '';
             $touched = true;
             $selected = pmssCustomerBackupRestoreEntriesSelect('/fixture', '/unused/archive', $skipped, $error, $touched);
-            $results[] = [$selected, $skipped, $error, $touched];
+            $rows[] = [$selected, $skipped, $error, $touched];
         }
     }
 }
-echo json_encode($results);
-PHP
+PHP)
         );
         $closed = [null, false, [['gzip-close']]];
         $failure = [null, 0, 'Could not read the backup archive member list.', false];
@@ -176,8 +171,7 @@ PHP
 
     public function testScheduledAndSnapshotPublicationKeepTheirDistinctContracts(): void
     {
-        $actual = $this->fixture(<<<'PHP'
-$results = [];
+        $actual = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['ok', 'open', 'pipe', 'copy', 'empty', 'close', 'reap', 'collision', 'rename', 'verify'] as $case) {
     foreach ([true, false] as $scheduled) {
         $GLOBALS['case'] = $case;
@@ -186,11 +180,10 @@ foreach (['ok', 'open', 'pipe', 'copy', 'empty', 'close', 'reap', 'collision', '
         $error = '';
         $result = $scheduled ? pmssCustomerBackupFileCreate('/fixture')
             : pmssCustomerBackupRestoreSnapshotCreate('/fixture', $error);
-        $results[] = [$case, $scheduled, $result, $error, $GLOBALS['events']];
+        $rows[] = [$case, $scheduled, $result, $error, $GLOBALS['events']];
     }
 }
-echo json_encode($results);
-PHP
+PHP)
         );
         $scheduledPath = '/fixture/.pmss-backups/config-20260102-030405.tar.gz';
         $snapshotPath = '/fixture/.pmss-pre-restore-20260102-030405.tar.gz';
@@ -233,8 +226,7 @@ PHP
 
     public function testPaddedMetadataAndSkippedPayloadKeepReadBoundaries(): void
     {
-        $actual = $this->fixture(<<<'PHP'
-$results = [];
+        $actual = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([0, 1, 511, 512, 513, 65536, 65537, -1] as $size) {
     foreach ([false, true] as $truncated) {
         foreach ([false, true] as $capture) {
@@ -242,12 +234,11 @@ foreach ([0, 1, 511, 512, 513, 65536, 65537, -1] as $size) {
             $GLOBALS['reads'] = [];
             $value = $capture ? pmssCustomerBackupRestoreTarPayloadRead(null, $size)
                 : pmssCustomerBackupRestoreTarSkipPayload(null, $size);
-            $results[] = [$size, $truncated, $capture, $value, $GLOBALS['reads']];
+            $rows[] = [$size, $truncated, $capture, $value, $GLOBALS['reads']];
         }
     }
 }
-echo json_encode($results);
-PHP
+PHP)
         );
         foreach ($actual as [$size, $truncated, $capture, $value, $reads]) {
             $invalid = $capture && ($size < 0 || $size > 65536);
@@ -260,8 +251,7 @@ PHP
 
     public function testArchiveNamespacesRetainCollisionOrderAndTheHundredNameLimit(): void
     {
-        $actual = $this->fixture(<<<'PHP'
-$results = [];
+        $actual = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['case'] = 'ok';
 foreach ([true, false] as $scheduled) {
     $base = '/fixture/'.($scheduled ? '.pmss-backups/config-' : '.pmss-pre-restore-').'20260102-030405';
@@ -275,12 +265,11 @@ foreach ([true, false] as $scheduled) {
                 $GLOBALS['occupied'][$base.($i === 0 ? '' : '-'.str_pad((string) $i, 2, '0', STR_PAD_LEFT)).'.tar.gz'] = true;
             }
         }
-        $results[] = [$scheduled, $collision, $scheduled ? pmssCustomerBackupFilePathBuild('/fixture/')
+        $rows[] = [$scheduled, $collision, $scheduled ? pmssCustomerBackupFilePathBuild('/fixture/')
             : pmssCustomerBackupRestoreSnapshotPathBuild('/fixture/')];
     }
 }
-echo json_encode($results);
-PHP
+PHP)
         );
         foreach ($actual as [$scheduled, $collision, $path]) {
             $base = '/fixture/'.($scheduled ? '.pmss-backups/config-' : '.pmss-pre-restore-').'20260102-030405';
