@@ -23,7 +23,6 @@ foreach ([[['speed' => 0], 10000], [['speed' => -1], 10000],
     [['speed' => false], 10000], [['speed' => '1234'], 10000],
     [['speed' => 'unknown'], 10000], [['speed' => null], 2500], [[], 2500], [[], 0]] as [$config, $physical]) {
     $GLOBALS['config'] = ['interface' => 'probe0'] + $config;
-    $GLOBALS['physical'] = $physical;
     $GLOBALS['calls'] = [];
     $results[] = [getLinkSpeed('probe0'), $GLOBALS['calls']];
 }
@@ -68,8 +67,6 @@ foreach ([
     ['', false, 'eth0'], [" \t", false, 'eth0'], ["/fixture\0/net", false, 'eth0'],
     [false, '10000', "eth0\0"], [false, '10000', 'bad!'],
 ] as [$override, $sysfs, $iface]) {
-    $GLOBALS['override'] = $override;
-    $GLOBALS['sysfs'] = $sysfs;
     $GLOBALS['calls'] = [];
     $results[] = [getDetectedLinkSpeed($iface), $GLOBALS['calls']];
 }

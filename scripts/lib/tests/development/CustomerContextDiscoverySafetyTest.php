@@ -51,7 +51,6 @@ PHP
             .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $case) {
     foreach (caseKinds(['read' => 'read/open fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
-        $GLOBALS['case'] = $case;
         [$result, $caught, $live] = pmssTestingStreamOperationCapture([$discovery, 'discover'], $GLOBALS['handles'], [$root]);
         $expectedFailure = in_array($case, ['close-throw', 'read-close-throw'], true)
             ? $GLOBALS['faults']['close'] : $GLOBALS['faults']['read'];

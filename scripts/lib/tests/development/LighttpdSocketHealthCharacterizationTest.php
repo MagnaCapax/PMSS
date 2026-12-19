@@ -89,7 +89,6 @@ function pmssLighttpdWatchdogRecordSocketFailure($user) { throw new \LogicExcept
 function pmssLighttpdWatchdogClearSocketFailure($user) { throw new \LogicException('unexpected clear'); }
 PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([new \RuntimeException('probe'), new \Error('probe')] as $failure) {
-    $GLOBALS['failure'] = $failure;
     [[, $caught], $output] = pmssTestingStdoutCapture('pmssTestingOperationCapture',
         [__NAMESPACE__.'\\pmssLighttpdWatchdogSocketRestartRequired', ['account', '/home/account', ['/socket-0'], true]]);
     $rows[] = [$caught === $failure, $output];
@@ -111,7 +110,6 @@ function pmssFileWriteComplete($path, $payload, $flags) {
 }
 PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[false, 2, true], [true, 2, false], [true, 0, true], [true, 2, true], [true, -2, true]] as $case) {
-    $GLOBALS['case'] = $case;
     $GLOBALS['trace'] = [];
     $rows[] = [pmssLighttpdWatchdogRecordSocketFailure('account', ['runtimeDir' => '/runtime', 'threshold' => 3]), $GLOBALS['trace']];
 }

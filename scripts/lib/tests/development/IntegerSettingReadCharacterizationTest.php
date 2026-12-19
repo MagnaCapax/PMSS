@@ -52,7 +52,6 @@ function pmssReadRegularFileContentsVerified($path, $owner, $max) {
 PHP, ['observe', 'fault', 'operationObserve'])
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$nullable, $present, $contents, $parsed, $default, $stage, $errorType] = $case;
-    $GLOBALS['present'] = $present; $GLOBALS['contents'] = $contents;
     $GLOBALS['faults'] = [$stage => $errorType ? new \Error('fixture fault') : new \RuntimeException('fixture fault')];
     $parser = static function ($raw, &$error) use ($parsed) {
         $GLOBALS['events'][] = ['parse', $raw, $error];

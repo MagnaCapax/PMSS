@@ -51,7 +51,6 @@ foreach ($cases as $name => [$replies, $expected, $count]) {
     $GLOBALS['backoff'] = $name === 'backoff';
     $GLOBALS['socket'] = $name !== 'missing-socket';
     $GLOBALS['commands'] = $GLOBALS['paths'] = $logs = [];
-    $GLOBALS['replies'] = $replies;
     $actual = userDockerWatchdogAction('fixtur01', static function ($line) use (&$logs) { $logs[] = $line; });
     $rows[$name] = [$expected, $actual, $count, $GLOBALS['commands'], $logs, $GLOBALS['paths']];
 }
