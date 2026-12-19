@@ -15,11 +15,25 @@ trait MiniMachineCaseTrait
      */
     private function miniMachine(bool $owners = true): MiniMachine
     {
+        $this->miniMachineRequire($owners);
+        return new MiniMachine($this->pmssMakeTempDir('pmss-mini-'), dirname(__DIR__, 4));
+    }
+
+    /** Check capabilities without choosing the repository or allocating a custom machine directory. */
+    private function miniMachineRequire(bool $owners = false): void
+    {
         $reason = $owners ? MiniMachine::ownersUnavailable() : MiniMachine::unavailable();
         if ($reason !== '') {
             throw new SkipTest($reason);
         }
-        return new MiniMachine($this->pmssMakeTempDir('pmss-mini-'), dirname(__DIR__, 4));
+    }
+
+    /** Select changes mentioning a path or account, retaining their order. @param string[] $changes */
+    private function touching(array $changes, string $needle): array
+    {
+        return array_values(array_filter($changes, static function (string $change) use ($needle): bool {
+            return strpos($change, $needle) !== false;
+        }));
     }
 
     /**

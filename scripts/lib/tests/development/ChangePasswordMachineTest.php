@@ -45,14 +45,6 @@ class ChangePasswordMachineTest extends TestCase
         return explode(':', $line)[1] ?? '';
     }
 
-    /** @param string[] $changes */
-    private function touching(array $changes, string $needle): array
-    {
-        return array_values(array_filter($changes, static function (string $change) use ($needle): bool {
-            return strpos($change, $needle) !== false;
-        }));
-    }
-
     public function testChangePasswordSetsBothPasswordsOfTheNamedAccountOnly(): void
     {
         $m = $this->machine();

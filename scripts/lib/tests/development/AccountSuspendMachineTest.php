@@ -2,7 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../fixtures/MiniMachine.php';
+require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 
 /**
  * The real suspend and unsuspend commands on a machine with two accounts whose files belong to two different owners (ids 1001 and
@@ -12,15 +12,13 @@ require_once __DIR__.'/../fixtures/MiniMachine.php';
  */
 class AccountSuspendMachineTest extends TestCase
 {
+    use MiniMachineCaseTrait;
+
     const ENV = ['PMSS_SKIP_HOME_MOUNT_CHECK' => '1'];
 
     private function machine(): MiniMachine
     {
-        $reason = MiniMachine::ownersUnavailable();
-        if ($reason !== '') {
-            throw new SkipTest($reason);
-        }
-        $m = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'), dirname(__DIR__, 4));
+        $m = $this->miniMachine();
         $m->standIn('nginx');
         foreach (['/var/spool/cron/crontabs', '/var/log/pmss', '/var/lib/pmss'] as $directory) {
             $m->mkdir($directory);
@@ -52,14 +50,6 @@ class AccountSuspendMachineTest extends TestCase
             }
         }
         return '';
-    }
-
-    /** @param string[] $changes */
-    private function touching(array $changes, string $name): array
-    {
-        return array_values(array_filter($changes, static function (string $change) use ($name): bool {
-            return strpos($change, $name) !== false;
-        }));
     }
 
     public function testSuspendLocksTheAccountSwapsThePageAndKeepsTheFiles(): void

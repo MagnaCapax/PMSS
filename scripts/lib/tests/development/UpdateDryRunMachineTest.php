@@ -2,7 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../fixtures/MiniMachine.php';
+require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 
 /**
  * `php /scripts/update.php <source> --dry-run`, the real command, on a machine that an update would change: an old
@@ -12,14 +12,12 @@ require_once __DIR__.'/../fixtures/MiniMachine.php';
  */
 class UpdateDryRunMachineTest extends TestCase
 {
+    use MiniMachineCaseTrait;
+
     private function oldHost(): MiniMachine
     {
-        $reason = MiniMachine::unavailable();
-        if ($reason !== '') {
-            throw new SkipTest($reason);
-        }
         $repo = dirname(__DIR__, 4);
-        $m = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'), $repo);
+        $m = $this->miniMachine(false);
         $m->put('/etc/apt/sources.list', "deb http://deb.debian.org/debian buster main\n");
         $m->put('/etc/cron.d/updateQuotas', "*/5 * * * * root /scripts/cron/updateQuotas.php\n");
         $m->mkdir('/var/log/pmss');

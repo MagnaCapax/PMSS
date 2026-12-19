@@ -2,7 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../fixtures/MiniMachine.php';
+require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 
 /**
  * The mini machine reports what a real command did to it: each kind of change, and nothing when nothing changed. Everything
@@ -10,12 +10,11 @@ require_once __DIR__.'/../fixtures/MiniMachine.php';
  */
 class MiniMachineTest extends TestCase
 {
+    use MiniMachineCaseTrait;
+
     private function machine(?string $repoRoot = null): MiniMachine
     {
-        $reason = MiniMachine::unavailable();
-        if ($reason !== '') {
-            throw new SkipTest($reason);
-        }
+        $this->miniMachineRequire();
         return new MiniMachine($this->pmssMakeTempDir('pmss-mini-'), $repoRoot);
     }
 
@@ -101,10 +100,7 @@ class MiniMachineTest extends TestCase
     public function testWhatTheCommandClosedIsLookedIntoAndTheMachineCanStillBeRemoved(): void
     {
         $dir = $this->pmssMakeTempDir('pmss-mini-');
-        $reason = MiniMachine::unavailable();
-        if ($reason !== '') {
-            throw new SkipTest($reason);
-        }
+        $this->miniMachineRequire();
         $m = new MiniMachine($dir);
         $run = $m->run(['/bin/sh', '-c', 'mkdir -p /etc/closed/deeper && echo x > /etc/closed/deeper/inner && chmod 0000 /etc/closed/deeper /etc/closed && echo y > /etc/hidden && chmod 0000 /etc/hidden']);
         $this->assertSame(0, $run['rc'], $run['output']);
@@ -128,10 +124,7 @@ class MiniMachineTest extends TestCase
 
     public function testSecondOwnersAreSeenByTheCommandTheListAndSurviveBetweenRuns(): void
     {
-        $reason = MiniMachine::ownersUnavailable();
-        if ($reason !== '') {
-            throw new SkipTest($reason);
-        }
+        $this->miniMachineRequire(true);
         $dir = $this->pmssMakeTempDir('pmss-mini-');
         $m = new MiniMachine($dir);
         $m->put('/home/fixtur01/a', "a\n");
@@ -151,11 +144,7 @@ class MiniMachineTest extends TestCase
 
     public function testTheCommandCanRunAsAnAccountOfTheMachine(): void
     {
-        $reason = MiniMachine::ownersUnavailable();
-        if ($reason !== '') {
-            throw new SkipTest($reason);
-        }
-        $m = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'), dirname(__DIR__, 4));
+        $m = $this->miniMachine();
         $m->account('fixtur01', 1001);
         $m->put('/home/fixtur01/note', "old\n");
         $m->owner('/home/fixtur01', 1001, 1001, true);
@@ -166,10 +155,7 @@ class MiniMachineTest extends TestCase
 
     public function testOwnRootMountListsTheRootAndLetsAnAccountMakeANamespace(): void
     {
-        $reason = MiniMachine::ownersUnavailable();
-        if ($reason !== '') {
-            throw new SkipTest($reason);
-        }
+        $this->miniMachineRequire(true);
         $plain = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'));
         $m = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'));
         foreach ([$plain, $m] as $machine) {
@@ -197,10 +183,7 @@ class MiniMachineTest extends TestCase
     }
     public function testAStandInCanAnswerByItsArgumentsAndAnAccountCanCallIt(): void
     {
-        $reason = MiniMachine::ownersUnavailable();
-        if ($reason !== '') {
-            throw new SkipTest($reason);
-        }
+        $this->miniMachineRequire(true);
         $m = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'));
         $m->account('fixtur01', 1001);
         $m->put('/home/fixtur01/note', "x\n");

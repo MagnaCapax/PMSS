@@ -2,7 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../fixtures/MiniMachine.php';
+require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 
 /**
  * The installers and the transfer command that take --dry-run, each run for real in a machine: the dry run reaches its end and
@@ -11,12 +11,11 @@ require_once __DIR__.'/../fixtures/MiniMachine.php';
  */
 class DryRunInstallCommandsMachineTest extends TestCase
 {
+    use MiniMachineCaseTrait;
+
     private function machine(?string $repoRoot): MiniMachine
     {
-        $reason = MiniMachine::unavailable();
-        if ($reason !== '') {
-            throw new SkipTest($reason);
-        }
+        $this->miniMachineRequire();
         $m = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'), $repoRoot);
         $m->mkdir('/var/log/pmss');
         $m->mkdir('/var/lib/pmss');

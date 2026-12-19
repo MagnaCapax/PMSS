@@ -8,14 +8,6 @@ class UserPermissionsLargeHomeGuardTest extends TestCase
 {
     use MiniMachineCaseTrait;
 
-    /** A string describing which of the machine's /home changes mention the path. @param string[] $changes */
-    private function touching(array $changes, string $path): array
-    {
-        return array_values(array_filter($changes, static function (string $change) use ($path): bool {
-            return strpos($change, $path) !== false;
-        }));
-    }
-
     public function testLargeHomePermissionWalksStayPrunedAndTargeted(): void
     {
         // The real permission command on a home with bulk payload and application-managed trees. Its owner walk never enters ~/data or

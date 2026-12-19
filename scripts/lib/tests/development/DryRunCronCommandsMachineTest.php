@@ -2,7 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../fixtures/MiniMachine.php';
+require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 
 /**
  * The root cron and operator commands that take --dry-run, each run for real on a machine that has what it works on: it must
@@ -12,6 +12,8 @@ require_once __DIR__.'/../fixtures/MiniMachine.php';
  */
 class DryRunCronCommandsMachineTest extends TestCase
 {
+    use MiniMachineCaseTrait;
+
     const SLICE = '/sys/fs/cgroup/blkio/user.slice/user-1001.slice/blkio.bfq.weight';
     const MEMORY = '/sys/fs/cgroup/memory/user.slice/memory.limit_in_bytes';
     const MEMSW = '/sys/fs/cgroup/memory/user.slice/memory.memsw.limit_in_bytes';
@@ -19,11 +21,7 @@ class DryRunCronCommandsMachineTest extends TestCase
 
     private function host(): MiniMachine
     {
-        $reason = MiniMachine::unavailable();
-        if ($reason !== '') {
-            throw new SkipTest($reason);
-        }
-        $m = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'), dirname(__DIR__, 4));
+        $m = $this->miniMachine(false);
         foreach (['/var/log/pmss', '/var/lib/pmss'] as $directory) {
             $m->mkdir($directory);
         }
@@ -48,11 +46,7 @@ class DryRunCronCommandsMachineTest extends TestCase
     /** A spool of an account the machine knows (owner 1001) and a spool whose owner (1500) has no account. */
     private function spoolHost(): MiniMachine
     {
-        $reason = MiniMachine::ownersUnavailable();
-        if ($reason !== '') {
-            throw new SkipTest($reason);
-        }
-        $m = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'), dirname(__DIR__, 4));
+        $m = $this->miniMachine();
         $m->mkdir(self::LOCKS, 0700);
         $m->put('/etc/passwd', (string) $m->read('/etc/passwd')."fixtur01:x:1001:1001::/home/fixtur01:/bin/bash\n");
         $m->put('/var/spool/cron/crontabs/fixtur01', "# crontab of an account\n", 0600);

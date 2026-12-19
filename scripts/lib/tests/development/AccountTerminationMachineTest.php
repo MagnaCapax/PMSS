@@ -2,7 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../fixtures/MiniMachine.php';
+require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 
 /**
  * The real termination command on a machine with two accounts: the named account goes, with its files, entries and route, and
@@ -13,13 +13,11 @@ require_once __DIR__.'/../fixtures/MiniMachine.php';
  */
 class AccountTerminationMachineTest extends TestCase
 {
+    use MiniMachineCaseTrait;
+
     private function machine(bool $owners = false): MiniMachine
     {
-        $reason = $owners ? MiniMachine::ownersUnavailable() : MiniMachine::unavailable();
-        if ($reason !== '') {
-            throw new SkipTest($reason);
-        }
-        $m = new MiniMachine($this->pmssMakeTempDir('pmss-mini-'), dirname(__DIR__, 4));
+        $m = $this->miniMachine($owners);
         $m->standIn('nginx');
         $m->put('/etc/hosts', "127.0.0.1 localhost node.example.invalid\n");
         foreach (['/var/spool/cron/crontabs', '/etc/systemd/system', '/run/systemd/system', '/var/log/pmss', '/var/lib/pmss'] as $directory) {
@@ -59,9 +57,7 @@ class AccountTerminationMachineTest extends TestCase
         $outsideLogs = array_values(array_filter($run['changes'], static function (string $change): bool {
             return strpos($change, ' /var/log/') === false;
         }));
-        $this->assertSame([], array_values(array_filter($outsideLogs, static function (string $change): bool {
-            return strpos($change, 'fixtur02') !== false;
-        })), 'the other account was touched');
+        $this->assertSame([], $this->touching($outsideLogs, 'fixtur02'), 'the other account was touched');
         // With real owners the account's per-user web files exist as well (its home passes the owner check), so the list is checked by
         // what it must hold and by what it must not hold, not as a whole.
         $removed = array_values(array_filter($outsideLogs, static function (string $change): bool {
