@@ -20,7 +20,7 @@ function pmssSafeRootCleanupApply(array $candidates, int $journalMb): array
     foreach (['rotated_logs', 'atop_logs'] as $name) {
         $freed[$name] = 0;
         foreach ($candidates[$name] as $path => $size) {
-            if (pmssSafeRootCleanupIsDeletableFile($path) && @unlink($path)) {
+            if (pmssSafeRootCleanupIsDeletableFile($path) && @unlink($path) === true) {
                 $freed[$name] += (int) $size;
             }
         }
@@ -30,7 +30,7 @@ function pmssSafeRootCleanupApply(array $candidates, int $journalMb): array
     foreach ($candidates['distupgrade_tmp'] as $path => $size) {
         if (pmssSafeRootCleanupIsDistUpgradeTmp($path)) {
             @shell_exec('rm -rf ' . escapeshellarg($path) . ' 2>/dev/null');
-            if (!file_exists($path)) {
+            if (file_exists($path) === false) {
                 $freed['distupgrade_tmp'] += (int) $size;
             }
         }
@@ -63,8 +63,10 @@ function pmssSafeRootCleanupApplySecurityLogs(array $security, int $floorPct, in
         if ($use < $floorPct) {
             break;
         }
-        $mtime = (int) @filemtime($path);
-        if (pmssSafeRootCleanupIsDeletableFile($path) && @unlink($path)) {
+        $mtime = @filemtime($path);
+        // Unknown metadata cannot authorize removal or supply the security-log audit timestamp.
+        if (!is_int($mtime)) continue;
+        if (pmssSafeRootCleanupIsDeletableFile($path) && @unlink($path) === true) {
             $removed[$path] = [(int) $size, $mtime];
             pmssCliReturnWithStderr("WARNING: root use {$use}% >= {$floorPct}% after all other cleanup: removed security log {$path} ("
                 . (int) $size . " bytes, last written " . date('c', $mtime) . ")\n", 0);

@@ -353,6 +353,14 @@ one stderr warning each (ADR 0357).
 If the free-space read fails or cannot be represented safely, that last tier
 stops and preserves the remaining security logs; an unknown reading is not zero free bytes.
 
+Security-log removal also requires an integer modification time at the removal
+boundary. A failed read skips that log and continues with the remaining candidates,
+without manufacturing an epoch timestamp for its audit record. Log byte accounting
+requires native unlink success, and scratch accounting requires native absence
+after the command. Valid removals, warning bytes and path guards remain unchanged.
+`RootCleanupRemovalEvidenceSafetyTest` exercises these boundaries with intercepted
+operations; tests run on the testing VM/CI, with changed-file PHP syntax checks here.
+
 Rotated and atop log discovery requires an integer modification time and a
 nonnegative integer size before admitting a deletion candidate. Failed metadata
 reads skip that log; a rotated log disappearing during metadata lookup does not
