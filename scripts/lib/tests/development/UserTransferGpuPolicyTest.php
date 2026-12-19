@@ -35,8 +35,7 @@ function pmssUserTransferRequestRtorrentRestart(...$args) { $GLOBALS['events'][]
 function pmssUserTransferRequestQbittorrentRestart(...$args) { $GLOBALS['events'][] = 'qbittorrent'; }
 function pmssUserTransferRequestLighttpdReload(...$args) { $GLOBALS['events'][] = 'lighttpd'; }
 function pmssUserTransferVerifyCompleteness(...$args) { $GLOBALS['events'][] = 'completeness'; }
-PHP, []).<<<'PHP'
-$results = [];
+PHP, []).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([
     ['fixtur01', [], false], ['fixtur02', [], false], ['fixtur02', ['into' => null], false],
     ['fixtur01', ['into' => 'old-copy'], false], ['fixtur02', ['into' => '0'], false],
@@ -48,9 +47,8 @@ foreach ([
         [$options + ['localUser' => 'fixtur01', 'remoteUser' => $remote],
             '/fixture/home', array_fill_keys(['expect', 'qbittorrentProbeScript', 'qbittorrentConfig',
                 'qbittorrentCategories', 'remoteSizeScript'], '/fixture/scratch')], \RuntimeException::class);
-    $results[] = [$GLOBALS['events'], $error];
+    $rows[] = [$GLOBALS['events'], $error];
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

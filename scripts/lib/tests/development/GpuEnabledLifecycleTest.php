@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/AddUserFixture.php';
 require_once __DIR__.'/../fixtures/TerminateUserFlowTrait.php';
@@ -41,17 +42,15 @@ class GpuEnabledLifecycleTest extends LibraryFixtureTestCase
 function runProvisionStep($label, $command) { $GLOBALS['steps'][] = $label; return 0; }
 function pmssEnsureIntelRenderGroupMember($name, $logger) { $GLOBALS['steps'][] = 'render'; }
 function pmssUserAccountLookup($name) { throw new \RuntimeException('account boundary'); }
-PHP).<<<'PHP'
-$results = [];
+PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[], ['gpuEnabled' => true], ['gpuEnabled' => false], ['gpuEnabled' => 'false'], ['gpuEnabled' => 'true']] as $policy) {
     $GLOBALS['steps'] = [];
     [, $error] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAddUserSystemUserCreate',
         [array_merge(['name' => 'fixtur01'], $policy), '/fixture/home']);
     if ($error !== null && !($error instanceof \RuntimeException && $error->getMessage() === 'account boundary')) throw $error;
-    $results[] = $GLOBALS['steps'];
+    $rows[] = $GLOBALS['steps'];
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testCreationConvergesRenderNodeDeniesAfterTheStoreAndBeforeServices(): void
@@ -91,16 +90,14 @@ function pmssEnsureIntelRenderGroupMember($name, $logger) { $GLOBALS['members'][
 function pmssUserTransferResolvePassword() { throw new RuntimeException('password boundary', 1); }
 function pmssCliReturnWithStderr($message, $rc) { return $rc; }
 PHP
-                )).<<<'PHP'
-$results = [];
+                )).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, true] as $enabled) {
     $GLOBALS['enabled'] = $enabled;
     $GLOBALS['members'] = [];
     $rc = pmssUserTransferMain(['userTransfer.php']);
-    $results[] = [$rc, $GLOBALS['members']];
+    $rows[] = [$rc, $GLOBALS['members']];
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testTerminationAndUpdateConvergeInTheRequiredOrder(): void

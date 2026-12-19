@@ -2,6 +2,7 @@
 /** Lock customer cgroup source precedence and fallback probe order without host reads. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 final class StatsCgroupCharacterizationTest extends LibraryFixtureTestCase
@@ -17,8 +18,7 @@ function pmssCustomerCgroupMemoryRead($uid, $dir) {
 function pmssCustomerCgroupCounterPaths(...$arguments) { return []; }
 function pmssCustomerCgroupCounterRead($paths) { return 7; }
 PHP
-            , ['statsState.php']).<<<'PHP'
-$results = [];
+            , ['statsState.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['filled', 'empty', 'zero', 'process-error', 'uid-error', 'uid-invalid'] as $case) {
     $trace = [];
     $runner = static function ($command, $label) use ($case, &$trace) {
@@ -28,10 +28,9 @@ foreach (['filled', 'empty', 'zero', 'process-error', 'uid-error', 'uid-invalid'
         return ['output' => ['filled' => " tree\n", 'empty' => " \n", 'zero' => '0'][$case] ?? '',
             'error' => $case === 'process-error' ? 'process unavailable' : null];
     };
-    $results[$case] = [pmssStatsBaseResourcesBuild($runner, ['cgroup_dir' => '/fixture/cgroup/']), $trace];
+    $rows[$case] = [pmssStatsBaseResourcesBuild($runner, ['cgroup_dir' => '/fixture/cgroup/']), $trace];
 }
-echo json_encode($results);
-PHP
+PHP)
         );
         foreach ($results as $case => [$report, $trace]) {
             $expectedTrace = [['/usr/bin/id -u', 'User ID']];
@@ -61,18 +60,16 @@ function pmssCustomerCgroupSelfEntries($path) {
     return [['controllers' => ['memory'], 'path' => '/fixture-slice']];
 }
 PHP
-            ).<<<'PHP'
-$results = [];
+            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['explicit', 'candidate', 'memory', 'unified', 'unavailable'] as $case) {
     $GLOBALS['trace'] = [];
     $GLOBALS['accepted'] = ['candidate' => '/fixture/second', 'memory' => '/sys/fs/cgroup/memory/fixture-slice',
         'unified' => '/sys/fs/cgroup/unified/fixture-slice'][$case] ?? '';
     $overrides = ['cgroup_dir_candidates' => ['/fixture/first', '/fixture/second'], 'self_cgroup_file' => '/fixture/self'];
     if ($case === 'explicit') $overrides['cgroup_dir'] = '/fixture/explicit///';
-    $results[$case] = [pmssStatsCgroupDirDetect('1001', $overrides), $GLOBALS['trace']];
+    $rows[$case] = [pmssStatsCgroupDirDetect('1001', $overrides), $GLOBALS['trace']];
 }
-echo json_encode($results);
-PHP
+PHP)
         );
         $candidates = [['probe', '/fixture/first'], ['probe', '/fixture/second']];
         $memory = array_merge($candidates, [['self', '/fixture/self'], ['probe', '/sys/fs/cgroup/memory/fixture-slice']]);

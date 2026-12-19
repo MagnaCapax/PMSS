@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Diagnostic faults must not retain private stderr descriptors or launch real children. */
@@ -71,8 +72,7 @@ function fclose($handle) {
     return \fclose($handle);
 }
 PHP
-            , ['observe', 'caseFailures'], ['rootStagePublish.php', '../runtime/commandProcess.php']).<<<'PHP'
-$results = [];
+            , ['observe', 'caseFailures'], ['rootStagePublish.php', '../runtime/commandProcess.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['account', 'publish'] as $helper) {
     foreach (['success', 'child-failed', 'unavailable', 'unlink-failed', 'launch-failed', 'rewind-failed', 'read-failed',
         'launch', 'rewind', 'read', 'sanitize'] as $case) {
@@ -85,12 +85,11 @@ foreach (['account', 'publish'] as $helper) {
                 ? ['fixture-command', &$reason] : ['fixtur01', '/fixture/home', ['/fixture/home/target'],
                     'fixture-command', null, 0, &$timedOut, &$reason]);
             $open = (bool) \pmssTestingStreamLeaksClose([$GLOBALS['capture']]);
-            $results[] = [$helper, $case, $ok, $caught === $failure, $open, $reason,
+            $rows[] = [$helper, $case, $ok, $caught === $failure, $open, $reason,
                 $GLOBALS['events'], $GLOBALS['readLength'], $helper === 'account' ? $timedOut : false];
         }
     }
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

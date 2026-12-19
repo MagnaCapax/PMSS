@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Socket fault injection uses memory streams and never opens a real connection. */
@@ -35,17 +36,15 @@ function exec($command, &$output, &$rc) {
 }
 PHP
             ."require {$runtime};", ['observe'], ['queue.php'])
-            .'$paths = '.var_export($paths, true).';'.<<<'PHP'
-$results = [];
+            .'$paths = '.var_export($paths, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($paths as $path) {
     $GLOBALS['path'] = $path;
     $GLOBALS['events'] = [];
     $sent = rtorrentScgiSend($path, "request\0bytes", 7);
     $snapshot = rtorrentScgiSocketQueueSnapshot($path);
-    $results[] = [$sent, $snapshot, $GLOBALS['events']];
+    $rows[] = [$sent, $snapshot, $GLOBALS['events']];
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 
     public function testSocketLifetimePreservesReturnsArgumentsAndThrownObjects(): void
@@ -106,8 +105,7 @@ function stream_get_meta_data($handle) { return observe('meta', ['timed_out' => 
 function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
 PHP
             , ['observe', 'caseFailures'])
-            .'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
-$results = [];
+            .'$inputs = '.var_export($inputs, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($inputs as $case => $phase) {
     // Exercise both Throwable families at every operation after socket acquisition.
     foreach (caseFailures($case, $phase) as $failure) {
@@ -120,11 +118,10 @@ foreach ($inputs as $case => $phase) {
         [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\rtorrentScgiSend',
             $GLOBALS['handles'], [$case === 'empty-path' ? '' : '/fixture/scgi.socket',
                 $case === 'empty-request' ? '' : "request\0bytes", $case === 'invalid-timeout' ? 0 : 7]);
-        $results[] = [$result, $caught === $failure, !$live, $GLOBALS['events'], $GLOBALS['args']];
+        $rows[] = [$result, $caught === $failure, !$live, $GLOBALS['events'], $GLOBALS['args']];
     }
 }
-echo json_encode($results);
-PHP
+PHP)
         ));
     }
 }

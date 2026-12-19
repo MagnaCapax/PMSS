@@ -2,6 +2,7 @@
 /** Lock customer server-report text and probe ordering using synthetic observations. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 final class StatsServerCharacterizationTest extends LibraryFixtureTestCase
@@ -17,8 +18,7 @@ function pmssCustomerFileRead($path, $verified) {
     $GLOBALS['trace'][] = [$path, $verified];
     return $GLOBALS['files'][$path] ?? null;
 }
-PHP).<<<'PHP'
-$results = [];
+PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $memory = "MemTotal: 2048 kB\nMemAvailable: 1024 kB\nSwapTotal: 4096 kB\nSwapFree: 3072 kB\n";
 $some = 'some avg10=1.20 avg60=2.30 avg300=3.40';
 $full = 'full avg10=0.10 avg60=0.20 avg300=0.30';
@@ -34,10 +34,9 @@ foreach (['both', 'some', 'full', 'missing', 'invalid', 'empty', 'partial', 'dup
     if ($case === 'empty') $GLOBALS['files']['/proc/meminfo'] = '';
     if ($case === 'partial') $GLOBALS['files']['/proc/meminfo'] = "MemTotal: 2048 kB\n";
     if ($case === 'duplicate') $GLOBALS['files']['/proc/meminfo'] .= "MemTotal: 5120 kB\n";
-    $results[$case] = [pmssStatsServerResourceTextBuild(), $GLOBALS['trace']];
+    $rows[$case] = [pmssStatsServerResourceTextBuild(), $GLOBALS['trace']];
 }
-echo json_encode($results);
-PHP
+PHP)
         );
         foreach ($results as $case => [$actual, $trace]) {
             $expected = ($case === 'uptime-error' ? 'Uptime unavailable' : 'synthetic uptime')."\n\nMemory usage:\n";

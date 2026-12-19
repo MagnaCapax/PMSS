@@ -2,6 +2,8 @@
 /** Trace benchmark startup with deterministic clocks and intercepted validation, probes and jobs. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+
 trait StorageBenchmarkStartupFixture
 {
     /** Load both mode owners in one intercepted namespace; never run host storage operations. */
@@ -62,8 +64,7 @@ PHP;
         }));
         // scripts/lib/storageBenchmark/jobs.php supplies the read jobs without loading probe implementations here.
         $script .= \pmssTestingFunctionExports(array_merge($controllers, ['storageBenchmarkHomeDeviceRunTests']), 'BenchmarkStartupFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+        $script .= '$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
 foreach ($cases as $case) {
     $GLOBALS['case'] = $case;
@@ -79,8 +80,7 @@ foreach ($cases as $case) {
     $rows[] = [$rc, ob_get_clean(), $error, $GLOBALS['trace']];
 }
 restore_error_handler();
-echo json_encode($rows);
-PHP;
+PHP);
         return $this->pmssRunInlinePhpJson($script);
     }
 }

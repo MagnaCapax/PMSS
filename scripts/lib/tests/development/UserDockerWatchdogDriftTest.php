@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Version drift can restart only a positively observed idle account daemon. */
@@ -43,7 +44,8 @@ $cases = [
     'backoff' => [[], null, 0],
     'missing-socket' => [[], 'start', 0],
 ];
-$results = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $name => [$replies, $expected, $count]) {
     $GLOBALS['account'] = $name === 'missing-account' ? null : ['uid' => 1057];
     $GLOBALS['backoff'] = $name === 'backoff';
@@ -51,10 +53,9 @@ foreach ($cases as $name => [$replies, $expected, $count]) {
     $GLOBALS['commands'] = $GLOBALS['paths'] = $logs = [];
     $GLOBALS['replies'] = $replies;
     $actual = userDockerWatchdogAction('fixtur01', static function ($line) use (&$logs) { $logs[] = $line; });
-    $results[$name] = [$expected, $actual, $count, $GLOBALS['commands'], $logs, $GLOBALS['paths']];
+    $rows[$name] = [$expected, $actual, $count, $GLOBALS['commands'], $logs, $GLOBALS['paths']];
 }
-echo json_encode($results);
-PHP);
+PHP));
         foreach ($results as $name => [$expected, $actual, $count, $commands]) {
             $this->assertSame($expected, $actual, $name);
             $this->assertSame($count, count($commands), $name.' probe count');

@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 /** Backup fault injection uses memory streams, without touching managed files. */
@@ -97,8 +98,7 @@ function unlink($path) {
 PHP
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
             ['caseFailures', 'observe', 'releaseThenObserve'], ['managedPathWrite.php', 'managedPathBackup.php'])
-            .'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
-$results = [];
+            .'$inputs = '.var_export($inputs, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($inputs as $case => $phase) {
     foreach (caseFailures($case, $phase) as $failure) {
         $GLOBALS['opens'] = []; $GLOBALS['mode'] = null;
@@ -108,11 +108,10 @@ foreach ($inputs as $case => $phase) {
         $logs = [];
         [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssCreateManagedPathBackup',
             $GLOBALS['handles'], ['/fixture/managed.conf', 'fixture config', static function ($line) use (&$logs) { $logs[] = $line; }, 'stamp']);
-        $results[] = [$case, $result, $caught === $failure, $live, $GLOBALS['events'], $logs,
+        $rows[] = [$case, $result, $caught === $failure, $live, $GLOBALS['events'], $logs,
             $GLOBALS['opens'], $GLOBALS['mode'], $GLOBALS['unlinks']];
     }
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

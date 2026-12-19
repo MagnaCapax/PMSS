@@ -2,6 +2,7 @@
 /** Verify short quota reads cannot authorize fresh files without opened-inode size evidence. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class QuotaHeaderShortReadSafetyTest extends InputObservationTestCase
@@ -79,8 +80,7 @@ function pmssQuotaCommandRun($command, $runner) {
 }
 PHP
             , ['observe'])
-            .'$cases = json_decode('.var_export(json_encode($cases, JSON_PRESERVE_ZERO_FRACTION), true).', true);'.<<<'PHP'
-$results = [];
+            .'$cases = json_decode('.var_export(json_encode($cases, JSON_PRESERVE_ZERO_FRACTION), true).', true);'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$type, $header, $stat, $statFault, $closeFault, $closed]) {
     $GLOBALS['events'] = $GLOBALS['handles'] = [];
     foreach (['stat' => $statFault, 'close' => $closeFault] as $stage => $fault) {
@@ -92,9 +92,8 @@ foreach ($cases as [$type, $header, $stat, $statFault, $closeFault, $closed]) {
         $GLOBALS['handles'], [false, null, null, '/fixture/fstab', '/fixture/quota']);
     $short = $header !== null && strlen($header) < 16;
     $failure = $GLOBALS['closeFailure'] ?? ($short ? $GLOBALS['statFailure'] : null);
-    $results[] = [$commands, $caught === $failure, (bool) $live, $GLOBALS['events']];
+    $rows[] = [$commands, $caught === $failure, (bool) $live, $GLOBALS['events']];
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }
