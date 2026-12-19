@@ -2,49 +2,43 @@
 /** Verify journal matcher failure handling and unchanged selection without host probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 final class SystemStatsJbd2MatchSafetyTest extends InputObservationTestCase
 {
     public function testMatcherFailureRetainsUnavailableSelectorWithoutWarnings(): void
     {
-        $this->assertSame(array_fill(0, 5, [null, ['match']]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$GLOBALS['matching'] = false;
-$rows = [];
+        $this->assertSame(array_fill(0, 5, [null, ['match']]), $this->pmssRunInlinePhpJson(
+            $this->fixture().'$GLOBALS[\'matching\'] = false;'."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[], ['.', '..'], ['md1-8'], ['md1-8', 'md1-9'], [9 => 'md1-8']] as $entries) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssSystemStatsJbd2DirectoryFor', ['md1', $entries]);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testNativeMatchingRetainsKeysEscapingAndAmbiguityRules(): void
     {
         $this->assertSame([null, 'md1-8', null, null, 'dm-0-8', 'cciss!c0d0-8', 'sda.1-08', 'dev+-8'],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$GLOBALS['matching'] = true;
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().'$GLOBALS[\'matching\'] = true;'."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([
     ['md1', ['.', '..', 'md11-8']], ['md1', [9 => 'md1-8', 'other' => 'md11-8']],
     ['md1', ['md1-8', 'md1-9']], ['md1', ['md1-8', 'md1-8']],
     ['dm-0', ['dm-0-8']], ['cciss!c0d0', ['cciss!c0d0-8']],
     ['sda.1', ['sdax1-8', 'sda.1-08']], ['dev+', ['dev-8', 'dev+-8']],
 ] as [$device, $entries]) $rows[] = pmssSystemStatsJbd2DirectoryFor($device, $entries);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testInvalidInputsRetainRefusalBeforeMatcher(): void
     {
-        $this->assertSame(array_fill(0, 6, [null, []]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$GLOBALS['matching'] = true;
-$rows = [];
+        $this->assertSame(array_fill(0, 6, [null, []]), $this->pmssRunInlinePhpJson(
+            $this->fixture().'$GLOBALS[\'matching\'] = true;'."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([['', []], ['.', []], ['..', []], ['bad/name', []], ['md1', [null]], ['md1', ['md1-8', []]]]
     as [$device, $entries]) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssSystemStatsJbd2DirectoryFor', [$device, $entries]);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testMatcherFailureSkipsJournalInfoRead(): void
@@ -62,15 +56,12 @@ PHP));
         $events = ['mount', 'link', 'scan', 'match'];
         $this->assertSame([['na', $events], ['na', $events],
             ['0/0/na/na/na/na/na/na/na', array_merge($events, ['info'])]],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$GLOBALS['matching'] = true;
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().'$GLOBALS[\'matching\'] = true;'."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[], ['md1-8', 'md1-9'], [9 => 'md1-8']] as $entries) {
     $GLOBALS['entries'] = $entries;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssSystemStatsJbd2HomeRead');
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testMatcherThrowablesRetainIdentity(): void

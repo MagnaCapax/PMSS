@@ -2,6 +2,7 @@
 /** Verify native installation evidence in media-stack app discovery without account filesystem I/O. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 final class MediaStackDiscoveryEvidenceSafetyTest extends TextContainerTestCase
@@ -32,51 +33,43 @@ PHP
             [self::APPS, $this->events(false)],
             [self::APPS, $this->events(true)],
             [self::APPS, $this->events(true)],
-        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        ], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[false, false], [false, true], [true, false], [true, true]] as [$directory, $file]) {
     $rows[] = discoveryObserve($directory, $file);
 }
-echo json_encode($rows);
 PHP
-        ));
+        )));
     }
 
     public function testMalformedDirectoryEvidenceStillAllowsANativeBinaryMatch(): void
     {
         $this->assertSame(array_fill(0, 6, [self::APPS, $this->events(false)]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, 0, 1, '', 'true', []] as $directory) $rows[] = discoveryObserve($directory, true);
-echo json_encode($rows);
 PHP
-            ));
+            )));
     }
 
     public function testDirectorySuccessSkipsMalformedBinaryEvidence(): void
     {
         $this->assertSame(array_fill(0, 6, [self::APPS, $this->events(true)]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, 0, 1, '', 'true', []] as $file) $rows[] = discoveryObserve(true, $file);
-echo json_encode($rows);
 PHP
-            ));
+            )));
     }
 
     public function testProbeFaultsRetainIdentityAndStopDiscovery(): void
     {
         $this->assertSame([[true, ['directory']], [true, ['directory']],
             [true, ['directory', 'file']], [true, ['directory', 'file']]],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (operationFaultRows(array_fill_keys(['directory', 'file'], 'fixture fault'),
     __NAMESPACE__.'\\discoveryObserve', [false, false]) as [$result, $sameFault, $events]) {
     $rows[] = [$result === null && $sameFault, $events];
 }
-echo json_encode($rows);
 PHP
-            ));
+            )));
     }
 
     /** The existing characterization test pins probe paths; here pin probe count and precedence. */

@@ -1,5 +1,15 @@
 # Refactoring Guidelines
 
+Five journal, media-discovery, process-discovery, ioping and mount-identity suites
+reuse `FunctionObservationTestCase::pmssObservationRowsSource()` for fifteen more
+row/JSON envelopes. Setup order, top-level shim inputs, cleanup and assertions
+remain local; ioping's fractional JSON output keeps its specialized envelope.
+Source-only reconstruction preserves the original PHP tokens and literal bodies
+after expanding the helper and rejoining setup strings. Runtime LOC delta: 0;
+test LOC delta: -21; behavior concepts delta: 0; duplicated envelope sites: -15.
+The helper, protected harness and cooling-period files are unchanged. Devbox
+verification checks changed-file PHP syntax; tests remain on the testing VM/CI.
+
 The next 2026-12-18 DRY inventory examined 5,624 tracked paths and compared
 2,560 first-party source files, including extensionless commands, JavaScript and
 shell sources. Fifteen runtime matcher, capture, diagnostic and command-pipe

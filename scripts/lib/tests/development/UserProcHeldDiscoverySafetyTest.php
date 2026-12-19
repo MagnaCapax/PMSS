@@ -2,6 +2,7 @@
 /** Verify quota proc discovery boundaries without reading host processes or descriptors. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -9,14 +10,12 @@ class UserProcHeldDiscoverySafetyTest extends InputObservationTestCase
 {
     public function testMalformedRootsCannotReachFilesystemDiscovery(): void
     {
-        $this->assertSame(array_fill(0, 7, [null, []]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 7, [null, []]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', "\0", "\0/fixture/proc", "/fixture/proc\0", "/fixture/\0proc",
     "/fixture/proc\0suffix", " \0/fixture/proc\0\n"] as $root) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserProcHeldBlocks', [1500, 7, $root, $statReader]);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testMalformedPidNamesCannotAliasRepresentableProcesses(): void
@@ -24,8 +23,7 @@ PHP));
         $expected = array_merge(...array_fill(0, 15, [
             [null, $this->discoveryEvents()], [8, $this->discoveryEvents(12345)],
         ]));
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', '0', '00', '1', '0001', '-2', '+2', '2.0', '2e3', ' 2', '2 ', "2\0",
     PHP_INT_MAX.'0', '000'.PHP_INT_MAX.'0', str_repeat('9', 80)] as $entry) {
     foreach ([false, true] as $withValid) {
@@ -33,8 +31,7 @@ foreach (['', '0', '00', '1', '0001', '-2', '+2', '2.0', '2e3', ' 2', '2 ', "2\0
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserProcHeldBlocks', [1500, 7, '/fixture/proc', $statReader]);
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testValidPidBoundsAndLeadingZerosKeepNormalizedPaths(): void

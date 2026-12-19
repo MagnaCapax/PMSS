@@ -2,6 +2,7 @@
 /** Verify ioping capture evidence and timeout fallbacks without launching probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
@@ -26,11 +27,11 @@ foreach ([$stream, new \stdClass(), $text] as $value) {
     $captures[] = ['rc' => 0, 'stdout' => $value, 'stderr' => 'time=1 ms'];
     $captures[] = ['rc' => 0, 'stdout' => '', 'stderr' => $value];
 }
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($captures as $capture) $rows[] = captureObserve($capture);
 \fclose($stream);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testNativeStatusesPreserveStreamPrecedenceAndCensoredTimeouts(): void
@@ -73,7 +74,8 @@ PHP));
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate('time=1 ms');
 $text = \pmssTestingStringableValue('', new \RuntimeException('unexpected text conversion'));
-$rows = [];
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([$stream, new \stdClass(), $text] as $value) {
     foreach ([124, 137, 75] as $status) {
         $GLOBALS['capture'] = ['rc' => $status, 'stdout' => $value, 'stderr' => $value];
@@ -84,8 +86,7 @@ foreach ([$stream, new \stdClass(), $text] as $value) {
 }
 $rows[] = \ftell($stream);
 \fclose($stream);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Pin the existing command and hard timeout independently of the capture decoder. */
