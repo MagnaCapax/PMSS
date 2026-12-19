@@ -46,8 +46,17 @@ path skips. Its backup operation is intercepted, so it does not establish real
 backup verification. A further decomposition must preserve this policy/publication
 distinction rather than equating the scrubber's `changed` flag with a successful write.
 
-The 2026-12-18 architectural review inspected these modules and their executing
-tests alongside older account CLI, statistics, configuration and diagnostic code.
+The primary announce and tier-list mutations also retain distinct outcomes:
+pruning a blocked tier member marks the result changed, while a blocked primary
+announce without a replacement records `announce_scrubbed_no_replacement` and
+leaves the primary announce intact. That event alone does not set `changed`;
+`would_trackerless` requires both a change and an empty remaining-tracker set.
+Combining the two mutation paths must preserve this distinction.
+
+The 2026-12-18 and 2026-12-19 architectural reviews inspected these modules
+alongside older account CLI, statistics, configuration and diagnostic code.
+The later review also inspected storage report selection, cell projection and
+the existing shared section loop, and customer statistics models and renderers.
 No safe, substantial net-negative arc was established within 20 files/2,000 changed
 lines; the uncertainty stop applies. Cumulative runtime LOC delta: 0; concepts
 delta: 0; no new behavior lock was added. The simplification objective remains
