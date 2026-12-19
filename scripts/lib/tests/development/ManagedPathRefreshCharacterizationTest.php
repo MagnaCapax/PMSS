@@ -2,6 +2,7 @@
 /** Lock managed-file convergence results, diagnostics and I/O order without host writes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class ManagedPathRefreshCharacterizationTest extends InputObservationTestCase
@@ -17,8 +18,7 @@ function is_link($path) { return record(['link', $path], $GLOBALS['case'] === 's
 function pmssUserFilePathIsSafe($path) { return record(['safe', $path], !in_array($GLOBALS['case'], ['unsafe-target', 'identical-unsafe'], true)); }
 function pmssAtomicWriteFile($path, $bytes, $mode) { return record(['atomic', $path, $bytes, $mode], $GLOBALS['case'] !== 'write-failed'); }
 function pmssWriteManagedFile($path, $bytes, $owner, $group, $mode) { return record(['owned', $path, $bytes, $owner, $group, $mode], true); }
-PHP, ['observe', 'operationObserve'], ['managedPathWrite.php', 'managedPathRefresh.php']).<<<'PHP'
-$rows = [];
+PHP, ['observe', 'operationObserve'], ['managedPathWrite.php', 'managedPathRefresh.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $bytes = "value\0\n";
 $options = ['skipMessage' => 'same', 'successMessage' => 'changed'];
 foreach (['missing', 'changed', 'identical', 'empty', 'mkdir-failed', 'unsafe-directory', 'symlink-parent',
@@ -44,8 +44,7 @@ foreach (['missing', 'changed', 'identical', 'empty', 'mkdir-failed', 'unsafe-di
     $rows[$case] = [$value, $ready, $caught === null ? null : $caught === $GLOBALS['error'], $events];
     $bytes = "value\0\n";
 }
-echo json_encode($rows);
-PHP);
+PHP));
         $bytes = "value\0\n";
         $read = [['read', '/fixture/config']];
         $ensure = ['ensure', '/fixture', 0755];

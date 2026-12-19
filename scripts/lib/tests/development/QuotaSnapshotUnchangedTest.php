@@ -2,6 +2,7 @@
 /** Verify quota display deduplication and runtime refresh age without host I/O. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class QuotaSnapshotUnchangedTest extends InputObservationTestCase
@@ -88,8 +89,7 @@ function realpath($path) { return '/home/fixtur01'; }
 function lstat($path) { return $GLOBALS['metadata']; }
 function pmssCustomerFileRead($path) { return $GLOBALS['digest']; }
 PHP
-            .$source.<<<'PHP'
-$rows = [];
+            .$source.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, ['mode' => 0100640, 'uid' => 0, 'mtime' => 200],
     ['mode' => 0100640, 'uid' => 0, 'mtime' => 50], ['mode' => 0100640, 'uid' => 1000, 'mtime' => 200],
     ['mode' => 0120640, 'uid' => 0, 'mtime' => 200], ['mode' => 0100666, 'uid' => 0, 'mtime' => 200]] as $metadata) {
@@ -97,7 +97,6 @@ foreach ([null, ['mode' => 0100640, 'uid' => 0, 'mtime' => 200],
         $rows[] = pmssStatsQuotaRefreshTime('/home/fixtur01/.quota', 'snapshot');
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

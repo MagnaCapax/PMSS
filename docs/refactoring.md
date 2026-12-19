@@ -1,5 +1,14 @@
 # Refactoring Guidelines
 
+Seven acquisition, metadata, convergence and account-effect suites reuse
+`FunctionObservationTestCase::pmssObservationRowsSource()` for nine more row/JSON
+envelopes. Static expansion reconstructs the original sources after removing the
+added imports and rejoining one initialization line. Scenarios, shim globals,
+fault identity, cleanup and assertions stay local. Runtime LOC delta: 0; test LOC
+delta: -11; behavior concepts delta: 0; duplicated envelope sites: -9. The helper,
+protected harness and cooling-period files are unchanged. Changed-file PHP syntax
+checks pass; test execution stays on the testing VM/CI.
+
 Five journal, media-discovery, process-discovery, ioping and mount-identity suites
 reuse `FunctionObservationTestCase::pmssObservationRowsSource()` for fifteen more
 row/JSON envelopes. Setup order, top-level shim inputs, cleanup and assertions

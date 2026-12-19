@@ -2,6 +2,7 @@
 /** Verify access-log metadata cannot authorize truncation through missing fields or scalar casts. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/lighttpdAccessLogFixture.php';
@@ -16,14 +17,12 @@ class LighttpdAccessLogMetadataSafetyTest extends LibraryFixtureTestCase
             $this->pmssLibraryFixture('AccessLogAgeMetadataFixture', 'scripts/lib/lighttpd/accessLog.php', <<<'PHP'
 function fseek(...$args) { throw new \RuntimeException('unexpected read'); }
 PHP
-            ).<<<'PHP'
-$rows = [];
+            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, false, true, '128', 128.5, 1.0, -1, 0, [], [1]] as $size) {
     $rows[] = pmssLighttpdAccessLogIsStale(null, ['size' => $size, 'mtime' => 1], 86400, 1800000000);
 }
 $rows[] = pmssLighttpdAccessLogIsStale(null, ['mtime' => 1], 86400, 1800000000);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Use an oversize log so unsafe casts or link defaults would otherwise reach truncation. */

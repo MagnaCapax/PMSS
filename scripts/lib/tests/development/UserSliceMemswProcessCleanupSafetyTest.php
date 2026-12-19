@@ -2,6 +2,7 @@
 /** Verify owned-child recovery after reap faults in scripts/lib/cgroup/userSliceMemsw.php. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class UserSliceMemswProcessCleanupSafetyTest extends InputObservationTestCase
@@ -47,8 +48,7 @@ function proc_close($handle) {
 }
 PHP
             , ['caseKinds', 'observe', 'processOpen', 'releaseThenObserve', 'resourcesClose'], ['../cgroup/userSliceMemsw.php'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+            .'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $case => $stages) {
     foreach (caseKinds($stages) as $kind) {
         $GLOBALS['reaps'] = 0;
@@ -60,7 +60,6 @@ foreach ($cases as $case => $stages) {
         resourcesClose();
     }
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 }

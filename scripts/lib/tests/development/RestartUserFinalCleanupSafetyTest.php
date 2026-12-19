@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 
@@ -57,8 +58,7 @@ function fwrite($stream, $message) {
     return strlen($message);
 }
 PHP
-            .'function runCli() { $argc = 2; $argv = ["restartUser.php", "fixtur01"];'.$body.'}'.<<<'PHP'
-$rows = [];
+            .'function runCli() { $argc = 2; $argv = ["restartUser.php", "fixtur01"];'.$body.'}'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $cases = [
     ['success', '', []], ['refused', '', []], ['invalid', '', []], ['body', '', []],
     ['no-user-log', '', []], ['success', 'audit', []], ['body', 'audit', []],
@@ -85,8 +85,7 @@ foreach ($cases as [$mode, $falseAt, $stages]) {
         }
     }
 }
-echo json_encode($rows);
-PHP);
+PHP));
         $this->assertSame(96, count($rows));
         foreach ($rows as [$mode, $falseAt, $stages, $beforeClose, $kind, $result, $sameFault,
             $events, $live, $auditLive, $record, $userLog, $output, $unset, $arguments]) {
