@@ -534,6 +534,22 @@ Only this documentation record changed. Diff/whitespace review applies; no
 changed PHP/shell files or deleted symbols require checks. Tests remain on the
 testing VM/CI; cooling-period files and the protected harness remain untouched.
 
+The 2026-12-19 mode-3 recheck inspected older runtime, installer, statistics,
+diagnostic and cgroup modules beyond the supplied recent-file list. The cgroup
+CLI already carries one plan through input parsing, IO planning and finalization;
+numeric profiles and policy defaults already share ordered field maps.
+`dynamicIopsAllocation.php` calculates both proposed and counterfactual quotas
+through the same projection loop, while keeping their distinct floor charges.
+An exact six-significant-line scan of tracked operator PHP found bootstrap
+disk-space/lock duplication and a recursive-iterator fragment, rather than a
+substantial common lifecycle. The bootstrap must remain standalone (see
+[the update workflow](update.md)). No safe net-negative arc was established
+within 20 files/2,000 changed lines; the safety-uncertainty stop applies.
+Runtime LOC delta 0; concepts delta 0; no behavior lock added; the simplification
+objective remains unmet. Only this record changed. Verification is diff/whitespace
+review; no PHP/shell files or symbols changed. Tests remain on the testing VM/CI;
+cooling-period files and the protected harness remain untouched.
+
 ## 6. Preserve dpkg Baseline
 Before altering anything under `scripts/lib/update/dpkg`, review the full capture
 workflow documented in [`docs/dpkg-baseline.md`](./dpkg-baseline.md). The
