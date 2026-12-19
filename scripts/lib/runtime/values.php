@@ -64,7 +64,10 @@ function pmssParseSizeToBytes(string $value, bool $wholeNumberOnly = false, bool
     if (!is_array($matches) || !is_string($matches[1] ?? null)
         || !is_string($matches[2] ?? null)) return null;
     $powers = ['' => 0, 'K' => 1, 'M' => 2, 'G' => 3, 'T' => 4, 'P' => 5, 'E' => 6];
-    $bytes = (float) $matches[1] * pow(1024, $powers[strtoupper($matches[2])]);
+    // Unknown capture units cannot become an undefined-key warning or an unscaled byte count.
+    $power = $powers[strtoupper($matches[2])] ?? null;
+    if ($power === null) return null;
+    $bytes = (float) $matches[1] * pow(1024, $power);
     // Both decimal conversion and unit scaling can overflow; unavailable sizes stay nullable.
     return is_finite($bytes) === true ? $bytes : null;
 }

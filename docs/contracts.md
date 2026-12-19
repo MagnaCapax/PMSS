@@ -124,6 +124,13 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
 
 ## Runtime Execution & Profiling
 
+- `pmssParseSizeToBytes()` requires the captured unit to exist in its binary
+  scaling table before arithmetic. Unknown text units return the existing `null`
+  result without an undefined-key warning or an unscaled measurement. Empty-unit
+  byte counts, case-insensitive supported units, grammar options and overflow
+  handling retain their behavior. `RuntimeSizeCaptureSafetyTest` exercises these
+  boundaries with intercepted captures on the testing machine (ADR 0220).
+
 - `pmssRuntimeLockPath()` requires native integer `0` from its forbidden-byte
   scan before resolving the lock directory. Failed or malformed matcher results
   throw the existing `Unsafe runtime lock basename` exception before directory

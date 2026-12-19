@@ -51,6 +51,34 @@ PHP)));
 PHP));
     }
 
+    public function testUnknownTextUnitsCannotAuthorizeUnscaledSizes(): void
+    {
+        $this->assertSame(array_fill(0, 15, null), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$override = true;
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach (['B', 'KB', 'MiB', 'Z', 'mib', ' K', 'K ', ' ', '0', '1', "\0", "M\0", "\0M", "M\n", 'M/G'] as $unit) {
+    $captures = [1 => '2', 2 => $unit];
+    $rows[] = pmssParseSizeToBytes('2M');
+}
+PHP)));
+    }
+
+    public function testKnownCaptureUnitsRetainScalingIncludingTheZeroPower(): void
+    {
+        $this->assertSame([2.0, 2048.0, 2097152.0, 2147483648.0, 2199023255552.0,
+            2251799813685248.0, 2305843009213693952.0],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$override = true;
+$rows = [];
+foreach (['', 'k', 'M', 'g', 'T', 'p', 'E'] as $unit) {
+    $captures = [1 => '2', 2 => $unit];
+    $rows[] = pmssParseSizeToBytes('2M');
+}
+echo json_encode($rows, JSON_PRESERVE_ZERO_FRACTION);
+PHP));
+    }
+
     public function testNativeCapturesKeepUnitsOptionsZeroAndMiBProjection(): void
     {
         $this->assertSame([[0.0, 12.0, 1572864.0, 2048.0, 1024.0, 1073741824.0,
