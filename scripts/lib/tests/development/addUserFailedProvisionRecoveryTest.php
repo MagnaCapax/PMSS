@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/add/provisioningRuntime.php';
 require_once dirname(__DIR__, 2).'/user/add/orphanCleanup.php';
@@ -70,19 +71,17 @@ PHP
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
             ['caseFailures', 'observe', 'releaseThenObserve'], ['filesystemStream.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/orphanCleanup.php', 'ProvisionLogSafetyFixture');
-        $script .= <<<'PHP'
-$results = [];
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['valid', 'empty', 'no-newline', 'missing', 'empty-metadata', 'fifo', 'directory', 'symlink',
     'open-false', 'stat-false', 'inode-changed', 'device-changed', 'read-false', 'read-partial', 'eof-false',
     'snapshot-throw', 'open-throw', 'stat-throw', 'read-throw', 'eof-throw'] as $case) {
     foreach (caseFailures($case) as $failure) {
         $GLOBALS['reads'] = 0;
         [$summary, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssAddUserLatestProvisionSummary', $GLOBALS['handles'], ['fixtur01']);
-        $results[] = [$case, $summary, $caught === $failure, (bool) $live, $GLOBALS['events'], $GLOBALS['modes']];
+        $rows[] = [$case, $summary, $caught === $failure, (bool) $live, $GLOBALS['events'], $GLOBALS['modes']];
     }
 }
-echo json_encode($results);
-PHP;
+PHP);
         $results = $this->pmssRunInlinePhpJson($script, ['PMSS_ADDUSER_LOG_PATH' => $path]);
         $this->assertSame(25, count($results));
         $latest = ['event' => 'adduser_summary', 'status' => 'OK', 'user' => 'fixtur01',
@@ -187,14 +186,14 @@ class FakeUsers extends users {
     public function __construct() {}
     public function removeUser(string $username): void { $GLOBALS['removed'][] = $username; }
 }
-$results = [];
+CHILD
+            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'CHILD'
 foreach ([['fixtur01', '/home/fixtur01'], ['fixtur01', '/home/fixtur02']] as [$name, $home]) {
     $GLOBALS['steps'] = $GLOBALS['removed'] = [];
     pmssAddUserCleanupFailedProvision(new FakeUsers(), $name, $home);
-    $results[] = $GLOBALS['steps'];
+    $rows[] = $GLOBALS['steps'];
 }
-echo json_encode($results);
-CHILD;
+CHILD);
         [$own, $other] = $this->pmssRunInlinePhpJson($script);
 
         // A home that is not the account's own is refused before any command is started.
@@ -273,8 +272,7 @@ CHILD;
         $script = 'namespace RollbackBoundaryFixture;'.$setup
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/failureRollback.php', 'RollbackBoundaryFixture')
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/userConfigApply.php', 'RollbackBoundaryFixture');
-        $script .= <<<'CHILD'
-$results = [];
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'CHILD'
 foreach (['Apply user configuration', ''] as $GLOBALS['failAt']) {
     pmssAddUserFailureRollbackStateWrite(['systemUserCreated' => true, 'userConfigApplied' => false, 'cleanupAttempted' => false]);
     $failure = '';
@@ -284,10 +282,9 @@ foreach (['Apply user configuration', ''] as $GLOBALS['failAt']) {
         $failure = $e->getMessage();
     }
     $state = pmssAddUserFailureRollbackStateRead();
-    $results[] = [$failure, !empty($state['userConfigApplied']), pmssAddUserFailureRollbackShouldRun($state, ['status' => 'FAIL', 'exit_code' => 1])];
+    $rows[] = [$failure, !empty($state['userConfigApplied']), pmssAddUserFailureRollbackShouldRun($state, ['status' => 'FAIL', 'exit_code' => 1])];
 }
-echo json_encode($results);
-CHILD;
+CHILD);
         $this->assertSame([['user_config_failed', false, true], ['nginx_config_missing', true, false]], $this->pmssRunInlinePhpJson($script));
     }
 
@@ -311,8 +308,7 @@ function pmssEnsureUserHomeDir($user, $home, $relative, $mode, $logger) {
 }
 CHILD;
         $script = 'namespace LighttpdDirectoryFixture;'.$setup.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/systemUserCreate.php', 'LighttpdDirectoryFixture');
-        $script .= <<<'CHILD'
-$results = [];
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'CHILD'
 foreach ([false, true] as $directoryFails) {
     $GLOBALS['directoryFails'] = $directoryFails;
     $GLOBALS['steps'] = [];
@@ -323,10 +319,9 @@ foreach ([false, true] as $directoryFails) {
     } catch (\RuntimeException $e) {
         $failure = $e->getMessage();
     }
-    $results[] = [$failure, $GLOBALS['steps']];
+    $rows[] = [$failure, $GLOBALS['steps']];
 }
-echo json_encode($results);
-CHILD;
+CHILD);
         [$ok, $failed] = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_HOME_A' => $this->pmssMakeTempDir('pmss-lighttpd-dir-a-', 0700),
             'PMSS_TEST_HOME_B' => $this->pmssMakeTempDir('pmss-lighttpd-dir-b-', 0700)]);
 

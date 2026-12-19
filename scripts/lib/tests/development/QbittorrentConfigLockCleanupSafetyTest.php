@@ -88,8 +88,7 @@ function pmssQbittorrentFrontendStart($home, $launch, $ops) {
 PHP
         , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS, [
             "require_once __DIR__.'/configureTorrentClients.php';" => '',
-        ]).'$inputs = '.var_export($inputs, true).';'.<<<'PHP'
-$results = [];
+        ]).'$inputs = '.var_export($inputs, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($inputs as $target => $cases) {
     foreach ($cases as $case => $stages) {
         foreach (caseKinds($stages, true, ' fault') as $kind) {
@@ -109,12 +108,11 @@ foreach ($inputs as $target => $cases) {
                     ['resolve' => __NAMESPACE__.'\resolve', 'launch' => $work]);
             });
             $expectedFailure = $stages === [] ? null : end($GLOBALS['faults']);
-            $results[] = [$result, $caught === $expectedFailure, $live,
+            $rows[] = [$result, $caught === $expectedFailure, $live,
                 $GLOBALS['events'], $GLOBALS['opened'], count($GLOBALS['notices'])];
         }
     }
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

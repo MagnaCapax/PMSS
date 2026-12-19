@@ -3410,6 +3410,13 @@ applying the [fixture compression guidance](refactoring.md).
 Top-level failure lists also use `FunctionObservationTestCase::pmssObservationRowsSource()`:
 only the accumulator uses the shared `$rows` name. Scenario inputs, failure details,
 assertions and shim publication from callbacks or functions remain caller-owned.
+Rollback, quota recovery, account-transfer, Docker configuration and service-dispatch
+fixtures also use this assembler for list and keyed reports. Child setup remains
+before row initialization, including declarations, case catalogs and dry-run setup;
+the assembler preserves child top-level scope and the existing plain JSON encoding.
+Thirteen envelopes across ten suites reconstruct their original sources after
+expansion and accumulator-name restoration. Runtime LOC delta: 0; test LOC delta:
+-14; behavior concepts delta: 0. Test execution stays on the testing VM/CI.
 
 Callback-local row collections use `TextContainerTestCase::pmssRunTextContainerRowsFixture()`
 for array initialization and return. Scenarios retain explicit captures, fault

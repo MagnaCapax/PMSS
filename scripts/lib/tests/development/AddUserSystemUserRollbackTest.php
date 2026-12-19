@@ -2,6 +2,7 @@
 /** Verify unknown useradd status arms rollback only for newly present state. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 class AddUserSystemUserRollbackTest extends LibraryFixtureTestCase
@@ -56,8 +57,7 @@ function pmssUserConfigNormaliseToggleValue($user, $key) {
     // A successful create reaches policy setup; stop before later provisioning.
     throw new \RuntimeException('success boundary');
 }
-PHP, ['systemUserCreate.php']).'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
+PHP, ['systemUserCreate.php']).'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$rc, $account, $home]) {
     $GLOBALS['rc'] = $rc;
     $GLOBALS['account'] = $account;
@@ -70,12 +70,11 @@ foreach ($cases as [$rc, $account, $home]) {
         [['name' => 'fixtur01'], '/home/fixtur01'], \RuntimeException::class);
     if ($boundary === null) throw new \LogicException('creation did not reach a boundary');
     $state = pmssAddUserFailureRollbackStateRead();
-    $results[] = [$boundary, $GLOBALS['fatal'], $GLOBALS['armedAtFatal'],
+    $rows[] = [$boundary, $GLOBALS['fatal'], $GLOBALS['armedAtFatal'],
         !empty($state['systemUserCreated']),
         pmssAddUserFailureRollbackShouldRun($state, ['status' => 'FAIL', 'exit_code' => 1]),
         $GLOBALS['steps'], $GLOBALS['lookups'], $GLOBALS['homes']];
 }
-echo json_encode($results);
-PHP));
+PHP)));
     }
 }

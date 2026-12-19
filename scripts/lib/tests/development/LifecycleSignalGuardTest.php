@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/terminationCleanup.php';
 
 /**
@@ -273,14 +273,14 @@ class FakeUsers extends users {
     public function __construct() {}
     public function removeUser(string $username): void { $GLOBALS['removed'][] = $username; }
 }
-$results = [];
+PHP
+            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['root', 'daemon', 'qatstnoe'] as $name) {
     $GLOBALS['logs'] = $GLOBALS['steps'] = $GLOBALS['removed'] = [];
-    $results[$name] = [pmssAddUserCleanupFailedProvision(new FakeUsers(), $name, '/home/'.$name),
+    $rows[$name] = [pmssAddUserCleanupFailedProvision(new FakeUsers(), $name, '/home/'.$name),
         count($GLOBALS['steps']), $GLOBALS['steps'][0] ?? '', $GLOBALS['removed'], $GLOBALS['logs'][0] ?? ''];
 }
-echo json_encode($results);
-PHP;
+PHP);
         $this->assertSame([
             'root' => [false, 0, '', [], 'Refusing failed provisioning cleanup: root is not a customer account (uid_out_of_range)'],
             'daemon' => [false, 0, '', [], 'Refusing failed provisioning cleanup: daemon is not a customer account (uid_out_of_range)'],

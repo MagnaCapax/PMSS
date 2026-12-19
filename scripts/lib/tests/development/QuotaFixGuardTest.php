@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
 require_once dirname(__DIR__, 2).'/update/services/quota.php';
 
@@ -340,8 +340,7 @@ function fclose($handle) {
 }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php', 'QuotaHeaderStreamFixture');
-        $observe = <<<'PHP'
-$results = [];
+        $observe = FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$type, $header, $fault]) {
     $GLOBALS['fault'] = $fault;
     $GLOBALS['header'] = $header;
@@ -351,11 +350,10 @@ foreach ($cases as [$type, $header, $fault]) {
     $GLOBALS['events'] = [];
     [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssQuotaFileHeaderInvalid',
         ['/fixture/aquota.'.$type, $type]);
-    $results[] = [$result, $caught !== null && $caught === $GLOBALS['failure'],
+    $rows[] = [$result, $caught !== null && $caught === $GLOBALS['failure'],
         is_resource($GLOBALS['stream']), $GLOBALS['events']];
 }
-echo json_encode($results);
-PHP;
+PHP);
         // Keep the user/group v0/v1 decisions and all pre-open refusal paths.
         $cases = [
             ['user', '111fc0d900000000', 'ok', false],

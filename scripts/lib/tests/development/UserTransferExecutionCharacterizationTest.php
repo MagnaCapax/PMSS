@@ -2,6 +2,7 @@
 /** Characterize transfer execution ordering, shared hold state and scratch path boundaries. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/userTransfer.php';
 
@@ -43,8 +44,7 @@ function pmssUserTransferRecordCompletion(...$args) {
     runStep('record', '');
     if (isset($GLOBALS['failures']['record'])) throw new RuntimeException('record failed', 1);
 }
-PHP).<<<'PHP'
-$results = [];
+PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[], ['Validating remote SSH authentication' => 255], ['Reading source ownership ranges' => 255],
     ['Holding source Eternals' => 1], ['target hold' => 1], ['docker' => 1], ['Pulling home data' => 23],
     ['Pulling volatile data' => 12], ['Keeping source Eternals off after transfer' => 255], ['record' => 1],
@@ -62,11 +62,10 @@ foreach ([[], ['Validating remote SSH authentication' => 255], ['Reading source 
     $rc = $error = null;
     try { $rc = pmssUserTransferExecute($cfg, '/fixture/home', $paths, 'fixture-secret', new UserConfigStore(), $sourceHeld, $targetHeld); }
     catch (RuntimeException $e) { $error = $e->getMessage(); }
-    $results[] = [$rc, $error, $sourceHeld, $targetHeld, $GLOBALS['steps'], $GLOBALS['writes'],
+    $rows[] = [$rc, $error, $sourceHeld, $targetHeld, $GLOBALS['steps'], $GLOBALS['writes'],
         $GLOBALS['passes'], $GLOBALS['logs'], $cfg];
 }
-echo json_encode($results);
-PHP);
+PHP));
         $steps = ['Validating remote SSH authentication', 'Reading source ownership ranges',
             'Probing target account user namespace', 'Probing source account user namespace', 'newest', 'pikkumies:abc123',
             'Pulling home data', 'Holding source Eternals', 'target hold', 'Pulling volatile data',

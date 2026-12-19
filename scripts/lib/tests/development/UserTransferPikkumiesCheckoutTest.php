@@ -2,7 +2,7 @@
 /** A migration target's preinstalled Pikkumies checkout steps aside so the source's arrives whole (#1400). */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/userTransfer.php';
 
 class UserTransferPikkumiesCheckoutTest extends TestCase
@@ -72,7 +72,8 @@ $cases = ['into' => [['into' => 'old'], $sha, 0, "present=$other"], 'no source f
     'target not a checkout' => [[], $sha, 0, 'present='], 'preinstall finishes' => [[], $sha, 2, "present=$other"],
     'preinstall hangs' => [[], $sha, 999, "present=$other"], 'read fails' => [[], $sha, 0, 'rc=1'],
     'rename fails' => [[], $sha, 0, "present=$other", 1]];
-$results = [];
+PHP
+            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $name => $case) {
     $GLOBALS['logs'] = $calls = $sleeps = [];
     $busy = $case[2];
@@ -86,10 +87,9 @@ foreach ($cases as $name => $case) {
     $error = null;
     try { pmssUserTransferSetAsidePikkumiesCheckout($case[0] + ['localUser' => 'fixtur01'], $case[1], $ops); }
     catch (RuntimeException $e) { $error = $e->getMessage(); }
-    $results[$name] = [count($calls), $calls[1] ?? '', count($sleeps), $error, implode(' | ', $GLOBALS['logs'])];
+    $rows[$name] = [count($calls), $calls[1] ?? '', count($sleeps), $error, implode(' | ', $GLOBALS['logs'])];
 }
-echo json_encode($results);
-PHP;
+PHP);
         $r = $this->pmssRunInlinePhpJson($script);
         foreach (['into' => 0, 'no source folder' => 0, 'no target folder' => 1, 'same commit' => 1, 'other commit' => 2,
             'unknown source commit' => 2, 'target not a checkout' => 2, 'preinstall finishes' => 2, 'preinstall hangs' => 0,

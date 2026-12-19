@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/rootlessDockerConfig.php';
 
 class UserDockerCgroupDriverTest extends TestCase
@@ -317,8 +317,7 @@ function pmssReplaceUserFile(...$args) { throw new \RuntimeException('Root must 
 function pmssLockFilePathIsSafe($path) { return true; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/rootlessDockerConfig.php', 'RootlessDockerAccountWriteFixture');
-        $script .= <<<'PHP'
-$results = [];
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([
     [1001, 1002, ['/srv/pmss-test-home', 'fixtur01', 1001], true],
     [1001, 1002, null, true],
@@ -332,10 +331,9 @@ foreach ([
     $GLOBALS['calls'] = [];
     $reason = 'old';
     $ok = pmssUserRootlessDockerConfigWrite('/srv/pmss-test-home/.config/docker/daemon.json', '{}', $uid, $gid, $reason);
-    $results[] = [$ok, $reason, $GLOBALS['calls']];
+    $rows[] = [$ok, $reason, $GLOBALS['calls']];
 }
-echo json_encode($results);
-PHP;
+PHP);
         $results = $this->pmssRunInlinePhpJson($script);
         $expectedCall = ['fixtur01', '/srv/pmss-test-home', '/srv/pmss-test-home/.config/docker/daemon.json', '{}', 0600, true];
         $this->assertSame([true, null, [$expectedCall]], $results[0]);
