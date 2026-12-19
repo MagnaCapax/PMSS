@@ -43,7 +43,6 @@ foreach ([[null, null, 97], ['', null, 97], [' ', null, 97], ['0', '0', 0], ['00
     [PHP_INT_MAX.'0', PHP_INT_MAX.'0', 97], ['-1', null, 97], ['+1', null, 97],
     ['1.5', null, 97], ['1e3', null, 97], ["\0".'12', null, 97], ["12\0", null, 97], ["1\0".'2', null, 97]]
     as $index => [$raw, $digits, $integer]) {
-    $GLOBALS['raw'] = $raw;
     if ([pmssReadRegularFileDigits('/fixture/counter'), pmssReadRegularFileInt('/fixture/counter', 97)]
         !== [$digits, $integer]) $rows[] = $index;
 }
@@ -72,7 +71,6 @@ PHP)));
     {
         $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach ([null, "\0".'12', "12\0", "1\0".'2'] as $raw) {
-    $GLOBALS['raw'] = $raw;
     if (operationObserve(__NAMESPACE__.'\\pmssReadRegularFileDigits', ['/fixture/counter']) !== [null, ['read']]) {
         $rows[] = 'unexpected validation';
     }

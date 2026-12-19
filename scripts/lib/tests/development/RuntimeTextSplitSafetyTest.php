@@ -11,13 +11,11 @@ final class RuntimeTextSplitSafetyTest extends LibraryFixtureTestCase
 {
     public function testFailedAndNonArraySplitsSupplyNoRows(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, true, 0, 1, -1, 0.0, 1.0, '', "first\nsecond", INF, NAN] as $splitResult) {
-    if (pmssTextLines("first\nsecond") !== [] || pmssConfigLineColumns('first second') !== []) $failures[] = gettype($splitResult);
+    if (pmssTextLines("first\nsecond") !== [] || pmssConfigLineColumns('first second') !== []) $rows[] = gettype($splitResult);
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testSuccessfulArraysKeepTheirKeysAndBytes(): void

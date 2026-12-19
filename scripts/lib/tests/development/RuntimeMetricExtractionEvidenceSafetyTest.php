@@ -11,19 +11,17 @@ final class RuntimeMetricExtractionEvidenceSafetyTest extends LibraryFixtureTest
 {
     public function testMalformedCountsCannotPublishPopulatedOrMissingCaptures(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['partial', 'empty', 'missing'] as $captureMode) {
     foreach ([false, null, true, '1', 1.0, 0, -1, [], [1], '', INF, NAN] as $matchResult) {
         // Matching input leaves plausible captures behind even when the status refuses them.
         $result = [pmssIopingSamplesMsFromOutput("time=125 us\ntime=2 ms"),
             pmssSystemdTimeSpanUsec('1s 500ms'),
             pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s 500ms'])];
-        if ($result !== [[], null, null]) $failures[] = $captureMode;
+        if ($result !== [[], null, null]) $rows[] = $captureMode;
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testCountContainersAreNeitherConvertedNorConsumed(): void

@@ -42,7 +42,6 @@ foreach ([['0', 0, 0, 0], ['000', 0, 0, 0], ['0012', 12, 12, 12],
     ['+1', null, null, null], ['1.5', null, null, null], ['1e3', null, null, null],
     ["12\0", null, null, null], ["\0".'12', null, null, null], ["1\0".'2', null, null, null]]
     as [$raw, $exact, $normalized, $environment]) {
-    $GLOBALS['raw'] = $raw;
     if ([pmssUnsignedDecimalIntParse($raw), pmssUnsignedDecimalIntParse($raw, true),
         pmssEnvReadDigits('PMSS_TEST_DECIMAL')] !== [$exact, $normalized, $environment]) $rows[] = $raw;
 }

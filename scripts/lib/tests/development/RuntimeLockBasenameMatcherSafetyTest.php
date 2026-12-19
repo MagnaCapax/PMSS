@@ -24,16 +24,14 @@ PHP)));
     public function testOnlyNativeNoMatchCanAuthorizeDirectorySetup(): void
     {
         // Neither falsey failures nor truthy observations prove the absence of forbidden bytes.
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, true, '0', '1', 0.0, 1.0, -1, 1, 2, [], new \stdClass()] as $index => $result) {
     $GLOBALS['matchResult'] = $result;
     foreach (['job.lock', "bad\nlock", "bad\0lock"] as $name) {
-        if (lockPathObserve($name) !== [null, 'Unsafe runtime lock basename', ['match']]) $failures[] = $index;
+        if (lockPathObserve($name) !== [null, 'Unsafe runtime lock basename', ['match']]) $rows[] = $index;
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testNativeNoMatchRetainsNormalizationAndAcceptedBytes(): void

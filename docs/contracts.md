@@ -3407,6 +3407,10 @@ for their shims. Private-temp `runCase()` and `mutationObserve()` must likewise
 publish their arguments across function scopes. Preserve these writes when
 applying the [fixture compression guidance](refactoring.md).
 
+Top-level failure lists also use `FunctionObservationTestCase::pmssObservationRowsSource()`:
+only the accumulator uses the shared `$rows` name. Scenario inputs, failure details,
+assertions and shim publication from callbacks or functions remain caller-owned.
+
 - Input-probe and GUI fixtures share `ProcessFixture\observe()` for event/result
   recording; tuple events pass their operation name as the scalar fault key.
   qBittorrent read and cleanup fixtures use the same observer, with explicit true

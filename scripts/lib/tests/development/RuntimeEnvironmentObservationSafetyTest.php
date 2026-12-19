@@ -45,7 +45,6 @@ PHP));
 foreach ([[false, ' default '], ['', ' default '], [" \t\r\n", ' default '],
     ['0', '0'], [' 0012 ', '0012'], [' /fixture/path/ ', '/fixture/path/'],
     ["a\nb", "a\nb"], ["\0value\0", 'value'], ["a\0b", "a\0b"]] as [$value, $expected]) {
-    $GLOBALS['value'] = $value;
     $events = [['get', 'PMSS_TEST_OBSERVATION']];
     if (is_string($value)) $events[] = ['trim', $value];
     if (operationObserve(__NAMESPACE__.'\\pmssEnvTrimmed', ['PMSS_TEST_OBSERVATION', ' default '])
@@ -62,7 +61,6 @@ foreach ([[false, null], ['', null], ['0', 0], ['000', 0], ['0012', 12],
     [(string) PHP_INT_MAX, PHP_INT_MAX], [str_repeat('9', 40), PHP_INT_MAX],
     [' 12', null], ['12 ', null], ['-1', null], ['+1', null], ['1.5', null],
     ['1e3', null], ["12\n", null], ["12\0", null], ["\0".'12', null]] as [$value, $expected]) {
-    $GLOBALS['value'] = $value;
     $events = [['get', 'PMSS_TEST_OBSERVATION']];
     if (is_string($value)) $events[] = ['digits', $value];
     if (operationObserve(__NAMESPACE__.'\\pmssEnvReadDigits', ['PMSS_TEST_OBSERVATION'])

@@ -38,8 +38,7 @@ PHP)));
 
     public function testNativeMatchingPreservesFieldsPrefixAndFirstRecordPrecedence(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // First matching rows own the result, including a short row before a later complete duplicate.
 foreach ([
     [[], 2, null], [['fixtur010:x:9', 'fixtur01:x:1:2', 'fixtur01:y:3:4'], 2, ['fixtur01', 'x', '1', '2']],
@@ -51,11 +50,10 @@ foreach ([
     foreach ([false, true] as $skip) {
         // Acquisition flags are passed through; the shim supplies the selected rows unchanged.
         $events = ['match', 'probe', ['read', '/fixture/records', FILE_IGNORE_NEW_LINES | ($skip ? FILE_SKIP_EMPTY_LINES : 0)]];
-        if (lookupObserve('fixtur01', $minimum, $skip) !== [$expected, $events]) $failures[] = [$index, $skip];
+        if (lookupObserve('fixtur01', $minimum, $skip) !== [$expected, $events]) $rows[] = [$index, $skip];
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testUnreadablePathAndFailedCaptureKeepUnavailableResults(): void

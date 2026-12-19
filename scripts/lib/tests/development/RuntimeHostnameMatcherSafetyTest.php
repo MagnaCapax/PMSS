@@ -41,8 +41,7 @@ PHP)));
 
     public function testNativeResultsRetainHostnameGrammarAndIpv4Policy(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $maximum = str_repeat('a', 63).'.'.str_repeat('b', 63).'.'.str_repeat('c', 63).'.'.str_repeat('d', 61);
 foreach ([
     ['node', true, true], ['Node-01.Example.Test', true, true], ['a', true, true],
@@ -55,11 +54,10 @@ foreach ([
     [' node', false, false], ["\0node", false, false], ["node\0", false, false],
 ] as $index => [$hostname, $allowed, $denied]) {
     foreach ([true, false] as $allow) {
-        if (hostnameObserve($hostname, $allow)[0] !== ($allow ? $allowed : $denied)) $failures[] = [$index, $allow];
+        if (hostnameObserve($hostname, $allow)[0] !== ($allow ? $allowed : $denied)) $rows[] = [$index, $allow];
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testMalformedIpv4EvidenceCannotAuthorizeOrFallThroughToHostnameMatching(): void

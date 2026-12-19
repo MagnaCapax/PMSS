@@ -10,17 +10,15 @@ final class RuntimeCliPathMatcherSafetyTest extends InputObservationTestCase
 {
     public function testOnlyNativeNoMatchMayReachRelativePathValidation(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, true, '0', '1', 0.0, 1.0, -1, 2, [], new \stdClass()] as $index => $result) {
     $GLOBALS['matchResult'] = $result;
     foreach (['util/target.php', "util\\target.php", "util/target\n.php", "util/target\0.php"] as $path) {
         if (operationObserve(__NAMESPACE__.'\\pmssCliEntrypointRelativePathIsSafe', [$path])
-            !== [false, ['match']]) $failures[] = [$index, $path];
+            !== [false, ['match']]) $rows[] = [$index, $path];
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testMatcherFailureStopsResolutionBeforeAnyPathProbe(): void

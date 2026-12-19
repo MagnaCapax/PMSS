@@ -2,6 +2,7 @@
 /** Verify capture and PATH evidence in scripts/lib/runtime/commandEnvironment.php without shell execution. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
@@ -50,8 +51,7 @@ PHP)));
 
     public function testNativeCapturesAndPathStringsRetainExactInvocationBytes(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, '', '0', '/fixture/bin', '/fixture/with space', "/fixture/quote'bin"] as $path) {
     $prefix = $path === false || $path === '' ? '' : 'PATH='.escapeshellarg($path).' ';
     foreach (['A=1 dpkg --configure -a' => 'A=1 exec dpkg --configure -a',
@@ -59,25 +59,22 @@ foreach ([false, '', '0', '/fixture/bin', '/fixture/with space', "/fixture/quote
         'A=1 apt-get update | cat' => 'A=1 apt-get update | cat',
         'apt-get update' => 'exec apt-get update', 'PATH=/existing apt-get update' => 'PATH=/existing exec apt-get update'] as $command => $body) {
         $exports = (strpos($command, 'PATH=') === false ? $prefix : '').environment();
-        if (pmssCommandBashInvocation($command) !== expected($body, $exports)) $failures[] = [$path, $command];
+        if (pmssCommandBashInvocation($command) !== expected($body, $exports)) $rows[] = [$path, $command];
     }
-    if (pmssCommandBashInvocation('printf ok') !== expected('printf ok', rtrim($prefix))) $failures[] = $path;
+    if (pmssCommandBashInvocation('printf ok') !== expected('printf ok', rtrim($prefix))) $rows[] = $path;
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     public function testEnvironmentFaultsRetainIdentityBeforeLockDiscovery(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([new \RuntimeException('environment fault'), new \Error('environment fault')] as $fault) {
     $GLOBALS['locks'] = 0;
     [$value, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCommandBashInvocation', ['apt-get update']);
-    if ($value !== null || $caught !== $fault || $GLOBALS['locks'] !== 0) $failures[] = get_class($fault);
+    if ($value !== null || $caught !== $fault || $GLOBALS['locks'] !== 0) $rows[] = get_class($fault);
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Only observation seams are intercepted; parsing and quoting use native PHP. */
