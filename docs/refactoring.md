@@ -1,5 +1,21 @@
 # Refactoring Guidelines
 
+The follow-up 2026-12-19 mode-3 survey compared normalized function bodies in
+tracked PHP under `scripts/lib` and `etc/skel/www`, excluding selected vendor
+and test trees. Five matching function shapes were customer/operator
+qBittorrent pairs; ADR 0016 forbids resolving them through customer imports
+from `/scripts`. Matching token shapes alone do not prove equivalent behavior.
+Installer review found shared AI launcher/publication helpers and pinned remote
+artifact flows already in use. Service-port allocation already shares locked
+assignment transactions; its CLI deliberately audits allocation after unlock
+and release under lock. No safe, substantial net-negative arc was established
+within 20 files/2,000 changed lines, so the uncertainty stop applies. Cumulative
+runtime LOC delta: 0; concepts delta: 0; no behavior lock added; the objective
+remains unmet. This documentation-only record leaves runtime, tests, cooling
+files and the protected harness unchanged. Verification is diff/whitespace
+review; no changed PHP/shell files or deleted symbols require checks.
+Test execution remains on the testing VM/CI.
+
 The next 2026-12-19 mode-3 survey inspected older quota, statistics, MOTD,
 installer, network, cgroup and web-config owners alongside the supplied
 candidates. Quota acquisition retains two contracts:
