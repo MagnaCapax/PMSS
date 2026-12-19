@@ -1,5 +1,26 @@
 # Refactoring Guidelines
 
+The next 2026-12-19 mode-3 survey inspected older quota, statistics, MOTD,
+installer, network, cgroup and web-config owners alongside the supplied
+candidates. Quota acquisition retains two contracts:
+`quota/commands.php` joins stdout and stderr and treats only exit zero as success;
+`quota/snapshotReport.php` preserves report exit codes, drops expired output,
+rejects NUL-bearing output and returns trimmed lines. The snapshot refresh
+accepts exit one with a recognized quota header and stops its sweep on timeout.
+Combining these result paths requires preserving those distinctions.
+
+A static comparison of five significant lines in two-level operator-library
+paths found two repeated blocks of at least 180 characters: stderr excerpt
+cleanup in account-path/stage publication and account identity setup in two
+qBittorrent helpers. These limited fingerprints do not establish an equivalent
+shared lifecycle or exclude duplication elsewhere. No safe, substantial
+net-negative arc was established within 20 files/2,000 changed lines; the
+uncertainty stop applies. Cumulative runtime LOC delta: 0; concepts delta: 0;
+no behavior lock added; the simplification objective remains unmet. This record
+changes documentation only. Runtime, tests, cooling-period and protected harness
+files are unchanged. Diff/whitespace review applies; no PHP/shell syntax checks
+or deleted-symbol searches apply. Test execution stays on the testing VM/CI.
+
 The 2026-12-19 mode-3 runtime survey also checked older resource acquisition,
 aggregation, host-statistics parsing, diagnostic collection and web-config
 generation alongside the supplied candidates. Resource window/day aggregation
