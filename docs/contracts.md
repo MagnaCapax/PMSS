@@ -3411,6 +3411,11 @@ Top-level failure lists also use `FunctionObservationTestCase::pmssObservationRo
 only the accumulator uses the shared `$rows` name. Scenario inputs, failure details,
 assertions and shim publication from callbacks or functions remain caller-owned.
 
+Callback-local row collections use `TextContainerTestCase::pmssRunTextContainerRowsFixture()`
+for array initialization and return. Scenarios retain explicit captures, fault
+messages, shim publication and cleanup; composite return values keep their own
+envelopes. The shared helper initializes rows before the scenario's setup.
+
 - Input-probe and GUI fixtures share `ProcessFixture\observe()` for event/result
   recording; tuple events pass their operation name as the scalar fault key.
   qBittorrent read and cleanup fixtures use the same observer, with explicit true

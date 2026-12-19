@@ -14,16 +14,14 @@ class RuntimeCommandCwdEvidenceSafetyTest extends TextContainerTestCase
     public function testUnknownDirectoryEvidenceCannotAuthorizeEitherLaunchMode(): void
     {
         $this->assertSame([array_fill(0, 44, [self::FAILURE, [['directory', '/fixture/work']]]),
-            true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '1', <<<'PHP'
+            true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), '1', <<<'PHP'
     // Conversion hooks and caller-owned resources cannot establish directory availability.
-    $rows = [];
     foreach ([false, true] as $inherited) {
         foreach (array_merge([null, false, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1', 'true'], $containers) as $value) {
             $GLOBALS['directory'] = $value;
             $rows[] = captureObserve('/fixture/work', $inherited);
         }
     }
-    return $rows;
 PHP));
     }
 

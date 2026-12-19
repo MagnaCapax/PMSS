@@ -12,14 +12,12 @@ class ResourceReaderUserInputSafetyTest extends TextContainerTestCase
     {
         $expected = array_fill(0, 10, [['', true], []]);
         $expected[] = [0, true, 0];
-        $this->assertSame($expected, $this->pmssRunTextContainerFixture($this->readerFixture(), 'fixtur01', <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunTextContainerRowsFixture($this->readerFixture(), 'fixtur01', <<<'PHP'
     $containers['context'] = stream_context_create();
-    $rows = [];
     foreach ($containers as $user) $rows[] = operationObserve(static function () use ($stats, $user, $empty) {
         return [$stats->getData($user), pmssResourceBuildReport('/fixture/stats', [$user]) === $empty];
     });
     $rows[] = [$containers['stringable']->calls, is_resource($stream), ftell($stream)];
-    return $rows;
 PHP, ['$stats', '$empty'], 'Unexpected conversion')[0]);
     }
 

@@ -39,9 +39,8 @@ PHP
                 $expected = array_merge($expected, array_fill(0, 17, [$result, $reads]));
             }
         }
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixtureScript(), '0', <<<'PHP'
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixtureScript(), '0', <<<'PHP'
     // false is a native read failure; its raid0/linear missing-counter policy is covered separately.
-    $rows = [];
     foreach (['raid10', 'raid0', 'linear'] as $level) {
         $baseline = ['rotational' => "0\n", 'array_state' => "clean\n", 'level' => $level, 'degraded' => '0'];
         foreach (\pmssTestingFieldMutations($baseline, array_keys($baseline),
@@ -50,7 +49,6 @@ PHP
             $rows[] = operationObserve($resolve);
         }
     }
-    return $rows;
 PHP, ['$resolve']
         ));
     }

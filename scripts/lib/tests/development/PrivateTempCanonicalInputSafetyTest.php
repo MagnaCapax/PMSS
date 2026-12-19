@@ -9,15 +9,13 @@ class PrivateTempCanonicalInputSafetyTest extends TextContainerTestCase
 {
     public function testMalformedCanonicalObservationsRefuseWithoutConversionOrRemoval(): void
     {
-        [$rows, $live, $closed, $casts, $exceptions, $errors] = $this->pmssRunTextContainerFixture(
+        [$rows, $live, $closed, $casts, $exceptions, $errors] = $this->pmssRunTextContainerRowsFixture(
             $this->fixtureScript().'\\PMSS\\Testing\\ProcessFixture\\warningsThrow();', '/fixture/pmss-temp-token', <<<'PHP'
     $values = array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', "\0", "/fixture/\0token"],
         $containers);
-    $rows = [];
     foreach (['base', 'allocate-file', 'allocate-directory', 'file', 'directory', 'remove'] as $mode) {
         foreach ($values as $value) $rows[$mode][] = runCase($mode, $value);
     }
-    return $rows;
 PHP);
         $this->assertSame([true, false, 0, 0, 0], [$live, $closed, $casts, $exceptions, $errors]);
         $base = ['base-real', 'directory-probe', 'writable'];

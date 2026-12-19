@@ -25,9 +25,8 @@ class StreamCloseEvidenceSafetyTest extends TextContainerTestCase
             ['latest', true, ['open', 'stat', ['seek', 0], ['read', 1024], 'close'], false],
             [['status' => 'trimmed', 'sizeBefore' => 128, 'sizeAfter' => 0], true,
                 array_merge(self::TRIM_EVENTS, ['cache', 'size']), false],
-        ], ...array_fill(0, 23, self::FAILURES)), true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), 'true', <<<'PHP'
+        ], ...array_fill(0, 23, self::FAILURES)), true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), 'true', <<<'PHP'
     // Every operation reaches closure with usable input; only the completion observation changes.
-    $rows = [];
     foreach (array_merge([true, false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers) as $value) {
         $GLOBALS['closeResult'] = $value;
         $GLOBALS['faults'] = [];
@@ -36,7 +35,6 @@ class StreamCloseEvidenceSafetyTest extends TextContainerTestCase
             $rows[] = [$result, $caught === null, $events, is_resource($GLOBALS['handle'])];
         }
     }
-    return $rows;
 PHP, ['$operations']));
     }
 
