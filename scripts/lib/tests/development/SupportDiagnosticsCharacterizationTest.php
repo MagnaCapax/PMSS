@@ -25,7 +25,6 @@ function pmssSupportLocalPathTargetIsSafe($path, $directory) {
 }
 PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['environment', 'unsafe-home', 'mismatched-home', 'unsafe-user', 'invalid-passwd', 'invalid-root', 'unsafe-all'] as $case) {
-    $GLOBALS['case'] = $case;
     $GLOBALS['root'] = $case === 'invalid-root' ? 'relative' : '/fixture/';
     $GLOBALS['env'] = ['USER' => 'fixtur01', 'HOME' => '/fixture/fixtur01/'];
     if ($case === 'mismatched-home') $GLOBALS['env']['HOME'] = '/elsewhere';
@@ -69,7 +68,6 @@ function file_get_contents($path) { return observe(['read', $path], "  git/main@
 function gmdate($format) { return '2001-02-03T04:05:06+00:00'; }
 PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['stored', 'markers', 'absent'] as $case) {
-    $GLOBALS['case'] = $case;
     $index = 0;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssSupportDiagnosticsBuild', [" \r\nNeed help\rDetails\n ", function ($argv) use (&$index) {
         $GLOBALS['events'][] = ['command', $argv];

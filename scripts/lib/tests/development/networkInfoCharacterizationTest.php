@@ -20,7 +20,6 @@ $results = [];
 foreach (['', 'Speed: Unknown!', 'Speed: -1Mb/s', 'Speed: 0Mb/s',
     'Speed: '.PHP_INT_MAX.'0Mb/s', 'Speed: 000'.PHP_INT_MAX.'0Mb/s',
     'Speed: 001000Mb/s', 'Speed: '.PHP_INT_MAX.'Mb/s'] as $raw) {
-    $GLOBALS['raw'] = $raw;
     $results[] = getDetectedLinkSpeed(' fixture0 ');
 }
 $before = count($GLOBALS['commands']);
@@ -32,7 +31,6 @@ $speedCommands = $GLOBALS['commands'];
 $GLOBALS['commands'] = $GLOBALS['config'] = [];
 $routes = [];
 foreach (["\0route9", "route9\0", "rou\0te9", " \0route9\t", "route9\0\n", " \troute9\n"] as $raw) {
-    $GLOBALS['raw'] = $raw;
     $routes[] = detectPrimaryInterface();
 }
 echo json_encode(['speeds' => $results, 'commands' => $speedCommands,

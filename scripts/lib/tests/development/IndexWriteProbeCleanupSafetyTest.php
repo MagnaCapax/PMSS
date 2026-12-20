@@ -67,7 +67,7 @@ PHP
             .substr($source, $start, $end - $start)
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseKinds(['io' => 'I/O fault', 'close' => 'close fault', 'unlink' => 'unlink fault']) as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['phases'] = explode('-', $case);
+        $GLOBALS['phases'] = explode('-', $case);
         // Ordinary false-result cases do not inject exceptions.
         if (strpos($case, '-false') !== false || $case === 'write-zero') $GLOBALS['phases'] = [];
         [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssGuiFramesDirectoryWritable', $GLOBALS['handles'], ['/fixture/']);

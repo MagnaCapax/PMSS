@@ -57,7 +57,6 @@ PHP)));
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$rules = '.var_export($rules, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($rules as $rule) {
     foreach ([0, 1, 124] as $status) {
-        $GLOBALS['status'] = $status;
         $rows[] = operationObserve('pmssTestingStdoutCapture',
             [__NAMESPACE__.'\\networkRunIptables', [$rule]]);
     }

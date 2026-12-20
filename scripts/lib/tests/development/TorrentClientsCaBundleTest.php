@@ -56,13 +56,9 @@ PHP
             ).'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$stats, $dry, $failure]) {
-    $GLOBALS['stats'] = $stats;
-    $GLOBALS['dry'] = $dry;
-    $GLOBALS['failure'] = $failure;
     $GLOBALS['messages'] = $GLOBALS['calls'] = [];
     $GLOBALS['target'] = $stats['/etc/ssl/cert.pem']['target'] ?? null;
     pmssTorrentClientsCaBundleEnsure();
-    $messages = $GLOBALS['messages'];
     $rows[] = [$GLOBALS['target'], $GLOBALS['stats']['/etc/ssl/cert.pem'] ?? null, $GLOBALS['calls'],
         count($messages) === 0 ? '' : (count($messages) !== 1 ? 'multiple'
             : (strpos($messages[0], '[DRY RUN]') === 0 ? '[DRY RUN]' : explode(' ', $messages[0])[0]))];

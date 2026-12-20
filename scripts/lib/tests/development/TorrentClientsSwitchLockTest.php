@@ -90,7 +90,7 @@ PHP
         , ['caseKinds'])
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseKinds(['acquisition' => 'acquisition fault', 'close' => 'close fault']) as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['handle'] = null;
+        $GLOBALS['handle'] = null;
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssConfigureTorrentClientLockOpen',
             ['/fixture/locks', 'rtorrent', 'rTorrent']);
         $expectedFailure = in_array($case, ['close-throw', 'lock-close-throw'], true) ? $GLOBALS['faults']['close']
