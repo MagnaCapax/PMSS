@@ -42,10 +42,9 @@ final class trafficLimitConsumerCharacterizationTest extends LibraryFixtureTestC
         $this->assertFalse(file_exists($marker), 'the stats collector must not build objects from the state file');
         // The customer pages read the same files through their own loader; run it in a clean process.
         $www = $this->pmssRepoPath('etc/skel/www');
-        $script = 'namespace PMSS\Tests; class TrafficStateWakeupProbe { public $marker; public function __wakeup() { file_put_contents($this->marker, "woken"); } }'
+        $this->assertSame([null], $this->pmssRunInlinePhpJson('namespace PMSS\Tests; class TrafficStateWakeupProbe { public $marker; public function __wakeup() { file_put_contents($this->marker, "woken"); } }'
             .'require '.var_export($www.'/scriptsIncFormat.php', true).'; require '.var_export($www.'/scriptsIncFiles.php', true).';'
-            .'echo json_encode([\pmssCustomerSerializedArrayFileRead('.var_export($dir.'/fixtur01', true).', 1048576)]);';
-        $this->assertSame([null], $this->pmssRunInlinePhpJson($script), 'a state file holding an object is refused by the customer pages');
+            .'echo json_encode([\pmssCustomerSerializedArrayFileRead('.var_export($dir.'/fixtur01', true).', 1048576)]);'), 'a state file holding an object is refused by the customer pages');
         $this->assertFalse(file_exists($marker), 'the customer pages must not build objects from the state file');
     }
 
@@ -55,10 +54,9 @@ final class trafficLimitConsumerCharacterizationTest extends LibraryFixtureTestC
         $scripts = $this->pmssRepoPath('scripts');
         $source = $this->pmssReadRepoFile('scripts/cron/trafficLimits.php');
         $source = str_replace(['__DIR__', "'/scripts/"], [var_export($scripts.'/cron', true), "'".$scripts.'/'], substr($source, strpos($source, '<?php') + 5));
-        $script = '$GLOBALS["scenario"] = '.var_export($scenario, true).';'
+        $result = $this->pmssExecShellCommand('timeout --kill-after=5 60 '.$this->pmssBuildInlinePhpCommand('$GLOBALS["scenario"] = '.var_export($scenario, true).';'
             .'require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/trafficLimitsCronFlow.php'), true).';'
-            .'eval('.var_export('namespace TrafficLimitsCronFixture;'.$source, true).');';
-        $result = $this->pmssExecShellCommand('timeout --kill-after=5 60 '.$this->pmssBuildInlinePhpCommand($script).' </dev/null');
+            .'eval('.var_export('namespace TrafficLimitsCronFixture;'.$source, true).');').' </dev/null');
         $parts = explode('@@EVENTS@@', $result['output']);
         $events = json_decode((string) end($parts), true);
         $this->assertTrue(is_array($events) && $result['rc'] === 0, 'cron run failed: '.$result['output']);

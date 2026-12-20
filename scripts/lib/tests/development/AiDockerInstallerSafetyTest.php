@@ -10,7 +10,7 @@ class AiDockerInstallerSafetyTest extends TestCase
     private function runNodeRuntimeResolve(bool $needsRefresh): array
     {
         $source = substr($this->pmssReadRepoFile('scripts/lib/update/apps/aiTools/node.php'), strlen('<?php'));
-        $script = 'namespace AiNodeFixture; $GLOBALS["ev"] = []; $GLOBALS["extracted"] = false;'
+        return $this->pmssRunInlinePhpJson('namespace AiNodeFixture; $GLOBALS["ev"] = []; $GLOBALS["extracted"] = false;'
             .'function is_dir($p) { return true; } function is_executable($p) { return $GLOBALS["extracted"]; }'
             .'function pmssDirectoryEntriesRead($p) { return ["node-v20.1-linux-x64", ".pmss-remove-0123456789abcdef", "node-v22.23.4-linux-x64"]; }'
             .'function pmssRootOwnedTreeNeedsRefresh($p) { $GLOBALS["ev"][] = ["refresh", $p]; return '.var_export($needsRefresh, true).'; }'
@@ -22,8 +22,7 @@ class AiDockerInstallerSafetyTest extends TestCase
             .'eval('.var_export('namespace AiNodeFixture;'.$source, true).');'
             .'$logger = function ($m) { $GLOBALS["ev"][] = ["log", $m]; };'
             .'$binary = pmssAiToolsNodeRuntimeResolve(false, true, $logger);'
-            .'echo json_encode([$binary, $GLOBALS["ev"]]);';
-        return $this->pmssRunInlinePhpJson($script);
+            .'echo json_encode([$binary, $GLOBALS["ev"]]);');
     }
 
     /** The shared Node.js runtime is replaced when any part of it is not owned by root, and is unpacked as root with no archive owner or mode kept. */
@@ -94,12 +93,12 @@ class AiDockerInstallerSafetyTest extends TestCase
     {
         $source = $this->pmssReadRepoFile('scripts/lib/update/apps/docker.php');
         $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/lib/update/apps'), true), substr($source, strpos($source, '<?php') + 5));
-        $script = 'namespace DockerSlirpFixture; $GLOBALS["uname"] = '.var_export($uname, true).'; $GLOBALS["debian"] = '.$debian.'; $GLOBALS["calls"] = [];'
+        $out = explode('@@J@@', $this->pmssRunInlinePhp('namespace DockerSlirpFixture; $GLOBALS["uname"] = '.var_export($uname, true).'; $GLOBALS["debian"] = '.$debian.'; $GLOBALS["calls"] = [];'
             .'function runStep(...$args) {} function logmsg($message) { $GLOBALS["calls"][] = ["log", $message]; }'
             .'function shell_exec($command) { return $GLOBALS["uname"]; } function pmssDistroVersionFromEnv() { return $GLOBALS["debian"]; }'
             .'function pmssInstallPinnedRemoteBinary(...$args) { $GLOBALS["calls"][] = ["install", $args]; return true; }'
-            .'eval('.var_export('namespace DockerSlirpFixture;'.$source, true).'); echo "\\n@@J@@".json_encode([$GLOBALS["calls"], PMSS_DOCKER_SLIRP_SHA256]);';
-        $out = explode('@@J@@', $this->pmssRunInlinePhp($script, ['PMSS_DRY_RUN' => '1', 'PMSS_DOCKER_NO_ENTRYPOINT' => '0']));
+            .'eval('.var_export('namespace DockerSlirpFixture;'.$source, true).'); echo "\\n@@J@@".json_encode([$GLOBALS["calls"], PMSS_DOCKER_SLIRP_SHA256]);',
+            ['PMSS_DRY_RUN' => '1', 'PMSS_DOCKER_NO_ENTRYPOINT' => '0']));
         return $this->pmssDecodeJsonArray((string) end($out));
     }
 

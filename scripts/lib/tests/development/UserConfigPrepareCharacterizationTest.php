@@ -51,7 +51,7 @@ PHP;
             'die(' => 'fixtureDie(', 'exit(0)' => 'fixtureExit(0)',
             'InvalidArgumentException' => '\\InvalidArgumentException',
         ]);
-        $script .= $this->pmssObservationRowsSource(<<<'PHP'
+        $rows = $this->pmssRunInlinePhpJson($script.$this->pmssObservationRowsSource(<<<'PHP'
 $cases = ['full' => ['1024', '200'], 'named' => ['', '', '--io-weight=300'],
     'welcome' => ['', '', '--welcome-message=<p>Fixture</p>'],
     'persist-failed' => ['1024', '200'], 'refresh-failed' => ['1024', '200', '--lighttpd-min-threads=18'],
@@ -71,8 +71,7 @@ foreach ($cases as $GLOBALS['case'] => $args) {
     $rows[$GLOBALS['case']] = [$status, $stdout, $GLOBALS['stderr'], $GLOBALS['events'],
         $GLOBALS['payload'], $result === null ? null : [$result['configMode'], $result['user']['memory'], $result['user']['quota']], $result['user']['bonusQuotaGiB'] ?? null];
 }
-PHP);
-        $rows = $this->pmssRunInlinePhpJson($script);
+PHP));
         $prefix = ['passwd', 'account', 'home', 'get'];
         foreach (['full' => ['full', 1024, 200], 'named' => ['named', 512, 100], 'clear' => ['full', 1024, 200]] as $case => $result) {
             $this->assertSame([0, '', ''], array_slice($rows[$case], 0, 3), $case);

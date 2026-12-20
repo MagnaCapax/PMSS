@@ -41,14 +41,12 @@ function pmssFileWriteComplete($path, $data) {
 PHP;
         $scenario += ['devices' => ['/dev/watchdog'], 'types' => [], 'unit' => [], 'fail' => [], 'unreadable' => false,
             'writeFails' => false, 'regexError' => false];
-        $script = '$GLOBALS["s"] = '.var_export($scenario, true).'; $GLOBALS["fs"] = [];'
+        return $this->pmssRunInlinePhpJson('$GLOBALS["s"] = '.var_export($scenario, true).'; $GLOBALS["fs"] = [];'
             .'if ($GLOBALS["s"]["regexError"]) { ini_set("pcre.jit", "0"); ini_set("pcre.backtrack_limit", "1"); }'
             .'eval('.var_export('namespace WatchdogFixture;'.$stubs, true).');'
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/watchdog.php', 'WatchdogFixture')
             .'echo json_encode(["steps" => $GLOBALS["steps"] ?? [], "conf" => $GLOBALS["fs"]["/etc/watchdog.conf"] ?? null,'
-            .' "log" => $GLOBALS["log"] ?? []]);';
-
-        return $this->pmssRunInlinePhpJson($script);
+            .' "log" => $GLOBALS["log"] ?? []]);');
     }
 
     /** @param array<int,array{0:string,1:string}> $steps */
