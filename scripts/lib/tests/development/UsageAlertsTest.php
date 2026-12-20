@@ -246,7 +246,7 @@ class UsageAlertsTest extends EntrypointFixtureTestCase
     private function observeUsageCron(array $accounts): array
     {
         $source = preg_replace('/\bexit\(/', 'fixtureExit(', $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/usageAlertsNotify.php'), '/^(require_once|pmssRequireRelativeFiles)[^\n]+;\n/m'));
-        $script = 'namespace UsageCronFixture;use Throwable;$GLOBALS["accounts"] = '.var_export($accounts, true).';'.<<<'PHP'
+        $run = $this->pmssExecInlinePhp('namespace UsageCronFixture;use Throwable;$GLOBALS["accounts"] = '.var_export($accounts, true).';'.<<<'PHP'
 function fixtureExit($code) { $GLOBALS['result']['exit'] = $code; exit($code); }
 function fwrite($handle, $text) { if ($handle === STDERR) { $GLOBALS['result']['stderr'][] = preg_replace('/^\S+/', '', rtrim($text)); return strlen($text); } return \fwrite($handle, $text); }
 function requireRoot() {}
@@ -265,9 +265,8 @@ register_shutdown_function(static function () {
     $GLOBALS['result']['lines'] = array_map(static function ($line) { return preg_replace('/^\S+/', '', $line); }, array_filter(explode("\n", $GLOBALS['result']['stdout'])));
     echo json_encode($GLOBALS['result']);
 });
-PHP;
-        $script .= 'eval('.var_export('namespace UsageCronFixture;use Throwable;'.$source, true).');';
-        $run = $this->pmssExecInlinePhp($script);
+PHP
+            .'eval('.var_export('namespace UsageCronFixture;use Throwable;'.$source, true).');');
         $result = json_decode((string) end($run['lines']), true);
         $this->assertTrue(is_array($result), 'usage alert cron fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
         $result['lines'] = array_values($result['lines']);

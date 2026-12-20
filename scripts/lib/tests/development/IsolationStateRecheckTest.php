@@ -113,7 +113,7 @@ class IsolationStateRecheckTest extends LibraryFixtureTestCase
     {
         $source = EntrypointFixtureTestCase::pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/systemdServicesGuard.php'));
         $run = function (bool $refuseRoot) use ($source): array {
-            $script = <<<'PHP'
+            return $this->pmssRunInlinePhpJson(<<<'PHP'
 $GLOBALS['calls'] = [];
 register_shutdown_function(static function () { echo json_encode($GLOBALS['calls']); });
 function pmssTestModeEnabled() { return false; }
@@ -121,8 +121,8 @@ function requireRoot() { $GLOBALS['calls'][] = 'root'; if (getenv('FIXTURE_REFUS
 function pmssIsolationStateRecheck() { $GLOBALS['calls'][] = 'recheck'; }
 function pmssCronLockAcquire($name) { $GLOBALS['calls'][] = 'lock'; return true; }
 function pmssSystemdRuntimeAvailable() { $GLOBALS['calls'][] = 'systemd'; return false; }
-PHP;
-            return $this->pmssRunInlinePhpJson($script.$source, ['FIXTURE_REFUSE' => $refuseRoot ? '1' : '0']);
+PHP
+                .$source, ['FIXTURE_REFUSE' => $refuseRoot ? '1' : '0']);
         };
         $this->assertSame(['root'], $run(true), 'a caller that is not root changes nothing');
         $this->assertSame(['root', 'recheck', 'lock', 'systemd'], $run(false), 'the re-check runs before the systemd probe that ends the run');

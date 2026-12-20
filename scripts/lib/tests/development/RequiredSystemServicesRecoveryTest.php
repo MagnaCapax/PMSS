@@ -27,7 +27,7 @@ class RequiredSystemServicesRecoveryTest extends LibraryFixtureTestCase
     private function guardRun(bool $runtime): array
     {
         $source = EntrypointFixtureTestCase::pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/systemdServicesGuard.php'));
-        $script = <<<'PHP'
+        return $this->pmssRunInlinePhpJson(<<<'PHP'
 $GLOBALS['calls'] = [];
 register_shutdown_function(static function () { echo json_encode($GLOBALS['calls']); });
 function pmssTestModeEnabled() { return true; }
@@ -45,8 +45,8 @@ function pmssSystemdUnitState($action, $unit) {
 }
 function pmssStopDisableMaskSystemdUnit($unit, $label, $quiet) { $GLOBALS['calls'][] = 'stop:'.$unit; }
 function pmssRecoverRequiredSystemdServices() { $GLOBALS['calls'][] = 'recover'; }
-PHP;
-        return $this->pmssRunInlinePhpJson($script.'function pmssSystemdRuntimeAvailable() { return '.var_export($runtime, true).'; }'.$source);
+PHP
+            .'function pmssSystemdRuntimeAvailable() { return '.var_export($runtime, true).'; }'.$source);
     }
 
     public function testOnlyRequiredUnitsStartAndNginxKeepsItsValidation(): void

@@ -90,7 +90,7 @@ class QuotaSnapshotTest extends EntrypointFixtureTestCase
             $this->pmssWriteFile($fstab, 'UUID=fixture /home ext4 '.$options." 0 0\n");
             // Run the real cron callback with in-memory logging and a simulated repquota.
             $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/quotaSnapshot.php'), '/^require_once [^\n]+;\n/m');
-            $script = <<<'PHP'
+            $capture = $this->pmssExecInlinePhpWithTempStderr(<<<'PHP'
 namespace QuotaSnapshotAlertFixture;
 use function pmssSnapshotWriteWarn, pmssSnapshotWriteLine, pmssSnapshotWarnToken,
     pmssQuotaSnapshotMountDeclaresJournaledQuota, pmssQuotaSnapshotParseRepquotaUserRows,
@@ -113,13 +113,12 @@ function pmssRunSnapshotLogTask($file, $envKey, $defaultLog, $callback) {
         fclose($handle);
     }
 }
-PHP;
-            $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/quotaSnapshotCron.php'), true).';';
-            $script .= $source;
-            $script .= '$GLOBALS["commands"] = []; $GLOBALS["report"] = '.var_export(['rc' => $rc, 'output' => $output], true).';';
-            $script .= '$rc = pmssQuotaSnapshotRun('.var_export($fstab, true).');';
-            $script .= 'echo json_encode(["rc" => $rc, "commands" => $GLOBALS["commands"], "log" => $GLOBALS["log"]]);';
-            $capture = $this->pmssExecInlinePhpWithTempStderr($script, ['PMSS_QUOTA_SNAPSHOT_MOUNT' => '/home']);
+PHP
+                .'require_once '.var_export($this->pmssRepoPath('scripts/lib/quotaSnapshotCron.php'), true).';'.$source
+                .'$GLOBALS["commands"] = []; $GLOBALS["report"] = '.var_export(['rc' => $rc, 'output' => $output], true).';'
+                .'$rc = pmssQuotaSnapshotRun('.var_export($fstab, true).');'
+                .'echo json_encode(["rc" => $rc, "commands" => $GLOBALS["commands"], "log" => $GLOBALS["log"]]);',
+                ['PMSS_QUOTA_SNAPSHOT_MOUNT' => '/home']);
             $this->assertSame(0, $capture['result']['rc']);
             $result = $this->pmssDecodeJsonArray($capture['result']['output']);
             $this->pmssAssertArraySubsetSame(['rc' => $alert ? 1 : 0,
