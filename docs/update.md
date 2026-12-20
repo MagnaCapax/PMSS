@@ -401,6 +401,13 @@ order and result fields remain unchanged (ADR 0189).
 without host probes; tests run on the testing machine, with changed-file PHP
 syntax checks on the devbox.
 
+`StorageBenchmarkHomeDeviceFaultSafetyTest` additionally injects exceptions and
+errors at discovery, path validation, device/size probes and every sysfs read,
+including the missing-counter existence check. Inspection preserves the original
+throwable and stops later probes; explicit devices skip discovery. Completed
+plain-disk and md inspections retain their metadata and missing-counter policy.
+Runtime code is unchanged; execution remains on the testing machine/CI.
+
 Fio execution requires the job's `name`, `rw`, `iodepth`, `numjobs` and `direct`
 keys before allocating output or constructing a command. Missing keys return
 the existing `fio failed` result without probes or undefined-key warnings.
