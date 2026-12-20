@@ -57,8 +57,14 @@ function pmssFileWriteComplete(string $path, string $content, int $flags = 0, ?c
     if ($path === '' || pmssFilesystemPathHasNulByte($path)) return false;
     return ($writer ? $writer($path, $content) : @file_put_contents($path, $content, $flags)) === strlen($content);
 }
-/** Treat a dangling symlink as an occupied path, unlike file_exists(). */
-function pmssPathExistsOrLink(string $path): bool { return file_exists($path) || is_link($path); }
+/** Treat dangling links and unknown probe results as occupied; only native false proves absence. */
+function pmssPathExistsOrLink(string $path): bool
+{
+    // Unusable selectors retain the absent-path fallback without reaching filesystem calls.
+    if ($path === '' || pmssFilesystemPathHasNulByte($path)) return false;
+    // A corrupt falsey observation must not authorize callers to create or replace a target.
+    return file_exists($path) !== false || is_link($path) !== false;
+}
 function pmssRegularFilePathIsReadable(string $path): bool
 {
     // Only native file and non-link evidence can authorize callers to read or clean up a path.
