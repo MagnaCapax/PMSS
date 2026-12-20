@@ -3359,6 +3359,20 @@ This supersedes the OpenClaw provisioning bullet's Pikkumies exclusion above
 
 ## Notes for Agentic Coding
 
+The 2026-12-20 DRY survey inventoried 5,640 tracked paths and compared 2,556
+PHP, shell, JavaScript, CSS and extensionless sources outside selected bundled
+trees. A separate variable-normalized scan of 1,047 runtime PHP files found
+25 repeated 40-token windows spanning at least three files. Leading matches
+include process UID checks and customer helper preflights; matching fragments
+do not establish interchangeable process-selection policies or override the
+customer/operator separation in ADR 0016. Fixture review found 315 development
+files naming `FunctionObservationTestCase.php` and 199 naming `outputFixture.php`,
+already beyond the lane's 100-selected-test limit before indirect consumers.
+No safe, substantial consolidation was established; the uncertainty stop applies.
+Runtime LOC delta: 0; concepts delta: 0; consolidation remains unmet. This record
+changes documentation only; cooling-period and protected harness files remain
+untouched. No PHP/shell files or symbols changed; tests stay on the testing VM/CI.
+
 The 2026-12-17 mode-3 survey reviewed the tracked source-size inventory and
 operator-side allocator, statistics, storage-health, network, RAID-check and
 installer modules beyond the recent-file candidates. Existing shared traversals
