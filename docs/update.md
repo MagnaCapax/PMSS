@@ -751,6 +751,22 @@ simplification objective remains unmet. This record changes documentation only;
 cooling-period and protected harness files remain unchanged. Documentation
 diff/whitespace review applies; test execution stays on the testing VM/CI.
 
+The 2026-12-20 follow-up ranked tracked runtime PHP sizes beyond the supplied
+recent-file candidates and inspected diagnostic, storage-report, sysctl,
+statistics and command helpers. Diagnostic scalar wrapping is already shared:
+file reads preserve whitespace, while text commands trim stdout and apply a
+fallback; line, integer and JSON formats return before wrapping. Iostat already
+shares last-report selection while retaining separate disk and CPU projection
+policies. Sysctl change reporting and hardware-summary publication already use
+the same ordered setting generator; reporting retains duplicate keys while
+materialization keeps the last value. Moving these branches into new files alone
+would not remove their execution concepts. No safe, substantial net-negative arc
+was established within 20 files/2,000 changed lines, so the uncertainty stop
+applies. Runtime LOC delta: 0; concepts delta: 0; no behavior lock added; the
+simplification objective remains unmet. Only this record changed; cooling-period
+and protected harness files remain untouched. Verification is documentation
+diff/whitespace review; test execution remains on the testing VM/CI.
+
 The Python installer also repairs `/usr/local/bin/pip` and `pip3` launchers whose
 absolute Python shebang points to a missing interpreter (#815). Only regular,
 non-symlink launchers qualify, and the corresponding `/usr/bin` command must pass
