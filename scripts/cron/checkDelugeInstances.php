@@ -13,6 +13,7 @@
 require_once __DIR__.'/../lib/user/watchdog.php';
 require_once __DIR__.'/../lib/user/delugeManagedConfig.php';
 require_once __DIR__.'/../lib/user/delugePasswords.php';
+require_once __DIR__.'/../lib/user/delugeDaemonKeys.php';
 require_once __DIR__.'/../lib/torrentClients/identity.php';
 
 $pmssCheckDelugeLock = pmssCronLockAcquire('checkDelugeInstances', 'pmssCronLockSkipLog', 'pmssUserWatchdogLockAcquire');
@@ -49,5 +50,6 @@ pmssUserWatchdogRunService('Deluge', 'delugeEnable', ['deluged', 'deluge-web'], 
     }
     pmssUserWatchdogApplyManagedConfigWhenStopped($thisUser, $delugedRunning, 'pmssDelugeApplyManagedConfig');
     pmssUserWatchdogApplyManagedConfigWhenStopped($thisUser, $delugedRunning, 'pmssDelugeApplyUploadThrottle');
+    pmssUserWatchdogApplyManagedConfigWhenStopped($thisUser, $delugedRunning, 'pmssDelugeApplyDaemonKeys');
     return ['deluged' => $delugedRunning];
 }, __DIR__.'/../lib/user/deluge.php');

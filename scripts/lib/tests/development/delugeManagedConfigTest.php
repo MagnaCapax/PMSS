@@ -202,7 +202,7 @@ JSON
         // written); a stopped daemon gets them applied.
         $stop = ['stop', 'deluge', 9, ['processName' => 'deluge-web']];
         $log = ['log', 'deluge-web restarted to apply hostlist localclient password'];
-        $apply = static function (bool $running): array { return [['apply', $running, 'pmssDelugeApplyManagedConfig'], ['apply', $running, 'pmssDelugeApplyUploadThrottle']]; };
+        $apply = static function (bool $running): array { return [['apply', $running, 'pmssDelugeApplyManagedConfig'], ['apply', $running, 'pmssDelugeApplyUploadThrottle'], ['apply', $running, 'pmssDelugeApplyDaemonKeys']]; };
         $this->assertSame([['deluged' => true], array_merge([['hostlist'], $log, $stop], $apply(true))], $this->delugeWatchdogCheck(true, true));
         $this->assertSame([['deluged' => true], array_merge([['hostlist']], $apply(true))], $this->delugeWatchdogCheck(true, false));
         $this->assertSame([['deluged' => false], $apply(false)], $this->delugeWatchdogCheck(false, true));

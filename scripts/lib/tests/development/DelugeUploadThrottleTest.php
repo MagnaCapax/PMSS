@@ -157,13 +157,13 @@ PHP));
         $stale = $this->observeDelugeWatchdog(true, true);
         $this->assertSame([['needs', true], ['stop', 15, 'deluged'], ['stop', 15, 'deluge-web'],
             ['apply', 'pmssDelugeApplyManagedConfig', false], ['apply', 'pmssDelugeApplyUploadThrottle', false],
-            ['result', ['deluged' => false]]], $stale);
+            ['apply', 'pmssDelugeApplyDaemonKeys', false], ['result', ['deluged' => false]]], $stale);
         $current = $this->observeDelugeWatchdog(true, false);
         $this->assertSame([['needs', false], ['apply', 'pmssDelugeApplyManagedConfig', true], ['apply', 'pmssDelugeApplyUploadThrottle', true],
-            ['result', ['deluged' => true]]], $current);
+            ['apply', 'pmssDelugeApplyDaemonKeys', true], ['result', ['deluged' => true]]], $current);
         $stopped = $this->observeDelugeWatchdog(false, true);
         $this->assertSame([['apply', 'pmssDelugeApplyManagedConfig', false], ['apply', 'pmssDelugeApplyUploadThrottle', false],
-            ['result', ['deluged' => false]]], $stopped);
+            ['apply', 'pmssDelugeApplyDaemonKeys', false], ['result', ['deluged' => false]]], $stopped);
     }
 
     /** Run scripts/cron/checkDelugeInstances.php's per-account callback for fixtur01, with every process action recorded. */

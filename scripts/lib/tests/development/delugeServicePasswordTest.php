@@ -15,7 +15,7 @@ class DelugeServicePasswordTest extends TestCase
             json_encode(['file' => 2, 'format' => 1], JSON_UNESCAPED_SLASHES)
             .json_encode(
                 [
-                    'base' => '/user-alice/deluge/',
+                    'base' => '/user-fixtur01/deluge/',
                     'first_login' => false,
                     'port' => 8112,
                     'pwd_salt' => $salt,
@@ -75,14 +75,14 @@ class DelugeServicePasswordTest extends TestCase
         $this->pmssWriteFile($this->tempDir.'/home/fixtur01/.config/deluge/auth', "localclient:account-secret:10\n");
         $this->pmssWriteDelugeWebConf($this->tempDir.'/home/fixtur01/.config/deluge/web.conf', str_repeat('1', 40), 'account-secret');
         $ready = $run('ready');
-        $this->assertSame([['deluged' => false], ['pmssDelugeApplyManagedConfig', 'pmssDelugeApplyUploadThrottle']], [$ready['state'], $ready['applied']]);
+        $this->assertSame([['deluged' => false], ['pmssDelugeApplyManagedConfig', 'pmssDelugeApplyUploadThrottle', 'pmssDelugeApplyDaemonKeys']], [$ready['state'], $ready['applied']]);
         $this->assertSame(0, substr_count($ready['log'], 'deluge_template_credential_refused'));
     }
 
     public function testStartGuardRefusesUnrotatedTemplateCredentialAndLogsOnce(): void
     {
         $homeRoot = $this->pmssTrackHomeRoot($this->tempDir.'/home');
-        $authPath = $homeRoot.'/alice/.config/deluge/auth';
+        $authPath = $homeRoot.'/fixtur01/.config/deluge/auth';
         @mkdir(dirname($authPath), 0755, true);
         file_put_contents($authPath, "localclient:template-token:10\n");
         $templatePath = $this->tempDir.'/template.deluge.auth';
@@ -92,7 +92,7 @@ class DelugeServicePasswordTest extends TestCase
         $previous = $GLOBALS['PMSS_JSON_LOG_PATH'] ?? null;
         $GLOBALS['PMSS_JSON_LOG_PATH'] = $logPath;
         try {
-            $this->assertFalse(\pmssDelugeCredentialReadyForStart('alice'));
+            $this->assertFalse(\pmssDelugeCredentialReadyForStart('fixtur01'));
         } finally {
             $GLOBALS['PMSS_JSON_LOG_PATH'] = $previous;
         }
@@ -105,13 +105,13 @@ class DelugeServicePasswordTest extends TestCase
     public function testStartGuardLeavesWorkingPerAccountCredentialUntouched(): void
     {
         $homeRoot = $this->pmssTrackHomeRoot($this->tempDir.'/home');
-        $authPath = $homeRoot.'/alice/.config/deluge/auth';
-        $webConfPath = $homeRoot.'/alice/.config/deluge/web.conf';
+        $authPath = $homeRoot.'/fixtur01/.config/deluge/auth';
+        $webConfPath = $homeRoot.'/fixtur01/.config/deluge/web.conf';
         @mkdir(dirname($authPath), 0755, true);
         file_put_contents($authPath, "localclient:account-secret:10\n");
         $this->pmssWriteDelugeWebConf($webConfPath, str_repeat('1', 40), 'account-secret');
         $before = (string) file_get_contents($webConfPath);
-        $this->assertTrue(\pmssDelugeCredentialReadyForStart('alice'));
+        $this->assertTrue(\pmssDelugeCredentialReadyForStart('fixtur01'));
         $this->assertSame('account-secret', \pmssDelugeAuthLocalclientPasswordRead($authPath));
         $this->assertSame($before, file_get_contents($webConfPath));
     }
@@ -215,8 +215,8 @@ class DelugeServicePasswordTest extends TestCase
     public function testEnsureDelugeServicePasswordRotatesTemplateToken(): void
     {
         $homeRoot = $this->pmssTrackHomeRoot($this->tempDir.'/home');
-        $authPath = $homeRoot.'/alice/.config/deluge/auth';
-        $webConfPath = $homeRoot.'/alice/.config/deluge/web.conf';
+        $authPath = $homeRoot.'/fixtur01/.config/deluge/auth';
+        $webConfPath = $homeRoot.'/fixtur01/.config/deluge/web.conf';
         @mkdir(dirname($authPath), 0755, true);
         file_put_contents($authPath, "localclient:template-token:10\n");
         $this->pmssWriteDelugeWebConf($webConfPath, '9ae84a41deedf34c4ce55ce163df27fd8e8dc3b8', 'template-token');
@@ -225,7 +225,7 @@ class DelugeServicePasswordTest extends TestCase
         file_put_contents($templatePath, "localclient:template-token:10\n");
         $this->pmssTrackEnvOverrides(['PMSS_DELUGE_AUTH_TEMPLATE_PATH' => $templatePath], true);
 
-        $generated = \pmssEnsureDelugeServicePassword('alice');
+        $generated = \pmssEnsureDelugeServicePassword('fixtur01');
         $stored = \pmssDelugeAuthLocalclientPasswordRead($authPath);
 
         $this->assertTrue($generated !== '', 'Expected generated password');
@@ -240,13 +240,13 @@ class DelugeServicePasswordTest extends TestCase
     public function testEnsureDelugeServicePasswordSynchronizesWebUiHashToExistingAuth(): void
     {
         $homeRoot = $this->pmssTrackHomeRoot($this->tempDir.'/home');
-        $authPath = $homeRoot.'/alice/.config/deluge/auth';
-        $webConfPath = $homeRoot.'/alice/.config/deluge/web.conf';
+        $authPath = $homeRoot.'/fixtur01/.config/deluge/auth';
+        $webConfPath = $homeRoot.'/fixtur01/.config/deluge/web.conf';
         @mkdir(dirname($authPath), 0755, true);
         file_put_contents($authPath, "localclient:existing-secret:10\n");
         $this->pmssWriteDelugeWebConf($webConfPath, '1111111111111111111111111111111111111111', 'stale-secret');
 
-        $ensured = \pmssEnsureDelugeServicePassword('alice');
+        $ensured = \pmssEnsureDelugeServicePassword('fixtur01');
         $parsed = \pmssDelugeReadWebConf($webConfPath);
 
         $this->assertSame('existing-secret', $ensured);
@@ -258,13 +258,13 @@ class DelugeServicePasswordTest extends TestCase
     public function testRotateDelugeServicePasswordUpdatesAuthAndWebUiTogether(): void
     {
         $homeRoot = $this->pmssTrackHomeRoot($this->tempDir.'/home');
-        $authPath = $homeRoot.'/alice/.config/deluge/auth';
-        $webConfPath = $homeRoot.'/alice/.config/deluge/web.conf';
+        $authPath = $homeRoot.'/fixtur01/.config/deluge/auth';
+        $webConfPath = $homeRoot.'/fixtur01/.config/deluge/web.conf';
         @mkdir(dirname($authPath), 0755, true);
         file_put_contents($authPath, "localclient:old-secret:10\n");
         $this->pmssWriteDelugeWebConf($webConfPath, '2222222222222222222222222222222222222222', 'old-secret');
 
-        $rotated = \pmssDelugeServicePasswordRotate('alice');
+        $rotated = \pmssDelugeServicePasswordRotate('fixtur01');
         $parsed = \pmssDelugeReadWebConf($webConfPath);
 
         $this->assertTrue($rotated !== '' && $rotated !== 'old-secret', 'Expected a new Deluge service password');
@@ -276,11 +276,11 @@ class DelugeServicePasswordTest extends TestCase
     public function testRotateDelugeServicePasswordFailsSoftWhenWebConfMissing(): void
     {
         $homeRoot = $this->pmssTrackHomeRoot($this->tempDir.'/home');
-        $authPath = $homeRoot.'/alice/.config/deluge/auth';
+        $authPath = $homeRoot.'/fixtur01/.config/deluge/auth';
         @mkdir(dirname($authPath), 0755, true);
         file_put_contents($authPath, "localclient:old-secret:10\n");
 
-        $rotated = \pmssDelugeServicePasswordRotate('alice');
+        $rotated = \pmssDelugeServicePasswordRotate('fixtur01');
 
         $this->assertSame('', $rotated);
         $this->assertSame('old-secret', \pmssDelugeAuthLocalclientPasswordRead($authPath));
