@@ -12,8 +12,7 @@ class RuntimeCommandTimeoutEnvironmentSafetyTest extends LibraryFixtureTestCase
     public function testMalformedReadsCannotAuthorizeEnvironmentWritesOrWork(): void
     {
         $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixture().TextContainerTestCase::pmssTextContainerSource('900', <<<'PHP'
-    $failures = [];
+            $this->fixture().TextContainerTestCase::pmssTextContainerRowsSource('900', <<<'PHP'
     foreach (array_merge([null, true, 0, 1, -1, 0.0, 1.5, INF, -INF, NAN], $containers) as $key => $prior) {
         [$result, $error] = run($prior, [true, true]);
         $unchanged = $GLOBALS['active'] === $prior
@@ -21,16 +20,14 @@ class RuntimeCommandTimeoutEnvironmentSafetyTest extends LibraryFixtureTestCase
         if ($result !== null || !$error instanceof \RuntimeException
             || $error->getMessage() !== 'Unable to read command timeout override'
             || $GLOBALS['events'] !== [['get', 'PMSS_COMMAND_TIMEOUT']] || $GLOBALS['writes'] !== 0
-            || !$unchanged || !is_resource($stream) || ftell($stream) !== 0) $failures[] = $key;
+            || !$unchanged || !is_resource($stream) || ftell($stream) !== 0) $rows[] = $key;
     }
-    return $failures;
 PHP)));
     }
 
     public function testFailedWritesCannotAuthorizeCallbackOrSuccessfulCompletion(): void
     {
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().TextContainerTestCase::pmssTextContainerSource('1', <<<'PHP'
-    $failures = [];
+        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().TextContainerTestCase::pmssTextContainerRowsSource('1', <<<'PHP'
     $invalid = array_merge([false, null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1', 'true'], $containers);
     foreach ([false, '', '0', '900'] as $prior) foreach (['install', 'restore'] as $phase) {
         foreach ($invalid as $key => $value) {
@@ -43,10 +40,9 @@ PHP)));
             if ($result !== null || !$error instanceof \RuntimeException
                 || $error->getMessage() !== 'Unable to '.($phase === 'install' ? 'set' : 'restore').' command timeout override'
                 || $GLOBALS['events'] !== $expected || $GLOBALS['active'] !== ($phase === 'install' ? $prior : '37')
-                || !is_resource($stream) || ftell($stream) !== 0) $failures[] = [$prior, $phase, $key];
+                || !is_resource($stream) || ftell($stream) !== 0) $rows[] = [$prior, $phase, $key];
         }
     }
-    return $failures;
 PHP)));
     }
 

@@ -28,8 +28,7 @@ abstract class TextContainerTestCase extends InputObservationTestCase
     protected function pmssRunTextContainerRowsFixture(string $setup, string $text, string $scenario,
         array $captures = [], string $message = 'conversion fault'): array
     {
-        return $this->pmssRunInlinePhpJson($setup.'echo json_encode('
-            .self::pmssTextContainerRowsCaptureSource(var_export($text, true), $scenario, $captures, $message).');');
+        return $this->pmssRunInlinePhpJson($setup.self::pmssTextContainerRowsSource($text, $scenario, $captures, $message));
     }
 
     /** Stateless assembly also serves other fixture bases; loaders, warning timing and fault messages stay local. */
@@ -37,6 +36,13 @@ abstract class TextContainerTestCase extends InputObservationTestCase
         array $captures = [], string $message = 'conversion fault'): string
     {
         return 'echo json_encode('.self::pmssTextContainerCaptureSource(var_export($text, true), $scenario, $captures, $message).');';
+    }
+
+    /** Share row collection and JSON output with fixture bases that assemble their own setup. */
+    public static function pmssTextContainerRowsSource(string $text, string $scenario,
+        array $captures = [], string $message = 'conversion fault'): string
+    {
+        return 'echo json_encode('.self::pmssTextContainerRowsCaptureSource(var_export($text, true), $scenario, $captures, $message).');';
     }
 
     /** Return capture source for a caller-owned child expression, leaving assignment and JSON projection local. */

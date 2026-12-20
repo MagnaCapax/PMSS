@@ -13,7 +13,7 @@ final class RuntimeCommandInvocationCaptureSafetyTest extends LibraryFixtureTest
     public function testMalformedCapturesLeaveTheOriginalCommandIntact(): void
     {
         $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixture().TextContainerTestCase::pmssTextContainerSource('A=1 ', <<<'PHP'
+            $this->fixture().TextContainerTestCase::pmssTextContainerRowsSource('A=1 ', <<<'PHP'
     $invalid = array_merge([null, false, true, 0, 1, 0.0, INF, NAN, ''], $containers);
     $cases = [[], 'text', 'A=1 ', [1 => 'A=1 '], [2 => 'dpkg --configure -a']];
     foreach ($invalid as $value) {
@@ -21,14 +21,12 @@ final class RuntimeCommandInvocationCaptureSafetyTest extends LibraryFixtureTest
         $cases[] = [1 => $value, 2 => 'dpkg --configure -a'];
         $cases[] = [1 => 'A=1 ', 2 => $value];
     }
-    $failures = [];
     $GLOBALS['replaceCaptures'] = true;
     foreach ($cases as $key => $captures) {
         $GLOBALS['captures'] = $captures;
         if (pmssCommandBashInvocation('A=1 dpkg --configure -a') !== expected('A=1 dpkg --configure -a')
-            || !is_resource($stream) || ftell($stream) !== 0) $failures[] = $key;
+            || !is_resource($stream) || ftell($stream) !== 0) $rows[] = $key;
     }
-    return $failures;
 PHP)));
     }
 
@@ -36,16 +34,14 @@ PHP)));
     public function testMalformedPathObservationsAreNeitherConvertedNorConsumed(): void
     {
         $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixture().TextContainerTestCase::pmssTextContainerSource('/fixture/bin', <<<'PHP'
-    $failures = [];
+            $this->fixture().TextContainerTestCase::pmssTextContainerRowsSource('/fixture/bin', <<<'PHP'
     foreach (array_merge([null, true, 0, 1, -1, 0.0, 1.5, INF, NAN], $containers) as $key => $path) {
         $GLOBALS['path'] = $path;
         $GLOBALS['pathMatches'] = 0;
         if (pmssCommandBashInvocation('printf ok') !== expected('printf ok', '')
             || pmssCommandBashInvocation('apt-get update') !== expected('exec apt-get update')
-            || $GLOBALS['pathMatches'] !== 0 || !is_resource($stream) || ftell($stream) !== 0) $failures[] = $key;
+            || $GLOBALS['pathMatches'] !== 0 || !is_resource($stream) || ftell($stream) !== 0) $rows[] = $key;
     }
-    return $failures;
 PHP)));
     }
 

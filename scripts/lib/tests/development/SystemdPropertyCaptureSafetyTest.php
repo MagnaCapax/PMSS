@@ -28,7 +28,7 @@ $names = ['MemoryCurrent', 'TasksCurrent'];
 $empty = ['MemoryCurrent' => '', 'TasksCurrent' => ''];
 $valid = ['TasksCurrent=3', ['MemoryCurrent=12', 'TasksCurrent=3'], 0];
 $commands = [];
-PHP.TextContainerTestCase::pmssTextContainerSource('Ignored=99', <<<'PHP'
+PHP.TextContainerTestCase::pmssTextContainerRowsSource('Ignored=99', <<<'PHP'
     $cases = [];
     foreach (array_merge([null, false, true, 0, 1, 0.0, 1.5], array_values($containers)) as $index => $value) {
         $cases['result '.$index] = [$value, $valid[1], 0];
@@ -43,15 +43,13 @@ PHP.TextContainerTestCase::pmssTextContainerSource('Ignored=99', <<<'PHP'
     foreach (['0', false, null, 0.0, [], new \stdClass(), $stream, 1, 124, 255] as $index => $status) {
         $cases['status '.$index] = [$valid[0], $valid[1], $status];
     }
-    $checks = [];
     foreach ($cases as $name => $capture) {
         $GLOBALS['capture'] = $capture;
-        $checks[$name] = [pmssReadSystemdProperties('user-1001.slice', $names) === $empty,
+        $rows[$name] = [pmssReadSystemdProperties('user-1001.slice', $names) === $empty,
             pmssReadSystemdIntProperties('user-1001.slice', ['MemoryCurrent' => 'memory', 'TasksCurrent' => 'tasks']) === null];
     }
     $expectedCommand = "systemctl show 'user-1001.slice' -p 'MemoryCurrent' -p 'TasksCurrent' 2>/dev/null";
-    $checks['commands'] = [$GLOBALS['commands'] === array_fill(0, count($cases) * 2, $expectedCommand), ftell($stream) === 0];
-    return $checks;
+    $rows['commands'] = [$GLOBALS['commands'] === array_fill(0, count($cases) * 2, $expectedCommand), ftell($stream) === 0];
 PHP, ['$names', '$empty', '$valid']));
         $this->assertSame([array_fill_keys(array_keys($rows[0]), [true, true]), true, false, 0, 0, 0], $rows);
     }

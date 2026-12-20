@@ -12,13 +12,12 @@ class StorageHealthNvmePathSafetyTest extends TextContainerTestCase
     public function testMalformedPathValuesReturnUnavailableBeforeCommandLookup(): void
     {
         // Objects are outside the inventory contract, even when they could supply a path.
-        $this->assertSame(array_fill(0, 56, null), $this->pmssRunTextContainerFixture(
+        $this->assertSame(array_fill(0, 56, null), $this->pmssRunTextContainerRowsFixture(
             'namespace NvmePathValueFixture; require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCommandPath($command) { throw new \RuntimeException('Unexpected command lookup'); }
 PHP
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
             'NvmePathValueFixture'), '/dev/nvme0n1', <<<'PHP'
-    $results = [];
     set_error_handler(static function ($severity, $message, $file, $line): void {
         throw new \ErrorException($message, 0, $severity, $file, $line);
     });
@@ -28,14 +27,13 @@ PHP
                 ['path', 'kname', 'model', 'serial', 'rota', 'size'], [$value]) as [$field, $disk]) {
                 // Optional nulls remain valid; only the required path refuses null.
                 if ($field !== 'path' && $value === null) continue;
-                $results[] = pmssStorageHealthSnapshotNvme($disk, [], 'fixture');
+                $rows[] = pmssStorageHealthSnapshotNvme($disk, [], 'fixture');
             }
         }
-        $results[] = pmssStorageHealthSnapshotNvme([], [], 'fixture');
+        $rows[] = pmssStorageHealthSnapshotNvme([], [], 'fixture');
     } finally {
         restore_error_handler();
     }
-    return $results;
 PHP, [], 'Unexpected path conversion')[0]);
     }
 

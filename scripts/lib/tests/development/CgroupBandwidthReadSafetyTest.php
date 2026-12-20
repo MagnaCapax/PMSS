@@ -13,8 +13,7 @@ function pmssCgroupDirectWritableFileTarget($path) { return observe('target', tr
 function file_get_contents($path) { return observe('read', $GLOBALS['raw']); }
 function file_put_contents($path, $value) { return observe(['write', $value], strlen($value), 'write'); }
 PHP
-            .$this->pmssInlinePhpFileWriteCompleteShim()).$this->pmssTextContainerSource('8:0 5000000', <<<'PHP'
-    $failures = [];
+            .$this->pmssInlinePhpFileWriteCompleteShim()).$this->pmssTextContainerRowsSource('8:0 5000000', <<<'PHP'
     // Corruption anywhere in the capture must be refused, including trim-removable edge NULs.
     $inputs = array_merge([null, false, true, 0, 5000000, 0.0, INF, NAN], array_values($containers),
         iterator_to_array(\pmssTestingNulInsertions("8:1 999\n8:0 5000000\n")));
@@ -24,7 +23,7 @@ PHP
             $GLOBALS['raw'] = $raw;
             $actual = operationObserve(__NAMESPACE__.'\\pmssCgroupBandwidthWriteThrottle', [$path, '8:0', 5000000, $dry]);
             if ($actual !== [['ok' => false, 'reason' => 'unreadable', 'cur' => null], ['target', 'read']]
-                || ftell($stream) !== 0) $failures[] = ['invalid', $direction, $dry, $index];
+                || ftell($stream) !== 0) $rows[] = ['invalid', $direction, $dry, $index];
         }
         // Empty state is valid; whitespace and first-device precedence retain their existing handling.
         foreach ([['', false], [" \n8:1 999\n8:0 5000000 \t\n", true], ["8:0 100\n", false],
@@ -36,10 +35,9 @@ PHP
             if ($reason === 'written') $events[] = ['write', '8:0 5000000'];
             $expected = [['ok' => true, 'reason' => $reason, 'cur' => trim($raw)], $events];
             $actual = operationObserve(__NAMESPACE__.'\\pmssCgroupBandwidthWriteThrottle', [$path, '8:0', 5000000, $dry]);
-            if ($actual !== $expected) $failures[] = ['valid', $direction, $dry, $raw, $actual];
+            if ($actual !== $expected) $rows[] = ['valid', $direction, $dry, $raw, $actual];
         }
     }
-    return $failures;
 PHP);
         // The shared capture also checks resource ownership and all three conversion hooks.
         foreach (['0', '1'] as $environmentDryRun) {

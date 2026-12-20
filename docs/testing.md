@@ -1,5 +1,12 @@
 # Testing Orchestration
 
+Five command, cgroup, NVMe and systemd suites share
+`TextContainerTestCase::pmssTextContainerRowsSource()` for seven callback-local
+row collectors. The instance API uses the same source assembler; captures,
+warning timing, fault messages and assertions stay local. Runtime LOC delta: 0;
+test/support PHP delta: -8; behavior concepts delta: 0; copied envelopes: -7.
+Devbox checks syntax/source preservation; execution stays on the testing VM/CI.
+
 Five watchdog, mail, Docker and compatibility suites reuse the row-source assembler
 for thirteen more envelopes. Setup order, child scope, shims and assertions stay
 local; source-only expansion reconstructs the original files exactly. Runtime LOC
