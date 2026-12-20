@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/lighttpd/htpasswd.php';
 
 /**
@@ -9,7 +9,7 @@ require_once dirname(__DIR__, 2).'/lighttpd/htpasswd.php';
  * file within a size bound. The path-safety pre-check is stubbed open in the fixture, so each
  * case exercises the read's own checks.
  */
-final class LighttpdHtpasswdVerifiedReadTest extends TestCase
+final class LighttpdHtpasswdVerifiedReadTest extends LibraryFixtureTestCase
 {
     private const OTHER_TEXT = "fixtur01:existing-hash\n";
 
@@ -25,14 +25,12 @@ final class LighttpdHtpasswdVerifiedReadTest extends TestCase
     /** Write fixtur01's entry through the real writer with the path-safety pre-check stubbed open. */
     private function write(string $path, bool $keepExisting = false): bool
     {
-        $script = <<<'PHP'
-namespace HtpasswdVerifiedReadFixture;
+        $script = $this->pmssLibraryFixture('HtpasswdVerifiedReadFixture', 'scripts/lib/lighttpd/htpasswd.php', <<<'PHP'
 function pmssUserFilePathIsSafe($path) { return true; }
 // The by-path pre-checks are stubbed to pass, so the read's own checks decide.
 function is_link($path) { return false; }
 function is_file($path) { return \file_exists($path); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/htpasswd.php', 'HtpasswdVerifiedReadFixture');
+PHP);
         $script .= <<<'PHP'
 $outcome = 'kept';
 $ok = pmssUserHtpasswdHashWrite(getenv('PMSS_TEST_PATH'), 'fixtur01', '$6$new$hash', getenv('PMSS_TEST_OWNER'), getenv('PMSS_TEST_KEEP') === '1', $outcome);

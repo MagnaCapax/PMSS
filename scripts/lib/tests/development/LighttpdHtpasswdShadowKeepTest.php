@@ -2,10 +2,10 @@
 /** Cover portable shadow replacement and line-keyed web-login preservation. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/lighttpd/htpasswd.php';
 
-final class LighttpdHtpasswdShadowKeepTest extends TestCase
+final class LighttpdHtpasswdShadowKeepTest extends LibraryFixtureTestCase
 {
     // Synthetic format-shaped fixtures: the writer looks only at the format prefix, never at the digest.
     private const YESCRYPT = '$y$j9T$fixturesalt$fixturehash';
@@ -106,12 +106,10 @@ final class LighttpdHtpasswdShadowKeepTest extends TestCase
         [$user, $shadow, $path] = $this->fixture(self::YESCRYPT);
         $original = $user.':'.self::APR1."\n";
         file_put_contents($path, $original);
-        $script = <<<'PHP'
-namespace HtpasswdRestoreRaceFixture;
+        $script = $this->pmssLibraryFixture('HtpasswdRestoreRaceFixture', 'scripts/lib/lighttpd/htpasswd.php', <<<'PHP'
 // First probe observes absence; the sync then sees the populated regular file.
 function lstat($path) { static $first = true; if ($first) { $first = false; return false; } return \lstat($path); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/htpasswd.php', 'HtpasswdRestoreRaceFixture');
+PHP);
         $script .= 'echo json_encode(["ok" => pmssUserHtpasswdRestoreIfMissing(getenv("PMSS_TEST_USER"), getenv("PMSS_TEST_HOME"), getenv("PMSS_TEST_SHADOW"))]);';
         $result = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_USER' => $user,
             'PMSS_TEST_HOME' => dirname(dirname($path)), 'PMSS_TEST_SHADOW' => $shadow]);
@@ -122,16 +120,14 @@ PHP;
     public function testFailedReadNeverReportsKept(): void
     {
         // Deterministic even as root: inject a failed verified read, not chmod-based unreadability.
-        $script = <<<'PHP'
-namespace HtpasswdFailedReadFixture;
+        $script = $this->pmssLibraryFixture('HtpasswdFailedReadFixture', 'scripts/lib/lighttpd/htpasswd.php', <<<'PHP'
 function pmssUserFilePathIsSafe($path) { return true; }
 function lstat($path) { return ['mode' => 0100600]; }
 function pmssReadRegularFileContentsVerified($path, $uid, $limit) { return null; }
 function pmssUserShadowPasswordHashRead($user, $path) { return '$y$j9T$fixture$hash'; }
 function pmssWriteUserFile() { throw new \RuntimeException('unexpected write'); }
 function pmssReplaceAccountFile() { throw new \RuntimeException('unexpected write'); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/htpasswd.php', 'HtpasswdFailedReadFixture');
+PHP);
         $script .= <<<'PHP'
 $outcome = 'kept';
 $ok = pmssUserHtpasswdSyncFromShadow('fixtur01', '/fixture/shadow', '/fixture/.htpasswd', $outcome);

@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/update.php';
 require_once dirname(__DIR__, 2).'/update/users.php';
 require_once dirname(__DIR__, 2).'/user/torrentPort.php';
@@ -9,7 +9,7 @@ require_once dirname(__DIR__, 2).'/torrentClients/identity.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/scriptsIncAppProcess.php';
 
 /** Regressions for #984: rootless Docker shares the account UID and process name. */
-final class QbittorrentNativeIsolationTest extends TestCase
+final class QbittorrentNativeIsolationTest extends LibraryFixtureTestCase
 {
     /** Replace proc observations so neither process enumeration nor signals reach the host. */
     private function identityOps(array $executables, array $namespaces = []): array
@@ -130,7 +130,6 @@ final class QbittorrentNativeIsolationTest extends TestCase
     public function testStopSitesUseScopedIdentityWhileSuspensionKeepsAllClientStop(): void
     {
         $stubs = <<<'PHP'
-namespace QbtStopFixture;
 $GLOBALS['events'] = [];
 function pmssTorrentClientNativeStop($user, $client, $signal) { $GLOBALS['events'][] = ['scoped stop', $user, $client, $signal]; return 1; }
 function pmssTorrentClientLauncherLivenessPids($user, $client) { $GLOBALS['events'][] = ['liveness', $client]; return array_shift($GLOBALS['alive']) ?? []; }
@@ -143,10 +142,8 @@ function passthru() { $GLOBALS['events'][] = ['unscoped kill']; }
 function proc_open() { $GLOBALS['events'][] = ['unscoped kill']; return false; }
 function posix_kill() { $GLOBALS['events'][] = ['unscoped kill']; return true; }
 PHP;
-        $libraries = '';
-        foreach (['qbittorrentThrottleWatchdog.php', 'qbittorrentWatchdog.php', 'watchdog.php'] as $library) {
-            $libraries .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/'.$library, 'QbtStopFixture');
-        }
+        $libraries = $this->pmssLibraryFixture('QbtStopFixture', ['scripts/lib/user/qbittorrentThrottleWatchdog.php',
+            'scripts/lib/user/qbittorrentWatchdog.php', 'scripts/lib/user/watchdog.php'], "\n".$stubs);
         $run = <<<'PHP'
 $yes = static function () { return true; };
 $GLOBALS['alive'] = [[101]];
@@ -162,7 +159,7 @@ PHP;
         // The account's web root is switched off, which is how a suspended account looks.
         $homes = $this->pmssMakeTempDir('pmss-qbt-suspended-');
         $this->pmssEnsureDir($homes.'/fixtur01/www-disabled');
-        $run = $this->pmssExecInlinePhp('namespace QbtStopFixture;'.$stubs.$libraries.$run, ['FIXTURE_HOMES' => $homes]);
+        $run = $this->pmssExecInlinePhp($libraries.$run, ['FIXTURE_HOMES' => $homes]);
         $this->assertSame(0, $run['rc'], $run['output']);
         [$throttle, $repair, $suspended] = $this->pmssDecodeJsonArray($run['output']);
         $this->assertSame([['scoped stop', 'fixtur01', 'qbittorrent', 15]], $throttle, 'a throttle change stops only the native client, gently');

@@ -2,10 +2,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
 require_once dirname(__DIR__, 2).'/update/services/quota.php';
 
-class QuotaFixGuardTest extends TestCase
+class QuotaFixGuardTest extends LibraryFixtureTestCase
 {
     use UpdateStep2FlowTrait;
     public function testQuotaCommandRunCapturesExitCodeAndOutput(): void
@@ -324,7 +325,7 @@ PHP;
     public function testQuotaHeaderReadClosesStreamsAndPreservesThrowables(): void
     {
         // Isolate native read faults; no quota file or quota command is touched.
-        $script = 'namespace QuotaHeaderStreamFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('QuotaHeaderStreamFixture', 'scripts/lib/quota/recovery.php', ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function is_file($path) { return $GLOBALS['fault'] !== 'missing'; }
 function fopen($path, $mode) {
     $GLOBALS['events'][] = ['open', $mode];
@@ -338,8 +339,7 @@ function fread($handle, $length) {
 function fclose($handle) {
     return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events']);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/recovery.php', 'QuotaHeaderStreamFixture');
+PHP);
         $observe = FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$type, $header, $fault]) {
     $GLOBALS['fault'] = $fault;

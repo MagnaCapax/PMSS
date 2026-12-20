@@ -2827,3 +2827,12 @@ leading zeroes, overflow handling and throwable identity remain unchanged
 (ADR 0220). `RuntimeDigitReaderEvidenceSafetyTest` intercepts reads and validation
 without host I/O. Cumulative runtime physical LOC delta: +2; concepts delta: 0.
 Tests run on the testing machine; devbox checks changed-file PHP syntax only.
+
+The next whole-tree DRY inventory examined 5,643 tracked paths and compared
+2,540 source files outside selected bundled trees. Seven shadow-read, quota-read,
+native-stop and watchdog fixtures across five suites reuse `LibraryFixtureTestCase`
+for namespace setup and ordered loading. Shims, scenarios and assertions stay local;
+static reconstruction reproduces the original sources. Runtime LOC delta: 0;
+test PHP delta: -12; behavior concepts delta: 0; duplicated assembly sites: -7.
+Changed-file PHP syntax and whitespace checks pass; execution stays on the testing
+VM/CI. Cooling-period files and the protected harness remain unchanged.

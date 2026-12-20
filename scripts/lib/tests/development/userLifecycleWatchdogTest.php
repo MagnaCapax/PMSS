@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/watchdog.php';
 
-class UserLifecycleWatchdogTest extends TestCase
+class UserLifecycleWatchdogTest extends LibraryFixtureTestCase
 {
     public function testMalformedProcessPatternsSkipProbeAndResetReferences(): void
     {
@@ -31,15 +31,13 @@ class UserLifecycleWatchdogTest extends TestCase
     /** Record command bytes without observing or signaling the testing machine's processes. */
     public function testValidProcessPatternsPreserveProbeCommandAndResults(): void
     {
-        $script = <<<'PHP'
-namespace WatchdogPatternFixture;
+        $script = $this->pmssLibraryFixture('WatchdogPatternFixture', 'scripts/lib/user/watchdog.php', <<<'PHP'
 function exec($command, &$output, &$rc) {
     $GLOBALS['commands'][] = $command;
     $output = ['0017', '17', '9'];
     $rc = 0;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdog.php', 'WatchdogPatternFixture', ['watchdogProcess.php']);
+PHP, ['watchdogProcess.php']);
         $script .= <<<'PHP'
 $results = [];
 foreach ([['^demo', []], ["demo's", ['full' => true]], [' demo ', ['exact' => true]],
@@ -344,8 +342,7 @@ touch($root.'/done');
 PHP;
         // Exercise a compound command: the redirect must cover both early output and the daemon.
         $command = 'printf launch-output; printf launch-error >&2; '.$this->pmssBuildInlinePhpCommand($daemon).' &';
-        $script = 'namespace WatchdogDaemonFixture; function pmssUserLog($user, $message): void {}';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdog.php', 'WatchdogDaemonFixture');
+        $script = $this->pmssLibraryFixture('WatchdogDaemonFixture', 'scripts/lib/user/watchdog.php', ' function pmssUserLog($user, $message): void {}');
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
         $script .= '$root = '.var_export($root, true).'; $command = '.var_export($command, true).';';
         $script .= <<<'PHP'
