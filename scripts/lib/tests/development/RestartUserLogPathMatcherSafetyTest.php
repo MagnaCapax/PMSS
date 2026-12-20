@@ -13,7 +13,7 @@ final class RestartUserLogPathMatcherSafetyTest extends InputObservationTestCase
         $this->assertSame(array_fill(0, 17, [false, ['match']]),
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $stream = \fopen('php://memory', 'w+');
-$object = new class { public function __toString() { throw new \Error('Unexpected conversion'); } };
+$object = \pmssTestingStringableValue('', new \Error('Unexpected conversion'));
 $rows = [];
 foreach ([false, null, true, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1', [], [0], new \stdClass(), $object, $stream] as $status) {
     $GLOBALS['matchResult'] = $status;
@@ -87,7 +87,7 @@ PHP));
     /** Intercept scripts/lib/user/restartLog.php; successful validation ends at a refused fake open. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('RestartAuditPathMatcherFixture', 'scripts/lib/user/restartLog.php',
+        return $this->pmssInputObservationFixture('RestartAuditPathMatcherFixture', 'scripts/lib/user/restartLog.php',
             \pmssTestingMatcherResultSource('!$GLOBALS[\'nativeMatch\']', '$GLOBALS[\'matchResult\']', 'observe(\'match\');').<<<'PHP'
 caseStart([], null);
 $GLOBALS['nativeMatch'] = false; $GLOBALS['matchResult'] = 0; $GLOBALS['pathSafe'] = true;

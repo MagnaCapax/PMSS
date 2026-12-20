@@ -30,7 +30,7 @@ PHP));
     public function testMissingAndNonTextRequiredFieldsRetainUnavailableResults(): void
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$object = new class { public function __toString() { throw new \Error('unexpected conversion'); } };
+$object = \pmssTestingStringableValue('', new \Error('unexpected conversion'));
 $valid = true;
 foreach (['bitmap' => [1 => 'Internal'], 'members' => [1 => '2', 2 => '2', 3 => 'UU'],
     'array' => [1 => 'md1', 2 => 'active', 3 => 'raid1', 4 => '[2/1] [U_]'],
@@ -109,7 +109,7 @@ PHP));
     /** Intercept scripts/lib/storageHealth/raidParse.php matching beside native parsing dependencies. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('StorageHealthRaidCaptureFixture', 'scripts/lib/storageHealth/raidParse.php', <<<'PHP'
+        return $this->pmssInputObservationFixture('StorageHealthRaidCaptureFixture', 'scripts/lib/storageHealth/raidParse.php', <<<'PHP'
 $capture = 'native';
 $detail = "Raid Level : raid1\nState : clean\nIntent Bitmap : Internal";
 $membersText = '[2/2] [UU]';

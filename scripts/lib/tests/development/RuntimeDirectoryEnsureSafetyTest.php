@@ -81,7 +81,7 @@ PHP)));
     /** Load scripts/lib/runtime/filesystem.php beside fully intercepted directory I/O. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('RuntimeDirectoryEnsureFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
+        return $this->pmssInputObservationFixture('RuntimeDirectoryEnsureFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function is_dir($path) {
     $phase = 'probe'.++$GLOBALS['probes'];
     return observe(['probe', $path], array_shift($GLOBALS['presence']), $phase);
@@ -93,7 +93,7 @@ function ensureObserve(array $presence, $created, $path = '/fixture/directory', 
 }
 function invalidValues() {
     return [null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'false', [], [true],
-        new \stdClass(), new class { public function __toString() { throw new \RuntimeException('Unexpected conversion'); } }];
+        new \stdClass(), \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'))];
 }
 PHP
             , ['observe', 'operationObserve', 'operationFaultRows']);

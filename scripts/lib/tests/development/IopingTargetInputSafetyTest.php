@@ -37,7 +37,7 @@ PHP)));
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $GLOBALS['flock'] = $GLOBALS['replacementFailed'] = true;
 $stream = \fopen('php://memory', 'w+');
-$text = new class { public function __toString() { throw new \RuntimeException('unexpected lock conversion'); } };
+$text = \pmssTestingStringableValue('', new \RuntimeException('unexpected lock conversion'));
 $rows = [];
 // Non-text observations must neither choose a shared fallback lock nor run conversion hooks.
 foreach ([null, false, true, 0, 1.5, [], ['name'], new \stdClass(), $text, $stream] as $GLOBALS['replacementResult']) {
@@ -116,7 +116,8 @@ PHP)));
     /** Intercept scripts/lib/runtime/ioping.php acquisition while using real quoting helpers. */
     private function fixture(): string
     {
-        return $this->pmssObservationLibraryFixture('IopingTargetInputFixture', 'scripts/lib/runtime/ioping.php', <<<'PHP'
+        return $this->pmssObservationLibraryFixture('IopingTargetInputFixture', 'scripts/lib/runtime/ioping.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCommandPath($name) {
     return observe(['lookup', $name], $name === 'flock' && !$GLOBALS['flock'] ? '' : '/fixture/bin/'.$name, 'lookup');
 }

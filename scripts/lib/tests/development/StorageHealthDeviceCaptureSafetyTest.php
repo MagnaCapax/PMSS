@@ -32,9 +32,7 @@ PHP)));
     {
         $this->assertSame([array_fill(0, 12, ['UNKNOWN', 2, ['health_unknown', 'pending_sectors']]),
             array_fill(0, 12, [null, 1, ['nvme_critical_warning']])], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$conversion = new class {
-    public function __toString() { throw new \RuntimeException('Unexpected conversion'); }
-};
+$conversion = \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
 PHP
             ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['smart', 'nvme'] as $kind) {
@@ -104,7 +102,7 @@ PHP));
     /** Intercept scripts/lib/storageHealth/deviceParse.php matching without commands or device access. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('StorageHealthDeviceCaptureFixture',
+        return $this->pmssInputObservationFixture('StorageHealthDeviceCaptureFixture',
             'scripts/lib/storageHealth/deviceParse.php', <<<'PHP'
 $capture = 'native';
 $firstOnly = false;
