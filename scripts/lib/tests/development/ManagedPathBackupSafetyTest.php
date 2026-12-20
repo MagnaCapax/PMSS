@@ -31,6 +31,22 @@ class ManagedPathBackupSafetyTest extends InputObservationTestCase
         foreach (['inode-changed', 'device-changed', 'fifo-substituted'] as $case) {
             $cases[$case] = $cases['mismatch'];
         }
+        // Neither the path snapshot nor a matched stream may coerce an unknown file type.
+        $metadataCases = [];
+        $snapshots = [[false, false], [null, false], ['invalid', false], [new \stdClass(), false],
+            [[], false], [['mode' => null], false]];
+        foreach ([false, true, '33184', 33184.0, [], new \stdClass(), 0, 0040755, 0010600, 0120777] as $mode) {
+            $snapshots[] = [['mode' => $mode], false];
+        }
+        foreach ([0100000, 0100600, 0100777, 0104755] as $mode) $snapshots[] = [['mode' => $mode], true];
+        foreach ($snapshots as $index => [$metadata, $allowed]) {
+            foreach (['entry', 'opened'] as $stage) {
+                $case = $stage.'-metadata-'.$index;
+                $metadataCases[$case] = is_array($metadata) ? $metadata + ['dev' => 1, 'ino' => 2] : $metadata;
+                $cases[$case] = $allowed ? $cases['success']
+                    : ($stage === 'entry' ? $cases['entry-missing'] : $cases['mismatch']);
+            }
+        }
         foreach ($trace as $phase) {
             $events = array_slice($trace, 0, array_search($phase, $trace, true) + 1);
             if (in_array($phase, ['stat', 'copy'], true)) $events[] = 'close-target';
@@ -62,6 +78,7 @@ function pmssPathExistsOrLink($path) { return false; }
 function lstat($path) {
     $stat = \pmssTestingFileMetadataSnapshot(['dev' => 1, 'ino' => 2, 'mode' => 0100640], $GLOBALS['case'],
         ['entry-fifo' => 0010640, 'entry-symlink' => 0120640, 'entry-directory' => 0040755], 'entry-missing');
+    if (strpos($GLOBALS['case'], 'entry-metadata-') === 0) $stat = $GLOBALS['metadataCases'][$GLOBALS['case']];
     return observe('entry-stat', $stat);
 }
 function fopen($path, $mode) {
@@ -74,6 +91,7 @@ function fopen($path, $mode) {
 function pmssLockFileHandleMatchesPath($handle, $path, $pathStat = null, &$handleStat = null) {
     $handleStat = \pmssTestingFileMetadataOpened(['dev' => 1, 'ino' => 2, 'mode' => 0100640],
         $GLOBALS['case'], ['mode' => 0010640], null);
+    if (strpos($GLOBALS['case'], 'opened-metadata-') === 0) $handleStat = $GLOBALS['metadataCases'][$GLOBALS['case']];
     return observe('match', $GLOBALS['case'] !== 'mismatch');
 }
 function fstat($handle) {
@@ -98,7 +116,8 @@ function unlink($path) {
 PHP
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
             ['caseFailures', 'observe', 'releaseThenObserve'], ['managedPathWrite.php', 'managedPathBackup.php'])
-            .'$inputs = '.var_export($inputs, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            .'$metadataCases = '.var_export($metadataCases, true).';$inputs = '.var_export($inputs, true).';'
+            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($inputs as $case => $phase) {
     foreach (caseFailures($case, $phase) as $failure) {
         $GLOBALS['opens'] = []; $GLOBALS['mode'] = null;

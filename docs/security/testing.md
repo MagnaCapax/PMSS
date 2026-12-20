@@ -18,6 +18,12 @@ Security for PMSS emphasizes defense-in-depth on a shared host.
   positive-integer UID filtering retain their contracts; execution stays on the
   testing machine, with changed-file PHP syntax checks on the devbox.
 - File writes must fail safely (temp files, backups, atomic replace) and restore on error.
+- Managed backup acquisition in `scripts/lib/update/managedPathBackup.php` requires
+  native integer modes in both the path snapshot and matched-stream metadata.
+  Unknown metadata retains the existing open warning, closes any acquired source
+  and skips destination creation and copying. `ManagedPathBackupSafetyTest` covers
+  missing fields, malformed values, non-regular types and valid regular modes
+  with memory streams. Run it on the testing VM/CI; devbox checks syntax only.
 - Regular-file readers share `pmssRegularFileOpenVerified()` in `runtime/filesystemStream.php`.
   It snapshots or accepts an existing regular inode, opens with `rbn`, checks device/inode
   identity, and closes rejected streams. Callers retain path, owner, link-count, size,

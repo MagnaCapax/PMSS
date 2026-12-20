@@ -17,8 +17,9 @@ function pmssCreateManagedPathBackup(string $path, string $label, callable $logg
         return '';
     }
     clearstatcache(true, $path);
+    // Unknown file modes cannot authorize acquisition or reach bitwise file-type checks.
     if (!pmssRegularFilePathIsReadable($path) || !is_array($entry = @lstat($path))
-        || (($entry['mode'] ?? 0) & 0170000) !== 0100000) {
+        || !is_int($entry['mode'] ?? null) || ($entry['mode'] & 0170000) !== 0100000) {
         $logger('[WARN] Unable to open '.$label.' for backup at '.$path);
         return '';
     }
@@ -41,8 +42,10 @@ function pmssCreateManagedPathBackup(string $path, string $label, callable $logg
         try {
             try {
                 $sourceMatches = pmssLockFileHandleMatchesPath($source, $path, null, $opened)
+                    // A reported match still needs usable opened-file metadata before copying.
+                    && is_array($opened) && is_int($opened['mode'] ?? null)
                     && pmssFilesystemStatSameInode($entry, $opened)
-                    && (($opened['mode'] ?? 0) & 0170000) === 0100000;
+                    && ($opened['mode'] & 0170000) === 0100000;
                 if ($sourceMatches) {
                     $target = @fopen($backup, 'xb');
                     if (is_resource($target)) {
