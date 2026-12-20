@@ -223,6 +223,23 @@ identity remain unchanged (ADR 0220). `RuntimeForkDiagnosticsMatcherSafetyTest`
 covers capture shapes, conversion hooks and borrowed streams without host probes.
 Tests run on the testing machine; devbox checks changed-file PHP syntax only.
 
+The next mode-3 devbox survey ranked tracked runtime PHP sizes beyond the
+recent-file candidates and inspected statistics processing/reporting, MOTD,
+web configuration and account resource configuration. The resource accumulator
+already shares its sum/average projection between window and daily buckets.
+`userConfigResourceSpecs.php` already owns the ordered resource catalog used
+for persisted-field selection, positional arguments and cgroup flags; moving
+those projections alone would retain their concepts. Traffic log acquisition
+and resource log acquisition retain different bounds and command-failure
+semantics, while statistics dispatch retains its documented detached interface
+(`docs/contracts.md`, Resource Statistics). This survey established no safe,
+substantial net-negative arc within 20 files/2,000 changed lines, so the
+uncertainty stop applies. Cumulative runtime LOC delta: 0; concepts delta: 0;
+no behavior lock added; the simplification objective remains unmet. Only this
+survey record changed. Diff/whitespace review applies; no PHP/shell files or
+symbols changed. Test execution stays on the testing VM/CI; cooling-period and
+protected harness files remain unchanged.
+
 Log-directory preparation in `log/append.php` requires native `true` from an
 existing-directory probe, recursive creation or the concurrent-creation recheck.
 Unknown truthy observations retain the existing `false`/`create` failure path
