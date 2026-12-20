@@ -397,6 +397,14 @@ non-following iterator flags and successful scan order remain unchanged.
 `RootCleanupDiscoverySafetyTest` covers these failure boundaries and successful
 discovery without reading host logs; execution stays on the testing machine.
 
+The same filesystem-exception guard spans iterator traversal. A traversal failure
+ends the rotated-log scan and returns only candidates already validated; a failure
+before the first entry returns none. Per-entry failures still skip that entry,
+and unrelated exceptions and programming errors still propagate. Iterator flags,
+successful scan order and removal gates remain unchanged.
+`RootCleanupTraversalSafetyTest` covers initial, intermediate and final traversal
+faults with an in-memory iterator; execution stays on the testing VM/CI.
+
 Both log collectors refuse negative retention or age arithmetic that overflows
 the integer range before filesystem discovery. They return no candidates when
 an exact cutoff is unavailable. Representable cutoffs retain the inclusive age

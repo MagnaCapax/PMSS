@@ -27,29 +27,28 @@ function pmssSafeRootCleanupCollectRotatedLogs(int $olderThanDays, int $now): ar
             RecursiveIteratorIterator::LEAVES_ONLY,
             RecursiveIteratorIterator::CATCH_GET_CHILD
         );
-    } catch (\RuntimeException $error) {
-        // The root may disappear or become unreadable after the directory check.
-        return $out;
-    }
-    foreach ($it as $fileInfo) {
-        try {
-            if ($fileInfo->isFile() !== true) {
+        foreach ($it as $fileInfo) {
+            try {
+                if ($fileInfo->isFile() !== true) {
+                    continue;
+                }
+                $path = $fileInfo->getPathname();
+                // atop handled by its own class; skip here to avoid double-count.
+                if (strncmp($path, '/var/log/atop/', 14) === 0
+                    || !pmssSafeRootCleanupIsRotatedLog($path)
+                    || !is_int($mtime = $fileInfo->getMTime()) || $mtime > $cutoff
+                    || !pmssSafeRootCleanupIsDeletableFile($path)) {
+                    continue;
+                }
+                $size = $fileInfo->getSize();
+            } catch (\RuntimeException $error) {
+                // A log disappearing during discovery cannot certify its age or size.
                 continue;
             }
-            $path = $fileInfo->getPathname();
-            // atop handled by its own class; skip here to avoid double-count.
-            if (strncmp($path, '/var/log/atop/', 14) === 0
-                || !pmssSafeRootCleanupIsRotatedLog($path)
-                || !is_int($mtime = $fileInfo->getMTime()) || $mtime > $cutoff
-                || !pmssSafeRootCleanupIsDeletableFile($path)) {
-                continue;
-            }
-            $size = $fileInfo->getSize();
-        } catch (\RuntimeException $error) {
-            // A log disappearing during discovery cannot certify its age or size.
-            continue;
+            if (is_int($size) && $size >= 0) $out[$path] = $size;
         }
-        if (is_int($size) && $size >= 0) $out[$path] = $size;
+    } catch (\RuntimeException $error) {
+        // Acquisition or traversal failure ends this scan; keep only candidates already validated.
     }
     return $out;
 }
