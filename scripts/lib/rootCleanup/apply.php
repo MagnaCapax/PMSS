@@ -52,7 +52,11 @@ function pmssSafeRootCleanupApplySecurityLogs(array $security, int $floorPct, in
     $removed = [];
     // Oldest first: the newest generations are the ones an investigation needs most.
     uksort($security, static function (string $a, string $b): int {
-        return [(int) @filemtime($a), $a] <=> [(int) @filemtime($b), $b];
+        $aTime = @filemtime($a);
+        $bTime = @filemtime($b);
+        // Unknown metadata keeps the failed-read ordering fallback without container casts.
+        // Removal still requires a fresh native timestamp below.
+        return [is_int($aTime) ? $aTime : 0, $a] <=> [is_int($bTime) ? $bTime : 0, $b];
     });
     foreach ($security as $path => $size) {
         $free = pmssSafeRootCleanupSpaceBytes(@disk_free_space('/'));

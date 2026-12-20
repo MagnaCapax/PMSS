@@ -54,18 +54,27 @@ PHP
         $this->assertSame($expected, $rows);
     }
 
-    /** The next candidate is still considered when an older log loses its metadata. */
+    /** Sorting cannot coerce corrupt metadata or hide the next valid security log. */
     public function testFailedTimestampDoesNotHideTheNextSecurityLog(): void
     {
         $rows = $this->fixture(<<<'PHP'
-$GLOBALS['value'] = true; $GLOBALS['allowed'] = true; $GLOBALS['mtime'] = false;
-[$removed, $events] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [
-    ['/var/log/auth.log.1' => 17, '/var/log/wtmp.1' => 19], 90, 1000]);
-$rows[] = $removed;
-$rows[] = array_values(array_filter($events, static function ($event) { return $event[0] === 'unlink'; }));
+$GLOBALS['value'] = true; $GLOBALS['allowed'] = true;
+$object = \pmssTestingStringableValue('10', new \Error('conversion'));
+$security = ['/var/log/auth.log.1' => 17, '/var/log/wtmp.1' => 19];
+foreach ([false, null, true, 0.0, 10.5, INF, NAN, '', '10', [], [10], new \stdClass(), $object] as $mtime) {
+    $GLOBALS['mtime'] = $mtime;
+    // Both discovery orders exercise corrupt metadata on either comparator operand.
+    foreach ([$security, array_reverse($security, true)] as $candidates) {
+        [$removed, $events] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [$candidates, 90, 1000]);
+        $rows[] = [$removed, array_values(array_filter($events, static function ($event) { return $event[0] === 'unlink'; }))];
+    }
+}
+$rows[] = $object->calls;
 PHP
         );
-        $this->assertSame([['/var/log/wtmp.1' => [19, 20]], [['unlink', '/var/log/wtmp.1']]], $rows);
+        $expected = array_fill(0, 26, [['/var/log/wtmp.1' => [19, 20]], [['unlink', '/var/log/wtmp.1']]]);
+        $expected[] = 0;
+        $this->assertSame($expected, $rows);
     }
 
     /** Native successes keep byte totals, timestamp boundaries and path-gate short-circuiting. */
