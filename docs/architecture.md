@@ -23,6 +23,15 @@ Keep the canonical installer/update details under `docs/install.md` and
    hand-off behaviour live in [`docs/update.md`](./update.md#phase-1--scriptsupdatephp).
    Its source-request decoder shares option dispatch, source records and version
    label projection internally, preserving standalone recovery (ADR 0181).
+   A further mode-3 devbox survey inspected the 2,185-line bootstrap after
+   reviewing tracker cleanup, iostat, MOTD, status and resource/configuration
+   modules across the tracked tree. Its standalone recovery requirement rules
+   out mandatory library extraction; retaining the monolith conflicts with that
+   run's 750-line landing limit for changed code files. No safe, substantial
+   net-negative arc was established in the inspected alternatives, so the
+   safety-uncertainty stop applies. Runtime LOC delta: 0; concepts delta: 0;
+   no behavior lock added; the simplification objective remains unmet.
+   Only documentation changed; test execution stays on the testing VM/CI.
 3. **update-step2.php** – Orchestrator that consumes the staged tree and runs
    modules under `scripts/lib/update/`. Responsibilities and ordering are
    documented in [`docs/update.md`](./update.md#phase-2--scriptsutilupdate-step2php).
