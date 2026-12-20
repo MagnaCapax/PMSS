@@ -5,6 +5,23 @@ Seven panel-release, APT, logrotate, quota, Docker and discovery suites share
 builders. Scenarios, assertions, shims and load order stay local; native dependency
 includes keep their global definitions. Devbox checks PHP syntax; tests run on CI.
 
+The 2026-12-20 DRY follow-up inventoried 5,644 tracked paths, scanned 2,776
+PHP-bearing files and compared six significant lines across 2,553 source files
+outside selected bundled trees. Variable-normalized whole-function matches of
+at least 35 tokens spanning three files occurred only in bundled ruTorrent.
+A separate scan of 1,039 runtime PHP-bearing files found 25 repeated 40-token
+windows; their distinct file groups cover process UID checks and customer helper
+preflights. These fingerprints do not establish interchangeable policies.
+Fixture review found existing row/loop and ordered-library assemblers already
+in use. Changing `FunctionObservationTestCase.php`, `LibraryFixtureTestCase.php`
+or `outputFixture.php` would select at least 310, 166 or 205 directly naming
+test files respectively, exceeding the lane's 100-test limit before indirect
+consumers. No safe, substantial consolidation was established within the run's
+constraints, so the uncertainty stop applies. Runtime LOC delta: 0; concepts
+delta: 0; consolidation remains unmet. Only this record changed; cooling-period
+files and the protected harness remain untouched. Verification is documentation
+diff/whitespace review; test execution stays on the testing VM/CI.
+
 `LogReaderLifetimeSafetyTest` checks that an empty-string JSON Lines read stops
 before decoding, retrying or claiming EOF, and still closes the reader. Its
 bounded read queues cover empty input, prior valid/invalid records and LF/CRLF
