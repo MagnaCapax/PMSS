@@ -1,22 +1,21 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/resources/log.php';
 require_once dirname(__DIR__, 2).'/traffic.php';
 require_once dirname(__DIR__, 2).'/userLifecycle.php';
 require_once __DIR__.'/../fixtures/TrafficCronFlowTrait.php';
 
-class ResourceLogHelpersTest extends TestCase
+class ResourceLogHelpersTest extends LibraryFixtureTestCase
 {
     use TrafficCronFlowTrait;
 
     public function testCounterStateReleasesLockWhenReadOrPersistenceThrows(): void
     {
         $path = $this->makeStatePath(['io_read' => 4]);
-        $load = $this->pmssInlinePhpLibraryInNamespace('scripts/lib/resources/counterState.php', 'CounterLifecycleFixture');
-        $results = $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace CounterLifecycleFixture;
+        $results = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('CounterLifecycleFixture',
+            'scripts/lib/resources/counterState.php', <<<'PHP'
 function pmssLockFileAcquire($path, $nonBlocking, $mode) {
     return $GLOBALS['counterHandle'] = \pmssLockFileAcquire($path, $nonBlocking, $mode);
 }
@@ -37,8 +36,8 @@ function pmssLockHandleWritePayload($handle, $payload) {
     return \pmssLockHandleWritePayload($handle, $payload);
 }
 PHP
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'
-            .$load.'$path = '.var_export($path, true).';'.<<<'PHP'
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';')
+            .'$path = '.var_export($path, true).';'.<<<'PHP'
 $results = [];
 foreach (['read', 'decode', 'encode', 'write', 'success'] as $phase) {
     foreach ([new \RuntimeException('counter failure'), new \Error('counter failure')] as $failure) {

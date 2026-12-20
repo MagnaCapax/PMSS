@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Exercise real recovery control flow with every package command and clock stubbed. */
-class DpkgBaselineRecoveryTest extends TestCase
+class DpkgBaselineRecoveryTest extends LibraryFixtureTestCase
 {
     public function testBaselineApplicationKeepsStagingCommandAndCleanupOrder(): void
     {
@@ -193,7 +193,7 @@ class DpkgBaselineRecoveryTest extends TestCase
 
     private function fixture(array $options): array
     {
-        $script = 'namespace DpkgRecoveryFixture; require_once '
+        $script = ' require_once '
             .var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function time() { return $GLOBALS['clock']; }
 function sleep($seconds) { $GLOBALS['sleeps'][] = $seconds; $GLOBALS['clock'] += $seconds; }
@@ -258,8 +258,8 @@ PHP;
         $script .= '$GLOBALS["options"] = '.var_export($options + ['entry' => 'baseline', 'install' => [124, 0],
             'release' => 2, 'busy' => 0, 'budget' => 7, 'lock' => '/var/lib/dpkg/lock', 'fuser' => true,
             'baseline' => '/fixture/selections', 'stage' => '/fixture/staged', 'lines' => ['alpha install']], true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/dpkgLocks.php',
-            'DpkgRecoveryFixture', ['dpkgRecovery.php', 'dpkgBaselineApply.php', 'environment.php']);
+        $script = $this->pmssLibraryFixture('DpkgRecoveryFixture', 'scripts/lib/update/dpkgLocks.php', $script,
+            ['dpkgRecovery.php', 'dpkgBaselineApply.php', 'environment.php']);
         $script .= '$GLOBALS["clock"] = 0; $GLOBALS["busy"] = $GLOBALS["options"]["busy"];'
             .'$GLOBALS["trace"] = $GLOBALS["actions"] = $GLOBALS["logs"] = $GLOBALS["json"] = $GLOBALS["sleeps"] = []; $GLOBALS["cleaned"] = false;';
         $script .= '$failureClass = $GLOBALS["options"]["throwClass"] ?? "RuntimeException";'

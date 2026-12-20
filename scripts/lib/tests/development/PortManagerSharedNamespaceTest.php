@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/portManager.php';
 require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 
-final class PortManagerSharedNamespaceTest extends TestCase
+final class PortManagerSharedNamespaceTest extends LibraryFixtureTestCase
 {
     private function trackPortNamespace(): array
     {
@@ -22,7 +22,7 @@ final class PortManagerSharedNamespaceTest extends TestCase
         $portDir = $this->pmssMakeTempDir('pmss-port-shared-', 0755);
         $assignment = $portDir.'/rclone-fixtur01';
         if ($mutation === 'remove') $this->pmssWriteFile($assignment, "25000\n");
-        $script = 'namespace PortManagerLockRaceFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/portManager.php'), true).';';
+        $script = ' require_once '.var_export($this->pmssRepoPath('scripts/lib/portManager.php'), true).';';
         $script .= '$GLOBALS["assignment"] = '.var_export($assignment, true).'; $GLOBALS["mutation"] = '.var_export($mutation, true).';';
         $script .= <<<'PHP'
 function pmssLockFileAcquire($path) {
@@ -34,7 +34,7 @@ function pmssUserBaseContext() { return []; }
 function pmssUserWriteLogs() { return true; }
 function pmssUserLifecycleContextLog() {}
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/portManager.php', 'PortManagerLockRaceFixture',
+        $script = $this->pmssLibraryFixture('PortManagerLockRaceFixture', 'scripts/lib/portManager.php', $script,
             ['portManager/selection.php', 'portManager/assignment.php', 'portManager/cli.php']);
         if ($action === 'assign') {
             $script .= '$status = null; $port = pmssPortManagerAssignServicePort("fixtur01", "rclone", 26000, $status);';
@@ -96,13 +96,13 @@ PHP;
     {
         $managed = $this->pmssMakeTempDir('pmss-port-shared-', 0755);
         $legacy = $this->pmssMakeTempDir('pmss-port-shared-', 0755);
-        $script = 'namespace PortManagerScanFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/portManager.php'), true).';';
+        $script = ' require_once '.var_export($this->pmssRepoPath('scripts/lib/portManager.php'), true).';';
         $script .= <<<'PHP'
 function glob($pattern) {
     return strpos($pattern, $GLOBALS['failRoot'].'/') === 0 ? false : \glob($pattern);
 }
 PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/portManager/state.php', 'PortManagerScanFixture');
+        $script = $this->pmssLibraryFixture('PortManagerScanFixture', 'scripts/lib/portManager/state.php', $script);
         $observe = '$complete = null; $used = pmssPortManagerUsedPorts('.var_export($managed, true).', '.var_export($legacy, true).', $complete);';
         $observe .= 'echo json_encode(["complete" => $complete, "used" => $used]);';
 

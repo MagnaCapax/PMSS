@@ -1,9 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/update/distUpgrade.php';
 
-class DistUpgradeHelpersTest extends TestCase
+class DistUpgradeHelpersTest extends LibraryFixtureTestCase
 {
     /** @var string */
     private $tmpDir;
@@ -156,13 +157,13 @@ class DistUpgradeHelpersTest extends TestCase
         // #1119: the archive-to-live rewrite sent bullseye-security to a pool that no longer serves
         // packages; the target's own template is applied to sources.list first instead.
         $run = function (string $template): array {
-            return $this->pmssRunInlinePhpJson('namespace DistRewriteFixture; $GLOBALS["events"] = []; $GLOBALS["template"] = '.var_export($template, true).';'
+            return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('DistRewriteFixture', 'scripts/lib/update/distUpgrade/sources.php',
+                ' $GLOBALS["events"] = []; $GLOBALS["template"] = '.var_export($template, true).';'
                 .'function pmssDistUpgradeIsAllowedMajor($major) { return in_array($major, ["11", "12"], true); }'
                 .'function pmssDebianCodenameFromMajor($major) { return [11 => "bullseye", 12 => "bookworm"][$major] ?? ""; }'
                 .'function logMessage($message) {} function pmssLoadRepoTemplate($codename) { return $GLOBALS["template"]; }'
                 .'function pmssSafeWriteSources($content, $label) { $GLOBALS["events"][] = ["template", $content, $label]; return true; }'
-                .'function runCommand($command) { $GLOBALS["events"][] = ["sed", $command]; }'
-                .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/distUpgrade/sources.php', 'DistRewriteFixture')
+                .'function runCommand($command) { $GLOBALS["events"][] = ["sed", $command]; }')
                 .'pmssRewriteSources("11", "12"); echo json_encode($GLOBALS["events"]);');
         };
         $withTemplate = $run("deb http://example.invalid/debian bookworm main\n");

@@ -2,12 +2,13 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/torrentClients/store.php';
 require_once dirname(__DIR__, 2).'/torrentClients/projection.php';
 // The runner's tracked-file inventory must also exercise this uncommitted addition.
 require_once __DIR__.'/TorrentClientsTransmissionWebTest.php';
 
-final class TorrentClientsStoreTest extends TestCase
+final class TorrentClientsStoreTest extends LibraryFixtureTestCase
 {
     /** Each scenario copies this catalog row before changing installation evidence. */
     private const ENTRY = [
@@ -66,8 +67,8 @@ final class TorrentClientsStoreTest extends TestCase
     public function testFreeSpaceMeasurementRejectsInvalidNumbersBeforeCasting(): void
     {
         // Only the namespaced filesystem probe is replaced; conversion uses the real library.
-        $script = 'namespace StoreSpaceFixture; function disk_free_space($path) { return $GLOBALS["bytes"]; }';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/torrentClients/storePaths.php', 'StoreSpaceFixture');
+        $script = $this->pmssLibraryFixture('StoreSpaceFixture', 'scripts/lib/torrentClients/storePaths.php',
+            ' function disk_free_space($path) { return $GLOBALS["bytes"]; }');
         $script .= FunctionObservationTestCase::pmssObservationRowsSource('foreach ([false, null, "42", [], -1, -0.5, INF, NAN, '
             .'(float) PHP_INT_MAX, PHP_INT_MAX * 2.0, 0, 0.0, 42.75, PHP_INT_MAX] as $bytes) {'
             .'$GLOBALS["bytes"] = $bytes; $rows[] = pmssTorrentClientsStoreFreeSpace(); }');

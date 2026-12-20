@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Login records (auth.log, wtmp, btmp) are kept at least three months: ADR 0355, #1346. */
-class LoginRecordRetentionTest extends TestCase
+class LoginRecordRetentionTest extends LibraryFixtureTestCase
 {
     private const RSYSLOG = 'etc/seedbox/config/template.logrotate.rsyslog';
     private const WTMP = 'etc/seedbox/config/template.logrotate.wtmp';
@@ -148,14 +148,13 @@ class LoginRecordRetentionTest extends TestCase
         $root = $this->pmssMakeTempDir('pmss-logrotate-install-');
         $this->pmssWriteFiles($root, ['logrotate.d/wtmp' => "# Debian's own wtmp\n", 'logrotate.d/btmp' => "# Debian's own btmp\n", 'logrotate.d/rsyslog' => "# Debian's own rsyslog\n"]);
         $script = <<<'PHP'
-namespace LogrotateInstallFixture;
 function map($path) { return strtr($path, ['/etc/seedbox/config/' => $GLOBALS['templates'].'/', '/etc/logrotate.d/' => $GLOBALS['targets'].'/']); }
 function is_file($path) { return \is_file(map($path)); }
 function runStep($description, $command) { exec(map($command), $output, $rc); return $rc; }
 function pmssLogStatus($status, $message) { $GLOBALS['skipped'][] = $message; }
 PHP;
-        $script .= '$GLOBALS["templates"] = '.var_export($this->pmssRepoPath('etc/seedbox/config'), true).'; $GLOBALS["targets"] = '.var_export($root.'/logrotate.d', true).'; $GLOBALS["skipped"] = [];'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/services/logrotate.php', 'LogrotateInstallFixture')
+        $script = $this->pmssLibraryFixture('LogrotateInstallFixture', 'scripts/lib/update/services/logrotate.php',
+            $script.'$GLOBALS["templates"] = '.var_export($this->pmssRepoPath('etc/seedbox/config'), true).'; $GLOBALS["targets"] = '.var_export($root.'/logrotate.d', true).'; $GLOBALS["skipped"] = [];')
             .'pmssLogrotatePoliciesInstall(); pmssLogrotatePoliciesInstall(); echo json_encode($GLOBALS["skipped"]);';
         $this->assertSame([], $this->pmssRunInlinePhpJson($script), 'No template is missing');
         foreach (['pmss' => 'pmss-update', 'rsyslog' => 'rsyslog', 'wtmp' => 'wtmp', 'btmp' => 'btmp'] as $template => $target) {

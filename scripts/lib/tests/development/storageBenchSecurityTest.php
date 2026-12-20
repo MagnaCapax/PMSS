@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/storageBenchmark.php';
 
-class StorageBenchSecurityTest extends TestCase
+class StorageBenchSecurityTest extends LibraryFixtureTestCase
 {
     public function testIostatUtilRejectsNonFiniteSerializedSamples(): void
     {
@@ -33,16 +33,14 @@ class StorageBenchSecurityTest extends TestCase
     public function testIdlePreflightOmitsNonFiniteUtilWithoutChangingThresholds(): void
     {
         // Intercept telemetry and JSONL publication; never probe a real disk or log.
-        $script = <<<'PHP'
-namespace BenchmarkIdleFixture;
+        $script = $this->pmssLibraryFixture('BenchmarkIdleFixture', 'scripts/lib/storageBenchmark.php', <<<'PHP'
 function pmssReadSerializedArrayFile($path) { return ['diskUtil' => $GLOBALS['util']]; }
 function pmssIopingAverageMs($path) { return $GLOBALS['latency']; }
 function pmssJsonLineAppend($path, $entry) {
     $GLOBALS['entry'] = $entry;
     return json_encode($entry) !== false;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php', 'BenchmarkIdleFixture');
+PHP);
         $script .= <<<'PHP'
 $results = [];
 foreach ([[NAN, null], [INF, null], [-INF, null], ['1e309', null], ['-1e309', null],
@@ -129,13 +127,11 @@ PHP;
     public function testCommandFieldsAndDeviceSizesValidateRawOutput(): void
     {
         // Inject capture results; no command, allocation, or block-device read runs.
-        $script = <<<'PHP'
-namespace BenchmarkOutputFixture;
+        $script = $this->pmssLibraryFixture('BenchmarkOutputFixture', 'scripts/lib/storageBenchmark.php', <<<'PHP'
 function pmssCommandCapture($command, $timeout) {
     return json_decode(getenv('PMSS_TEST_BENCH_CAPTURE'), true);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php', 'BenchmarkOutputFixture', ['storageBenchmark/cli.php', 'storageBenchmark/device.php']);
+PHP, ['storageBenchmark/cli.php', 'storageBenchmark/device.php']);
         $script .= <<<'PHP'
 $kind = getenv('PMSS_TEST_BENCH_KIND');
 $result = $kind === 'device' ? storageBenchmarkDeviceSizeBytesRead('/dev/pmss-test')
@@ -175,7 +171,8 @@ PHP;
     public function testFioTemporaryOutputCleanupPreservesResultsAndThrowables(): void
     {
         // Namespace shims inject failures without running fio or touching a device.
-        $script = 'namespace FioCleanupFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('FioCleanupFixture', 'scripts/lib/storageBenchmark.php',
+            ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 function pmssCreatePrivateTempFile($prefix) {
     if ($GLOBALS['case'] === 'allocate') return null;
     \file_put_contents($GLOBALS['path'], 'allocated');
@@ -190,8 +187,7 @@ function file_get_contents($path) {
     if ($GLOBALS['case'] === 'read') throw $GLOBALS['failure'];
     return $GLOBALS['payload'];
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php', 'FioCleanupFixture', ['storageBenchmark/fio.php']);
+PHP, ['storageBenchmark/fio.php']);
         $script .= <<<'PHP'
 [$GLOBALS['case'], $kind, $GLOBALS['payload']] = json_decode(getenv('PMSS_TEST_FIO_CASE'), true);
 $GLOBALS['path'] = getenv('PMSS_TEST_FIO_PATH');
@@ -316,15 +312,13 @@ PHP;
 
     public function testDdProbeRequiresSuccessfulFiniteMeasurements(): void
     {
-        $script = <<<'PHP'
-namespace DdResultFixture;
+        $script = $this->pmssLibraryFixture('DdResultFixture', 'scripts/lib/storageBenchmark.php', <<<'PHP'
 function runCommand($command, $verbose) {
     [$rc, $stdout, $stderr] = json_decode(getenv('PMSS_TEST_DD_RESULT'), true);
     $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = ['stdout' => $stdout, 'stderr' => $stderr];
     return $rc;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php', 'DdResultFixture', ['storageBenchmark/device.php']);
+PHP, ['storageBenchmark/device.php']);
         $script .= "echo json_encode(storageBenchmarkDdSeqread('/unused', 1, 0));";
         $summary = "1048576 bytes copied, 0.5 s, 2.1 MB/s\n";
         $missing = ['mbps' => null, 'secs' => null];

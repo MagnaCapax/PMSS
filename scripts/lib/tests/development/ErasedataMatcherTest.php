@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Match only private temp fixtures; RPC replies are supplied in memory, never over a socket. */
-class ErasedataMatcherTest extends TestCase
+class ErasedataMatcherTest extends LibraryFixtureTestCase
 {
     public function testPlainSharedDistinctAndMissingFiles(): void
     {
@@ -163,8 +163,7 @@ PHP
     /** The namespaced adapter mirrors the bundled decoder and records every RPC request. */
     private function match(string $root, string $body, array $variables = [])
     {
-        $script = <<<'PHP'
-namespace ErasedataMatcherFixture;
+        $script = $this->pmssLibraryFixture('ErasedataMatcherFixture', 'etc/skel/www/rutorrent/plugins/erasedata/shared.php', <<<'PHP'
 function getCmd($name) { return $name; }
 function escaped($value) { return str_replace(['\\', '"'], ['\\\\', '\\"'], $value); }
 class rXMLRPCCommand {
@@ -189,9 +188,7 @@ class rXMLRPCRequest {
 }
 $GLOBALS['calls'] = [];
 $hash = str_repeat('A', 40);
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/rutorrent/plugins/erasedata/shared.php',
-            'ErasedataMatcherFixture');
+PHP);
         foreach (array_merge(['root' => $root], $variables) as $name => $value) {
             $script .= '$'.$name.' = '.var_export($value, true).';';
         }

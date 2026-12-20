@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Exercise the CLI, real directory preparation and rendering with isolated I/O. */
-class LighttpdConfigRefreshResultTest extends TestCase
+class LighttpdConfigRefreshResultTest extends LibraryFixtureTestCase
 {
     public function testPreparationFailuresStillInstallCurrentConfigAndFailOnlyInStrictMode(): void
     {
@@ -91,10 +91,9 @@ class LighttpdConfigRefreshResultTest extends TestCase
     /** The update step asks userConfigLighttpd for strict results, so a failed refresh comes back as a non-zero step and is retried. */
     public function testOnlyUpdateHttpCallerRequestsStrictRefreshResults(): void
     {
-        $script = 'namespace StrictRefreshFixture; '
-            .'function pmssUserContextIdentity($ctx) { return [$ctx["user"], $ctx["home"]]; } '
-            .'function runUserStep($user, $description, $command) { echo json_encode([$user, $description, $command]); exit(0); } '
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/http.php', 'StrictRefreshFixture')
+        $script = $this->pmssLibraryFixture('StrictRefreshFixture', 'scripts/lib/update/users/http.php',
+            ' function pmssUserContextIdentity($ctx) { return [$ctx["user"], $ctx["home"]]; } '
+            .'function runUserStep($user, $description, $command) { echo json_encode([$user, $description, $command]); exit(0); } ')
             .'pmssUserConfigureHttp(["user" => "fixtur01", "home" => "/fixture/fixtur01", "user_esc" => escapeshellarg("fixtur01")]);';
         $this->assertSame(['fixtur01', 'Configuring lighttpd vhost', "/scripts/util/userConfigLighttpd.php --strict 'fixtur01'"], $this->pmssRunInlinePhpJson($script));
     }
@@ -103,18 +102,14 @@ class LighttpdConfigRefreshResultTest extends TestCase
         $routes = '"^/user-fixtur01/hermes/" "^/user-fixtur01/transmission/"';
         $libraries = ['scripts/lib/user/watchdogTimeout.php', 'scripts/lib/lighttpd/watchdogConfig.php',
             'scripts/lib/lighttpd/hermesUiConverge.php', 'scripts/lib/lighttpd/transmissionProxy.php'];
-        $script = '';
-        foreach ($libraries as $library) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace($library, 'LighttpdVerifiedReadFixture');
-        }
         // Config rebuilds are recorded, never run. The routes in the config would call for a rebuild of both routes if the file were read.
-        $script = 'namespace LighttpdVerifiedReadFixture; $GLOBALS["commands"] = [];'
+        $script = $this->pmssLibraryFixture('LighttpdVerifiedReadFixture', $libraries, ' $GLOBALS["commands"] = [];'
             .'function pmssRuntimeDir() { return \getenv("FIXTURE_RUNTIME"); } function pmssEnvFlagEnabled($key) { return false; } function pmssLockChildClosePrefix() { return ""; }'
             .'function pmssReadRegularFileNetworkPort($path) { return null; } function readlink($path) { return false; } function is_file($path) { return false; }'
             .'function pmssCommandPipedCapture($shell, $command, $seconds, $limit, $log) { $GLOBALS["commands"][] = $command; return ["rc" => 0, "timed_out" => false]; }'
             .'function runStep($label, $command) { return 0; }'
-            .'if (\getenv("FIXTURE_TRUST_READER") === "1") { function pmssReadRegularFileContentsVerified($path, ...$args) { return \basename($path) === ".lighttpd.conf" ? \getenv("FIXTURE_ROUTES") : ""; } }'
-            .$script.'pmssHermesUiConverge("fixtur01", \getenv("FIXTURE_HOME")); pmssLighttpdTransmissionRouteConverge("fixtur01", \getenv("FIXTURE_HOME")); echo \json_encode($GLOBALS["commands"]);';
+            .'if (\getenv("FIXTURE_TRUST_READER") === "1") { function pmssReadRegularFileContentsVerified($path, ...$args) { return \basename($path) === ".lighttpd.conf" ? \getenv("FIXTURE_ROUTES") : ""; } }')
+            .'pmssHermesUiConverge("fixtur01", \getenv("FIXTURE_HOME")); pmssLighttpdTransmissionRouteConverge("fixtur01", \getenv("FIXTURE_HOME")); echo \json_encode($GLOBALS["commands"]);';
 
         $run = function (string $home, bool $trustReader) use ($script, $routes): array {
             $result = $this->pmssExecShellCommand('timeout --kill-after=5 30 '.$this->pmssBuildInlinePhpCommand($script), ['FIXTURE_HOME' => $home, 'FIXTURE_ROUTES' => $routes,
@@ -173,7 +168,6 @@ class LighttpdConfigRefreshResultTest extends TestCase
             }
         }
         $script = <<<'PHP'
-namespace LighttpdRefreshFixture;
 class UserConfigStore { public function get($user) { return []; } }
 function pmssValidateUsername($user) { return $user === 'fixtur01' || $user === 'fixtur02'; }
 function pmssShouldConfigureLighttpdForHome($home) { return $GLOBALS['kind'] !== 'ineligible'; }
@@ -242,7 +236,7 @@ PHP;
         $script .= '$GLOBALS["relief"] = '.var_export($relief, true).';';
         $script .= '$GLOBALS["arguments"] = '.var_export($arguments, true).';';
         $script .= '$GLOBALS["template"] = '.var_export($this->pmssRepoPath('etc/seedbox/config/template.lighttpd'), true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userConfigApply.php', 'LighttpdRefreshFixture');
+        $script = $this->pmssLibraryFixture('LighttpdRefreshFixture', 'scripts/lib/lighttpd/userConfigApply.php', $script);
         // The CLI has a shebang, unlike the libraries accepted by the shared helper.
         $path = $this->pmssRepoPath('scripts/util/userConfigLighttpd.php');
         $source = str_replace(['__DIR__', '__FILE__'], [var_export(dirname($path), true), var_export($path, true)], file_get_contents($path));

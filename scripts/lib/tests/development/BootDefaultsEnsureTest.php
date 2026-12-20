@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep.php';
 require_once dirname(__DIR__, 2).'/update/services/mountHardening.php';
 require_once dirname(__DIR__, 2).'/update/services/quota.php';
 
-class BootDefaultsEnsureTest extends TestCase
+class BootDefaultsEnsureTest extends LibraryFixtureTestCase
 {
     protected function setUp(): void
     {
@@ -190,9 +190,8 @@ class BootDefaultsEnsureTest extends TestCase
 
     public function testBootDefaultsReportsFailedActivationWithoutRetrying(): void
     {
-        $library = $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/systemPrep/bootDefaults.php', 'BootDefaultsFailureFixture');
-        $result = $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace BootDefaultsFailureFixture;
+        $result = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('BootDefaultsFailureFixture',
+            'scripts/lib/update/systemPrep/bootDefaults.php', <<<'PHP'
 function pmssFstabLinesRead($path, $log, $context) { return ['proc /proc proc defaults 0 0']; }
 function pmssFstabMountOptionsEnsure(&$lines, $mount, $required, $removed, $drop, $type, $replacements) { return ['changed' => true]; }
 function pmssWriteManagedPathFileWithBackup($path, $lines, $kind, $log) { return true; }
@@ -200,7 +199,7 @@ function pmssBuildCommand($binary, $args) { return $binary; }
 function pmssCommandPath($binary) { return '/stub/update-grub'; }
 function runStep($description, $command) { $GLOBALS['steps'][] = $description; return $GLOBALS['stepRc']; }
 PHP
-            .$library.<<<'PHP'
+            ).<<<'PHP'
 $messages = $GLOBALS['steps'] = [];
 $log = static function ($message) use (&$messages) { $messages[] = $message; };
 $GLOBALS['stepRc'] = 23;
