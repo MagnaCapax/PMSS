@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/openvpn/dhParameters.php';
 
 /** An empty or undecodable pki/dh.pem must be found and replaced on every configureOpenvpn run. */
-class OpenvpnDhParametersTest extends TestCase
+class OpenvpnDhParametersTest extends EntrypointFixtureTestCase
 {
     /** Build a command runner that records its calls and answers with one exit code. */
     private function runnerReturning(int $rc, array &$calls): callable
@@ -167,7 +167,6 @@ class OpenvpnDhParametersTest extends TestCase
     /** Run the OpenVPN configuration script on a host that is fully set up, with the host effects recorded; $dhRepair says whether the DH parameters are unusable. */
     private function configureOpenvpnSteps(bool $dhRepair): array
     {
-        $path = $this->pmssRepoPath('scripts/util/configureOpenvpn.php');
         $stubs = <<<'STUBS'
 namespace OpenvpnFixture;
 function note(...$event) { $GLOBALS['events'][] = implode(':', $event); }
@@ -189,8 +188,7 @@ function file_exists($path) { return true; }
 function md5_file($path) { return strpos($path, 'template') !== false ? 'template' : 'installed'; }
 STUBS;
         $script = '$GLOBALS["events"] = []; $GLOBALS["dhRepair"] = '.var_export($dhRepair, true).'; eval('.var_export($stubs, true).');'
-            .'eval("namespace OpenvpnFixture;".str_replace("__DIR__", '.var_export(var_export(dirname($path), true), true)
-            .', substr(\file_get_contents('.var_export($path, true).'), strpos(\file_get_contents('.var_export($path, true).'), "<?php") + 5))); echo json_encode($GLOBALS["events"]);';
+            .$this->pmssEntrypointEvalSource('scripts/util/configureOpenvpn.php', 'OpenvpnFixture').' echo json_encode($GLOBALS["events"]);';
         return $this->pmssRunInlinePhpJson($script, [], '2>&1');
     }
 

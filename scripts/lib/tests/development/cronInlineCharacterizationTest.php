@@ -1,9 +1,9 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
-class CronInlineCharacterizationTest extends TestCase
+class CronInlineCharacterizationTest extends EntrypointFixtureTestCase
 {
     public function testLighttpdBusyLockDistinguishesAccountCheckFromMinuteRun(): void
     {
@@ -30,7 +30,6 @@ class CronInlineCharacterizationTest extends TestCase
     /** Run the certificate cron for one requesting account with every host effect recorded; certbot ends with $certbotRc. */
     private function webCertCronEffects(int $certbotRc): array
     {
-        $path = $this->pmssRepoPath('scripts/cron/webPublicCertsProcess.php');
         $stubs = <<<'STUBS'
 namespace WebCertCronFixture;
 $GLOBALS['events'] = [];
@@ -55,8 +54,7 @@ function file_put_contents($path, $data, $flags = 0) { note('write', $path); ret
 function pmssReplaceAccountFileWithLegacyFallback(...$arguments) { note('replace'); return true; }
 STUBS;
         $run = '$GLOBALS["certbotRc"] = '.$certbotRc.'; register_shutdown_function(function () { echo "\n@@".json_encode($GLOBALS["events"]); });'
-            .'eval("namespace WebCertCronFixture;".str_replace("__DIR__", '.var_export(var_export(dirname($path), true), true)
-            .', substr(\file_get_contents('.var_export($path, true).'), strpos(\file_get_contents('.var_export($path, true).'), "<?php") + 5)));';
+            .$this->pmssEntrypointEvalSource('scripts/cron/webPublicCertsProcess.php', 'WebCertCronFixture');
         $result = $this->pmssExecInlinePhp($stubs.$run);
         $this->assertSame(0, $result['rc'], $result['output']);
         return $this->pmssDecodeJsonArray(substr($result['output'], (int) strrpos($result['output'], '@@') + 2), $result['output']);
@@ -110,14 +108,12 @@ STUBS;
     /** Run one watchdog cron with its service loop recorded: returns the lock it takes and what each start spec builds for $user. */
     private function watchdogCronStarts(string $cron, string $user): array
     {
-        $path = $this->pmssRepoPath('scripts/cron/'.$cron);
         $stubs = 'namespace WatchdogShellFixture; $GLOBALS["out"] = ["lock" => null, "starts" => []]; '
             .'function pmssCronLockAcquire($name, ...$rest) { $GLOBALS["out"]["lock"] = $name; return true; } function pmssUserLog(...$a) {} '
             .'function pmssReadRegularFileNetworkPort($path) { return 12345; } '
             .'function pmssBuildUserServiceShellCommand($account, $inner) { return json_encode([$account, $inner]); } '
             .'function pmssUserWatchdogRunService($heading, $marker, $names, $message, $specs, ...$rest) { foreach ($specs as $spec) $GLOBALS["out"]["starts"][$spec["processName"]] = json_decode($spec["command"]('.var_export($user, true).'), true); } ';
-        $source = 'eval("namespace WatchdogShellFixture;".str_replace("__DIR__", '.var_export(var_export(dirname($path), true), true)
-            .', substr(\file_get_contents('.var_export($path, true).'), strpos(\file_get_contents('.var_export($path, true).'), "<?php") + 5))); echo json_encode($GLOBALS["out"]);';
+        $source = $this->pmssEntrypointEvalSource('scripts/cron/'.$cron, 'WatchdogShellFixture').' echo json_encode($GLOBALS["out"]);';
         return $this->pmssRunInlinePhpJson($stubs.$source, [], '2>&1');
     }
 
@@ -155,7 +151,6 @@ STUBS;
     /** Run the media-stack watchdog cron with the root guard, account list and per-account checks recorded; the lock is held or free. */
     private function mediaStackCronRun(bool $lockHeld, int $findings): array
     {
-        $path = $this->pmssRepoPath('scripts/cron/mediaStackInstancesCheck.php');
         $lockDir = $this->pmssMakeTempDir('pmss-media-cron-lock-', 0700);
         $held = null;
         if ($lockHeld) {
@@ -168,8 +163,7 @@ STUBS;
             .'function pmssMediaStackWatchdogRunUser($user, $home) { $GLOBALS["events"][] = "media:".$user; } '
             .'function pmssUserSystemdWatchdogRunUser($user, $home) { $GLOBALS["events"][] = "systemd:".$user; } '
             .'register_shutdown_function(function () { echo "\n@@".json_encode($GLOBALS["events"]); }); ';
-        $source = 'eval("namespace MediaStackCronFixture;".str_replace("__DIR__", '.var_export(var_export(dirname($path), true), true)
-            .', substr(\file_get_contents('.var_export($path, true).'), strpos(\file_get_contents('.var_export($path, true).'), "<?php") + 5)));';
+        $source = $this->pmssEntrypointEvalSource('scripts/cron/mediaStackInstancesCheck.php', 'MediaStackCronFixture');
         $result = $this->pmssExecInlinePhp($stubs.$source, ['PMSS_RUNTIME_LOCK_DIR' => $lockDir]);
         if ($held !== null) fclose($held);
         $events = $this->pmssDecodeJsonArray(substr($result['output'], (int) strrpos($result['output'], '@@') + 2), $result['output']);

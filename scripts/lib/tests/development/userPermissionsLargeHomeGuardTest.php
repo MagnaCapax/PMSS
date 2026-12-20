@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 
-class UserPermissionsLargeHomeGuardTest extends TestCase
+class UserPermissionsLargeHomeGuardTest extends EntrypointFixtureTestCase
 {
     use MiniMachineCaseTrait;
 
@@ -58,7 +58,6 @@ class UserPermissionsLargeHomeGuardTest extends TestCase
     {
         $home = $this->pmssMakeTempDir('pmss-legacy-permissions-');
         foreach (['.rtorrent.rc', 'www/rutorrent/conf/config.php', 'www/rutorrent/conf/plugins.ini'] as $file) $this->pmssWriteFile($home.'/'.$file, 'fixture');
-        $path = $this->pmssRepoPath('scripts/util/setupUserHomePermissions.php');
         $stubs = <<<'STUBS'
 namespace LegacyPermissionsFixture;
 class userFilesystem { public static function requireCliUserHome(...$a) { return ['username' => 'fixtur01', 'homeDir' => $GLOBALS['home']]; } }
@@ -68,8 +67,7 @@ function pmssUserPermissionsOwnerApply($home, $path, $owner) { note('owner', $pa
 function pmssUserPermissionsModeApply($user, $home, $uid, $path, $mode) { note('mode', $path, decoct($mode), $uid); }
 STUBS;
         $script = '$GLOBALS["events"] = []; $GLOBALS["home"] = '.var_export($home, true).'; $argv = ["setupUserHomePermissions.php", "fixtur01"]; eval('.var_export($stubs, true).');'
-            .'eval("namespace LegacyPermissionsFixture;".str_replace("__DIR__", '.var_export(var_export(dirname($path), true), true)
-            .', substr(\file_get_contents('.var_export($path, true).'), strpos(\file_get_contents('.var_export($path, true).'), "<?php") + 5))); echo "\n@@".json_encode($GLOBALS["events"]);';
+            .$this->pmssEntrypointEvalSource('scripts/util/setupUserHomePermissions.php', 'LegacyPermissionsFixture').' echo "\n@@".json_encode($GLOBALS["events"]);';
         $result = $this->pmssExecInlinePhp($script);
         $events = $this->pmssDecodeJsonArray(substr($result['output'], (int) strrpos($result['output'], '@@') + 2), $result['output']);
         $expected = [];

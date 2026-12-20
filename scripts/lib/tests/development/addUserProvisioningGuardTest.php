@@ -1,13 +1,13 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/add/provisioningRuntime.php';
 require_once dirname(__DIR__, 2).'/user/add/preflight.php';
 require_once dirname(__DIR__, 2).'/user/identity.php';
 require_once dirname(__DIR__, 2).'/user/add/systemUserCreate.php';
 
-class AddUserProvisioningGuardTest extends TestCase
+class AddUserProvisioningGuardTest extends EntrypointFixtureTestCase
 {
     public function testHelpLoadsLibrariesFromScriptDirectory(): void
     {
@@ -26,7 +26,6 @@ class AddUserProvisioningGuardTest extends TestCase
     /** Run the account creation script with every provisioning step recorded; returns the steps in the order they ran. */
     private function addUserFlow(bool $environmentConverges, string $trafficLimit): array
     {
-        $path = $this->pmssRepoPath('scripts/addUser.php');
         $lockDir = $this->pmssMakeTempDir('pmss-adduser-flow-lock-', 0700);
         $stubs = <<<'STUBS'
 namespace AddUserFlowFixture;
@@ -57,8 +56,7 @@ STUBS;
         if ($trafficLimit !== '') $arguments[] = '--traffic-limit-gb='.$trafficLimit;
         $script = '$GLOBALS["events"] = []; $GLOBALS["environmentConverges"] = '.var_export($environmentConverges, true).'; $argv = '.var_export($arguments, true).';'
             .'eval('.var_export($stubs, true).');'
-            .'try { eval("namespace AddUserFlowFixture;".str_replace("__DIR__", '.var_export(var_export(dirname($path), true), true)
-            .', substr(\file_get_contents('.var_export($path, true).'), strpos(\file_get_contents('.var_export($path, true).'), "<?php") + 5))); } catch (\RuntimeException $stop) {}'
+            .'try { '.$this->pmssEntrypointEvalSource('scripts/addUser.php', 'AddUserFlowFixture').' } catch (\RuntimeException $stop) {}'
             .'echo "\n@@".json_encode($GLOBALS["events"]);';
         $result = $this->pmssExecInlinePhp($script, ['PMSS_RUNTIME_LOCK_DIR' => $lockDir]);
         return $this->pmssDecodeJsonArray(substr($result['output'], (int) strrpos($result['output'], '@@') + 2), $result['output']);

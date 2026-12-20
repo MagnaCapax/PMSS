@@ -2,11 +2,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/outputFixture.php';
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/deluge.php';
 
 /** Regression coverage for #1263; all processes and paths are fixtures. */
-final class DelugeUploadThrottleTest extends TestCase
+final class DelugeUploadThrottleTest extends EntrypointFixtureTestCase
 {
     /** Run the actual controllers with memory-backed I/O, independent of the testing UID. */
     private function observe(array $cases): array
@@ -169,9 +169,7 @@ PHP));
     /** Run scripts/cron/checkDelugeInstances.php's per-account callback for fixtur01, with every process action recorded. */
     private function observeDelugeWatchdog(bool $running, bool $needsUpdate): array
     {
-        $source = $this->pmssReadRepoFile('scripts/cron/checkDelugeInstances.php');
-        $source = substr($source, strpos($source, '<?php') + 5);
-        $source = preg_replace('/^require_once [^\n]+;\n/m', '', $source);
+        $source = $this->pmssEntrypointFileSource('scripts/cron/checkDelugeInstances.php', [], '/^require_once [^\n]+;\n/m');
         $script = 'namespace { function pmssDelugeUploadThrottleNeedsUpdate($user) { return $GLOBALS["needsUpdate"]; } } namespace DelugeCronFixture { '
             .'$GLOBALS["running"] = '.var_export($running, true).'; $GLOBALS["needsUpdate"] = '.var_export($needsUpdate, true).';'.<<<'PHP'
 function record(...$event) { $GLOBALS['events'][] = $event; }

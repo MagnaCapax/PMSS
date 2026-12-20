@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/delugeManagedConfig.php';
 
-class DelugeManagedConfigTest extends TestCase
+class DelugeManagedConfigTest extends EntrypointFixtureTestCase
 {
     /** Converged core settings shared by no-change and hostlist-sync cases. */
     private const CONVERGED_CORE_CONFIG = <<<'JSON'
@@ -180,8 +180,7 @@ JSON
     /** Run the Deluge watchdog's per-account state check for fixtur01 with the daemon, the hostlist sync and the stops supplied and recorded. */
     private function delugeWatchdogCheck(bool $daemonRunning, bool $hostlistDrifted): array
     {
-        $source = $this->pmssReadRepoFile('scripts/cron/checkDelugeInstances.php');
-        $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/cron'), true), substr($source, strpos($source, '<?php') + 5));
+        $source = $this->pmssEntrypointFileSource('scripts/cron/checkDelugeInstances.php');
         return $this->pmssRunInlinePhpJson('namespace DelugeWatchdogCheckFixture; $GLOBALS["events"] = array();'
             .'function pmssUserWatchdogApplyManagedConfigWhenStopped($user, $running, $function) { $GLOBALS["events"][] = array("apply", $running, $function); }'
             .'function pmssCronLockAcquire(...$args) { return true; }'

@@ -1,14 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/update/services/quota.php';
 
 /**
  * quotaFix switches quota off, recounts, then switches it on. When the update step's deadline kills
  * it in between, quota must not stay off for every account until the next update (GH #970).
  */
-final class QuotaFixEnforcementRestoreTest extends TestCase
+final class QuotaFixEnforcementRestoreTest extends EntrypointFixtureTestCase
 {
     /** The child ends as soon as its signal handler exits; the loop is only an upper bound of 30 seconds. */
     private const WAIT_FOR_SIGNAL = 'for ($wait = 0; $wait < 600; ++$wait) { usleep(50000); }';
@@ -113,8 +113,7 @@ final class QuotaFixEnforcementRestoreTest extends TestCase
     /** The restore is armed before quota goes off and disarmed only after it is back on: a kill in between must find it armed. */
     public function testQuotaFixArmsBeforeQuotaoffAndDisarmsAfterQuotaon(): void
     {
-        $path = $this->pmssRepoPath('scripts/util/quotaFix.php');
-        $source = str_replace('__DIR__', var_export(dirname($path), true), (string) file_get_contents($path));
+        $source = $this->pmssEntrypointFileSource('scripts/util/quotaFix.php');
         $stamp = $this->pmssMakeTempDir('pmss-quotafix-order-').'/quota-recalculation.complete';
         $script = <<<'RECORDERS'
 namespace QuotaFixOrderFixture;
@@ -130,7 +129,7 @@ function pmssQuotaFixRunCommand($label, $command, $critical, &$exitCode, $query 
 RECORDERS;
         $script .= '$GLOBALS["events"] = []; $GLOBALS["stamp"] = '.var_export($stamp, true).';'
             .'register_shutdown_function(function () { echo "\n".json_encode($GLOBALS["events"]); });'
-            .'eval('.var_export('namespace QuotaFixOrderFixture;'.substr($source, strpos($source, '<?php') + 5), true).');';
+            .'eval('.var_export('namespace QuotaFixOrderFixture;'.$source, true).');';
         $result = $this->pmssExecInlinePhp($script);
         $lines = $result['lines'];
         $events = $this->pmssDecodeJsonArray((string) end($lines), $result['output']);

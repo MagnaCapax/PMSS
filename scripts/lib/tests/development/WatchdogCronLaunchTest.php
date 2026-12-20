@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
 /**
  * The qBittorrent, Deluge and Transmission watchdog crons start a client as the account through one shell command each.
@@ -10,18 +10,16 @@ require_once __DIR__.'/../common/TestCase.php';
  * client never keeps the lock descriptor (or it would hold the lock for its whole life). The Deluge cron's restart
  * fallback runs with a stub killall and pgrep: a daemon that exits on SIGTERM is never sent SIGKILL.
  */
-final class WatchdogCronLaunchTest extends TestCase
+final class WatchdogCronLaunchTest extends EntrypointFixtureTestCase
 {
     private const USER = 'fixtur01';
 
     /** The child script: a cron script evaluated in a namespace whose stubs record what it asks for, then the $after code. */
     private function cronScript(string $cron, string $stubs, string $after): string
     {
-        $path = $this->pmssRepoPath('scripts/cron/'.$cron);
         return 'namespace WatchdogLaunchFixture; function pmssCronLockAcquire(...$a) { return true; } function pmssUserLog(...$a) {} '
             .'function pmssBuildUserServiceShellCommand($user, $inner) { return $inner; } $GLOBALS["out"] = []; '.$stubs
-            .'eval("namespace WatchdogLaunchFixture;".str_replace("__DIR__", '.var_export(var_export(dirname($path), true), true)
-            .', substr(\file_get_contents('.var_export($path, true).'), strpos(\file_get_contents('.var_export($path, true).'), "<?php") + 5))); '.$after;
+            .$this->pmssEntrypointEvalSource('scripts/cron/'.$cron, 'WatchdogLaunchFixture').' '.$after;
     }
 
     private function runCron(string $cron, string $stubs, string $after): array

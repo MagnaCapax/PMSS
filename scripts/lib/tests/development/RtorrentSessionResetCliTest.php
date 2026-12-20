@@ -1,16 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
 /** Exercise the operator CLI without changing identity, account files or processes. */
-final class RtorrentSessionResetCliTest extends TestCase
+final class RtorrentSessionResetCliTest extends EntrypointFixtureTestCase
 {
     private function observe(array $case = []): array
     {
-        $source = $this->pmssReadRepoFile('scripts/util/rtorrentSessionReset.php');
-        $source = substr($source, strpos($source, '<?php') + 5);
-        $source = preg_replace('/^\h*require_once [^\n]+;\n/m', '', $source);
+        $source = $this->pmssEntrypointFileSource('scripts/util/rtorrentSessionReset.php', [], '/^\h*require_once [^\n]+;\n/m');
         return $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace RtorrentSessionResetCliFixture;
 function pmssValidateUsername($user) { return \pmssValidateUsername($user); }

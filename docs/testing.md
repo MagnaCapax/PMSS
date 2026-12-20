@@ -1,5 +1,14 @@
 # Testing Orchestration
 
+Fourteen entrypoint builders across twelve suites share
+`EntrypointFixtureTestCase`: `pmssEntrypointEvalSource()` retains child-side
+reads at the evaluation point, both original reads, namespace selection and
+`__DIR__` relocation. Parent-side builders use `pmssEntrypointFileSource()`;
+dependency filtering and `__FILE__` replacements remain caller-owned.
+Scenarios, shims and assertions stay local. Runtime LOC delta: 0; test/support
+PHP delta: -13; assembly concepts delta: -13; behavior concepts delta: 0.
+Devbox checks changed-file PHP syntax; tests run on the testing VM/CI.
+
 The next whole-tree DRY scan inventoried 5,650 tracked paths and compared 2,568
 first-party sources, including extensionless PHP/shebang commands. Twelve suites
 reuse `pmssTestingCaseRowsSource()` for sixteen more case-loop envelopes. Case

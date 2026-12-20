@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
 /** Exercise the CLI, real directory preparation and rendering with isolated I/O. */
-class LighttpdConfigRefreshResultTest extends LibraryFixtureTestCase
+class LighttpdConfigRefreshResultTest extends EntrypointFixtureTestCase
 {
     public function testPreparationFailuresStillInstallCurrentConfigAndFailOnlyInStrictMode(): void
     {
@@ -237,10 +237,9 @@ PHP;
         $script .= '$GLOBALS["arguments"] = '.var_export($arguments, true).';';
         $script .= '$GLOBALS["template"] = '.var_export($this->pmssRepoPath('etc/seedbox/config/template.lighttpd'), true).';';
         $script = $this->pmssLibraryFixture('LighttpdRefreshFixture', 'scripts/lib/lighttpd/userConfigApply.php', $script);
-        // The CLI has a shebang, unlike the libraries accepted by the shared helper.
         $path = $this->pmssRepoPath('scripts/util/userConfigLighttpd.php');
-        $source = str_replace(['__DIR__', '__FILE__'], [var_export(dirname($path), true), var_export($path, true)], file_get_contents($path));
-        $script .= 'eval('.var_export('namespace LighttpdRefreshFixture;'.substr($source, strpos($source, '<?php') + 5), true).');';
+        $source = $this->pmssEntrypointFileSource('scripts/util/userConfigLighttpd.php', ['__DIR__' => var_export(dirname($path), true), '__FILE__' => var_export($path, true)]);
+        $script .= 'eval('.var_export('namespace LighttpdRefreshFixture;'.$source, true).');';
         $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';';
         $script .= <<<'PHP'
 $GLOBALS['attempted'] = $GLOBALS['writes'] = $GLOBALS['auxiliary'] = $GLOBALS['retirementUsers'] = [];

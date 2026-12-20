@@ -2,11 +2,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
 require_once dirname(__DIR__, 2).'/update/services/quota.php';
 
-class QuotaFixGuardTest extends LibraryFixtureTestCase
+class QuotaFixGuardTest extends EntrypointFixtureTestCase
 {
     use UpdateStep2FlowTrait;
     public function testQuotaCommandRunCapturesExitCodeAndOutput(): void
@@ -165,8 +165,7 @@ class QuotaFixGuardTest extends LibraryFixtureTestCase
      */
     private function quotaFixScriptRun(array $failing, array $counts): array
     {
-        $path = $this->pmssRepoPath('scripts/util/quotaFix.php');
-        $source = str_replace('__DIR__', var_export(dirname($path), true), (string) file_get_contents($path));
+        $source = $this->pmssEntrypointFileSource('scripts/util/quotaFix.php');
         $stamp = $this->pmssMakeTempDir('pmss-quotafix-').'/quota-recalculation.complete';
         $this->pmssWriteFile($stamp, "stale\n");
         $script = <<<'PHP'
@@ -189,7 +188,7 @@ PHP;
         $script .= '$GLOBALS["events"] = $GLOBALS["log"] = []; $GLOBALS["stamp"] = '.var_export($stamp, true).'; $GLOBALS["failing"] = '.var_export($failing, true)
             .'; $GLOBALS["counts"] = '.var_export($counts, true).';'
             .'register_shutdown_function(function () { echo "\n".json_encode([$GLOBALS["events"], $GLOBALS["log"], file_exists($GLOBALS["stamp"])]); });'
-            .'eval('.var_export('namespace QuotaFixFixture;'.substr($source, strpos($source, '<?php') + 5), true).');';
+            .'eval('.var_export('namespace QuotaFixFixture;'.$source, true).');';
         $result = $this->pmssExecInlinePhp($script);
         $lines = $result['lines'];
         [$events, $log, $stampExists] = $this->pmssDecodeJsonArray((string) end($lines), $result['output']);

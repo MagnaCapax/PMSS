@@ -6,6 +6,15 @@ require_once __DIR__.'/LibraryFixtureTestCase.php';
 
 abstract class EntrypointFixtureTestCase extends LibraryFixtureTestCase
 {
+    /** Read in the child at the original evaluation point, retaining both reads and caller-owned dependencies. */
+    protected function pmssEntrypointEvalSource(string $relativePath, string $namespace): string
+    {
+        $path = $this->pmssRepoPath($relativePath);
+        $read = '\\file_get_contents('.var_export($path, true).')';
+        return 'eval("namespace '.$namespace.';".str_replace("__DIR__", '.var_export(var_export(dirname($path), true), true)
+            .', substr('.$read.', strpos('.$read.', "<?php") + 5)));';
+    }
+
     /** Remove the PHP/shebang prefix; null retains dependencies, otherwise only matching lines are removed. */
     public static function pmssEntrypointSource(string $source, ?string $includes = '/^require_once .*;\n/m'): string
     {

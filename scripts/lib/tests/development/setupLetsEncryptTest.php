@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/certbotSetup.php';
 
-class SetupLetsEncryptTest extends TestCase
+class SetupLetsEncryptTest extends EntrypointFixtureTestCase
 {
     public function testHostEmailResolutionUsesConfiguredAddressAndFleetFallback(): void
     {
@@ -64,7 +64,7 @@ class SetupLetsEncryptTest extends TestCase
     {
         // Run the CLI main with the host name read from a fixture; the certbot run is recorded instead of executed.
         $path = $this->pmssRepoPath('scripts/util/setupLetsEncrypt.php');
-        $source = str_replace(['__DIR__', '__FILE__'], [var_export(dirname($path), true), var_export($path, true)], (string) file_get_contents($path));
+        $source = $this->pmssEntrypointFileSource('scripts/util/setupLetsEncrypt.php', ['__DIR__' => var_export(dirname($path), true), '__FILE__' => var_export($path, true)]);
         $script = <<<'PHP'
 namespace CertbotCliFixture;
 function pmssRunCliEntrypointWithArgv(...$args) {}
@@ -72,7 +72,7 @@ function pmssHostnameRead() { return $GLOBALS['hostname']; }
 function pmssDetectDistro() { return ['codename' => 'bookworm']; }
 function pmssSetupLetsEncryptRun(...$args) { $GLOBALS['runs'][] = $args; }
 PHP;
-        $script .= 'eval('.var_export('namespace CertbotCliFixture;'.substr($source, strpos($source, '<?php') + 5), true).');';
+        $script .= 'eval('.var_export('namespace CertbotCliFixture;'.$source, true).');';
         $names = ['-d evil', 'a b', 'nodot', 'x;id', 'evil.example.com;id', '-d.example.com', '$(id).example.com', 'a..example.com', '', "ok.example.com\nsecond.example.com", '  Box.Example.COM '];
         $script .= '$out = []; foreach ('.var_export($names, true).' as $name) { $GLOBALS["hostname"] = $name; $GLOBALS["runs"] = []; ob_start();'
             .' $rc = pmssSetupLetsEncryptMain(["setupLetsEncrypt.php", "user@example.com"]); $out[] = [$rc, ob_get_clean(), $GLOBALS["runs"]]; } echo json_encode($out);';
