@@ -35,6 +35,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   delta 0; no behavior lock added; the simplification objective remains unmet.
   Only this audit changed. Verification is documentation diff/whitespace review;
   tests remain on the testing VM/CI. Cooling and protected harness files are untouched.
+  A further mode-3 survey ranked tracked runtime PHP sizes and compared exact
+  seven-line and variable/function-normalized six-line windows beyond recent
+  candidates. Source review covered CLI parsing, transfer category preservation,
+  Qt decoding, configuration rendering, benchmark jobs and statistics processors.
+  The repeated panel-loader branches retain the documented delivery prerequisite;
+  statistics retain their [detached dispatch contract](contracts.md#resource-statistics).
+  Benchmark publication accepts partial fio metrics, whereas fio decoding builds
+  the complete ordered measurement payload; those boundaries are not redundant
+  validators. No safe, substantial net-negative arc was established within
+  20 files/2,000 changed lines. Selection stopped under the uncertainty rule:
+  runtime LOC delta 0; concepts delta 0; no behavior lock added; simplification
+  remains unmet. Only this audit changed; diff/whitespace review applies, and
+  test execution remains on the testing VM/CI.
 - [ ] Preserve terminal snapshot failure boundaries in a future decomposition.
   The 2026-12-20 devbox size survey reached older runtime and customer commands
   beyond recent commits. `userShowLimits` catches failures per section and
