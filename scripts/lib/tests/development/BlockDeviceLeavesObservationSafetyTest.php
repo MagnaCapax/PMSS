@@ -83,6 +83,29 @@ PHP
         ));
     }
 
+    /** Callback, discovery and canonical-path faults stop traversal with the original throwable. */
+    public function testTraversalFaultsStopBeforeLaterProbes(): void
+    {
+        $expected = [];
+        foreach (['parent', 'slave', 'real'] as $phase) {
+            $events = array_merge($this->prefix($phase), $phase === 'real'
+                ? [['dir', '/fixture/sys/sda']] : $this->leafEvents('sda'));
+            $stops = ['visit' => 1, 'dir' => 2, 'glob' => 3, 'file' => $phase === 'real' ? 4 : 7];
+            if ($phase === 'real') $stops['real'] = 5;
+            foreach ($stops as $stop) $expected = array_merge($expected,
+                array_fill(0, 2, [null, true, array_slice($events, 0, $stop)]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach (['parent' => '/fixture/sys/sda/sda1/partition', 'slave' => '/fixture/sys/dm-0/slaves/sda', 'real' => '/kernel/sda/sda1'] as $phase => $path) {
+    $faults = array_fill_keys(['visit', 'dir', 'glob', 'file'], 'topology fault');
+    if ($phase === 'real') $faults['real'] = 'canonical path fault';
+    $rows = array_merge($rows, \PMSS\Testing\ProcessFixture\operationFaultRows($faults,
+        __NAMESPACE__.'\\walkObserve', [$phase, $path]));
+}
+PHP
+        )));
+    }
+
     /** Fixed traces distinguish acquisition from derived-device probes. */
     private function prefix(string $phase): array
     {

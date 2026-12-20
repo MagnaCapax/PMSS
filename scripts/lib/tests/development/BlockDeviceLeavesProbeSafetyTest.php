@@ -75,6 +75,24 @@ PHP
         )));
     }
 
+    /** A fault after one valid sibling must not publish partial success or visit later siblings. */
+    public function testBranchThrowablesStopAfterEarlierSibling(): void
+    {
+        $expected = [];
+        foreach (['directory', 'partition', 'parent'] as $phase) {
+            $events = array_merge([['visit', 'top0'], ['dir', '/fixture/sys/top0'],
+                ['glob', '/fixture/sys/top0/slaves/*']], $this->leaf('left0'), $this->prefix($phase));
+            $expected = array_merge($expected, array_fill(0, 2, [null, true, $events]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource(['directory', 'partition', 'parent'], <<<'PHP'
+    foreach ([new \RuntimeException('branch'), new \Error('branch')] as $failure) {
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\walkObserve', [$case, true, true, $failure]);
+        $rows[] = [$result, $caught === $failure, $GLOBALS['events']];
+    }
+PHP
+        )));
+    }
+
     private function prefix(string $phase): array
     {
         $events = [['visit', 'sda1'], ['dir', '/fixture/sys/sda1']];
@@ -101,7 +119,7 @@ function is_dir($path) {
 function is_file($path) {
     $value = $path === '/fixture/sys/sda1/partition'
         ? ($GLOBALS['phase'] === 'partition' ? $GLOBALS['value'] : $GLOBALS['phase'] === 'parent') : false;
-    return observe(['file', $path], $value, 'partition');
+    return observe(['file', $path], $value, $path === '/fixture/sys/sda1/partition' ? 'partition' : 'other');
 }
 function realpath($path) { return observe(['real', $path], '/kernel/sda/sda1', 'real'); }
 function glob($pattern) {
