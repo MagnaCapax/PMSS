@@ -2,9 +2,9 @@
 /** Exercise create-only CA bundle setup without accessing the host trust store. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class TorrentClientsCaBundleTest extends TestCase
+final class TorrentClientsCaBundleTest extends LibraryFixtureTestCase
 {
     public function testCaBundleOwnershipTypeAndOccupancyMatrix(): void
     {
@@ -41,9 +41,7 @@ final class TorrentClientsCaBundleTest extends TestCase
                 !$dry && !isset($stats[$link]) && ($created || $failure) ? [[$bundle, $link]] : [],
                 $notice];
         }
-        $library = $this->pmssInlinePhpLibraryInNamespace('scripts/lib/torrentClients/caBundle.php', 'CaBundleFixture');
-        $result = $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace CaBundleFixture;
+        $result = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('CaBundleFixture', 'scripts/lib/torrentClients/caBundle.php', "\n".<<<'PHP'
 function clearstatcache(...$args) {}
 function lstat($path) { return $GLOBALS['stats'][$path] ?? false; }
 function getenv($name) { return $name === 'PMSS_DRY_RUN' && $GLOBALS['dry'] ? '1' : false; }
@@ -55,7 +53,7 @@ function symlink($target, $link) {
     return true;
 }
 PHP
-            .$library.'$cases = '.var_export($cases, true).';'.<<<'PHP'
+            ).'$cases = '.var_export($cases, true).';'.<<<'PHP'
 $rows = [];
 foreach ($cases as [$stats, $dry, $failure]) {
     $GLOBALS['stats'] = $stats;
@@ -79,8 +77,8 @@ PHP
     {
         $root = $this->pmssMakeTempDir('pmss-ca-bundle-');
         $this->pmssWriteRelativeFile($root, 'certs/ca-certificates.crt', 'fixture trust bundle');
-        $library = $this->pmssInlinePhpLibraryInNamespace('scripts/lib/torrentClients/caBundle.php', 'CaBundleNativeFixture');
-        $result = $this->pmssRunInlinePhpJson('namespace CaBundleNativeFixture; $GLOBALS["root"] = '
+        $result = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('CaBundleNativeFixture',
+            'scripts/lib/torrentClients/caBundle.php', ' $GLOBALS["root"] = '
             .var_export($root, true).';'.<<<'PHP'
 function fixturePath($path) { return $GLOBALS['root'].substr($path, strlen('/etc/ssl')); }
 function clearstatcache(...$args) { \clearstatcache(); }
@@ -97,7 +95,7 @@ function symlink($target, $link) {
     return @\symlink($target, fixturePath($link));
 }
 PHP
-            .$library.<<<'PHP'
+            ).<<<'PHP'
 $GLOBALS['messages'] = [];
 $GLOBALS['race'] = false;
 pmssTorrentClientsCaBundleEnsure();

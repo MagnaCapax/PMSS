@@ -2,14 +2,15 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Lock archive publication and padded reads without touching account files or launching tar. */
-class CustomerBackupTransactionTest extends TestCase
+class CustomerBackupTransactionTest extends LibraryFixtureTestCase
 {
     private function fixture(string $body): array
     {
-        $script = 'namespace BackupTransactionFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('BackupTransactionFixture', 'etc/skel/www/scriptsIncBackup.php',
+            ' require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function failAt($stage) {
     if (($GLOBALS['failureStage'] ?? '') === $stage) throw $GLOBALS['failure'];
@@ -73,9 +74,7 @@ function gzread($handle, $size) {
 function gzopen($path, $mode) { return $GLOBALS['gzip'] = \pmssTestingMemoryStreamCreate(); }
 function gzeof($handle) { failAt('eof'); return false; }
 function gzclose($handle) { $GLOBALS['events'][] = ['gzip-close']; return \fclose($handle); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('etc/skel/www/scriptsIncBackup.php', 'BackupTransactionFixture',
-            ['scriptsIncRestoreTar.php', 'scriptsIncRestore.php']);
+PHP, ['scriptsIncRestoreTar.php', 'scriptsIncRestore.php']);
         return $this->pmssRunInlinePhpJson($script.$body);
     }
 

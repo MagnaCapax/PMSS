@@ -2,8 +2,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class AddUserFatalPathCharacterizationTest extends TestCase
+final class AddUserFatalPathCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testFatalExitEmitsFatalSummaryAndJsonMarkers(): void
     {
@@ -50,8 +51,7 @@ final class AddUserFatalPathCharacterizationTest extends TestCase
     public function testUserConfigApplyAbortsWhenTheNginxConfigIsMissingAfterRegeneration(): void
     {
         $home = $this->pmssMakeTempDir('pmss-adduser-apply-');
-        $script = <<<'PHP'
-namespace AddUserApplyFixture;
+        $script = $this->pmssLibraryFixture('AddUserApplyFixture', 'scripts/lib/user/add/userConfigApply.php', "\n".<<<'PHP'
 class users { public function addUser($name, $payload) { $GLOBALS['calls'][] = ['addUser', $name]; } }
 function pmssEnsureIntelRenderNodeDenies($logger) { $GLOBALS['calls'][] = ['render-node-policy']; }
 function runProvisionStep($description, $command, $logCommand = null, $stdin = null) { $GLOBALS['calls'][] = ['step', $description]; return 0; }
@@ -60,8 +60,7 @@ function pmssAddUserFatalExit($status, $detail, $message) { $GLOBALS['calls'][] 
 function logProvisionMessage($message) {}
 function pmssUpdateQbittorrentPassword($user, $password) { $GLOBALS['calls'][] = ['password-sync', $user]; return true; }
 function is_file($path) { return $path === '/etc/nginx/users/fixtur01' && !empty($GLOBALS['nginxConfigPresent']); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/userConfigApply.php', 'AddUserApplyFixture');
+PHP);
         $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, true] as $present) {
     $GLOBALS['nginxConfigPresent'] = $present;

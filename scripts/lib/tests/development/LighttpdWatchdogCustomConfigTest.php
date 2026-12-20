@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogCustomConfig.php';
 
 /** Keep fragment recovery evidence-specific, reversible and confined to the account. */
-class LighttpdWatchdogCustomConfigTest extends TestCase
+class LighttpdWatchdogCustomConfigTest extends LibraryFixtureTestCase
 {
     public function testParserRequiresOneExactFragmentAndAnUnsuccessfulParse(): void
     {
@@ -162,8 +162,7 @@ PHP;
     private function scenario(string $scenario): array
     {
         $root = $this->pmssMakeTempDir('lighttpd-custom-recovery-');
-        $script = <<<'PHP'
-namespace CustomConfigFixture;
+        $script = $this->pmssLibraryFixture('CustomConfigFixture', 'scripts/lib/lighttpd/watchdogCustomConfig.php', "\n".<<<'PHP'
 function pmssUserWatchdogProcessRunning($user, $process) { return $GLOBALS['process']; }
 function pmssUserWatchdogBackoffActive($user, $service) { return $GLOBALS['backoff']; }
 function pmssAccountPathIdentity($user, $home) { return ['uid' => $GLOBALS['accountUid']]; }
@@ -208,8 +207,7 @@ function pmssAccountPathRun($user, $home, $paths, $command, $input, $seconds, &$
     \exec($command, $output, $rc);
     return $rc === 0;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogCustomConfig.php', 'CustomConfigFixture', ['watchdogConfig.php', 'userDirectoriesPrepare.php']);
+PHP, ['watchdogConfig.php', 'userDirectoriesPrepare.php']);
         $script .= '[$root, $scenario] = '.var_export([$root, $scenario], true).';'.<<<'PHP'
 $home = $root.'/homes/fixtur01';
 mkdir($home.'/.lighttpd/custom.d', 0700, true);

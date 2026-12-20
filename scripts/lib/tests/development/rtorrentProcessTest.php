@@ -9,10 +9,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 require_once dirname(__DIR__, 2).'/rtorrent/process.php';
 
-class RtorrentProcessTest extends TestCase
+class RtorrentProcessTest extends LibraryFixtureTestCase
 {
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-rtorrent-process-']; }
 
@@ -183,14 +184,12 @@ class RtorrentProcessTest extends TestCase
     public function testFailureCountStateRequiresCompleteWrite(): void
     {
         $stateFile = $this->tempDir.'/failed-write.count';
-        $script = <<<'PHP'
-namespace WatchdogCountWriteFixture;
+        $script = $this->pmssLibraryFixture('WatchdogCountWriteFixture', 'scripts/lib/rtorrent/watchdogState.php', "\n".<<<'PHP'
 function pmssFileWriteComplete($path, $data, $flags = 0) {
     $GLOBALS['writes'][] = [$data, $flags];
     return false;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/watchdogState.php', 'WatchdogCountWriteFixture');
+PHP);
         $script .= '$stateFile = '.var_export($stateFile, true).';'.<<<'PHP'
 $GLOBALS['writes'] = [];
 $result = rtorrentProcessCheckFailureCountState($stateFile, 1);
@@ -305,14 +304,12 @@ PHP;
 
     public function testSignalBoundariesRejectMalformedPidsWithoutRealSignals(): void
     {
-        $script = <<<'PHP'
-namespace RtorrentSignalFixture;
+        $script = $this->pmssLibraryFixture('RtorrentSignalFixture', 'scripts/lib/rtorrent/processRows.php', "\n".<<<'PHP'
 function function_exists($name) { return $name === 'posix_kill' && $GLOBALS['posix']; }
 function posix_kill($pid, $signal) { $GLOBALS['calls'][] = [$pid, $signal]; return true; }
 function exec($command) { $GLOBALS['calls'][] = $command; }
-PHP;
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/processRows.php', 'RtorrentSignalFixture', ['processLifecycle.php']);
+PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';', ['processLifecycle.php']);
         $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([true, false] as $posix) {
     $GLOBALS['posix'] = $posix;
@@ -619,17 +616,15 @@ PHP);
         $user = $this->sessionResetTestUser();
         $home = $this->pmssEnsureDir($this->tempDir.'/'.$user);
         $outside = $this->pmssEnsureDir($this->tempDir.'/outside');
-        $script = <<<'PHP'
-namespace RecoveryFixture;
+        $script = $this->pmssLibraryFixture('RecoveryFixture', 'scripts/lib/rtorrent/recovery.php', "\n".<<<'PHP'
 function swap($path) { if (!is_link($path)) { rename($path, $path.'.swapped'); symlink($GLOBALS['outside'], $path); } }
 function lchown($path, $user) { swap($path); $GLOBALS['calls'][] = ['lchown', is_link($path)]; return true; }
 function lchgrp($path, $group) { $GLOBALS['calls'][] = ['lchgrp', is_link($path)]; return true; }
 function chown($path, $user) { swap($path); $GLOBALS['calls'][] = ['followed', realpath($path)]; return true; }
 function chgrp($path, $group) { $GLOBALS['calls'][] = ['followed', realpath($path)]; return true; }
-PHP;
-        $script .= '$GLOBALS["outside"] = '.var_export($outside, true).'; $GLOBALS["calls"] = [];'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/rtorrent/process.php'), true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/recovery.php', 'RecoveryFixture')
+PHP
+            .'$GLOBALS["outside"] = '.var_export($outside, true).'; $GLOBALS["calls"] = [];'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/rtorrent/process.php'), true).';')
             .'echo json_encode([rtorrentProcessResetSessionDirectory('.var_export($home, true).', '.var_export($user, true).', function () {}), $GLOBALS["calls"]]);';
         [$result, $calls] = $this->pmssRunInlinePhpJson($script, ['PMSS_TEST_MODE' => '1']);
         $this->assertFalse($result, 'A directory swapped for a link is not reported as reset');

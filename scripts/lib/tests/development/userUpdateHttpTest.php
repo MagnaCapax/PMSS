@@ -6,10 +6,11 @@ namespace {
 namespace PMSS\Tests {
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 require_once dirname(__DIR__, 2).'/update/users.php';
 
-class UserUpdateHttpTest extends TestCase
+class UserUpdateHttpTest extends LibraryFixtureTestCase
 {
     protected function setUp(): void
     {
@@ -20,8 +21,7 @@ class UserUpdateHttpTest extends TestCase
 
     public function testFailedLighttpdRefreshContinuesRemainingHttpMaintenance(): void
     {
-        $script = <<<'PHP'
-namespace HttpRefreshFixture;
+        $script = $this->pmssLibraryFixture('HttpRefreshFixture', 'scripts/lib/update/users/http.php', "\n".<<<'PHP'
 function pmssUserContextIdentity($ctx) { return [$ctx['user'], $ctx['home']]; }
 function runUserStep(...$args) { return $GLOBALS['rc']; }
 function pmssUserLog($user, $message) { $GLOBALS['logs'][] = $message; }
@@ -34,8 +34,7 @@ function file_exists($path) { return true; }
 function pmssUserFilePathIsSafe($path) { $GLOBALS['continued'][] = 'php.ini'; return false; }
 function is_dir($path) { return false; }
 function pmssEnsureUserHomeDir($user, $home, $path, ...$args) { $GLOBALS['continued'][] = $path; return false; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/http.php', 'HttpRefreshFixture');
+PHP);
         $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([['fixtur01', 1], ['fixtur02', 0], ['fixtur01', 0]] as [$user, $rc]) {
     $GLOBALS['rc'] = $rc;
@@ -131,16 +130,15 @@ PHP);
     /** Keep account lookup and process enumeration hermetic while exercising the real managed writer. */
     private function configureHttpWithStoppedQbittorrent(array $ctx): void
     {
-        $script = 'namespace HttpStoppedFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/update/users.php'), true).';';
-        $script .= <<<'PHP'
+        $script = $this->pmssLibraryFixture('HttpStoppedFixture', 'scripts/lib/update/users/http.php',
+            ' require_once '.var_export($this->pmssRepoPath('scripts/lib/update/users.php'), true).';'.<<<'PHP'
 function posix_getpwnam($user) { return ['uid' => 424242]; }
 function pmssQbittorrentAccountPids(...$args) { return []; }
 function pmssQbittorrentWebUiAuthEnsure(...$args) { return false; }
 function runUserStep(...$args) { return 0; }
 function pmssUserLog(...$args) {}
 function is_dir($path) { return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/http.php', 'HttpStoppedFixture');
+PHP);
         $script .= 'pmssUserConfigureHttp('.var_export($ctx, true).'); echo json_encode([true]);';
         $this->assertSame([true], $this->pmssRunInlinePhpJson($script));
     }

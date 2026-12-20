@@ -1541,6 +1541,18 @@ callers retain file guards, schema checks, and missing/malformed-data fallbacks.
 
 ## Helper Extraction Rules
 
+The 2026-12-20 whole-tree DRY inventory examined 5,643 tracked paths, tokenized
+2,775 PHP-bearing files and compared significant-line windows across 3,917
+source paths, including extensionless commands and bundled sources. Fourteen
+backup, HTTP, watchdog, statistics, CA-bundle, transfer and provisioning fixture
+builders across eight suites now reuse `LibraryFixtureTestCase::pmssLibraryFixture()`.
+Caller setup, library/module order, scenarios and assertions stay local. Static
+comparison preserves embedded literals after accounting for the shared namespace
+prefix, ordered loader descriptors and test names. Runtime LOC delta: 0; test PHP
+LOC delta: -15; behavior concepts delta: 0; duplicated assembly sites: -14.
+Shared helpers, cooling-period files and protected harness paths are unchanged.
+Changed-file PHP syntax passes; test execution stays on the testing VM/CI.
+
 Ten process-cleanup, nginx-cursor, mount and traffic suites reuse the existing
 `FunctionObservationTestCase::pmssObservationRowsSource()` for ten more row
 envelopes. Static reconstruction recovers the original suites byte-for-byte,

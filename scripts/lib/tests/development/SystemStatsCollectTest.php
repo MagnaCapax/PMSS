@@ -1,11 +1,12 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/systemStats.php';
 require_once dirname(__DIR__, 2).'/systemStats/hostPressure.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
-class SystemStatsCollectTest extends TestCase
+class SystemStatsCollectTest extends LibraryFixtureTestCase
 {
     public function testCounterValidationPreservesExactIntegerBoundaries(): void
     {
@@ -286,8 +287,8 @@ class SystemStatsCollectTest extends TestCase
     public function testAppendLogLineReportsIncompleteWrites(): void
     {
         // Inject only the write result; keep path checks and append bytes real.
-        $script = 'namespace SystemStatsAppendFixture;'.$this->pmssInlinePhpLimitedWriteShims().$this->pmssInlinePhpFileWriteCompleteShim();
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/log.php', 'SystemStatsAppendFixture');
+        $script = $this->pmssLibraryFixture('SystemStatsAppendFixture', 'scripts/lib/systemStats/log.php',
+            $this->pmssInlinePhpLimitedWriteShims().$this->pmssInlinePhpFileWriteCompleteShim());
         $observe = <<<'PHP'
 $result = pmssSystemStatsAppendLogLine($path, "ready\r\n");
 echo json_encode([$result, file_get_contents($path)]);
@@ -334,13 +335,11 @@ PHP;
     public function testAppendLogLineRechecksParentsAfterDirectoryCreation(): void
     {
         // Substitute an ancestor at the mkdir boundary; the append must never follow it.
-        $script = <<<'PHP'
-namespace SystemStatsParentSwapFixture;
+        $script = $this->pmssLibraryFixture('SystemStatsParentSwapFixture', 'scripts/lib/systemStats/log.php', "\n".<<<'PHP'
 function pmssDirEnsureExists($path, $mode) {
     return rename($path, $path.'-old') && symlink($GLOBALS['redirect'], $path);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/systemStats/log.php', 'SystemStatsParentSwapFixture');
+PHP);
         $observe = <<<'PHP'
 echo json_encode([pmssSystemStatsAppendLogLine($path, 'blocked'), file_get_contents($GLOBALS['redirect'].'/stats.log')]);
 PHP;

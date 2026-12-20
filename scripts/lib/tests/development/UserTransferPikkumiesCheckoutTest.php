@@ -3,9 +3,10 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/userTransfer.php';
 
-class UserTransferPikkumiesCheckoutTest extends TestCase
+class UserTransferPikkumiesCheckoutTest extends LibraryFixtureTestCase
 {
     private const FIXTURE = <<<'PHP'
 class RuntimeException extends \RuntimeException {}
@@ -60,10 +61,9 @@ PHP;
 
     public function testDecisionTable(): void
     {
-        $script = 'namespace TransferPikkumiesFixture; '.self::FIXTURE.<<<'PHP'
+        $script = $this->pmssLibraryFixture('TransferPikkumiesFixture', 'scripts/lib/userTransfer/pikkumiesCheckout.php', ' '.self::FIXTURE.<<<'PHP'
 function pmssBuildUserShellNoPamCommand($user, $command) { return 'account:'.$user.' '.$command; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/userTransfer/pikkumiesCheckout.php', 'TransferPikkumiesFixture');
+PHP);
         $script .= <<<'PHP'
 $sha = str_repeat('a', 40); $other = str_repeat('b', 40);
 $cases = ['into' => [['into' => 'old'], $sha, 0, "present=$other"], 'no source folder' => [[], null, 0, "present=$other"],
@@ -147,10 +147,9 @@ PHP);
         // A real source checkout is days older than the target's clone; equal mtimes would let rsync skip changed refs.
         exec('find '.escapeshellarg($root.'/source').' -exec touch -h -d @'.(time() - 172800).' {} +');
 
-        $script = 'namespace TransferPikkumiesFixture; '.self::FIXTURE.<<<'PHP'
+        $script = $this->pmssLibraryFixture('TransferPikkumiesFixture', 'scripts/lib/userTransfer/pikkumiesCheckout.php', ' '.self::FIXTURE.<<<'PHP'
 function pmssBuildUserShellNoPamCommand($user, $command) { return 'HOME='.escapeshellarg($user).' sh -c '.escapeshellarg($command); }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/userTransfer/pikkumiesCheckout.php', 'TransferPikkumiesFixture');
+PHP);
         $script .= '$home = '.var_export($root.'/fixed', true).'; $head = '.var_export($old, true).';'.<<<'PHP'
 $ops = ['running' => static function (): bool { return false; }, 'runner' => static function ($label, $command): int {
     exec($command, $out, $rc);
