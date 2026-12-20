@@ -343,6 +343,9 @@ service-lock cleanup, download and panel-failover fixtures also compose once at 
 Stream/snapshot completion, log-tail growth, rTorrent marker/report writes,
 access-log I/O and updater load-topology fixtures compose single-use fragments
 at their execution site, retaining prefixes reused across scenarios.
+Updater discovery, Docker setup, CLI preparation, watchdog launch and heartbeat
+fixtures also compose single-use stages at consumption; reused programs retain
+their buffers, and generated source and execution options stay unchanged.
 
 Array-shaped JSON outputs use `TestCase::pmssDecodeJsonArray()`; JSON fixture
 files use `pmssReadJsonArrayFile()`. Keep exit-status checks, scenario assertions

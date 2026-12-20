@@ -78,10 +78,9 @@ PHP;
     public function testBlockingCallKeepsStdoutAliveAndPreservesLastLine(): void
     {
         $library = var_export($this->pmssRepoPath('scripts/lib/runtime/stdoutHeartbeat.php'), true);
-        $code = 'require '.$library.'; $pid = pmssStdoutHeartbeatStart(1); '
+        $process = proc_open('exec '.$this->pmssBuildInlinePhpCommand('require '.$library.'; $pid = pmssStdoutHeartbeatStart(1); '
             .'fwrite(STDERR, "HEARTBEAT {$pid}\\n"); passthru("sleep 6"); '
-            .'pmssStdoutHeartbeatStop(); echo "LAST\\n"; exit(7);';
-        $process = proc_open('exec '.$this->pmssBuildInlinePhpCommand($code),
+            .'pmssStdoutHeartbeatStop(); echo "LAST\\n"; exit(7);'),
             [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         $this->assertTrue(is_resource($process));
         $started = microtime(true);
@@ -119,9 +118,8 @@ PHP;
     public function testHeartbeatLeavesAfterParentIsKilled(): void
     {
         $library = var_export($this->pmssRepoPath('scripts/lib/runtime/stdoutHeartbeat.php'), true);
-        $code = 'require '.$library.'; $pid = pmssStdoutHeartbeatStart(2); '
-            .'fwrite(STDERR, "HEARTBEAT {$pid}\\n"); sleep(30);';
-        $process = proc_open('exec '.$this->pmssBuildInlinePhpCommand($code),
+        $process = proc_open('exec '.$this->pmssBuildInlinePhpCommand('require '.$library.'; $pid = pmssStdoutHeartbeatStart(2); '
+            .'fwrite(STDERR, "HEARTBEAT {$pid}\\n"); sleep(30);'),
             [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         $this->assertTrue(is_resource($process));
         $metadata = fgets($pipes[2]);

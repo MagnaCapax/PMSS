@@ -18,12 +18,11 @@ class UpdateCompressionCharacterizationTest extends LibraryFixtureTestCase
         symlink($root.'/outside/target', $root.'/linkedindex/www/index.html');
         symlink($root.'/outside/other', $root.'/linkedpublic/www/public/index.html');
         symlink($root.'/outside/dir', $root.'/linkedroot/www');
-        $script = 'require '.var_export($this->pmssRepoPath('scripts/lib/user/directories.php'), true).'; '
+        $result = $this->pmssRunInlinePhpJson('require '.var_export($this->pmssRepoPath('scripts/lib/user/directories.php'), true).'; '
             .'require '.var_export($this->pmssRepoPath('scripts/lib/lighttpd/userFileWrite.php'), true).'; '
             .'eval('.var_export(substr($source, $start), true).'); ob_start(); '
             .'$landed = array_map(function ($home) { return pmssCreateSuspendedLanding($home, getenv("FIXTURE_USER")); }, '
-            .var_export([$root.'/plain', $root.'/linkedindex', $root.'/linkedpublic', $root.'/linkedroot'], true).'); ob_end_clean(); echo json_encode($landed);';
-        $result = $this->pmssRunInlinePhpJson($script, ['FIXTURE_USER' => $user]);
+            .var_export([$root.'/plain', $root.'/linkedindex', $root.'/linkedpublic', $root.'/linkedroot'], true).'); ob_end_clean(); echo json_encode($landed);', ['FIXTURE_USER' => $user]);
         $this->assertSame([true, false, false, false], $result);
         foreach (['/plain/www/index.html', '/plain/www/public/index.html'] as $page) {
             $this->assertStringContainsString($user, (string) file_get_contents($root.$page));
@@ -47,7 +46,8 @@ class UpdateCompressionCharacterizationTest extends LibraryFixtureTestCase
         symlink($root.'/outside.json', $root.'/linked/.config/docker/daemon.json');
         $this->assertTrue(posix_mkfifo($root.'/fifo/.config/docker/daemon.json', 0600));
         $this->assertTrue(link($root.'/hardlinked/other.json', $root.'/hardlinked/.config/docker/daemon.json'));
-        $script = $this->pmssLibraryFixture('DockerDependencyFixture', 'scripts/lib/update/users/dockerDependencies.php', <<<'PHP'
+        $result = $this->pmssExecShellCommand('timeout --kill-after=5 30 '.$this->pmssBuildInlinePhpCommand(
+            $this->pmssLibraryFixture('DockerDependencyFixture', 'scripts/lib/update/users/dockerDependencies.php', <<<'PHP'
 function pmssUserMaintenanceUsernameAllowed($user, $context) { return true; }
 function pmssUserLog($user, $message) {}
 function pmssDistroVersionFromEnv($fallback = null) { return 12; }
@@ -62,8 +62,7 @@ PHP
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).'; require_once '.var_export($this->pmssRepoPath('scripts/lib/user/rootlessDockerPolicy.php'), true).';'
             )
             .'foreach ('.var_export($names, true).' as $case) { $GLOBALS["case"] = $case; $GLOBALS["home"] = '.var_export($root, true).'."/".$case; pmssEnsureDockerDependencies("fixtur01"); }'
-            .'echo json_encode($GLOBALS["seen"]);';
-        $result = $this->pmssExecShellCommand('timeout --kill-after=5 30 '.$this->pmssBuildInlinePhpCommand($script), [], '2>&1');
+            .'echo json_encode($GLOBALS["seen"]);'), [], '2>&1');
         $this->assertTrue($result['rc'] !== 124, 'The dependency step must not wait on a FIFO');
         $seen = $this->pmssDecodeJsonArray((string) end($result['lines']), $result['output']);
         $this->assertSame(['plain' => ['data-root' => '/plain'], 'linked' => [], 'fifo' => [], 'hardlinked' => []], $seen);

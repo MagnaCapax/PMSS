@@ -107,13 +107,13 @@ final class WatchdogCronLaunchTest extends TestCase
             'pgrep' => "#!/bin/sh\n[ -e ".escapeshellarg($state.'/killed')." ] && exit 1\nprintf '99999999\\n'\n",
             'killall' => "#!/bin/sh\nprintf '%s\\n' \"\$*\" >> ".escapeshellarg($state.'/killall.log')."\n: > ".escapeshellarg($state.'/killed')."\n",
         ]);
-        $stubs = 'function pmssUserWatchdogRunService($h, $m, $n, $l, $specs, $builder = null) { $GLOBALS["out"] = $builder("'.self::USER.'"); } '
+        $result = $this->pmssExecInlinePhp($this->cronScript('checkDelugeInstances.php',
+            'function pmssUserWatchdogRunService($h, $m, $n, $l, $specs, $builder = null) { $GLOBALS["out"] = $builder("'.self::USER.'"); } '
             .'function pmssUserWatchdogServiceSpec(...$a) { return $a; } function pmssDelugeCredentialReadyForStart($u) { return true; } '
             .'function pmssDelugeUploadThrottleNeedsUpdate($u) { return true; } function pmssDelugeHostlistSyncLocalclientPassword($u) { return false; } '
             .'function pmssUserWatchdogApplyManagedConfigWhenStopped($u, $running, $f) {} '
-            .'require '.var_export($this->pmssRepoPath('scripts/lib/user/delugeUploadThrottle.php'), true).'; ';
-        $script = $this->cronScript('checkDelugeInstances.php', $stubs, 'echo json_encode($GLOBALS["out"]);');
-        $result = $this->pmssExecInlinePhp($script, ['PATH' => $state.'/bin:'.getenv('PATH')], '2>&1');
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/user/delugeUploadThrottle.php'), true).'; ',
+            'echo json_encode($GLOBALS["out"]);'), ['PATH' => $state.'/bin:'.getenv('PATH')], '2>&1');
         $this->assertStringContainsString('{"deluged":false}', $result['output']);
         $this->assertSame(['-15 -u '.self::USER.' -- deluged', '-15 -u '.self::USER.' -- deluge-web'],
             array_values(array_filter(explode("\n", (string) @file_get_contents($state.'/killall.log')))));

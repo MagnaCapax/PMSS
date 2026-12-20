@@ -47,11 +47,10 @@ function runStep($label, $command) {
     $GLOBALS['events'][] = [$label, $command]; return $GLOBALS['case'] === 'refresh-failed' ? 1 : 0;
 }
 PHP;
-        $script = $this->pmssObservationFunctionsFixture('UserConfigPrepareFixture', ['pmssUserConfigPrepare', 'pmssUserConfigWelcomeOnlyPersist'], $script, [], [
+        $rows = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('UserConfigPrepareFixture', ['pmssUserConfigPrepare', 'pmssUserConfigWelcomeOnlyPersist'], $script, [], [
             'die(' => 'fixtureDie(', 'exit(0)' => 'fixtureExit(0)',
             'InvalidArgumentException' => '\\InvalidArgumentException',
-        ]);
-        $rows = $this->pmssRunInlinePhpJson($script.$this->pmssObservationRowsSource(<<<'PHP'
+        ]).$this->pmssObservationRowsSource(<<<'PHP'
 $cases = ['full' => ['1024', '200'], 'named' => ['', '', '--io-weight=300'],
     'welcome' => ['', '', '--welcome-message=<p>Fixture</p>'],
     'persist-failed' => ['1024', '200'], 'refresh-failed' => ['1024', '200', '--lighttpd-min-threads=18'],

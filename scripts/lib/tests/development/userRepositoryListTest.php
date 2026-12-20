@@ -62,7 +62,7 @@ PHP;
     public function testUpdaterRequestsProvisionedAccountsBeforeSummaryCounting(): void
     {
         // GH#990: the maintenance total counts provisioned accounts, not every directory under /home.
-        $script = $this->pmssLibraryFixture('UpdateUsersFixture', 'scripts/lib/update/userMaintenance.php', ' '.<<<'PHP'
+        $run = $this->pmssExecInlinePhp($this->pmssLibraryFixture('UpdateUsersFixture', 'scripts/lib/update/userMaintenance.php', ' '.<<<'PHP'
 class UserConfigStore {}
 class users {
     public static function listHomeUsers($provisionedOnly = false) { return $provisionedOnly ? ['fixtur02', 'fixtur01'] : ['fixtur02', 'fixtur01', 'fixtur07', 'fixtur08']; }
@@ -73,8 +73,7 @@ function pmssUserRefreshSignature($sha) { return 'signature'; }
 function pmssUserRefreshAlreadyDone($user, $signature) { return true; }
 function pmssUserCgroupSliceSelfHeal($user, $store) { return true; }
 PHP
-            ).'echo json_encode(pmssUpdateAllUsers("fixture-sha"));';
-        $run = $this->pmssExecInlinePhp($script, ['PMSS_TEST_MODE' => '1']);
+            ).'echo json_encode(pmssUpdateAllUsers("fixture-sha"));', ['PMSS_TEST_MODE' => '1']);
         $summary = json_decode((string) end($run['lines']), true);
         $this->assertTrue(is_array($summary), 'updater fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
         $this->assertSame(2, $summary['total'], 'only the provisioned accounts are counted');
