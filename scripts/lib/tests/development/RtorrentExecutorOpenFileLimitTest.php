@@ -106,7 +106,6 @@ PHP;
     public function testLimitSetupRunsOnceBetweenLockAndFirstChild(): void
     {
         // Run the supervisor unchanged with its lock, limits and child starts recorded; it stops when the second child has exited.
-        $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('etc/skel/.rtorrentExecute.php'), '/^require_once [^\n]+;\n/m');
         $events = $this->pmssRunInlinePhpJson('namespace PMSS\\ExecutorRunFixture; $GLOBALS["events"] = [];'.<<<'FIXTURE'
 class Stop extends \Exception {}
 function ev(string $kind, ...$data): void { $GLOBALS['events'][] = array_merge([$kind], $data); }
@@ -127,7 +126,8 @@ function file_put_contents($path, $data) { return strlen($data); }
 function system($command) { ev('system', $command); return ''; }
 function proc_open($command, $descriptors, &$pipes) { ev('start', $command); return false; }
 FIXTURE
-            .'try { eval('.var_export('namespace PMSS\\ExecutorRunFixture;'.$source, true).'); } catch (Stop $stop) {} echo json_encode($GLOBALS["events"]);');
+            .'try { eval('.var_export('namespace PMSS\\ExecutorRunFixture;'
+                .$this->pmssEntrypointFileSource('etc/skel/.rtorrentExecute.php', [], '/^require_once [^\n]+;\n/m'), true).'); } catch (Stop $stop) {} echo json_encode($GLOBALS["events"]);');
         $kinds = array_column($events, 0);
         // One lock, then the limit raised once (to 65535 under an unlimited hard limit), then the children: never once per child.
         $this->assertSame(['lock', 'limit'], array_slice($kinds, 0, 2), implode(' ', $kinds));

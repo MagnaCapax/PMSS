@@ -150,8 +150,11 @@ final class QbittorrentResumeTest extends EntrypointFixtureTestCase
     /** Each account's resume files are observed before the watchdog decides whether its client runs, and the decision is the watchdog's. */
     public function testCronObservesBeforeRestartDecisions(): void
     {
-        $source = (string) $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/checkQbittorrentInstances.php'));
-        $script = <<<'PHP'
+        $this->assertSame([
+            ['observe', 'running', '/home/running'], ['running?', 'running'], ['running' => ['qbittorrent-nox' => true]],
+            ['observe', 'stopped', '/home/stopped'], ['running?', 'stopped'], ['stopped' => ['qbittorrent-nox' => false]],
+            ['dockerized' => ['qbittorrent-nox' => true]],
+        ], $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace QbittorrentCronFixture;
 $GLOBALS['events'] = [];
 function pmssCronLockAcquire(...$a) { return true; }
@@ -164,12 +167,8 @@ function pmssQbittorrentWatchdogRunning($user, $home) { $GLOBALS['events'][] = [
 function pmssUserWatchdogRunService($label, $enable, $names, $message, $specs, $status) {
     foreach (['running', 'stopped', 'dockerized'] as $user) { $GLOBALS['events'][] = [$user => $status($user)]; }
 }
-PHP;
-        $script .= 'eval('.var_export('namespace QbittorrentCronFixture;'.$source, true).'); echo json_encode($GLOBALS["events"]);';
-        $this->assertSame([
-            ['observe', 'running', '/home/running'], ['running?', 'running'], ['running' => ['qbittorrent-nox' => true]],
-            ['observe', 'stopped', '/home/stopped'], ['running?', 'stopped'], ['stopped' => ['qbittorrent-nox' => false]],
-            ['dockerized' => ['qbittorrent-nox' => true]],
-        ], $this->pmssRunInlinePhpJson($script));
+PHP
+            .'eval('.var_export('namespace QbittorrentCronFixture;'
+                .(string) $this->pmssEntrypointFileSource('scripts/cron/checkQbittorrentInstances.php', [], '/^require_once .*;\n/m'), true).'); echo json_encode($GLOBALS["events"]);'));
     }
 }

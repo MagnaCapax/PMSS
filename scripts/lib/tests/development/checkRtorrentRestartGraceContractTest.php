@@ -33,8 +33,6 @@ class checkRtorrentRestartGraceContractTest extends EntrypointFixtureTestCase
         if ($stamp !== null) {
             $this->pmssWriteFile($home.'/.rtorrentExecuteRun', $stamp);
         }
-        $source = $this->pmssReadRepoFile('etc/skel/.rtorrentRestart.php');
-        $source = preg_replace('/\A#![^\n]*\n<\?php\n/', '', $source);
         // Shims keep the run inert: no sleeping, no screen session. Holding the lock keeps the idle short-circuit
         // false, so the age arithmetic on the run stamp is the only thing that can decide the launch.
         $script = $this->pmssWriteFile($home.'/.rtorrentRestart.php', <<<'PHP'
@@ -52,7 +50,7 @@ register_shutdown_function(static function () {
 });
 try {
 PHP
-            ."\n".$source
+            ."\n".preg_replace('/\A#![^\n]*\n<\?php\n/', '', $this->pmssReadRepoFile('etc/skel/.rtorrentRestart.php'))
             ."\n} catch (\\Throwable \$e) {\n\$GLOBALS['error'] = get_class(\$e).': '.\$e->getMessage();\n}\n");
         return $this->pmssRunInlinePhpJson('chdir('.var_export($home, true).'); require '.var_export($script, true).';');
     }
@@ -78,7 +76,6 @@ PHP
     /** Run scripts/cron/checkRtorrent.php for one account with its helpers recorded; the lock is a real flock held by the stand-in. */
     private function observeCheckRtorrent(array $case): array
     {
-        $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/checkRtorrent.php'), '/^\h*require_once [^\n]+;\n/m');
         $case['lock'] = $this->pmssMakeTempDir('pmss-check-lock-').'/lock';
         $run = $this->pmssExecInlinePhp('namespace CheckRtorrentFixture;$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 function record(...$event) { $GLOBALS['events'][] = $event; }
@@ -109,7 +106,8 @@ $GLOBALS['events'] = [];
 register_shutdown_function(static function () { echo json_encode(['events' => $GLOBALS['events']]); });
 $argv = ['checkRtorrent.php'];
 PHP
-            .'eval('.var_export('namespace CheckRtorrentFixture;'.$source, true).');');
+            .'eval('.var_export('namespace CheckRtorrentFixture;'
+                .$this->pmssEntrypointFileSource('scripts/cron/checkRtorrent.php', [], '/^\h*require_once [^\n]+;\n/m'), true).');');
         $result = json_decode((string) end($run['lines']), true);
         $this->assertTrue(is_array($result) && $result['events'] !== [], 'checkRtorrent fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
         return $result;

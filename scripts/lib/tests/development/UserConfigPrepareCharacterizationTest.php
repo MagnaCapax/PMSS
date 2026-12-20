@@ -16,7 +16,8 @@ class UserConfigPrepareCharacterizationTest extends FunctionObservationTestCase
         foreach (['user/userConfigCli.php', 'cli/optionParser.php', 'user/bonusQuota.php', 'user/userConfigRuntime.php'] as $file) {
             $script .= 'require_once '.var_export(dirname(__DIR__, 2).'/'.$file, true).';';
         }
-        $script .= <<<'PHP'
+        $rows = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('UserConfigPrepareFixture',
+            ['pmssUserConfigPrepare', 'pmssUserConfigWelcomeOnlyPersist'], $script.<<<'PHP'
 class FixtureExit extends \RuntimeException {}
 class UserConfigStore {
     function get($user) { $GLOBALS['events'][] = 'get'; return $GLOBALS['existing']; }
@@ -46,8 +47,7 @@ function pmssWriteTorrentThrottle($user, $cap) { $GLOBALS['events'][] = ['thrott
 function runStep($label, $command) {
     $GLOBALS['events'][] = [$label, $command]; return $GLOBALS['case'] === 'refresh-failed' ? 1 : 0;
 }
-PHP;
-        $rows = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('UserConfigPrepareFixture', ['pmssUserConfigPrepare', 'pmssUserConfigWelcomeOnlyPersist'], $script, [], [
+PHP, [], [
             'die(' => 'fixtureDie(', 'exit(0)' => 'fixtureExit(0)',
             'InvalidArgumentException' => '\\InvalidArgumentException',
         ]).$this->pmssObservationRowsSource(<<<'PHP'

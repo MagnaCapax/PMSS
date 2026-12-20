@@ -89,7 +89,6 @@ class QuotaSnapshotTest extends EntrypointFixtureTestCase
         ] as [$options, $rc, $output, $alert]) {
             $this->pmssWriteFile($fstab, 'UUID=fixture /home ext4 '.$options." 0 0\n");
             // Run the real cron callback with in-memory logging and a simulated repquota.
-            $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/quotaSnapshot.php'), '/^require_once [^\n]+;\n/m');
             $capture = $this->pmssExecInlinePhpWithTempStderr(<<<'PHP'
 namespace QuotaSnapshotAlertFixture;
 use function pmssSnapshotWriteWarn, pmssSnapshotWriteLine, pmssSnapshotWarnToken,
@@ -114,7 +113,8 @@ function pmssRunSnapshotLogTask($file, $envKey, $defaultLog, $callback) {
     }
 }
 PHP
-                .'require_once '.var_export($this->pmssRepoPath('scripts/lib/quotaSnapshotCron.php'), true).';'.$source
+                .'require_once '.var_export($this->pmssRepoPath('scripts/lib/quotaSnapshotCron.php'), true).';'
+                .$this->pmssEntrypointFileSource('scripts/cron/quotaSnapshot.php', [], '/^require_once [^\n]+;\n/m')
                 .'$GLOBALS["commands"] = []; $GLOBALS["report"] = '.var_export(['rc' => $rc, 'output' => $output], true).';'
                 .'$rc = pmssQuotaSnapshotRun('.var_export($fstab, true).');'
                 .'echo json_encode(["rc" => $rc, "commands" => $GLOBALS["commands"], "log" => $GLOBALS["log"]]);',

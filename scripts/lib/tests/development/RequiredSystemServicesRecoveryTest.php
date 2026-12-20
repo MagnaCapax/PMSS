@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
 /** Hermetic service observations and starts; only private fixture locks are real. */
-class RequiredSystemServicesRecoveryTest extends LibraryFixtureTestCase
+class RequiredSystemServicesRecoveryTest extends EntrypointFixtureTestCase
 {
     public function testGuardRecoversRequiredServicesOnlyAfterTheStopDisableAndMaskSteps(): void
     {
@@ -26,7 +25,6 @@ class RequiredSystemServicesRecoveryTest extends LibraryFixtureTestCase
     /** @return array<int,string> the calls the cron guard's own source made, in order, with its collaborators recorded instead of run */
     private function guardRun(bool $runtime): array
     {
-        $source = EntrypointFixtureTestCase::pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/systemdServicesGuard.php'));
         return $this->pmssRunInlinePhpJson(<<<'PHP'
 $GLOBALS['calls'] = [];
 register_shutdown_function(static function () { echo json_encode($GLOBALS['calls']); });
@@ -46,7 +44,8 @@ function pmssSystemdUnitState($action, $unit) {
 function pmssStopDisableMaskSystemdUnit($unit, $label, $quiet) { $GLOBALS['calls'][] = 'stop:'.$unit; }
 function pmssRecoverRequiredSystemdServices() { $GLOBALS['calls'][] = 'recover'; }
 PHP
-            .'function pmssSystemdRuntimeAvailable() { return '.var_export($runtime, true).'; }'.$source);
+            .'function pmssSystemdRuntimeAvailable() { return '.var_export($runtime, true).'; }'
+            .$this->pmssEntrypointFileSource('scripts/cron/systemdServicesGuard.php', [], '/^require_once .*;\n/m'));
     }
 
     public function testOnlyRequiredUnitsStartAndNginxKeepsItsValidation(): void
