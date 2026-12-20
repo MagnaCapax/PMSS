@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
+require_once __DIR__.'/../../testing/processFixtureCapture.php';
 require_once dirname(__DIR__, 2).'/storageHealth/deviceParse.php';
 
 class StorageHealthMetricChunkSafetyTest extends TestCase
@@ -12,9 +13,7 @@ class StorageHealthMetricChunkSafetyTest extends TestCase
     {
         $patterns = ['/counter\s*:\s*(\d+)/' => ['counter', 'copy']];
         $metrics = ['counter' => 3, 'copy' => 3, 'retained' => 'fixture'];
-        set_error_handler(static function ($severity, $message, $file, $line): void {
-            throw new \ErrorException($message, 0, $severity, $file, $line);
-        });
+        \PMSS\Testing\ProcessFixture\warningsThrow();
         try {
             $capture = \pmssTestingTextContainerCapture('counter : 7', function ($containers, $stream) use ($patterns, $metrics) {
                 $position = ftell($stream);

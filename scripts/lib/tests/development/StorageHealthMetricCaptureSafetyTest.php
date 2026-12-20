@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/processFixtureCapture.php';
 require_once dirname(__DIR__, 2).'/storageHealth/deviceParse.php';
 
 class StorageHealthMetricCaptureSafetyTest extends TestCase
@@ -65,9 +66,7 @@ class StorageHealthMetricCaptureSafetyTest extends TestCase
     /** Promote missing-index warnings as well as native argument failures to test failures. */
     private function parse(array $chunks, array $patterns, array $metrics): array
     {
-        set_error_handler(static function ($severity, $message, $file, $line): void {
-            throw new \ErrorException($message, 0, $severity, $file, $line);
-        });
+        \PMSS\Testing\ProcessFixture\warningsThrow();
         try {
             return \pmssStorageHealthMetricsParse($chunks, $patterns, $metrics);
         } finally {

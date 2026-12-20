@@ -104,11 +104,10 @@ PHP)));
     {
         return $this->pmssLibraryFixture('LogTextReplacementFixture', ['scripts/lib/log/text.php',
             'scripts/lib/runtime/snapshot.php', 'scripts/lib/runtime/filesystemStream.php'],
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixtureCapture.php'), true).';'.<<<'PHP'
 $native = true; $replacement = null; $fault = null;
-set_error_handler(static function ($severity, $message, $file, $line) {
-    throw new \ErrorException($message, 0, $severity, $file, $line);
-});
+\PMSS\Testing\ProcessFixture\warningsThrow();
 function preg_replace($pattern, $replacement, $subject) {
     if ($GLOBALS['fault'] !== null) throw $GLOBALS['fault'];
     return $GLOBALS['native'] ? \preg_replace($pattern, $replacement, $subject) : $GLOBALS['replacement'];

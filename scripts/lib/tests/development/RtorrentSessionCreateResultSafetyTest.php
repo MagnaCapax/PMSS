@@ -62,7 +62,8 @@ class RtorrentSessionCreateResultSafetyTest extends TestCase
         // Shutdown observes the phase's real early-exit paths, as in RtorrentStartFixture.
         $source = preg_replace('/\bexit\(/', 'fixtureExit(', $source);
         return $this->pmssRunInlinePhpJson(
-            'namespace RtorrentSessionCreateFixture;$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
+            'namespace RtorrentSessionCreateFixture;$GLOBALS["case"] = '.var_export($case, true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixtureCapture.php'), true).';'.<<<'PHP'
 function logmsg($message) { $GLOBALS['result']['messages'][] = $message; }
 function is_file($path) { return false; }
 function file_exists($path) { return false; }
@@ -84,9 +85,7 @@ $GLOBALS['result'] = ['messages' => [], 'commands' => [], 'continued' => false, 
 $type = $GLOBALS['case']['fault'] ?? null;
 $GLOBALS['fault'] = $type === null ? null : ($type === 'Error' ? new \Error('command fault') : new \RuntimeException('command fault'));
 register_shutdown_function(static function () { echo json_encode($GLOBALS['result']); });
-set_error_handler(static function ($severity, $message, $file, $line) {
-    throw new \ErrorException($message, 0, $severity, $file, $line);
-});
+\PMSS\Testing\ProcessFixture\warningsThrow();
 $user = 'fixtur01';
 $home = '/home/fixtur01';
 PHP
