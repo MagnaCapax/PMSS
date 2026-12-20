@@ -1261,6 +1261,14 @@ handling, JSON Lines bytes and successful operation order stay unchanged.
 memory streams to cover refusals, successful writes and throwable cleanup.
 Execution stays on the testing machine; devbox checks changed-file PHP syntax only.
 
+`StorageBenchmarkDdJobResultSafetyTest` also covers dd offset selection below,
+at and above the two-MiB read plus four-MiB tail-margin threshold, including both sampled endpoints.
+Random-source exceptions and errors preserve their identity before any device
+read, publication or display; unsampled jobs do not consult the random source.
+The fixture intercepts sampling and execution, retaining runtime behavior and
+the existing JSONL and display contracts. Execution stays on the testing VM/CI;
+the devbox checks changed-file PHP syntax only.
+
 The file-backed storage benchmark reserves its random output name with exclusive
 creation before preallocation or fio runs. A name collision fails without
 touching the existing entry. Normal and shutdown cleanup compare device and

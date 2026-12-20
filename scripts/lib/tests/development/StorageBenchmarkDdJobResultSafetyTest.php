@@ -84,21 +84,54 @@ echo json_encode([$valid]);
 PHP));
     }
 
+    public function testOffsetBoundsAndSamplingFaultsPrecedeReadsPublicationAndDisplay(): void
+    {
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$valid = true;
+// Below and at the four-MiB margin no sampling is needed; above it both endpoints are legal.
+foreach ([[2097152, null], [6291456, null], [6291457, 4], [7340032, 5], [10485761, 8]] as [$size, $maximum]) {
+    foreach ($maximum === null ? [0] : [0, $maximum] as $skip) {
+        foreach ([null, new \RuntimeException('sampling fault'), new \Error('sampling fault')] as $failure) {
+            $GLOBALS['skip'] = $skip;
+            $GLOBALS['response'] = ['rc' => 0, 'mbps' => 2.5, 'secs' => 0.5];
+            $GLOBALS['faults'] = $failure === null ? [] : ['random' => $failure];
+            [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\consume', [$size]]);
+            $expected = $maximum === null ? [] : [['random', 0, $maximum]];
+            $blocked = $maximum !== null && $failure !== null;
+            if (!$blocked) {
+                $expected[] = ['run', '/fixture/data', 2, $skip];
+                $expected[] = ['append', '/fixture/log', ['run_id' => 'fixture', 'test' => 'fixture-dd',
+                    'params' => ['bs' => '1M', 'count' => 2, 'skip_blocks' => $skip], 'ok' => true,
+                    'metrics' => ['seqread_MBps' => 2.5, 'elapsed_s' => 0.5]]];
+            }
+            $expected[] = ['output', $blocked ? '' : "/fixture/data\t2.50\n"];
+            $valid = $valid && $caught === ($blocked ? $failure : null)
+                && $result === ($blocked ? null : $GLOBALS['response']) && $events === $expected;
+        }
+    }
+}
+echo json_encode([$valid]);
+PHP));
+    }
+
     /** Load scripts/lib/storageBenchmark/jobs.php beside in-memory runner and log observations. */
     private function fixture(): string
     {
         return $this->pmssObservationFixture('BenchmarkDdJobResultFixture', 'scripts/lib/storageBenchmark/jobs.php',
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
 function storageBenchmarkAppendJsonLine($path, $entry) { observe(['append', $path, $entry], null, 'append'); }
-function consume() {
+function random_int($minimum, $maximum) {
+    return observe(['random', $minimum, $maximum], $GLOBALS['skip'], 'random');
+}
+function consume($size = 2097152) {
     $runner = static function ($path, $count, $skip) {
         return observe(['run', $path, $count, $skip], $GLOBALS['response'], 'run');
     };
     ob_start();
     try {
-        // A small device fixes the offset without random sampling or real I/O.
+        // The default small device needs no sampling; larger cases use the intercepted random source.
         return storageBenchmarkDdTestRun('/fixture/log', '/fixture/data', ['run_id' => 'fixture'],
-            'fixture-dd', 2097152, 2097152, "%s\t%s\n", $runner);
+            'fixture-dd', $size, 2097152, "%s\t%s\n", $runner);
     } finally {
         observe(['output', ob_get_clean()], null, 'output');
     }
