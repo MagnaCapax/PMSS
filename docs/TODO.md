@@ -16,6 +16,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Establish a concrete concept reduction before consolidating presentation data.
+  The 2026-12-20 mode-3 devbox review surveyed tracked runtime sizes beyond recent
+  commits and inspected statistics, rTorrent configuration, MOTD, diagnostics,
+  tracker cleanup, installers and the delivered application catalog. Resource
+  charts already share dataset normalization and JavaScript emission; diagnostics
+  already traverse one recursive spec tree. The large LinuxServer snapshot is
+  generated data with standalone loading and exact generator reproduction
+  contracts, not separate execution paths ([catalog contracts](contracts.md#customer-apps-controls--etcskelwwwscriptsincappsstatusphp-and-related-parts)).
+  No safe, substantial net-negative arc was established within 20 files/2,000
+  changed lines; the uncertainty stop applies. Runtime LOC delta 0; concepts
+  delta 0; no behavior lock added; the simplification objective remains unmet.
+  Only this audit changed. Verification is documentation diff/whitespace review;
+  tests remain on the testing VM/CI. Cooling and protected harness files are untouched.
 - [ ] Preserve terminal snapshot failure boundaries in a future decomposition.
   The 2026-12-20 devbox size survey reached older runtime and customer commands
   beyond recent commits. `userShowLimits` catches failures per section and
