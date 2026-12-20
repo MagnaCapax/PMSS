@@ -311,6 +311,11 @@ Keep the canonical installer/update details under `docs/install.md` and
   Backup copies require native integer size and mode fields from the opened source,
   with a nonnegative size. Failed or malformed metadata reads skip copying and
   permission changes, close both streams and attempt removal of the unpublished destination.
+  Both stream closes and backup mode application require native `true` before
+  publication or managed-file replacement. Malformed results use the existing
+  warning and incomplete-copy removal path; native booleans retain their behavior.
+  `ManagedPathBackupCloseSafetyTest` intercepts these operations with memory streams,
+  checking cleanup order and that refused backups never authorize a managed write.
 - **scripts/lib/resources/v1Devices.php** refuses empty or NUL-containing sysfs
   roots before mount discovery or topology reads, retaining the unknown-topology
   `null` fallback. Valid roots, device scope and default-root caching stay unchanged.

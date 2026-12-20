@@ -75,9 +75,9 @@ function pmssCreateManagedPathBackup(string $path, string $label, callable $logg
                 return '';
             }
 
-            // A short copy or failed close must not be published as a usable backup.
-            if ($copied !== false && $copied === $sourceStat['size'] && $targetClosed && $sourceClosed
-                && @chmod($backup, $sourceStat['mode'] & 0777)) {
+            // Only native close and permission success can certify a complete, usable backup.
+            if ($copied !== false && $copied === $sourceStat['size'] && $targetClosed === true && $sourceClosed === true
+                && @chmod($backup, $sourceStat['mode'] & 0777) === true) {
                 // Transfer the completed copy out of this attempt's cleanup ownership.
                 $target = false;
                 return $backup;

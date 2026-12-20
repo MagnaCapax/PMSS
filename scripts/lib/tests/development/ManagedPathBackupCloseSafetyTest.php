@@ -1,5 +1,5 @@
 <?php
-/** Verify backup metadata and both close results before publication or managed-file replacement. */
+/** Verify backup metadata, close and permission results before publication or managed-file replacement. */
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
@@ -17,24 +17,37 @@ class ManagedPathBackupCloseSafetyTest extends InputObservationTestCase
         foreach (\pmssTestingFieldMutations(['size' => 7, 'mode' => 0100640], ['size', 'mode'],
             [null, false, true, '7', 7.0, [], ['invalid']]) as [, $snapshot]) $snapshots[] = [$snapshot, false];
         $snapshots[] = [['size' => -1, 'mode' => 0100640], false];
+        $observations = [];
+        foreach ($snapshots as [$snapshot, $copyAllowed]) {
+            foreach ([true, false] as $sourceClosed) {
+                foreach ([true, false] as $targetClosed) {
+                    $observations[] = [$snapshot, $copyAllowed, $sourceClosed, $targetClosed, true];
+                }
+            }
+        }
+        // Isolate each native-boolean boundary, including truthy values that cannot prove success.
+        foreach (\pmssTestingFieldMutations(['sourceClosed' => true, 'targetClosed' => true, 'modeSet' => true],
+            ['sourceClosed', 'targetClosed', 'modeSet'],
+            [false, null, 0, 1, -1, 0.0, 1.0, '', '0', '1', 'true', [], ['invalid'], new \stdClass()]) as [, $results]) {
+            $observations[] = array_merge([['size' => 7, 'mode' => 0100640], true], array_values($results));
+        }
         $backup = '/fixture/managed.conf.pmss-backup-stamp';
         $cases = $expected = [];
         foreach (['backup', 'write'] as $operation) {
-            foreach ($snapshots as [$snapshot, $copyAllowed]) {
-                foreach ([true, false] as $sourceClosed) {
-                    foreach ([true, false] as $targetClosed) {
-                        $cases[] = [$operation, $snapshot, $sourceClosed, $targetClosed];
-                        $success = $copyAllowed && $sourceClosed && $targetClosed;
-                        $events = $copyAllowed ? ['copy'] : [];
-                        $events = array_merge($events, ['close-target', 'close-source', $success ? ['chmod', 0640] : ['unlink', $backup]]);
-                        $logs = $success ? [] : ['[WARN] Unable to create fixture config backup at '.$backup];
-                        if ($operation === 'write') {
-                            if ($success) $events[] = ['write', '/fixture/managed.conf', 'after'.PHP_EOL, 0644];
-                            else $logs[] = '[WARN] Failed writing updated /fixture/managed.conf';
-                        }
-                        $expected[] = [$operation === 'write' ? $success : ($success ? $backup : ''), true, 0, $events, $logs];
-                    }
+            foreach ($observations as [$snapshot, $copyAllowed, $sourceClosed, $targetClosed, $modeSet]) {
+                $cases[] = [$operation, $snapshot, $sourceClosed, $targetClosed, $modeSet];
+                $closed = $copyAllowed && $sourceClosed === true && $targetClosed === true;
+                $success = $closed && $modeSet === true;
+                $events = $copyAllowed ? ['copy'] : [];
+                $events = array_merge($events, ['close-target', 'close-source']);
+                if ($closed) $events[] = ['chmod', 0640];
+                if (!$success) $events[] = ['unlink', $backup];
+                $logs = $success ? [] : ['[WARN] Unable to create fixture config backup at '.$backup];
+                if ($operation === 'write') {
+                    if ($success) $events[] = ['write', '/fixture/managed.conf', 'after'.PHP_EOL, 0644];
+                    else $logs[] = '[WARN] Failed writing updated /fixture/managed.conf';
                 }
+                $expected[] = [$operation === 'write' ? $success : ($success ? $backup : ''), true, 0, $events, $logs];
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
@@ -62,7 +75,7 @@ function fclose($handle) {
     $role = $handle === $GLOBALS['handles']['target'] ? 'target' : 'source';
     return releaseThenObserve('close-'.$role, $handle, $GLOBALS[$role.'Closed']);
 }
-function chmod($path, $mode) { return observe(['chmod', $mode], true, 'chmod'); }
+function chmod($path, $mode) { return observe(['chmod', $mode], $GLOBALS['modeSet'], 'chmod'); }
 function unlink($path) { return observe(['unlink', $path], true, 'unlink'); }
 function date($format) { return 'stamp'; }
 function pmssWriteManagedPathFile($path, $contents, $label, $logger, $owner, $group, $mode, $failure) {
@@ -70,7 +83,7 @@ function pmssWriteManagedPathFile($path, $contents, $label, $logger, $owner, $gr
 }
 PHP, ['observe', 'releaseThenObserve', 'operationObserve'])
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
-    [$operation, $snapshot, $sourceClosed, $targetClosed] = $case;
+    [$operation, $snapshot, $sourceClosed, $targetClosed, $modeSet] = $case;
     $GLOBALS['handles'] = []; $logs = [];
     $logger = static function ($line) use (&$logs) { $logs[] = $line; };
     $arguments = $operation === 'backup'
