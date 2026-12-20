@@ -3564,6 +3564,24 @@ literal-text callers still export their bytes through `pmssTextContainerSource()
   post-install device counts also use it, retaining stateful callbacks explicitly.
   String log captures use `pmssMakeArrayLogger()`; callbacks that inspect
   arguments, count invocations, change state or throw remain explicit.
+
+The 2026-12-20 DRY survey inventoried 5,649 tracked paths and compared 2,569
+source files outside selected bundled trees, including older code and
+extensionless commands. Exact six-significant-line windows recurring in three
+files selected the file-mode skip guard; function-shape comparisons also found
+fixture shims that already delegate to shared helpers and shell quoting across
+separate delivery/protected trees. These fingerprints do not prove equivalence
+or exclude other duplication. Nine case-loop fixtures were inspected next:
+FireQOS acquisition, benchmark-target, nginx-cursor and nginx-reader-close
+fixtures restore warning handlers after their loops, before JSON emission;
+other candidates retain setup or additional scenarios outside the case loop.
+The existing case-row assembler does not own those surrounding steps. No safe,
+substantial net-negative consolidation was established, so the uncertainty stop
+applies. Runtime LOC delta: 0; concepts delta: 0; no behavior lock added; the
+DRY objective remains unmet. Only this record changed. Diff/whitespace review
+applies; test execution stays on the testing VM/CI. Cooling-period and protected
+harness files remain unchanged.
+
 - Prefer high-level helpers (`runStep`, `pmssRefreshRepositories`, `pmssApplyDpkgSelections`, `pmssUpdateUserEnvironment`) to keep logs/profile consistent.
 - Honor environment overrides in tests (`PMSS_*` flags) to avoid mutating the real system.
 - Treat vendor/third-party code as read-only unless a narrower rule explicitly allows the change. First-party `etc/skel/www` files are editable normally.
