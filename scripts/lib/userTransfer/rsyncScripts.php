@@ -1,5 +1,6 @@
 <?php
 /** Rsync pass selection and account receiver payloads. @license GPL-3.0-only */
+require_once __DIR__.'/../user/skeletonHomeFiles.php';
 
 function pmssUserTransferBuildRsyncCommand(
     array $cfg,
@@ -64,19 +65,13 @@ function pmssUserTransferSenderFiltersXattrs(?string $version): bool
  */
 function pmssUserTransferTargetOwnedHomeFiles(): array
 {
-    $bin = ['mediaStackProwlarr.sh', 'mediaStackRadarr.sh', 'docker-install-lsio', 'dockerInstallLsio.php',
-        'dockerInstallLsioTorrent.php', 'dockerLsioSeed.php', 'dockerLsioSeedHttp.php', 'docker-install-wireguard.sh',
-        'docker-reclaim-ownership', 'pmssOpenClawProvider.php', 'pmssOpenClawKokkoArchive.php', 'pmssOpenClawKokko.php',
-        'install-openclaw', 'install-hermes', 'pmssHermesCli.php', 'pmssAccountAgent.php', 'pmssHermesRuntime.php',
-        'pmssHermesRelay.php', 'pmssHermesInstall.php', 'pikkumiesHermesUi.php', 'pikkumiesHermesAuth.php',
-        'pikkumiesHermesRuntime.php', 'install-pikkumies.sh', 'linuxserverInstall.sh', 'support', 'createWebPublicCerts',
-        'userShowLimits'];
-    $support = ['localFilesystem', 'localRead', 'localPath', 'localProcess', 'localValue', 'identity', 'collect', 'stream',
-        'config', 'envelope', 'sendmail', 'smtp', 'diagnostics', 'mail', 'request', 'supportCommand'];
-    return array_merge(['.rtorrentExecute.php', '.rtorrentRestart.php', '.rtorrentThrottleInit.php', '.bashrc',
-        'install-media-stack.sh', 'install-ai-tools.sh', '.scriptsInc.php', 'radarr-sonarr.txt'],
-        array_map(static function (string $name): string { return 'bin/'.$name; }, $bin),
-        array_map(static function (string $name): string { return 'bin/pmssSupport/'.$name.'.php'; }, $support));
+    // Keep root files, direct bin entries and support modules in the legacy transfer order.
+    $groups = [[], [], []];
+    foreach (array_merge(pmssUserSkeletonHomeFiles(), pmssUserSkeletonHomeFiles(true)) as $file) {
+        $group = strpos($file, 'bin/pmssSupport/') === 0 ? 2 : (strpos($file, 'bin/') === 0 ? 1 : 0);
+        $groups[$group][] = $file;
+    }
+    return array_merge(...$groups);
 }
 
 function pmssUserTransferBuildRsyncMain(array $cfg): string

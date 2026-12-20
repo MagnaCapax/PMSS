@@ -14,6 +14,7 @@ class UserSkeletonDeliveryCharacterizationTest extends FunctionObservationTestCa
             'delete', 'patch', 'glob', 'counts', 'log'], array_column($result['events'], 0));
         $this->assertSame('/fixture/home/fixtur01/www/filemanager.php', $result['events'][9][1]);
         $this->assertSame(['log', '[user:fixtur01] Root-stage skeleton delivery summary: 2 delivered, 1 failed'], end($result['events']));
+        $this->assertSame(array_merge(\pmssUserSkeletonHomeFiles(), \pmssUserSkeletonPanelFiles()), $result['files']);
     }
 
     /** A home-level file the updater owns is never carried from a transfer source (#1350). */
@@ -106,7 +107,7 @@ PHP;
             $script = str_replace("function pmssUserPatchWritableStrings(\$path, \$patches) { \$GLOBALS['events'][] = ['patch', \$path, count(\$patches)]; }", '', $script);
         }
         return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('UserSkeletonDeliveryFixture', array_merge($entry === 'pmssUserPatchWritableStrings'
-            ? ['pmssUserPatchWritableFile'] : [], ['pmssUserPanelHelperFiles', $entry]), $script, [])
+            ? ['pmssUserPatchWritableFile'] : [], ['pmssUserPanelHelperFiles', 'pmssUserSkeletonHomeFiles', 'pmssUserSkeletonPanelFiles', $entry]), $script, [])
             .$call.'echo json_encode(array_intersect_key($GLOBALS, array_flip(["files", "events", "content", "rc"])));');
     }
 }

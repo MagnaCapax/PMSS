@@ -19,7 +19,8 @@ class PanelJqueryLocalAssetTest extends FunctionObservationTestCase
         $user = $this->pmssCurrentOwner();
         $root = $this->pmssMakeTempDir('pmss-skeleton-delivery-');
         $home = $this->pmssEnsureDir($root.'/'.$user);
-        $result = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('SkeletonDeliveryRun', ['pmssUserApplySkeletonFiles', 'pmssUserPanelHelperFiles'],
+        $result = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('SkeletonDeliveryRun',
+            ['pmssUserApplySkeletonFiles', 'pmssUserPanelHelperFiles', 'pmssUserSkeletonHomeFiles', 'pmssUserSkeletonPanelFiles'],
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).'; $GLOBALS["order"] = [];'
             .'function pmssUserContextIdentity($ctx) { return [$ctx["user"], $ctx["home"]]; }'
             .'function pmssTrafficLimitHomeArtifactReconcile($user, $root, $value, $log) {}'
