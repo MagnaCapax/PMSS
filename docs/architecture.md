@@ -46,6 +46,15 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- A further mode-3 survey inspected older traffic/resource processors, tracker
+  cleanup, diagnostic acquisition, storage-health reporting and cgroup planning
+  after ranking tracked runtime sizes beyond the supplied candidates.
+  Storage-health tables already share section traversal and status derivation;
+  cgroup planning already separates flag parsing, profile expansion, IO planning
+  and ordered application. No safe, substantial net-negative restructuring was
+  established, so the uncertainty stop applies. Runtime LOC delta: 0; concepts
+  delta: 0; no behavior lock added; the simplification objective remains unmet.
+  This record changes documentation only; tests remain on the testing VM/CI.
 - The next mode-3 devbox survey ranked tracked operator PHP sizes beyond the
   supplied candidates and inspected installer orchestration, diagnostics, CLI
   parsing, customer rendering, storage health, iostat and resource aggregation.
