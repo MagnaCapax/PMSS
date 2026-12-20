@@ -27,7 +27,7 @@ final class WelcomeHomeTest extends TestCase
     /** Freeze all tile actions and field order through the pre-existing grid entrypoint. */
     public function testAppPresentationActionsAndCatalogOverlay(): void
     {
-        $cases = ['running' => 'open', 'not-running' => 'start', 'off' => 'start', 'stopped' => 'start',
+        $cases = ['running' => 'open', 'self-run' => 'open', 'not-running' => 'start', 'off' => 'start', 'stopped' => 'start',
             'failed' => 'start', 'gave up' => 'start', 'installing' => 'none', 'not secured' => 'manage',
             'absent' => 'setup', '' => 'manage', 'unknown' => 'manage'];
         foreach ($cases as $state => $action) {

@@ -46,14 +46,26 @@ function pmssCustomerAppsStatusRead(string $home, string $username, string $host
     if (function_exists('pmssMediaStackPanelAppDefinitionsRead')
         && is_file(pmssCustomerHomePath($home, '.bin/cloudplow/cloudplow/cloudplow.py'))) $installed['cloudplow'] = true;
     $sessions = $installed === array() ? array() : pmssCustomerAppsTmuxSessionsRead();
+    $definitions = function_exists('pmssMediaStackPanelAppDefinitionsRead') ? pmssMediaStackPanelAppDefinitionsRead() : array();
     $apps = array();
     foreach (pmssCustomerAppsMediaIdsRead() as $id) {
         if (!isset($installed[$id])) continue;
         $marker = pmssCustomerHomePath($home, '.'.$id.'Disable');
         $security = $panel['security'][$id] ?? array();
+        // A route-only copy outside the installer directory has no panel process controls.
+        $definition = $definitions[$id] ?? null;
+        $state = 'not-running';
+        if ($definition !== null && $definition['markers'] === array()
+            && !is_file(pmssCustomerHomePath($home, ($definition['markers']['file'] ?? $definition['secureMarkers']['file'])[0]))) {
+            $state = 'self-run';
+        } elseif (is_file($marker)) {
+            $state = 'off';
+        } elseif (isset($sessions[$id])) {
+            $state = 'running';
+        }
         $apps[$id] = array(
             'kind' => 'media',
-            'state' => is_file($marker) ? 'off' : (isset($sessions[$id]) ? 'running' : 'not-running'),
+            'state' => $state,
             'url' => (string) ($security['url'] ?? ''),
             'security' => (string) ($security['status'] ?? 'Unavailable'),
             'protected' => !empty($security['protected']),

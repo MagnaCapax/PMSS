@@ -1749,12 +1749,12 @@ function pmssWelcomeHomeAppTileBuild($id, $app, array $definition, array $descri
     $state = $app === null ? 'absent' : (string) ($app['state'] ?? '');
     $url = $app === null ? '' : (string) ($app['url'] ?? '');
     $action = array('absent' => 'setup', 'off' => 'start', 'stopped' => 'start', 'not-running' => 'start', 'failed' => 'start', 'gave up' => 'start', 'installing' => 'none')[$state] ?? 'manage';
-    if ($url !== '' && ($state === 'running' || ($id === 'rtorrent' && $state === 'not-running'))) $action = 'open';
+    if ($url !== '' && ($state === 'running' || $state === 'self-run' || ($id === 'rtorrent' && $state === 'not-running'))) $action = 'open';
     $desc = (string) ($descriptions[$name] ?? '');
     return array('id' => (string) $id, 'name' => $name, 'desc' => $desc !== '' ? $desc : ($definition['idea'] ?? ''), 'state' => $state, 'url' => $url,
         'open' => $action === 'open', 'action' => $action, 'restart' => $state === 'running',
         // ruTorrent opens while rTorrent is down; the tile also offers the start that brings it back.
-        'start' => $action === 'open' && $state !== 'running',
+        'start' => $action === 'open' && $state === 'not-running',
         'hero' => $agentFirst && $id === 'openclaw' && $state !== 'off' && $state !== 'absent', 'more' => false);
 }
 
@@ -1790,7 +1790,7 @@ function pmssWelcomeHomeStateWord($state)
     $words = array('running' => array('Running', 'h-state-run'), 'installing' => array('Setting up', 'h-state-warn'),
         'not-running' => array('Not running', 'h-state-warn'), 'stopped' => array('Stopped', 'h-state-warn'),
         'not secured' => array('Needs a login', 'h-state-warn'), 'gave up' => array('Gave up', 'h-state-bad'),
-        'failed' => array('Failed', 'h-state-bad'));
+        'failed' => array('Failed', 'h-state-bad'), 'self-run' => array('Managed by you', ''));
     return $words[$state] ?? array('Status unavailable', '');
 }
 

@@ -68,7 +68,8 @@ function pmssCustomerAppRowHtmlBuild(string $id, array $app, bool $mediaAppContr
             : ($state === 'not secured' ? 'Not secured' : ($state === 'gave up' ? 'Gave up' : ($state === 'stopped' ? 'Stopped' : 'Status unavailable')))));
     if ($state === 'installing') $label = 'Starting';
     if ($state === 'failed') $label = 'Failed';
-    $pillClass = $state === 'running' ? 'p-run' : ($state === 'off' ? 'p-off' : 'p-stop');
+    if ($state === 'self-run') $label = 'Managed by you';
+    $pillClass = $state === 'running' ? 'p-run' : (in_array($state, array('off', 'self-run'), true) ? 'p-off' : 'p-stop');
     $html = pmssCustomerAppRowStart($name, $description, $id)
         .'<span class="pill '.$pillClass.'">'.pmssCustomerHtmlAttr($label).'</span>';
     if (!empty($app['exposed'])) $html .= '<span class="pill p-warn">No login set</span>';
@@ -81,11 +82,11 @@ function pmssCustomerAppRowHtmlBuild(string $id, array $app, bool $mediaAppContr
             : '<a class="b b-pri" href="'.pmssCustomerHtmlAttr($app['url']).'" target="_blank" rel="noopener">Open</a>';
     }
     if ($app['kind'] === 'media') {
-        if ($mediaAppControl) {
+        if ($mediaAppControl && $state !== 'self-run') {
             if ($state === 'running') $html .= pmssCustomerAppButton('Restart', 'restart').pmssCustomerAppButton('Stop', 'stop');
             else $html .= pmssCustomerAppButton('Start', 'start', 'b-pri').($state === 'not-running' ? pmssCustomerAppButton('Show log', 'log') : '');
         }
-        if (!empty($app['canSecure']) && is_file(__DIR__.'/mediaStack.php')) $html .= pmssCustomerAppButton('Secure this app', 'secure', 'b-warn');
+        if ($state !== 'self-run' && !empty($app['canSecure']) && is_file(__DIR__.'/mediaStack.php')) $html .= pmssCustomerAppButton('Secure this app', 'secure', 'b-warn');
     } elseif ($app['kind'] === 'rtorrent') {
         if ($state === 'running') $html .= pmssCustomerAppButton('Restart', 'restart').pmssCustomerAppButton('Stop', 'stop');
         else $html .= pmssCustomerAppButton('Start', 'start', 'b-pri');

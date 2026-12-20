@@ -26,6 +26,14 @@ All apps bind to `127.0.0.1` and are reverse‑proxied by per‑user lighttpd to
 Jellyfin's [startup options](https://github.com/jellyfin/jellyfin/blob/v10.10.7/Jellyfin.Server/StartupOptions.cs) do not include `--tempdir`; [.NET on Unix reads `TMPDIR` for `Path.GetTempPath()`](https://github.com/dotnet/runtime/blob/main/src/libraries/System.Private.CoreLib/src/System/IO/Path.Unix.cs).
 
 ## Web Panel Wrapper
+
+The Apps row and Welcome tile show **Managed by you** (`self-run`) for a custom
+Autobrr proxy route without `~/.bin/autobrr/autobrr`. Open remains available,
+but Start, Stop, Restart, Show log and Secure are absent, even with a stop marker.
+The panel makes no running or stopped claim for that copy; any **No login set**
+warning remains. An installer copy whose binary exists keeps its normal state
+and controls (ADR 0094).
+
 - The welcome page can launch the installer without SSH for the first run.
 - The wrapper intentionally stops at first-install scope: once `~/.bin` or Jellyfin data already exist, reruns should happen over SSH so operators can review existing state and any Jellyfin data-loss prompt before proceeding.
 - The wrapper uses the same installer path: credentials are generated during install and are available in `~/.media-stack-credentials.txt`.

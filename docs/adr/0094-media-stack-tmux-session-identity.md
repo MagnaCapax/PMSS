@@ -5,7 +5,7 @@ Category: security
 
 ## Status
 
-Accepted
+Proposed
 
 ## Context
 
@@ -33,6 +33,7 @@ name. No live session is renamed.
 ## Consequences
 
 - Existing installer and alias sessions retain their names and remain usable.
+- A route-admitted copy without the installer binary is shown as "Managed by you", with Open and no process controls, even when a stop marker exists (Refs #1418).
 - A customer who replaced an installer session's pane or added another pane must
   manage that session manually; the panel cannot safely claim it.
 - Session launch strings are an ownership hint within one account, not a

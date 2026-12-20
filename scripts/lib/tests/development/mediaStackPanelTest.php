@@ -2,11 +2,13 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/WelcomeViewFixture.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/userMediaStackPanel.php';
 
 class MediaStackPanelTest extends TestCase
 {
+    use WelcomeViewFixture;
     protected function setUp(): void
     {
         $this->pmssTrackEnvOverrides($this->mediaStackCgroupV2Fixture(2 * 1024 * 1024 * 1024));
@@ -230,6 +232,102 @@ class MediaStackPanelTest extends TestCase
         $status = \pmssMediaStackPanelStatusRead($home, 'fixtur01', 'seedbox.example');
 
         $this->assertSame('https://seedbox.example/public-fixtur01/autobrr/', $status['urls']['Autobrr']);
+    }
+
+    /** Read and render real panel state with process observations isolated from the host. */
+    private function customerAppsRead(string $home, string $panes = ''): array
+    {
+        return $this->pmssRunRepoInlinePhpRequireJson('etc/skel/www/userMediaStackPanel.php',
+            'function pmssFrontendShellExec($command) { return '.var_export($panes, true).'; }'
+            .'function pmssCustomerNativePidsRead(array $binaries): array { return []; }'
+            .'function pmssCustomerManagedAppDefinitions() { return []; }'
+            .'$status = pmssCustomerAppsStatusRead('.var_export($home, true).', "fixtur01", "seedbox.example");'
+            .'foreach ($status["apps"] as $id => $app) $status["rows"][$id] = pmssCustomerAppRowHtmlBuild($id, $app);'
+            .'echo json_encode($status);');
+    }
+
+    public function testAutobrrRouteOnlyStateKeepsOpenWithoutProcessControls(): void
+    {
+        $pane = 'autobrr|cd "$HOME/.bin/autobrr" && ./autobrr';
+        // Owner-managed state precedes stop markers and even a matching tmux pane without its binary.
+        $cases = [[true, false, false, '', 'self-run'], [true, false, true, '', 'self-run'],
+            [true, false, false, 'autobrr|/other/autobrr', 'self-run'], [true, false, true, $pane, 'self-run'],
+            [true, true, false, '', 'not-running'], [true, true, true, $pane, 'off'],
+            [true, true, false, $pane, 'running'], [false, true, false, '', null]];
+        foreach ($cases as [$route, $binary, $disabled, $panes, $expected]) {
+            $home = $this->mediaHomeCreate('pmss-media-owner-');
+            if ($route) $this->pmssWriteRelativeFile($home, '.lighttpd/custom.d/custom.conf', '$HTTP["url"] =~ "^/autobrr(?:/|$)" {}');
+            if ($binary) $this->pmssWriteRelativeFile($home, '.bin/autobrr/autobrr', 'marker');
+            if ($disabled) $this->pmssWriteRelativeFile($home, '.autobrrDisable', '');
+            $status = $this->customerAppsRead($home, $panes);
+            $this->assertSame($route, $status['installed']);
+            if ($expected === null) {
+                // A binary alone still cannot admit Autobrr without a proxy route (#778).
+                $this->assertFalse(isset($status['apps']['autobrr']));
+                continue;
+            }
+            $app = $status['apps']['autobrr'];
+            $this->assertSame($expected, $app['state']);
+            $this->assertSame('https://seedbox.example/public-fixtur01/autobrr/', $app['url']);
+            $html = $status['rows']['autobrr'];
+            $this->assertStringContainsString('>Open</a>', $html);
+            if ($expected === 'self-run') {
+                $this->assertStringContainsAndOmitsStrings(['pill p-off">Managed by you', 'No login set'],
+                    ['data-action=', 'Not running', '>Running<', 'Stopped by you'], $html);
+                // Security observations remain the same; the row does not offer installer actions.
+                $security = \pmssMediaStackPanelSecurityStatusesRead($home, 'fixtur01', 'seedbox.example')['autobrr'];
+                $this->pmssAssertArraySubsetSame(['security' => $security['status'], 'protected' => $security['protected'],
+                    'exposed' => !$security['protected'], 'canSecure' => $security['canSecure']], $app);
+                $app['canSecure'] = true;
+                $this->assertStringNotContainsString('data-action=', \pmssCustomerAppRowHtmlBuild('autobrr', $app));
+            } elseif ($expected === 'not-running') {
+                $this->assertStringContainsAllStrings(['Not running', 'data-action="start"', 'data-action="log"'], $html);
+            } elseif ($expected === 'running') {
+                $this->assertStringContainsAllStrings(['data-action="restart"', 'data-action="stop"'], $html);
+            } else {
+                $this->assertStringContainsAllStrings(['Stopped by you', 'data-action="start"'], $html);
+            }
+        }
+    }
+
+    public function testRadarrBinaryWithoutConfigKeepsInstallerControls(): void
+    {
+        // Config-first secure markers must not misclassify another app's installer binary.
+        $home = $this->mediaHomeCreate('pmss-media-radarr-binary-');
+        $this->pmssWriteRelativeFile($home, '.bin/Radarr/Radarr.dll', 'marker');
+        $status = $this->customerAppsRead($home);
+        $this->assertTrue($status['installed']);
+        $this->assertSame('not-running', $status['apps']['radarr']['state']);
+        $this->assertStringContainsAllStrings(['Not running', 'data-action="start"'], $status['rows']['radarr']);
+    }
+
+    public function testSelfRunAutobrrWithoutUsersKeepsLoginWarning(): void
+    {
+        if (!class_exists('SQLite3')) throw new SkipTest('SQLite3 helper not present in this PHP runtime');
+        $home = $this->mediaHomeCreate('pmss-media-owner-login-');
+        $this->pmssWriteRelativeFile($home, '.lighttpd/custom.d/custom.conf', '$HTTP["url"] =~ "^/autobrr(?:/|$)" {}');
+        $this->pmssEnsureDir($home.'/.config/autobrr');
+        $db = new \SQLite3($home.'/.config/autobrr/autobrr.db');
+        // A readable, empty user table still represents an exposed app.
+        $db->exec('CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT)');
+        $db->close();
+        $status = $this->customerAppsRead($home);
+        $this->assertSame('self-run', $status['apps']['autobrr']['state']);
+        $this->assertTrue($status['apps']['autobrr']['exposed']);
+        $this->assertStringContainsAndOmitsStrings(['Managed by you', 'No login set', '>Open</a>'],
+            ['data-action='], $status['rows']['autobrr']);
+    }
+
+    public function testSelfRunAutobrrTileOpensWithoutStartOrRestart(): void
+    {
+        $result = $this->runWelcomeHome('$tiles = pmssWelcomeHomeAppsBuild(["apps" => ["autobrr" => '
+            .'["state" => "self-run", "url" => "/autobrr/"]]], false);'
+            .'$tile = array_column($tiles, null, "id")["autobrr"];'
+            .'echo json_encode([$tile, pmssWelcomeHomeAppTileHtml($tile), pmssWelcomeHomeStateWord("self-run")]);');
+        $this->pmssAssertArraySubsetSame(['action' => 'open', 'open' => true, 'start' => false, 'restart' => false], $result[0]);
+        $this->assertStringContainsAndOmitsStrings(['Managed by you', 'href="/autobrr/"', '>Open'],
+            ['data-tile-action=', 'h-state-warn', 'h-state-bad'], $result[1]);
+        $this->assertSame(['Managed by you', ''], $result[2]);
     }
 
     public function testSecurityStatusDetectsConfiguredAuthPerApp(): void

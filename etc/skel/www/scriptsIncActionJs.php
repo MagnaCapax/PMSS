@@ -8,9 +8,9 @@ function pmssActionScriptJs(): string {
 /* Shared customer-panel action helpers. Loaded after jQuery. */
 var pmssActionNoticeTimer = null;
 var pmssMediaStackPollTimer = null;
-/* App state words, shared by the Welcome tiles and the panel tab bar: state => [word, tone], tone run / warn / bad, or none for an app the customer switched off. */
+/* App state words, shared by the Welcome tiles and the panel tab bar: state => [word, tone], tone run / warn / bad, or none for an app managed or switched off by the customer. */
 var pmssAppStateWords = {'running': ['Running', 'run'], 'installing': ['Setting up', 'warn'], 'not-running': ['Not running', 'warn'],
-    'stopped': ['Stopped', 'warn'], 'not secured': ['Needs a login', 'warn'], 'gave up': ['Gave up', 'bad'], 'failed': ['Failed', 'bad'], 'off': ['Off', '']};
+    'stopped': ['Stopped', 'warn'], 'not secured': ['Needs a login', 'warn'], 'gave up': ['Gave up', 'bad'], 'failed': ['Failed', 'bad'], 'off': ['Off', ''], 'self-run': ['Managed by you', '']};
 /* Tell the panel around this page what state the apps are in; the tab bar marks the ones that need attention. */
 function pmssAppsStatePost(apps, attention) {
     if (window.parent === window || !apps || typeof apps !== 'object') return;
