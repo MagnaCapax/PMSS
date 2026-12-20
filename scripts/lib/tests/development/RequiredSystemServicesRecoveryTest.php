@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
 /** Hermetic service observations and starts; only private fixture locks are real. */
 class RequiredSystemServicesRecoveryTest extends LibraryFixtureTestCase
@@ -25,8 +26,7 @@ class RequiredSystemServicesRecoveryTest extends LibraryFixtureTestCase
     /** @return array<int,string> the calls the cron guard's own source made, in order, with its collaborators recorded instead of run */
     private function guardRun(bool $runtime): array
     {
-        $source = $this->pmssReadRepoFile('scripts/cron/systemdServicesGuard.php');
-        $source = preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $source = EntrypointFixtureTestCase::pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/systemdServicesGuard.php'));
         $script = <<<'PHP'
 $GLOBALS['calls'] = [];
 register_shutdown_function(static function () { echo json_encode($GLOBALS['calls']); });

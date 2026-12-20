@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once __DIR__.'/../fixtures/UpdateBootstrapFixtureTrait.php';
 require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
 
-class UpdateBootstrapDistUpgradeTest extends TestCase
+class UpdateBootstrapDistUpgradeTest extends EntrypointFixtureTestCase
 {
     use UpdateBootstrapFixtureTrait;
     use UpdateStep2FlowTrait;
@@ -133,7 +133,6 @@ FIXTURE
         $ensure = $this->updateStep2Position($flow, 'callable', 'Ensuring cron service is active before root cron restore');
         $this->assertTrue($ensure >= 0 && $ensure < $this->updateStep2Position($flow, 'step', 'Refreshing root cron configuration'));
         $this->assertSame('pmssEnsureCronServiceActive', $flow['events'][$ensure][2]);
-        $source = $this->pmssReadRepoFile('scripts/util/setupRootCron.php');
         $events = $this->pmssRunInlinePhpJson('namespace RootCronSetupFixture; $GLOBALS["events"] = array();'.<<<'FIXTURE'
 function ev(string $kind, ...$data): void { $GLOBALS['events'][] = array_merge([$kind], $data); }
 function requireRoot() {}
@@ -148,7 +147,7 @@ function pmssEnsureCronRestartDropin($dir, $file, $systemd, &$changed) { $change
 function pmssEnsureCronPamSystemdSession() { return true; }
 register_shutdown_function(static function () { echo json_encode($GLOBALS['events']); });
 FIXTURE
-            .'eval('.var_export('namespace RootCronSetupFixture;'.preg_replace('/^\\h*require_once [^\\n]+;\\n/m', '', substr($source, strpos($source, '<?php') + 5)), true).');');
+            .'eval('.var_export('namespace RootCronSetupFixture;'.$this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/util/setupRootCron.php'), '/^\h*require_once [^\n]+;\n/m'), true).');');
         $this->assertSame(['ensure', 'root cron setup'], $events[0]);
         $this->assertSame(['step', 'Deploying root cron template'], $events[1]);
     }

@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once __DIR__.'/../../user/qbittorrentResume.php';
 
 /** Sparse resume fixtures exercise metadata scans without allocating torrent data. */
-final class QbittorrentResumeTest extends TestCase
+final class QbittorrentResumeTest extends EntrypointFixtureTestCase
 {
     private $home;
     private $state;
@@ -150,8 +150,7 @@ final class QbittorrentResumeTest extends TestCase
     /** Each account's resume files are observed before the watchdog decides whether its client runs, and the decision is the watchdog's. */
     public function testCronObservesBeforeRestartDecisions(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/cron/checkQbittorrentInstances.php');
-        $source = (string) preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $source = (string) $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/checkQbittorrentInstances.php'));
         $script = <<<'PHP'
 namespace QbittorrentCronFixture;
 $GLOBALS['events'] = [];

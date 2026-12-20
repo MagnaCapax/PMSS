@@ -2,9 +2,9 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/userSystemdWatchdog.php';
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
-class UserSystemdWatchdogTest extends TestCase
+class UserSystemdWatchdogTest extends EntrypointFixtureTestCase
 {
     public function testUnitNamesOnlyReturnsAccountAuthoredServices(): void
     {
@@ -132,8 +132,7 @@ class UserSystemdWatchdogTest extends TestCase
     /** The root cron runs the media-stack watchdog and then the per-user systemd watchdog for every managed user. */
     public function testCronRunsBothWatchdogsForEveryManagedUser(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/cron/mediaStackInstancesCheck.php');
-        $source = preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/mediaStackInstancesCheck.php'));
         $stubs = 'namespace MediaStackCronFixture; '
             .'function pmssRootGuardAuditAndKill($log) { return (int) \getenv("FIXTURE_FINDINGS"); } '
             .'function pmssCronLockAcquire($name, $onBusy, $acquire) { return true; } function pmssCronLockSkipLog($message) {} '

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
 /** Real private paths and locks, with inert commands and captured diagnostics. */
 class IsolationStateRecheckTest extends LibraryFixtureTestCase
@@ -110,8 +111,7 @@ class IsolationStateRecheckTest extends LibraryFixtureTestCase
     /** The cron entry checks that it is root, then re-checks account isolation even where systemd is unavailable. */
     public function testCronRechecksAfterRootRequirementAndBeforeSystemdAvailability(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/cron/systemdServicesGuard.php');
-        $source = preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $source = EntrypointFixtureTestCase::pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/systemdServicesGuard.php'));
         $run = function (bool $refuseRoot) use ($source): array {
             $script = <<<'PHP'
 $GLOBALS['calls'] = [];

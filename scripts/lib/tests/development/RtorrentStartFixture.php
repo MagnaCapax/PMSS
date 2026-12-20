@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 /** Isolate startRtorrent and its phase modules behind in-memory host operations. */
 trait RtorrentStartFixture
 {
@@ -15,9 +16,7 @@ trait RtorrentStartFixture
                 $source = str_replace($include, substr($this->pmssReadRepoFile('scripts/lib/rtorrent/'.$part), 6), $source);
             }
         }
-        $source = substr($source, strpos($source, '<?php') + 5);
-        // Replace dependency loading with namespace-local stubs, retaining the actual control flow.
-        $source = preg_replace('/^\h*require_once [^\n]+;\n/m', '', $source);
+        $source = EntrypointFixtureTestCase::pmssEntrypointSource($source, '/^\h*require_once [^\n]+;\n/m');
         // Record every exit status; the shutdown function still prints the result.
         $source = preg_replace('/\bexit\(/', 'fixtureExit(', $source);
         $script = 'namespace RtorrentLaunchFixture;$GLOBALS["case"] = '

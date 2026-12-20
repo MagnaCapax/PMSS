@@ -1,16 +1,15 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/userLifecycle.php';
 
-class userLifecycleLoggingTest extends TestCase
+class userLifecycleLoggingTest extends EntrypointFixtureTestCase
 {
     public function testSuspendMoveFailureStillExpiresAndKillsAccount(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/suspend.php');
-        $source = preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/suspend.php'));
         $record = $this->pmssMakeTempPath('pmss-suspend-steps-');
         $script = <<<'PHP'
 function pmssStdoutHeartbeatStartForStdout() {}
@@ -288,8 +287,7 @@ PHP;
     /** @return array{output:string, record:array<int, string>} */
     private function runLifecycleScript(string $script, array $fixture): array
     {
-        $source = $this->pmssReadRepoFile('scripts/'.$script.'.php');
-        $source = preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/'.$script.'.php'));
         $record = $this->pmssMakeTempPath('pmss-lifecycle-record-');
         $stubs = 'namespace LifecycleFixture; function pmssStdoutHeartbeatStartForStdout() {} function pmssRequireHomeMounted($name) {} '
             .'function pmssUserLifecycleRequireUserRoots($argv, $name, $action) { $h = \getenv("FIXTURE_HOME"); return ["username" => "fixtur01", "homeDir" => $h, "activeRoot" => $h."/www", "disabledRoot" => $h."/www-disabled"]; } '

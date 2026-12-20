@@ -1334,6 +1334,7 @@ Fifteen namespace/setup/library builders across thirteen ARP, cgroup, I/O,
 isolation, managed-path, nginx, mail, Docker and transfer suites reuse
 `LibraryFixtureTestCase::pmssLibraryFixture()`. Includes, shims and module order
 stay caller-owned; the separate snapshot/audit loads retain their exact paths.
+Entrypoint source preparation uses `EntrypointFixtureTestCase::pmssEntrypointSource()`; dependency regexes, substitutions, exit handling and assertions stay caller-owned.
 Static source comparison preserves nowdoc bodies apart from the extracted namespace,
 ordered library arguments and assertion-call order. Runtime LOC delta: 0; test PHP
 LOC delta: -18; behavior concepts delta: 0. Tests run on the testing VM/CI;

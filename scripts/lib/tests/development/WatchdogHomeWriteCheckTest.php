@@ -1,13 +1,13 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
 define('PMSS_HOME_WRITE_LIBRARY', true);
 require_once dirname(__DIR__, 4).'/etc/seedbox/config/template.watchdog.home-write-check.php';
 
 /** ADR 0301: the watchdog reboots for a stuck /home write path, never for load. */
-class WatchdogHomeWriteCheckTest extends TestCase
+class WatchdogHomeWriteCheckTest extends EntrypointFixtureTestCase
 {
     private const LOGIC = 'etc/seedbox/config/template.watchdog.home-write-check.php';
     private const SHIM = 'etc/seedbox/config/template.watchdog.home-write-check.sh';
@@ -291,9 +291,7 @@ class WatchdogHomeWriteCheckTest extends TestCase
         if (!empty($case['withoutLogic'])) unset($templates['template.watchdog.home-write-check.php']);
         $this->pmssWriteFiles($root.'/config', $templates);
         $this->pmssWriteFiles($root, $case['installed']);
-        $source = $this->pmssReadRepoFile('scripts/lib/update/apps/watchdog.php');
-        $source = substr($source, strpos($source, '<?php') + 5);
-        $source = preg_replace('/^\h*require_once [^\n]+;\n/m', '', $source);
+        $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/lib/update/apps/watchdog.php'), '/^\h*require_once [^\n]+;\n/m');
         $script = 'namespace WatchdogInstallFixture;$GLOBALS["case"] = '.var_export($case, true).';$GLOBALS["root"] = '.var_export($root, true).';'.<<<'PHP'
 function m($path) { return strpos($path, '/etc/') === 0 ? $GLOBALS['root'].$path : $path; }
 function file_exists($path) { return $path === '/dev/watchdog' || \file_exists(m($path)); }

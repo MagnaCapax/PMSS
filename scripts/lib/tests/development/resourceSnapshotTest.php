@@ -1,9 +1,9 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
-class ResourceSnapshotTest extends TestCase
+class ResourceSnapshotTest extends EntrypointFixtureTestCase
 {
     public function testSnapshotCronDelegatesToSharedResourceReaders(): void
     {
@@ -13,8 +13,7 @@ class ResourceSnapshotTest extends TestCase
         $this->pmssWriteSerializedFixture($runtime.'/resourceStats/fixtur01', ['memory' => $day('1024'), 'tasks' => $day('3'), 'io_read' => $day('1'),
             'io_write' => $day('2'), 'io_read_ops' => $day('3'), 'io_write_ops' => $day('4'), 'cpu' => $day('5'), 'ram_hours' => $day('6.5')]);
         $this->pmssWriteFile($runtime.'/resources/fixtur02', date('Y-m-d H:i:s', time() - 600)." 1000 2000 3000 4096 3\n".date('Y-m-d H:i:s', time() - 300)." 1100 2100 3100 4096 3\n");
-        $source = $this->pmssReadRepoFile('scripts/cron/resourceSnapshot.php');
-        $source = preg_replace('/^require_once [^\n]+;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/resourceSnapshot.php'), '/^require_once [^\n]+;\n/m');
         $script = 'namespace ResourceSnapshotFixture;'
             .'foreach (array("resources.php", "resources/log.php", "runtime/snapshot.php") as $lib) require_once '.var_export($this->pmssRepoPath('scripts/lib/'), true).'.$lib;'
             .'function pmssRunCliEntrypoint($file, $main) {}'

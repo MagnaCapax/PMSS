@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/add/provisioningRuntime.php';
 
 /** Run addUser's configuration step and the whole addUser.php flow for an account called fixtur01, every host operation recorded. */
@@ -43,9 +44,7 @@ PHP
      */
     protected function observeAddUser(array $case): array
     {
-        $source = $this->pmssReadRepoFile('scripts/addUser.php');
-        $source = substr($source, strpos($source, '<?php') + 5);
-        $source = preg_replace('/\bexit\(/', 'fixtureExit(', preg_replace('/^\h*require_once [^\n]+;\n/m', '', $source));
+        $source = preg_replace('/\bexit\(/', 'fixtureExit(', EntrypointFixtureTestCase::pmssEntrypointSource($this->pmssReadRepoFile('scripts/addUser.php'), '/^\h*require_once [^\n]+;\n/m'));
         $script = 'namespace AddUserFixture;$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 class users {}
 function record(...$event) { $GLOBALS['result']['events'][] = $event; }

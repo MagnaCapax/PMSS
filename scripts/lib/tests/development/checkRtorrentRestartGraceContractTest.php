@@ -1,9 +1,9 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
-class checkRtorrentRestartGraceContractTest extends TestCase
+class checkRtorrentRestartGraceContractTest extends EntrypointFixtureTestCase
 {
     public function testSingleInstanceLockHandleIsRetained(): void
     {
@@ -78,9 +78,7 @@ PHP
     /** Run scripts/cron/checkRtorrent.php for one account with its helpers recorded; the lock is a real flock held by the stand-in. */
     private function observeCheckRtorrent(array $case): array
     {
-        $source = $this->pmssReadRepoFile('scripts/cron/checkRtorrent.php');
-        $source = substr($source, strpos($source, '<?php') + 5);
-        $source = preg_replace('/^\h*require_once [^\n]+;\n/m', '', $source);
+        $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/checkRtorrent.php'), '/^\h*require_once [^\n]+;\n/m');
         $case['lock'] = $this->pmssMakeTempDir('pmss-check-lock-').'/lock';
         $script = 'namespace CheckRtorrentFixture;$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 function record(...$event) { $GLOBALS['events'][] = $event; }

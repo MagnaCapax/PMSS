@@ -1,9 +1,9 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
-class UserRootArtifactPermissionsTest extends TestCase
+class UserRootArtifactPermissionsTest extends EntrypointFixtureTestCase
 {
     /** Exercise the lstat decision and captured user log without system changes. */
     private function decide(string $path, $stat, string $writer = 'scripts/util/writeHomeMarker.php'): array
@@ -88,9 +88,8 @@ class UserRootArtifactPermissionsTest extends TestCase
     /** An account-owned marker is neither chowned nor chmodded by either repair phase, while a root-owned one is still repaired. */
     public function testUserPermissionsAppliesTheGateToBothRepairPhases(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/lib/user/permissions.php');
         // Only the policy lists, the gate and the traffic paths are real; every step that changes the account is a recorder.
-        $source = (string) preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $source = (string) $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/lib/user/permissions.php'));
         $stubs = <<<'PHP'
 namespace RootArtifactConvergeFixture;
 $GLOBALS['calls'] = [];

@@ -2,9 +2,9 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 3).'/cron/checkGui.php';
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
-class CheckGuiCronTest extends TestCase
+class CheckGuiCronTest extends EntrypointFixtureTestCase
 {
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-check-gui-']; }
 
@@ -57,9 +57,8 @@ PHP;
     /** The watchdog loop reconciles each managed account's web root, recreates its www and data directories, then restores every panel file from the skeleton. */
     public function testCheckGuiRepairsCoreUserspacePaths(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/cron/checkGui.php');
         // Run the loop itself with recording stand-ins for the repairs; the command-line entry at the end is left out.
-        $source = preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/checkGui.php'));
         $source = substr($source, 0, (int) strpos($source, '$pmssCheckGuiScript = '));
         $stubs = 'namespace CheckGuiMainFixture; class Logger { public function __construct($file) {} public function msg($message) { $GLOBALS["log"][] = $message; } } '
             .'function pmssRequireRelativeFiles(...$a) {} function pmssResolvePathFromEnv($key, $default) { return \getenv("FIXTURE_HOME"); } '

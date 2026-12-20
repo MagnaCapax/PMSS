@@ -2,9 +2,9 @@
 /** Verify the rTorrent executor's open-file limit and its inheritance by private children. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
-final class RtorrentExecutorOpenFileLimitTest extends TestCase
+final class RtorrentExecutorOpenFileLimitTest extends EntrypointFixtureTestCase
 {
     private function limitFunction(): string
     {
@@ -106,8 +106,7 @@ PHP;
     public function testLimitSetupRunsOnceBetweenLockAndFirstChild(): void
     {
         // Run the supervisor unchanged with its lock, limits and child starts recorded; it stops when the second child has exited.
-        $source = $this->pmssReadRepoFile('etc/skel/.rtorrentExecute.php');
-        $source = preg_replace('/^require_once [^\n]+;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('etc/skel/.rtorrentExecute.php'), '/^require_once [^\n]+;\n/m');
         $events = $this->pmssRunInlinePhpJson('namespace PMSS\\ExecutorRunFixture; $GLOBALS["events"] = [];'.<<<'FIXTURE'
 class Stop extends \Exception {}
 function ev(string $kind, ...$data): void { $GLOBALS['events'][] = array_merge([$kind], $data); }
