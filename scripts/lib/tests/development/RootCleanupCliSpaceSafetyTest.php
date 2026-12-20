@@ -85,8 +85,7 @@ PHP
         $rows = $this->fixture(<<<'PHP'
 foreach (['free', 'total', 'after'] as $phase) foreach ([new \RuntimeException('probe'), new \Error('probe')] as $fault) {
     $GLOBALS['faults'] = [$phase => $fault];
-    try { cleanup(500, 10000); $rows[] = false; }
-    catch (\Throwable $caught) { $rows[] = $caught === $fault; }
+    $rows[] = \pmssTestingOperationCapture(__NAMESPACE__.'\\cleanup', [500, 10000])[1] === $fault;
 }
 PHP
         );

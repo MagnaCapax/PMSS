@@ -97,8 +97,7 @@ PHP
 foreach (['logs' => ['unlink'], 'scratch' => ['exists'], 'security' => ['mtime', 'unlink']] as $kind => $phases) {
     foreach ($phases as $phase) foreach ([new \RuntimeException('probe'), new \Error('probe')] as $fault) {
         $GLOBALS['faults'] = [$phase => $fault];
-        try { removal($kind, $kind !== 'scratch'); $rows[] = false; }
-        catch (\Throwable $caught) { $rows[] = $caught === $fault; }
+        $rows[] = \pmssTestingOperationCapture(__NAMESPACE__.'\\removal', [$kind, $kind !== 'scratch'])[1] === $fault;
     }
 }
 PHP

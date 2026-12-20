@@ -444,6 +444,9 @@ strict traces, diagnostic bytes and throwable identity remain caller-owned.
 Marker, verified-open, access-log, stream-close and benchmark signal fixtures
 compose it around `pmssTestingOperationCapture()` for `[[result, throwable], events]`.
 Reference outputs and observations before shutdown retries remain caller-owned.
+Root-cleanup, fork-diagnostic and OpenVPN matcher fixtures compare the throwable
+from `pmssTestingOperationCapture()` directly with the injected object; a normal
+return yields `null` and fails the same strict identity check.
 Traffic account fixtures pass exit-code references through the argument array;
 blkio defaults retain omitted arguments. Benchmark target message capture composes
 inside trace capture, while inode and ioping fixtures retain ordered multi-call observations.

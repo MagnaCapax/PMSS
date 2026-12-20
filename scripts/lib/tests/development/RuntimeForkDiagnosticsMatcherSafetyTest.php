@@ -88,8 +88,7 @@ PHP, ['$targets'])
     {
         $this->assertSame(array_fill(0, 2 * count(self::TOKENS), true), $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([new \RuntimeException('match fault'), new \Error('match fault')] as $fault) foreach ($targets as $target) {
-    try { collect($target, 1); $rows[] = false; }
-    catch (\Throwable $caught) { $rows[] = $caught === $fault; }
+    $rows[] = \pmssTestingOperationCapture(__NAMESPACE__.'\\collect', [$target, 1])[1] === $fault;
 }
 PHP)
         ));

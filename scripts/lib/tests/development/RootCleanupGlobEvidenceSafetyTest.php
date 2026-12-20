@@ -107,8 +107,8 @@ PHP
 foreach (['atop' => ['glob', 'file', 'mtime', 'realpath', 'size'], 'scratch' => ['glob', 'realpath', 'file', 'size']] as $kind => $phases) {
     foreach ($phases as $phase) {
         foreach ([new \RuntimeException('probe'), new \Error('probe')] as $fault) {
-            try { collect($kind, [$paths[$kind]], ['faults' => [$phase => $fault]]); $rows[] = false; }
-            catch (\Throwable $caught) { $rows[] = $caught === $fault; }
+            $rows[] = \pmssTestingOperationCapture(__NAMESPACE__.'\\collect',
+                [$kind, [$paths[$kind]], ['faults' => [$phase => $fault]]])[1] === $fault;
         }
     }
 }

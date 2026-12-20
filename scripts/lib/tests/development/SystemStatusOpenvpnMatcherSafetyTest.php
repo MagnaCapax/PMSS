@@ -73,8 +73,7 @@ PHP
     {
         $this->assertSame(array_fill(0, 2 * count(self::PROPERTIES), true), $this->observe($this->pmssObservationRowsSource(<<<'PHP'
 foreach ([new \RuntimeException('match fault'), new \Error('match fault')] as $fault) foreach ($properties as $target) {
-    try { collect($target); $rows[] = false; }
-    catch (\Throwable $caught) { $rows[] = $caught === $fault; }
+    $rows[] = \pmssTestingOperationCapture(__NAMESPACE__.'\\collect', [$target])[1] === $fault;
 }
 PHP)
         ));
