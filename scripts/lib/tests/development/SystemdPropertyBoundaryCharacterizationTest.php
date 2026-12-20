@@ -2,7 +2,6 @@
 /** Lock systemd property decoding, command bytes and the pure include boundary. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 
 final class SystemdPropertyBoundaryCharacterizationTest extends TestCase

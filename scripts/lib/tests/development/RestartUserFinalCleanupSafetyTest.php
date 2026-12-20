@@ -2,8 +2,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/processFixture.php';
 
 /** Final cleanup in scripts/restartUser.php uses memory streams; no account services run. */
 class RestartUserFinalCleanupSafetyTest extends TestCase

@@ -4,7 +4,6 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update.php';
 require_once dirname(__DIR__, 2).'/update/users/filesystem.php';
-require_once dirname(__DIR__, 2).'/testing/filesystem.php';
 
 /** www/data and www/watch are restored by the account runner, never by root, and found links stay (#1362). */
 class WebRootDataWatchLinkAccountTest extends FunctionObservationTestCase
