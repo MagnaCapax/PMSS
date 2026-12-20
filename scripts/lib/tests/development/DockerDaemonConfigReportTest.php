@@ -3,10 +3,10 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/agentDiagnostics/dockerDaemonConfigReport.php';
 
-final class DockerDaemonConfigReportTest extends LibraryFixtureTestCase
+final class DockerDaemonConfigReportTest extends EntrypointFixtureTestCase
 {
     public function testDaemonAgeNotesAndCountersRespectHierarchyAndOldestProcess(): void
     {
@@ -76,7 +76,6 @@ PHP)));
 
     public function testEmptyCliPrintsCountsBeforeFailingWithoutHostQueries(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/util/dockerDaemonConfigCheck.php');
         $root = $this->pmssMakeTempDir('pmss-docker-config-empty-cli-');
         $harness = $root.'/check.php';
         $this->pmssWriteExecutablePhpFile($harness, <<<'PHP'
@@ -87,8 +86,7 @@ function pmssRequireHomeMounted($context) {}
 function pmssManagedHomeUsersList() { return []; }
 function pmssCgroupMode() { return 'v1'; }
 PHP
-            .str_replace('__DIR__', var_export(dirname($this->pmssRepoPath('scripts/util/dockerDaemonConfigCheck.php')), true),
-                substr($source, strpos($source, '<?php') + 5)));
+            .$this->pmssEntrypointFileSource('scripts/util/dockerDaemonConfigCheck.php'));
         $result = $this->pmssExecShellCommand($this->pmssBuildArgvCommand([PHP_BINARY, $harness]), [], '2>/dev/null');
         $this->assertSame(1, $result['rc']);
         $this->pmssAssertArraySubsetSame(['enumerated' => 0, 'docker_enabled' => 0, 'checked' => 0, 'unchecked' => 0,

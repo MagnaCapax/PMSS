@@ -1,13 +1,13 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once __DIR__.'/../../cgroup/readLimitStatus.php';
 require_once __DIR__.'/../../cgroup/directApply.php';
 require_once __DIR__.'/../../../../etc/skel/www/readLimitNotice.php';
 
 /** Read-limit status for the panel and private slice modes (ADR 0232); temp files only. */
-class ReadLimitStatusTest extends TestCase
+class ReadLimitStatusTest extends EntrypointFixtureTestCase
 {
     public function testDeliveredRateIsWholeTensAndPlaceholdersAreNoLimit(): void
     {
@@ -107,8 +107,8 @@ class ReadLimitStatusTest extends TestCase
     /** Run the real cron cycle with its two collaborators replaced by recorders; the v1-only check ends the run. */
     public function testCronAppliesSlicePrivacyBeforeTheV1OnlyExit(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
-        $cycle = preg_replace('/^require_once .*;$/m', '', str_replace('declare(strict_types=1);', '', substr($source, strpos($source, '<?php') + 5)));
+        $cycle = $this->pmssEntrypointFileSource('scripts/lib/cgroup/directIopsCycle.php',
+            ['declare(strict_types=1);' => ''], '/^require_once .*;$/m');
         $stubs = 'function pmssCgroupDirectSlicePrivacyCycle(string $dir, bool $dry): void { echo "slice-privacy\n"; }'
             .'function pmssCgroupDirectRequireRuntime(string $message): void { echo "v1-only-check\n"; exit(0); }';
 

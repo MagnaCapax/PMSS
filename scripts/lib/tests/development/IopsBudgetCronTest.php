@@ -2,9 +2,9 @@
 /** Verify monthly IOPS holds survive cgroupIopsLimitApply.php cycles using memory-only host boundaries. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
-final class IopsBudgetCronTest extends LibraryFixtureTestCase
+final class IopsBudgetCronTest extends EntrypointFixtureTestCase
 {
     private const READ_PATH = '/sys/fs/cgroup/blkio/user.slice/user-1001.slice/blkio.throttle.read_iops_device';
     private const MARKER = '/fixture/runtime/iopsLimitEnforced/fixtur01';
@@ -15,7 +15,6 @@ final class IopsBudgetCronTest extends LibraryFixtureTestCase
     {
         $options += ['mode' => 'enforce', 'ready' => true, 'normal' => 2000, 'budget' => 10000000,
             'kernel' => [self::READ_PATH => '8:0 2000'], 'files' => [self::MARKER => '1700000000']];
-        $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
         // Inline helpers in order so their file operations resolve to the intercepted namespace below.
         return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('IopsBudgetCronFixture',
             ['scripts/lib/cgroup/directApply.php', 'scripts/lib/user/iopsLimit.php'],
@@ -68,8 +67,8 @@ $GLOBALS['state'] = ['kernel' => $GLOBALS['options']['kernel'], 'files' => $GLOB
     'writes' => [], 'audits' => [], 'notices' => []];
 \pmssTestingStdoutShutdownCapture(static function () { return json_encode($GLOBALS['state']); });
 PHP
-            .str_replace(['declare(strict_types=1);', '__DIR__'],
-                ['', var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)], substr($source, strpos($source, '<?php') + 5))
+            .$this->pmssEntrypointFileSource('scripts/lib/cgroup/directIopsCycle.php',
+                ['declare(strict_types=1);' => '', '__DIR__' => var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)])
             .'exit(pmssCgroupIopsCycle(in_array("--dry-run", $argv ?? [], true), in_array("--census", $argv ?? [], true)));',
             ['PMSS_DRY_RUN' => '0']);
     }

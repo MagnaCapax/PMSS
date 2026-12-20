@@ -1,9 +1,9 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
-class SetupNetworkPortBlockTest extends TestCase
+class SetupNetworkPortBlockTest extends EntrypointFixtureTestCase
 {
     /** Run the root network script with the host effects recorded: what it asks of the setup library, in order. */
     private function setupNetworkEvents(bool $ownerMatch, bool $atomicApplies): array
@@ -28,10 +28,10 @@ function networkApplyIptablesFallback($filter, $nat, $replacements) { note('fall
 function networkBuildFireqosConfig($config, $users, $localnets) { note('fireqos-config', $config['interface'], $config['speed'], $users, $localnets); return 'fireqos'; }
 function networkApplyFireqos($config) { note('fireqos-apply', $config); return true; }
 STUBS;
-        $source = str_replace("'/scripts/", "'".dirname($path, 2)."/", (string) file_get_contents($path));
         $script = '$GLOBALS["events"] = []; $GLOBALS["ownerMatch"] = '.var_export($ownerMatch, true).'; $GLOBALS["atomicApplies"] = '.var_export($atomicApplies, true).';'
             .'register_shutdown_function(function () { echo "\n@@".json_encode($GLOBALS["events"]); }); eval('.var_export($stubs, true).');'
-            .'eval('.var_export('namespace SetupNetworkFixture;'.substr($source, strpos($source, '<?php') + 5), true).');';
+            .'eval('.var_export('namespace SetupNetworkFixture;'.$this->pmssEntrypointFileSource(
+                'scripts/util/setupNetwork.php', ["'/scripts/" => "'".dirname($path, 2)."/"]), true).');';
         $result = $this->pmssExecInlinePhp($script);
         $this->assertSame(0, $result['rc'], $result['output']);
         return $this->pmssDecodeJsonArray(substr($result['output'], (int) strrpos($result['output'], '@@') + 2), $result['output']);

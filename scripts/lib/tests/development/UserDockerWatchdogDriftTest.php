@@ -2,10 +2,10 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
 /** Version drift can restart only a positively observed idle account daemon. */
-class UserDockerWatchdogDriftTest extends LibraryFixtureTestCase
+class UserDockerWatchdogDriftTest extends EntrypointFixtureTestCase
 {
     public function testDriftDecisionsWithHermeticAccountAndCommandObservations(): void
     {
@@ -95,9 +95,9 @@ function userDockerWatchdogAction($user, $log) { note('probe', $user); return $u
 function userDockerWatchdogLaunchObserve($user, $log) { note('observe', $user); }
 function runCommand($command, $critical, $log) { note('run', $command); return 0; }
 STUBS;
-        $source = str_replace("'/scripts/", "'".dirname($path, 2)."/", (string) file_get_contents($path));
         $script = '$GLOBALS["events"] = []; eval('.var_export($stubs, true).');'
-            .'eval('.var_export('namespace RootlessDockerCronFixture;'.substr($source, strpos($source, '<?php') + 5), true).'); echo json_encode($GLOBALS["events"]);';
+            .'eval('.var_export('namespace RootlessDockerCronFixture;'.$this->pmssEntrypointFileSource(
+                'scripts/cron/checkRootlessDocker.php', ["'/scripts/" => "'".dirname($path, 2)."/"]), true).'); echo json_encode($GLOBALS["events"]);';
         $stop = "run:php '".dirname($path, 2)."/util/userDocker.php' 'fixtur01' 'stop'";
         $start = "run:php /scripts/util/userDocker.php 'fixtur03' 'start'";
         $this->assertSame(['lock:checkRootlessDocker', $stop, 'probe:fixtur03', 'observe:fixtur03', $start, 'probe:fixtur04'], $this->pmssRunInlinePhpJson($script, [], '2>&1'));

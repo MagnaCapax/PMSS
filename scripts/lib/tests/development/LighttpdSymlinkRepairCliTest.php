@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
 /** Keep the real CLI includes and command runner; isolate account state and service startup. */
-final class LighttpdSymlinkRepairCliTest extends TestCase
+final class LighttpdSymlinkRepairCliTest extends EntrypointFixtureTestCase
 {
     /** Observe CLI exits in a fresh process without touching a real account or daemon. */
     private function observe(array $case = []): array
@@ -15,10 +15,6 @@ final class LighttpdSymlinkRepairCliTest extends TestCase
             'startLighttpd' => "#!/bin/sh\nprintf '%s\\n' \"\$1\" > "
                 .escapeshellarg($fixture.'/started')."\nexit ".(int) ($case['startRc'] ?? 0)."\n",
         ]);
-        $source = $this->pmssReadRepoFile('scripts/util/lighttpdSymlinkRepair.php');
-        // Strip the CLI shebang and tag, preserving every require (including runStep's definition).
-        $source = substr($source, strpos($source, '<?php') + 5);
-        $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/util'), true), $source);
         $result = $this->pmssExecInlinePhp(<<<'PHP'
 namespace LighttpdSymlinkRepairCliFixture;
 // Substitute identity and account state only in the entry point's namespace.
@@ -51,7 +47,9 @@ PHP
             .'$argv = '.var_export($case['argv'] ?? ['script', 'fixtur01'], true).'; $argc = count($argv);'
             .'register_shutdown_function(static function () {'
             .' file_put_contents($GLOBALS["fixture"]."/events.json", json_encode($GLOBALS["events"])); });'
-            .'eval('.var_export('namespace LighttpdSymlinkRepairCliFixture;'.$source, true).');', [
+            // Preserve every require, including runStep's definition.
+            .'eval('.var_export('namespace LighttpdSymlinkRepairCliFixture;'
+                .$this->pmssEntrypointFileSource('scripts/util/lighttpdSymlinkRepair.php'), true).');', [
             'PMSS_HOME_DIR' => $fixture.'/home',
             'PMSS_DRY_RUN' => !empty($case['dryRun']) ? '1' : '0',
             // The real runner may log; both channels belong to this temporary fixture.

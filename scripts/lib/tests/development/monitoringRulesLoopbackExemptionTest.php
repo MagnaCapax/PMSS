@@ -1,12 +1,12 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
 require_once dirname(__DIR__, 2).'/network/iptables.php';
 require_once dirname(__DIR__, 2).'/traffic.php';
 
-class MonitoringRulesLoopbackExemptionTest extends TestCase
+class MonitoringRulesLoopbackExemptionTest extends EntrypointFixtureTestCase
 {
     use UpdateStep2FlowTrait;
     public function testMonitoringRulesUseAccountUidsAsMarks(): void
@@ -79,7 +79,6 @@ class MonitoringRulesLoopbackExemptionTest extends TestCase
         // Run the rule builder with fixture accounts and a fixture WebUI port registry: the produced rules carry the
         // cross-account loopback guard, ahead of the loopback exemption, whatever host marker files exist.
         $path = $this->pmssRepoPath('scripts/util/makeMonitoringRules.php');
-        $source = str_replace(['\'/scripts/lib/', '__DIR__'], ['\''.$this->pmssRepoPath('scripts/lib').'/', var_export(dirname($path), true)], (string) file_get_contents($path));
         $script = <<<'PHP'
 namespace MonitoringRulesFixture;
 function pmssResourceLogManagedUserUids() { return ['fixtur01' => 1001]; }
@@ -87,7 +86,8 @@ function networkIptablesOwnerMatchAvailable() { return true; }
 function networkLoadLocalnets() { return ['10.0.0.0/8']; }
 function networkQbittorrentWebUiPortsRead($userUids) { return getenv('FIXTURE_PORTS') === '' ? [] : ['fixtur01' => [22001]]; }
 PHP;
-        $script .= 'eval('.var_export('namespace MonitoringRulesFixture;'.substr($source, strpos($source, '<?php') + 5), true).');';
+        $script .= 'eval('.var_export('namespace MonitoringRulesFixture;'.$this->pmssEntrypointFileSource('scripts/util/makeMonitoringRules.php',
+            ['\'/scripts/lib/' => '\''.$this->pmssRepoPath('scripts/lib').'/', '__DIR__' => var_export(dirname($path), true)]), true).');';
         $guard = '/sbin/iptables -A OUTPUT -o lo -p tcp --syn --dport 22001 -m owner ! --uid-owner 1001 -m owner ! --uid-owner 0 -j REJECT --reject-with tcp-reset';
 
         $rules = $this->pmssExecInlinePhp($script, ['FIXTURE_PORTS' => '1']);

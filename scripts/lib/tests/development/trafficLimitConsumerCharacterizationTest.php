@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/pmssStats.php';
 require_once dirname(__DIR__, 2).'/traffic/reportModel.php';
 require_once dirname(__DIR__, 2).'/resources/show.php';
@@ -18,7 +18,7 @@ class TrafficStateWakeupProbe
     }
 }
 
-final class trafficLimitConsumerCharacterizationTest extends LibraryFixtureTestCase
+final class trafficLimitConsumerCharacterizationTest extends EntrypointFixtureTestCase
 {
     /** Write a stats payload that carries the probe, and return [path, marker]. */
     private function hostileState(string $name = 'fixtur01'): array
@@ -52,11 +52,10 @@ final class trafficLimitConsumerCharacterizationTest extends LibraryFixtureTestC
     private function runCron(array $scenario): array
     {
         $scripts = $this->pmssRepoPath('scripts');
-        $source = $this->pmssReadRepoFile('scripts/cron/trafficLimits.php');
-        $source = str_replace(['__DIR__', "'/scripts/"], [var_export($scripts.'/cron', true), "'".$scripts.'/'], substr($source, strpos($source, '<?php') + 5));
         $result = $this->pmssExecShellCommand('timeout --kill-after=5 60 '.$this->pmssBuildInlinePhpCommand('$GLOBALS["scenario"] = '.var_export($scenario, true).';'
             .'require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/trafficLimitsCronFlow.php'), true).';'
-            .'eval('.var_export('namespace TrafficLimitsCronFixture;'.$source, true).');').' </dev/null');
+            .'eval('.var_export('namespace TrafficLimitsCronFixture;'.$this->pmssEntrypointFileSource('scripts/cron/trafficLimits.php',
+                ['__DIR__' => var_export($scripts.'/cron', true), "'/scripts/" => "'".$scripts.'/']), true).');').' </dev/null');
         $parts = explode('@@EVENTS@@', $result['output']);
         $events = json_decode((string) end($parts), true);
         $this->assertTrue(is_array($events) && $result['rc'] === 0, 'cron run failed: '.$result['output']);

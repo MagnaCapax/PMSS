@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 
-class checkRtorrentContractTest extends LibraryFixtureTestCase
+class checkRtorrentContractTest extends EntrypointFixtureTestCase
 {
     /** The upload cap is sent to rTorrent only when one is configured; a refusal is reported. */
     public function testScgiThrottleCallRequiresConfiguredThrottleAndKeepsHealthyLogOutsideGuard(): void
@@ -55,8 +55,6 @@ class checkRtorrentContractTest extends LibraryFixtureTestCase
     public function testRtorrentDisableMarkerSkipsUserAndStaysStopped(): void
     {
         // GH#470 per-user opt-out: `.rtorrentDisable` marker (a file or a link) => stop and stay stopped.
-        $source = $this->pmssReadRepoFile('scripts/cron/checkRtorrent.php');
-        $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/cron'), true), substr($source, strpos($source, '<?php') + 5));
         $script = <<<'PHP'
 namespace RtorrentWatchdogFixture;
 if (!defined('SIGKILL')) define('SIGKILL', 9);
@@ -81,7 +79,8 @@ function pmssCheckRtorrentOptOutRepair($user, ...$a) { $GLOBALS['events'][] = [$
 function pmssUserWatchdogBackoffActive($user, $service) { $GLOBALS['events'][] = [$user, 'start logic']; return true; }
 function pmssCheckRtorrentRecoverMissingConfig($user, ...$a) { $GLOBALS['events'][] = [$user, 'start logic']; return false; }
 PHP;
-        $script .= 'eval('.var_export('namespace RtorrentWatchdogFixture;'.$source, true).'); echo json_encode($GLOBALS["events"]);';
+        $script .= 'eval('.var_export('namespace RtorrentWatchdogFixture;'
+            .$this->pmssEntrypointFileSource('scripts/cron/checkRtorrent.php'), true).'); echo json_encode($GLOBALS["events"]);';
         $states = ['parked' => ['parked' => true, 'disable' => 'file'], 'filemark' => ['disable' => 'file', 'rc' => true], 'linkmark' => ['disable' => 'link'],
             'norc' => ['rc' => false], 'plain' => ['rc' => true]];
         $events = $this->pmssRunInlinePhpJson($script, ['FIXTURE_STATES' => json_encode($states)]);

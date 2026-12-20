@@ -2,20 +2,20 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/torrentClientsResolve.php';
 
-final class TorrentClientsP6LaunchTest extends TestCase
+final class TorrentClientsP6LaunchTest extends EntrypointFixtureTestCase
 {
     public function testNoSelectionContainsByteIdenticalLegacyCommands(): void
     {
         // Capture the start commands the Deluge watchdog builds for one account, then run them under a stub daemon and launcher.
-        $source = $this->pmssReadRepoFile('scripts/cron/checkDelugeInstances.php');
-        $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/cron'), true), substr($source, strpos($source, '<?php') + 5));
         $commands = $this->pmssRunInlinePhpJson('namespace DelugeWatchdogFixture;'
             .'function pmssCronLockAcquire(...$args) { return true; } function pmssBuildUserServiceShellCommand($user, $command) { return $command; }'
             .'function pmssUserWatchdogRunService($label, $flag, $processes, $message, $specs, $check, $library) {'
             .FunctionObservationTestCase::pmssObservationRowsSource('foreach ($specs as $spec) $rows[$spec["processName"]] = $spec["command"]("fixtur01");').'}'
-            .'eval('.var_export('namespace DelugeWatchdogFixture;'.$source, true).');');
+            .'eval('.var_export('namespace DelugeWatchdogFixture;'
+                .$this->pmssEntrypointFileSource('scripts/cron/checkDelugeInstances.php'), true).');');
         $this->assertSame(['deluged', 'deluge-web'], array_keys($commands));
         foreach ([false, true] as $selected) {
             foreach ($commands as $daemon => $command) {

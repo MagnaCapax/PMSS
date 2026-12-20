@@ -1,13 +1,13 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 require_once __DIR__.'/../../user/planDisplay.php';
 require_once __DIR__.'/../../user/userConfigStore.php';
 
 /** Backend payload and store-before-display contract; CLI probes intercept all host mutations. */
-class PlanDisplayCliTest extends TestCase
+class PlanDisplayCliTest extends EntrypointFixtureTestCase
 {
     private const VALUES = ['disk=1000,500,1800', 'ram=1024,512', 'traffic=2000,500',
         'cpuw=100,50', 'iow=100,50', 'threads=100,50', 'bonus=30,30'];
@@ -57,9 +57,6 @@ class PlanDisplayCliTest extends TestCase
     /** Evaluate only the CLI in a namespace; its real parser and injected store type stay global. */
     private function observe(array $case): array
     {
-        $source = $this->pmssReadRepoFile('scripts/util/writePlanDisplay.php');
-        $source = substr($source, strpos($source, '<?php') + 5);
-        $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/util'), true), $source);
         return $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('PlanDisplayCliFixture', ['observe']).<<<'PHP'
 use \UserConfigStore;
 define('PMSS_TEST_MODE', true);
@@ -74,7 +71,8 @@ function pmssWriteManagedFile($path, $bytes, $owner, $group, $mode) {
 }
 PHP
             .'$GLOBALS["case"] = '.var_export($case, true).'; $GLOBALS["events"] = []; $GLOBALS["logs"] = []; $GLOBALS["errors"] = [];'
-            .'eval('.var_export('namespace PlanDisplayCliFixture; use \\UserConfigStore;'.$source, true).');'
+            .'eval('.var_export('namespace PlanDisplayCliFixture; use \\UserConfigStore;'
+                .$this->pmssEntrypointFileSource('scripts/util/writePlanDisplay.php'), true).');'
             .'$store = new class extends \\UserConfigStore { public function setValue(string $user, string $key, $value): bool {'
             .' return observe(["store", $user, $key, $value], $GLOBALS["case"]["store"] ?? true, "store"); } };'
             .'$rc = pmssWritePlanDisplayCli('.var_export($case['argv'] ?? array_merge(['script', 'fixtur01'], self::VALUES), true).', $store);'

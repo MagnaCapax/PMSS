@@ -2,22 +2,21 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
 /**
  * The client watchdogs hold the per-client switch lock on fd 9 while they launch. A daemon that
  * inherits fd 9 keeps that lock for its whole lifetime, and every Configure switch then answers
  * "A ... switch is already running" until the daemon stops.
  */
-final class TorrentClientsWatchdogLockHandoffTest extends TestCase
+final class TorrentClientsWatchdogLockHandoffTest extends EntrypointFixtureTestCase
 {
     /** The start commands one watchdog script builds for an account called fixtur01, captured by running the script with its host calls replaced. */
     private function watchdogLaunchCommands(string $cron, string $stubs): array
     {
-        $source = $this->pmssReadRepoFile($cron);
-        $source = str_replace('__DIR__', var_export($this->pmssRepoPath(dirname($cron)), true), substr($source, strpos($source, '<?php') + 5));
         return $this->pmssRunInlinePhpJson('namespace WatchdogLaunchFixture;function pmssCronLockAcquire(...$args) { return true; }'
             .'function pmssBuildUserServiceShellCommand($user, $command) { return $command; }'.$stubs
-            .'eval('.var_export('namespace WatchdogLaunchFixture;'.$source, true).');');
+            .'eval('.var_export('namespace WatchdogLaunchFixture;'.$this->pmssEntrypointFileSource($cron), true).');');
     }
 
     public function testEveryWatchdogLaunchClosesTheSwitchLockDescriptor(): void

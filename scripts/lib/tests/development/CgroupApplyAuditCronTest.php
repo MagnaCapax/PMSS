@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
 /** Execute the actual cron branches with every host boundary replaced by in-memory fixtures. */
-class CgroupApplyAuditCronTest extends LibraryFixtureTestCase
+class CgroupApplyAuditCronTest extends EntrypointFixtureTestCase
 {
     private function cycle(string $cron, string $mode, array $args = []): array
     {
@@ -60,13 +60,12 @@ PHP;
         $script = $this->pmssLibraryFixture('CgroupAuditCronFixture', 'scripts/lib/cgroup/directThrottleApply.php',
             $script.substr($library, (int) strpos($library, 'function pmssIopsWriteThrottle')));
         if ($cron === 'cgroupIopsLimitApply') {
-            $script .= str_replace(['<?php', 'declare(strict_types=1);', '__DIR__'],
-                ['', '', var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)], $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php'));
+            $script .= $this->pmssEntrypointFileSource('scripts/lib/cgroup/directIopsCycle.php',
+                ['declare(strict_types=1);' => '', '__DIR__' => var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)]);
         }
-        $source = $this->pmssReadRepoFile('scripts/cron/'.$cron.'.php');
         // Append the cron body and exit paths inside the existing fixture namespace.
-        $result = $this->pmssExecInlinePhp($script.str_replace(['declare(strict_types=1);', '__DIR__'],
-            ['', var_export($this->pmssRepoPath('scripts/cron'), true)], substr($source, strpos($source, '<?php') + 5)),
+        $result = $this->pmssExecInlinePhp($script.$this->pmssEntrypointFileSource('scripts/cron/'.$cron.'.php',
+            ['declare(strict_types=1);' => '', '__DIR__' => var_export($this->pmssRepoPath('scripts/cron'), true)]),
             ['PMSS_DRY_RUN' => '0'], '2>/dev/null');
         return array_merge($this->pmssDecodeJsonArray($result['output']), [$result['rc']]);
     }
