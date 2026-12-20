@@ -2280,6 +2280,13 @@ Automation often invokes these utilities; below are expected inputs and effects.
     unchanged (ADR 0189). `StorageBenchmarkFileMutationEvidenceSafetyTest` intercepts
     filesystem and signal operations; execution belongs on the testing machine,
     with changed-file PHP syntax checks on the devbox.
+  - `StorageBenchmarkFileCleanupSafetyTest` also injects random-name and signal-setup
+    faults: failures before reservation leave nothing to remove; failures after
+    reservation clean up before propagation and retain the shutdown retry. Cleanup
+    exceptions and errors keep PHP's existing finally precedence, including after
+    a partially consumed job sequence. Clearing the injected fault allows the
+    original shutdown callback to remove the reserved inode. All filesystem and
+    signal operations against the host are intercepted; runtime behavior is unchanged.
   - RAID activity observation in `scripts/lib/storageBenchmark.php` rejects NUL-containing
     `sync_action` values before trimming. Failed reads, unreadable files and malformed
     observations retain the unavailable `null` fallback when no other array is busy.
