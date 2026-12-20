@@ -471,6 +471,20 @@ with an older loader. The three-way argv-quoting match includes the frozen
 cannot supply an eligible consolidation arc either. No runtime extraction was
 made; runtime LOC and concepts deltas remained zero.
 
+The 2026-12-20 mode-4 recheck inventoried 5,642 tracked paths and compared
+2,564 source paths, excluding bundled directories rather than matching vendor
+names anywhere in a path. Four-line comparisons normalized variable names and
+function declarations; their 20 three-file-or-more matches were predominantly
+imports. Embedded-function comparisons again found cleanup wrappers already
+delegating to `pmssTestingMemoryStreamClose()`. Source review of the three
+facades and `PanelFacadeLoaderCompatibilityTest` confirmed the older-loader
+contract above; extraction still needs ADR 0022's delivery prerequisite.
+No substantial safe net-negative arc was established, so the architectural /
+uncertainty stop applies and consolidation remains unmet. Cumulative runtime LOC
+delta: 0; concepts delta: 0. Only this record changed; diff/whitespace review
+applies, PHP/shell syntax and deleted-symbol checks are inapplicable, and tests
+remain on the testing VM/CI. Cooling-period and protected harness files are untouched.
+
 An additional seven-line pass covered 3,614 tracked source files, including
 extensionless PHP, shebang commands and C. Inspect generated fixture PHP too:
 outer-file tokenization treats its function bodies as strings. Embedded-function
