@@ -52,6 +52,52 @@ class StorageHealthPerformanceStatusTest extends TestCase
         $this->assertSame([true, true, false, 0, 0, 0], $capture);
     }
 
+    public function testNulMetadataCannotSelectANoticeOrHideLaterFindings(): void
+    {
+        $valid = ['array' => 'md7', 'severity' => 'warn', 'flags' => ['rebuild_in_progress'], 'operation' => 'recovery'];
+        $expected = ['status' => 'performance_limited', 'reason' => 'RAID md7 recovery in progress', 'array' => 'md7'];
+        foreach (['severity', 'array', 'operation'] as $field) {
+            // Cover every byte position, including leading and trailing corruption after JSON decoding.
+            foreach (\pmssTestingNulInsertions($valid[$field]) as $value) {
+                $bad = json_decode(json_encode(array_replace($valid, [$field => $value])), true);
+                $this->assertSame(null, \pmssStorageHealthPerformanceStatus([$bad]));
+                $this->assertSame($expected, \pmssStorageHealthPerformanceStatus([$bad, $valid]));
+                $this->assertSame($expected, \pmssStorageHealthPerformanceStatus([$valid, $bad]));
+            }
+        }
+    }
+
+    public function testNulFlagsCannotCertifyAWarningEvenBesideRecognizedFindings(): void
+    {
+        $valid = ['array' => 'md8', 'flags' => ['degraded']];
+        $expected = ['status' => 'performance_limited', 'reason' => 'RAID md8 degraded', 'array' => 'md8'];
+        foreach (['rebuild_in_progress', 'degraded', 'no_write_intent_bitmap', ''] as $text) {
+            foreach (\pmssTestingNulInsertions($text) as $value) {
+                // Scalar flags keep their legacy array wrapping, with the same corruption guard.
+                foreach ([$value, [$value], ['rebuild_in_progress', $value], [$value, 'degraded']] as $flags) {
+                    $bad = ['array' => 'md9', 'severity' => 'warn', 'flags' => $flags];
+                    $this->assertSame(null, \pmssStorageHealthPerformanceStatus([$bad]));
+                    $this->assertSame($expected, \pmssStorageHealthPerformanceStatus([$bad, $valid]));
+                    $this->assertSame($expected, \pmssStorageHealthPerformanceStatus([$valid, $bad]));
+                }
+            }
+        }
+    }
+
+    public function testNulFreeTextAndOpaqueExtensionsKeepExactNoticeBytes(): void
+    {
+        foreach (['md7', " md7\t", "md7\n", 'väylä'] as $array) {
+            foreach (['', 'resync', " recovery\t", "check\x01"] as $operation) {
+                $entry = ['array' => $array, 'operation' => $operation, 'severity' => 'warn',
+                    'flags' => ['rebuild_in_progress'], 'extension' => "opaque\0value"];
+                // This boundary rejects corruption without normalizing accepted text or extension data.
+                $this->assertSame(['status' => 'performance_limited',
+                    'reason' => 'RAID '.$array.' '.$operation.' in progress', 'array' => $array],
+                    \pmssStorageHealthPerformanceStatus([$entry]));
+            }
+        }
+    }
+
     public function testScalarDefaultsAndBitmapOnlyWarningsKeepExistingSelection(): void
     {
         $default = ['status' => 'performance_limited', 'reason' => 'RAID md degraded', 'array' => 'md'];

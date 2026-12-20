@@ -92,6 +92,7 @@ function pmssStorageHealthRaidBitmapApply(array $entry, ?bool $bitmap): array
 
 /**
  * Detect performance-limiting conditions (e.g., RAID resync/rebuild).
+ * NUL-corrupted records are skipped before selection; later valid findings remain eligible.
  *
  * @param array<int, array<string,mixed>> $raidEntries
  * @return array<string,string>|null ['status','reason','array']
@@ -102,14 +103,18 @@ function pmssStorageHealthPerformanceStatus(array $raidEntries): ?array
         // Supplied/history records must not invoke offset or text-conversion hooks.
         if (!is_array($entry)) continue;
         foreach (['severity', 'array', 'operation'] as $field) {
-            if (isset($entry[$field]) && !is_scalar($entry[$field])) continue 2;
+            if (isset($entry[$field]) && (!is_scalar($entry[$field])
+                || (is_string($entry[$field]) && pmssFilesystemPathHasNulByte($entry[$field])))) continue 2;
         }
         $flags = $entry['flags'] ?? [];
         if (!is_array($flags) && !is_scalar($flags)) continue;
+        // Decoded/supplied strings may contain NULs even when the JSON envelope is intact.
+        if (is_string($flags) && pmssFilesystemPathHasNulByte($flags)) continue;
         $flags = (array) $flags;
         // array_diff() converts elements to text; malformed flags cannot certify a notice.
         foreach ($flags as $flag) {
-            if ($flag !== null && !is_scalar($flag)) continue 2;
+            if (($flag !== null && !is_scalar($flag))
+                || (is_string($flag) && pmssFilesystemPathHasNulByte($flag))) continue 2;
         }
         $isRebuild = in_array('rebuild_in_progress', $flags, true);
         // Bitmap warnings describe recovery risk, not current performance or redundancy.
