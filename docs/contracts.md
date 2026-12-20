@@ -598,7 +598,9 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   - A declared skip rc records `SKIP` and returns the raw rc; undeclared non-zero codes still record `ERR`.
 
 - runUserStep(string $user, string $description, string $command, array $skipExitCodes=[]): int
-  - Same as `runStep` but prefixes description with `[user:<name>]`.
+  - Same as `runStep` but prefixes description with `[user:<name>]` in logs and
+    the emitted JSON event. After emission, the in-memory profile entry's
+    description is restored to the caller's unprefixed description.
 
 - aptCmd(string $args): string
   - Returns apt-get command prefix with non-interactive dpkg options.
@@ -643,6 +645,14 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   projection have separate definition-only modules (ADR 0217). Normalization and
   counting share a traversal; the raw store remains unchanged. Command rows keep
   raw status/excerpts, while summaries retain normalized fields and their order.
+- `pmssRunProfiledStep()` records `OK`/rc=0 for every normal callable return,
+  including `false`, `null` and nonzero integers; it returns that value unchanged.
+  A thrown callable records `ERR`/rc=1 before propagation. Unlike shell steps,
+  callable profiles do not interpret return values as exit codes or skip codes.
+  `pmssRunProfiledCallable()` dispatches a thrown failure to classification only
+  after that profile is recorded; an empty classification rethrows the same
+  throwable. `ProfileBoundariesCharacterizationTest` executes these contracts,
+  including return values, event order and ordered batch invocation.
 - pmssProfileSummary(): void → logs status counts and top 5 durations; writes full JSON to `PMSS_PROFILE_OUTPUT` or `(<PMSS_JSON_LOG>.profile.json)`.
   - Rejects malformed paths and symlinked targets or parents before preparing report directories or writing the report.
   - If JSON encoding fails, leaves any existing report untouched and creates no
