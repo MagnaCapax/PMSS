@@ -1,5 +1,9 @@
 # Refactoring Guidelines
 
+Network, Arr, rTorrent, file-manager and scratch fixtures compose child source at
+its consumer, removing eight source buffers and one case-table alias. Runtime LOC
+delta: 0; test LOC delta: -4; assembly concepts delta: -9. Tests stay on CI/the VM.
+
 Deluge throttle, nginx setup, session-reset, tracker-route and watchdog fixtures
 assemble source directly at its consumer; JSONL stall cases reuse the existing
 row assembler. Child code, setup order and assertions retain their contracts.

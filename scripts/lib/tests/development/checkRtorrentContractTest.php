@@ -9,13 +9,13 @@ class checkRtorrentContractTest extends EntrypointFixtureTestCase
     /** The upload cap is sent to rTorrent only when one is configured; a refusal is reported. */
     public function testScgiThrottleCallRequiresConfiguredThrottleAndKeepsHealthyLogOutsideGuard(): void
     {
-        $stubs = 'function pmssReadTorrentThrottle($user) { return $GLOBALS["throttle"]; }'
+        $rows = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('RtorrentThrottleFixture', 'scripts/lib/rtorrent/watchdog.php',
+            'function pmssReadTorrentThrottle($user) { return $GLOBALS["throttle"]; }'
             .' function rtorrentScgiCall($socket, $method, $args, $timeout) { $GLOBALS["calls"][] = [$socket, $method, $args]; return $GLOBALS["accepted"] ? "ok" : false; }'
-            .' function pmssUserLog($user, $message) { $GLOBALS["userLog"][] = $message; }';
-        $run = FunctionObservationTestCase::pmssObservationRowsSource('foreach ([[null, true], [250, true], [250, false]] as [$GLOBALS["throttle"], $GLOBALS["accepted"]]) {'
+            .' function pmssUserLog($user, $message) { $GLOBALS["userLog"][] = $message; }')
+            .FunctionObservationTestCase::pmssObservationRowsSource('foreach ([[null, true], [250, true], [250, false]] as [$GLOBALS["throttle"], $GLOBALS["accepted"]]) {'
             .' $GLOBALS["calls"] = []; $GLOBALS["userLog"] = []; ob_start(); pmssCheckRtorrentApplyThrottle("fixtur01", "/socket", true);'
-            .' $rows[] = [$GLOBALS["calls"], $GLOBALS["userLog"], ob_get_clean()]; }');
-        $rows = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('RtorrentThrottleFixture', 'scripts/lib/rtorrent/watchdog.php', $stubs).$run);
+            .' $rows[] = [$GLOBALS["calls"], $GLOBALS["userLog"], ob_get_clean()]; }'));
 
         $this->assertSame([[], [], ''], $rows[0]);
         $send = [['/socket', 'throttle.global_up.max_rate.set_kb', ['', 250]]];
@@ -55,7 +55,7 @@ class checkRtorrentContractTest extends EntrypointFixtureTestCase
     public function testRtorrentDisableMarkerSkipsUserAndStaysStopped(): void
     {
         // GH#470 per-user opt-out: `.rtorrentDisable` marker (a file or a link) => stop and stay stopped.
-        $script = <<<'PHP'
+        $events = $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace RtorrentWatchdogFixture;
 if (!defined('SIGKILL')) define('SIGKILL', 9);
 if (!defined('SIGTERM')) define('SIGTERM', 15);
@@ -80,10 +80,9 @@ function pmssUserWatchdogBackoffActive($user, $service) { $GLOBALS['events'][] =
 function pmssCheckRtorrentRecoverMissingConfig($user, ...$a) { $GLOBALS['events'][] = [$user, 'start logic']; return false; }
 PHP
             .'eval('.var_export('namespace RtorrentWatchdogFixture;'
-            .$this->pmssEntrypointFileSource('scripts/cron/checkRtorrent.php'), true).'); echo json_encode($GLOBALS["events"]);';
-        $states = ['parked' => ['parked' => true, 'disable' => 'file'], 'filemark' => ['disable' => 'file', 'rc' => true], 'linkmark' => ['disable' => 'link'],
-            'norc' => ['rc' => false], 'plain' => ['rc' => true]];
-        $events = $this->pmssRunInlinePhpJson($script, ['FIXTURE_STATES' => json_encode($states)]);
+            .$this->pmssEntrypointFileSource('scripts/cron/checkRtorrent.php'), true).'); echo json_encode($GLOBALS["events"]);',
+            ['FIXTURE_STATES' => json_encode(['parked' => ['parked' => true, 'disable' => 'file'], 'filemark' => ['disable' => 'file', 'rc' => true], 'linkmark' => ['disable' => 'link'],
+                'norc' => ['rc' => false], 'plain' => ['rc' => true]])]);
         $this->assertSame([['parked', 'kill'], ['filemark', 'term'], ['filemark', 'opt-out repair'], ['linkmark', 'term'], ['linkmark', 'opt-out repair'],
             ['norc', 'start logic'], ['plain', 'start logic']], $events,
             'a parked account is killed whatever else it holds, an opted-out one is stopped and repaired only, the rest reach the start logic');

@@ -9,7 +9,7 @@ class FilemanagerSelectionTest extends TestCase
     /** Submit one form against a temporary home and return the message it leaves. */
     private function submit(string $home, string $path, array $post): string
     {
-        $script = sprintf(
+        $run = $this->pmssExecInlinePhp(sprintf(
             <<<'PHP'
 define('FM_EMBED', true);
 $_SERVER = ['USER' => %s, 'HTTP_HOST' => 'localhost', 'PHP_SELF' => '/filemanager.php',
@@ -23,8 +23,7 @@ PHP,
             var_export($path, true),
             var_export(base64_encode(serialize($post + ['action_token' => str_repeat('a', 64)])), true),
             var_export($this->pmssRepoPath('etc/skel/www/filemanager.php'), true)
-        );
-        $run = $this->pmssExecInlinePhp($script, [], '2>/dev/null');
+        ), [], '2>/dev/null');
         $this->assertSame(0, $run['rc'], $run['output']);
         return trim((string) $run['output']);
     }

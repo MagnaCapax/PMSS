@@ -56,7 +56,7 @@ class NetworkRestoreTransactionCharacterizationTest extends FunctionObservationT
     private function transaction(bool $outputOnly, array $filter, array $nat, bool $restored = true): array
     {
         // Export the stable facades on either revision; only the refactored tree needs the shared module.
-        $script = $this->pmssObservationFunctionsFixture('NetworkTransactionFixture',
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('NetworkTransactionFixture',
             ['networkApplyIptablesAtomically', 'networkReplaceOutputRulesAtomically'], <<<'PHP'
 function networkIptablesLog($level, $message) { observe(['log', $level, $message], null, 'log'); }
 function networkIptablesRestore($data, $noflush = false) {
@@ -65,8 +65,8 @@ function networkIptablesRestore($data, $noflush = false) {
 PHP)
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/rules.php', 'NetworkTransactionFixture')
             .(function_exists('networkIptablesRuleSetsApply')
-                ? \pmssTestingFunctionExport('networkIptablesRuleSetsApply', 'NetworkTransactionFixture') : '');
-        return $this->pmssRunInlinePhpJson($script.'$GLOBALS["restored"] = '.var_export($restored, true).';'
+                ? \pmssTestingFunctionExport('networkIptablesRuleSetsApply', 'NetworkTransactionFixture') : '')
+            .'$GLOBALS["restored"] = '.var_export($restored, true).';'
             .'echo json_encode(operationObserve(__NAMESPACE__.'.var_export($outputOnly
             ? '\\networkReplaceOutputRulesAtomically' : '\\networkApplyIptablesAtomically', true).', '
             .var_export($outputOnly ? [$filter] : [$filter, $nat], true).'));');

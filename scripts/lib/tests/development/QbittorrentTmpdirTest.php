@@ -102,12 +102,11 @@ final class QbittorrentTmpdirTest extends FunctionObservationTestCase
     public function testFailedEnvironmentAssignmentNeverLaunches(): void
     {
         $home = $this->pmssMakeTempDir('pmss-qbt-tmp-env-fail-');
-        $source = $this->pmssObservationFunctionsFixture('QbittorrentTmpdirFixture',
+        $this->assertSame([false, 0, true], $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('QbittorrentTmpdirFixture',
             ['pmssQbittorrentFrontendStart'], <<<'PHP'
 function putenv($assignment) { return false; }
 PHP
-        , []);
-        $this->assertSame([false, 0, true], $this->pmssRunInlinePhpJson($source.'$home = '.var_export($home, true).';'.<<<'PHP'
+        , []).'$home = '.var_export($home, true).';'.<<<'PHP'
 $launches = 0; $notice = '';
 $ok = pmssQbittorrentFrontendStart($home, static function () use (&$launches) { $launches++; }, [
     'build' => '4.5.2', 'accountPids' => static function () { return []; },
@@ -122,8 +121,8 @@ PHP));
     {
         $home = $this->pmssMakeTempDir('pmss-qbt-tmp-unwritable-');
         $this->pmssEnsureDir($home.'/.tmp', 0500);
-        $source = 'require_once '.var_export($this->pmssRepoPath('etc/skel/www/qbittorrentStart.php'), true).';';
-        $source .= '$home = '.var_export($home, true).';'.<<<'PHP'
+        $result = $this->pmssExecInlinePhp('require_once '.var_export($this->pmssRepoPath('etc/skel/www/qbittorrentStart.php'), true).';'
+            .'$home = '.var_export($home, true).';'.<<<'PHP'
 if (posix_geteuid() === 0) {
     $account = posix_getpwnam('nobody');
     if (!$account || !posix_initgroups($account['name'], $account['gid'])
@@ -136,8 +135,7 @@ $ok = pmssQbittorrentFrontendStart($home, static function () { throw new Runtime
     'notice' => static function ($home, $message) use (&$notice) { $notice = $message; },
 ]);
 echo json_encode([$ok, strpos($notice, '~/.tmp') !== false]);
-PHP;
-        $result = $this->pmssExecInlinePhp($source);
+PHP);
         if ($result['rc'] === 77) throw new SkipTest('Unprivileged fixture identity unavailable');
         $this->assertSame(0, $result['rc']);
         $this->assertSame([false, true], json_decode($result['output'], true));
