@@ -76,6 +76,13 @@ retirement and original callback faults for direct backups and backup-before-wri
 Successful copies, warning text, permissions and exclusive-copy removal retain
 their existing policy. No new public interface or ownership model is introduced.
 
+The final source `fstat()` must also report a regular-file mode before copying.
+An integer mode alone does not certify the file type, even after the earlier
+opened-inode check. Non-regular or absent type bits use the existing failed-backup
+cleanup and warning, preventing replacement of the original managed file.
+`ManagedPathBackupCloseSafetyTest` covers these refusals through both entry points,
+including empty sources, while retaining regular-file permissions and close order.
+
 ## Security Review
 
 The relevant attack vectors are path substitution, symlinks, substituted FIFOs,

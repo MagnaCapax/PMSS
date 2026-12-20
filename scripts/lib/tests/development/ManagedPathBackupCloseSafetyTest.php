@@ -17,6 +17,16 @@ class ManagedPathBackupCloseSafetyTest extends InputObservationTestCase
         foreach (\pmssTestingFieldMutations(['size' => 7, 'mode' => 0100640], ['size', 'mode'],
             [null, false, true, '7', 7.0, [], ['invalid']]) as [, $snapshot]) $snapshots[] = [$snapshot, false];
         $snapshots[] = [['size' => -1, 'mode' => 0100640], false];
+        // A successful earlier inode check cannot certify the fresh fstat file type.
+        foreach ([0, 7] as $size) {
+            foreach ([0, 0000640, 0010640, 0020640, 0040640, 0060640, 0120640, 0140640] as $mode) {
+                $snapshots[] = [['size' => $size, 'mode' => $mode], false];
+            }
+            // Regular files retain empty-copy handling and permission masking, including special bits.
+            foreach ([0100000, 0100600, 0100777, 0104640, 0102640, 0101640] as $mode) {
+                $snapshots[] = [['size' => $size, 'mode' => $mode], true];
+            }
+        }
         $observations = [];
         foreach ($snapshots as [$snapshot, $copyAllowed]) {
             foreach ([true, false] as $sourceClosed) {
@@ -40,7 +50,7 @@ class ManagedPathBackupCloseSafetyTest extends InputObservationTestCase
                 $success = $closed && $modeSet === true;
                 $events = $copyAllowed ? ['copy'] : [];
                 $events = array_merge($events, ['close-target', 'close-source']);
-                if ($closed) $events[] = ['chmod', 0640];
+                if ($closed) $events[] = ['chmod', $snapshot['mode'] & 0777];
                 if (!$success) $events[] = ['unlink', $backup];
                 $logs = $success ? [] : ['[WARN] Unable to create fixture config backup at '.$backup];
                 if ($operation === 'write') {

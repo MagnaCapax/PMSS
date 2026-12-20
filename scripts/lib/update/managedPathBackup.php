@@ -54,9 +54,10 @@ function pmssCreateManagedPathBackup(string $path, string $label, callable $logg
                     if ($target !== false) {
                         try {
                             $sourceStat = pmssStreamHandleIsOpen($source) ? @fstat($source) : false;
-                            // Unusable metadata cannot authorize copying or later permission changes.
+                            // Fresh metadata must still describe a regular file before copying or chmod.
                             $copied = is_array($sourceStat) && is_int($sourceStat['size'] ?? null)
                                 && $sourceStat['size'] >= 0 && is_int($sourceStat['mode'] ?? null)
+                                && ($sourceStat['mode'] & 0170000) === 0100000
                                 && pmssStreamHandleIsOpen($source) && pmssStreamHandleIsOpen($target)
                                 ? @stream_copy_to_stream($source, $target) : false;
                         } finally {
