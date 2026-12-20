@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 
 /** All accounts use the existing panel listener; release state is written only by update. */
-final class AccountUiDefaultServerMarkerStaticTest extends TestCase
+final class AccountUiDefaultServerMarkerStaticTest extends FunctionObservationTestCase
 {
     public function testPanelReleaseHasNoSeparateListenersMountsOrActivationReaders(): void
     {
@@ -32,8 +32,8 @@ final class AccountUiDefaultServerMarkerStaticTest extends TestCase
             .'function pmssWriteManagedFile($path, $content, $owner, $group, $mode) { $GLOBALS["calls"][] = ["write", $path, $content, $owner, $group, $mode]; return !empty($GLOBALS["writeOk"]); } '
             .'function pmssPinnedRemoteAmd64OrSkip($name, $verb) { $GLOBALS["calls"][] = ["install-started"]; return false; } '
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/pikkumiesAgentboard.php', 'EternalsFixture')
-            .'$out = []; foreach ([["published", false, true], ["write failed", false, false], ["dry run", true, true]] as [$name, $dry, $ok]) { '
-            .'putenv("PMSS_DRY_RUN=".($dry ? "1" : "0")); $GLOBALS["writeOk"] = $ok; $GLOBALS["calls"] = []; pmssPikkumiesAgentboardInstall(); $out[$name] = $GLOBALS["calls"]; } echo json_encode($out);';
+            .$this->pmssObservationRowsSource('foreach ([["published", false, true], ["write failed", false, false], ["dry run", true, true]] as [$name, $dry, $ok]) { '
+            .'putenv("PMSS_DRY_RUN=".($dry ? "1" : "0")); $GLOBALS["writeOk"] = $ok; $GLOBALS["calls"] = []; pmssPikkumiesAgentboardInstall(); $rows[$name] = $GLOBALS["calls"]; }');
         $write = ['write', '/etc/seedbox/config/pikkumiesEternals.enabled', "enabled\n", 'root', 'root', 0644];
         $this->assertSame([
             'published' => [$write, ['log', '[OK] Pikkumies Eternals release state published'], ['install-started']],

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 
 final class SupportFilesystemProbeSafetyTest extends InputObservationTestCase
 {
@@ -64,8 +65,7 @@ PHP));
     /** Fault objects propagate unchanged and prevent later probes or mutations. */
     public function testProbeAndCreationFaultsRetainIdentity(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$failures = [];
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
     foreach (['DirEnsureExists' => ['dir1', 'mkdir', 'dir2'], 'RegularFilePathIsReadable' => ['file', 'link'],
         'LockFilePathIsSafe' => ['link', 'exists', 'file']] as $suffix => $phases) {
@@ -74,12 +74,11 @@ foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
             $GLOBALS['dirs'] = 0;
             [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
                 [__NAMESPACE__.'\\'.$prefix.$suffix, ['/fixture/target']]);
-            if ($result !== null || $caught !== $GLOBALS['faults'][$phase] || count($events) !== $index + 1) $failures[] = [$prefix, $suffix, $phase];
+            if ($result !== null || $caught !== $GLOBALS['faults'][$phase] || count($events) !== $index + 1) $rows[] = [$prefix, $suffix, $phase];
         }
     }
 }
-echo json_encode($failures);
-PHP));
+PHP)));
     }
 
     /** Load both independently delivered modules beside fully intercepted filesystem primitives. */

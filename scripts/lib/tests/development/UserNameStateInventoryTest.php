@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/user/nameState.php';
 
@@ -61,24 +62,23 @@ function pmssAddUserFatalExit($status, $message, $reason) { throw new \RuntimeEx
 PHP
             , ['completion.php'])
             .'$root = '.var_export($root, true).';'
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
-$out = []; $live = false; $messages = [];
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+$live = false; $messages = [];
 [, $error] = \pmssTestingOperationMessageCapture(__NAMESPACE__.'\\pmssAddUserEnsurePreflightState', [new users(), ['name' => 'fixtur01'], $root.'/absent'], \RuntimeException::class);
-if ($error !== null) $out[] = [$error, $messages];
+if ($error !== null) $rows[] = [$error, $messages];
 $live = true;
-$out[] = pmssTerminateUserClearIopsBudgetState('fixtur01', false, $root);
-$out[] = file_exists($root.'/fixtureBucket/fixtur01');
+$rows[] = pmssTerminateUserClearIopsBudgetState('fixtur01', false, $root);
+$rows[] = file_exists($root.'/fixtureBucket/fixtur01');
 $live = false;
-$out[] = pmssTerminateUserClearIopsBudgetState('fixtur01', true, $root);
-$out[] = file_exists($root.'/fixtureBucket/fixtur01');
-$out[] = pmssTerminateUserClearIopsBudgetState('fixtur01', false, $root);
-$out[] = file_exists($root.'/fixtureBucket/fixtur01');
+$rows[] = pmssTerminateUserClearIopsBudgetState('fixtur01', true, $root);
+$rows[] = file_exists($root.'/fixtureBucket/fixtur01');
+$rows[] = pmssTerminateUserClearIopsBudgetState('fixtur01', false, $root);
+$rows[] = file_exists($root.'/fixtureBucket/fixtur01');
 $messages = [];
 pmssAddUserEnsurePreflightState(new users(), ['name' => 'fixtur01'], $root.'/absent');
-$out[] = $messages;
-$out[] = file_get_contents($root.'/fixtureBucket/fixtur02');
-echo json_encode($out);
-PHP));
+$rows[] = $messages;
+$rows[] = file_get_contents($root.'/fixtureBucket/fixtur02');
+PHP)));
     }
 
     public function testBothEntryPointsConsumeTheInventory(): void

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/runtime/commands.php';
 
 final class UserEntryMetadataCommandTest extends LibraryFixtureTestCase
@@ -73,10 +74,9 @@ final class UserEntryMetadataCommandTest extends LibraryFixtureTestCase
             .'function pmssRutorrentInstallSkeletonTree($user, $home, $source, $destination, $label) { $GLOBALS["steps"][] = [$label, $source, $destination]; return true; } '
             .'function pmssRutorrentAccountStep($user, $home, $label, $command) { $GLOBALS["steps"][] = [$label, $command]; return 0; } '
             )
-            .'$home = "/fixture/home/fixtur01"; $share = $home."/www/rutorrent/share"; $out = []; '
-            .'foreach ([[], [$home."/www/rutorrent/plugins/cpuload", $home."/www/rutorrent/plugins/unpack", $share."/users/fixtur01", $share."/settings/rss"]] as $exists) { '
-            .'$GLOBALS["exists"] = $exists; $GLOBALS["steps"] = []; ob_start(); pmssUserEnsurePlugins(["user" => "fixtur01", "home" => $home]); ob_end_clean(); $out[] = $GLOBALS["steps"]; } '
-            .'echo json_encode($out);');
+            .'$home = "/fixture/home/fixtur01"; $share = $home."/www/rutorrent/share"; '
+            .FunctionObservationTestCase::pmssObservationRowsSource('foreach ([[], [$home."/www/rutorrent/plugins/cpuload", $home."/www/rutorrent/plugins/unpack", $share."/users/fixtur01", $share."/settings/rss"]] as $exists) { '
+            .'$GLOBALS["steps"] = []; ob_start(); pmssUserEnsurePlugins(["user" => "fixtur01", "home" => $home]); ob_end_clean(); $rows[] = $GLOBALS["steps"]; } '));
         $home = '/fixture/home/fixtur01';
         $this->assertSame([
             ['Installing unpack plugin', '/fixture/skel/www/rutorrent/plugins/unpack', $home.'/www/rutorrent/plugins'],

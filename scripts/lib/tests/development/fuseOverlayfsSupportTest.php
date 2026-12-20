@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/distUpgrade.php';
 
 class FuseOverlayfsSupportTest extends LibraryFixtureTestCase
@@ -29,8 +30,8 @@ class FuseOverlayfsSupportTest extends LibraryFixtureTestCase
             .'"not in apt cache" => ["to" => "12", "configs" => true, "installed" => false, "cache" => false, "install" => true], '
             .'"installed now" => ["to" => "12", "configs" => true, "installed" => false, "cache" => true, "install" => true], '
             .'"install fails" => ["to" => "12", "configs" => true, "installed" => false, "cache" => true, "install" => false]]; '
-            .'$out = []; foreach ($cases as $name => $case) { $GLOBALS["case"] = $case; $GLOBALS["commands"] = $GLOBALS["logs"] = []; '
-            .'pmssEnsureFuseOverlayfsAfterDistUpgrade($case["to"]); $out[$name] = [$GLOBALS["commands"], $GLOBALS["logs"]]; } echo json_encode($out);');
+            .FunctionObservationTestCase::pmssObservationRowsSource('foreach ($cases as $name => $case) { $GLOBALS["commands"] = $GLOBALS["logs"] = []; '
+            .'pmssEnsureFuseOverlayfsAfterDistUpgrade($case["to"]); $rows[$name] = [$GLOBALS["commands"], $GLOBALS["logs"]]; }'));
         $install = 'apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold fuse-overlayfs';
         $this->assertSame([], $result['old release'][0]);
         $this->assertSame([], $result['no rootless docker'][0]);

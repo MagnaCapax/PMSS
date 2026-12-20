@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 
 /**
  * A terminated account's per-user resource and traffic logs are kept (ADR 0044) but moved out of the name-keyed
@@ -23,11 +24,10 @@ class TerminateUserUsageHistoryTest extends LibraryFixtureTestCase
             ' require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';'
             .'function pmssUserAccountLookup($u) { return $GLOBALS[\'live\'] ? [\'uid\' => 1000] : null; }'
             .'function pmssUserLifecycleContextLogStatusMessage($a, $phase, $u, $status, $m, $x = []) { $GLOBALS[\'log\'][] = [$phase, $status]; }')
-            .'$root = '.var_export($root, true).'; $out = [];'
-            .' foreach ([[true, false], [false, true], [false, false]] as [$live, $dry]) { $log = [];'
-            .' $out[] = [pmssTerminateUserArchiveUsageHistory(\'user1234\', $dry, $root, 1800000000, $root.\'/run\'), count($log)]; }'
-            .' try { pmssTerminateUserArchiveUsageHistory(\'../user1234\', false, $root); } catch (\InvalidArgumentException $e) { $out[] = $e->getMessage(); }'
-            .' echo json_encode($out);'));
+            .'$root = '.var_export($root, true).';'
+            .FunctionObservationTestCase::pmssObservationRowsSource(' foreach ([[true, false], [false, true], [false, false]] as [$live, $dry]) { $log = [];'
+            .' $rows[] = [pmssTerminateUserArchiveUsageHistory(\'user1234\', $dry, $root, 1800000000, $root.\'/run\'), count($log)]; }'
+            .' try { pmssTerminateUserArchiveUsageHistory(\'../user1234\', false, $root); } catch (\InvalidArgumentException $e) { $rows[] = $e->getMessage(); }')));
 
         foreach (['resources/user1234', 'traffic/user1234', 'traffic/user1234-localnet', 'traffic-ingress/user1234'] as $rel) {
             $this->assertFalse(file_exists($root.'/'.$rel), $rel.' left under the reusable name');
