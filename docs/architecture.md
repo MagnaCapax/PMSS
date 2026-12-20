@@ -49,6 +49,19 @@ Keep the canonical installer/update details under `docs/install.md` and
   net-negative simplification remains unmet. Only this record changed; cooling
   files and the protected harness remain untouched. Documentation whitespace
   review applies; test execution stays on the testing VM/CI.
+  A subsequent tracked PHP size survey and source review also covered installer,
+  MOTD, customer-statistics, network and sysctl modules. Resource aggregation
+  already shares window/day totals, while traffic keeps its month-gated daily
+  selection; the shared processor retains detached dispatch. FireQOS already
+  separates acquisition, pure rendering, application and reconciliation, with
+  the same decoder used before and after application. Sysctl likewise separates
+  hardware discovery, settings, text projection, summary and application;
+  settings iteration preserves duplicate keys for change reporting while the
+  summary materializes their last values. These boundaries did not establish a
+  safe, substantial net-negative arc within 20 files/2,000 changed lines. The
+  uncertainty stop applies: runtime LOC delta 0, concepts delta 0, no behavior
+  lock added and the simplification objective remains unmet. This continuation
+  changes documentation only; tests remain on the testing VM/CI.
 - The 2026-12-19 mode-3 survey reviewed older operator libraries and entrypoints
   alongside the supplied candidates, including diagnostics, service setup,
   durable account configuration, host statistics and direct cgroup-v1 controls.
