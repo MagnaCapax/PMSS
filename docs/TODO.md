@@ -21,7 +21,13 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   commits and inspected statistics, rTorrent configuration, MOTD, diagnostics,
   tracker cleanup, installers and the delivered application catalog. Resource
   charts already share dataset normalization and JavaScript emission; diagnostics
-  already traverse one recursive spec tree. The large LinuxServer snapshot is
+  already traverse one recursive spec tree. A further tracked-runtime size review
+  confirmed distinct chart gates: CPU counts its value series, I/O counts labels,
+  and traffic requires outbound daily samples. `statsResourceModel.php` also
+  preserves stored display values except CPU month; CPU raw values use `isset`,
+  while byte and RAM-hour fallbacks require numeric values. Consolidating these
+  paths must preserve those policies rather than replace them with one gate.
+  The large LinuxServer snapshot is
   generated data with standalone loading and exact generator reproduction
   contracts, not separate execution paths ([catalog contracts](contracts.md#customer-apps-controls--etcskelwwwscriptsincappsstatusphp-and-related-parts)).
   No safe, substantial net-negative arc was established within 20 files/2,000
