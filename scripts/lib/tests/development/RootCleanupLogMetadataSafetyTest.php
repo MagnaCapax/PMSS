@@ -22,7 +22,10 @@ PHP
 function record($event, $value) { $GLOBALS['events'][] = $event; return $value; }
 function is_dir($path) { return record('directory', true); }
 function glob($pattern) { return record('glob', array_keys($GLOBALS['files'])); }
-function is_file($path) { return record('file', $GLOBALS['files'][$path]['file'] ?? true); }
+function is_file($path) {
+    $fields = $GLOBALS['files'][$path];
+    return record('file', array_key_exists('file', $fields) ? $fields['file'] : true);
+}
 function filemtime($path) { return record('mtime', $GLOBALS['files'][$path]['mtime']); }
 function filesize($path) { return record('size', $GLOBALS['files'][$path]['size']); }
 function realpath($path) { return record('realpath', $GLOBALS['files'][$path]['real'] ?? $path); }
@@ -112,5 +115,21 @@ foreach (['rotated', 'atop'] as $kind) {
 PHP)
         );
         $this->assertSame(array_fill(0, 12, true), $rows);
+    }
+
+    /** A corrupt file classification cannot authorize timestamp, path or size lookup. */
+    public function testMalformedFileClassificationsStopBeforeMetadata(): void
+    {
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach (['rotated', 'atop'] as $kind) {
+    foreach ([null, 0, 1, 1.5, '', 'true', [], [true], new \stdClass()] as $value) {
+        [$result, $events] = collect($kind, ['file' => $value, 'mtime' => 1, 'size' => 5]);
+        $rows[] = [$result, $events];
+    }
+}
+PHP)
+        );
+        $this->assertSame(array_merge(array_fill(0, 9, [[], ['directory', 'file']]),
+            array_fill(0, 9, [[], ['glob', 'file']])), $rows);
     }
 }

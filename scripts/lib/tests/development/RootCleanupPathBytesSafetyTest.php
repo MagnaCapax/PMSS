@@ -109,6 +109,37 @@ PHP)
             $this->fixture('echo json_encode(measure("/var/tmp/fixture", false, false));'));
     }
 
+    /** Unknown file kinds cannot certify sizes or fall through into a du command. */
+    public function testMalformedClassificationsStopBeforeMeasurement(): void
+    {
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach ([null, 0, 1, 1.5, '', 'true', [], [true], new \stdClass()] as $value) {
+    $rows[] = measure('/var/tmp/fixture', $value, true, 42, "42\tfixture\n");
+    $rows[] = measure('/var/tmp/fixture', false, $value, 42, "42\tfixture\n");
+}
+PHP)
+        );
+        $expected = [];
+        for ($i = 0; $i < 9; ++$i) {
+            $expected[] = [0, [['file', '/var/tmp/fixture']]];
+            $expected[] = [0, [['file', '/var/tmp/fixture'], ['directory', '/var/tmp/fixture']]];
+        }
+        $this->assertSame($expected, $rows);
+    }
+
+    /** Classification exceptions and errors still propagate as the original object. */
+    public function testClassificationThrowablesRetainTheirIdentity(): void
+    {
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach (['file', 'directory'] as $phase) foreach ([new \RuntimeException('probe'), new \Error('probe')] as $fault) {
+    $GLOBALS['faults'] = [$phase => $fault];
+    $rows[] = \pmssTestingOperationCapture(__NAMESPACE__.'\\measure', ['/var/tmp/fixture'])[1] === $fault;
+}
+PHP)
+        );
+        $this->assertSame(array_fill(0, 4, true), $rows);
+    }
+
     /** The historical command remains bounded to the one shell-quoted path. */
     private function directoryEvents(string $path): array
     {

@@ -94,4 +94,24 @@ PHP)
                 [['/var/log', \FilesystemIterator::SKIP_DOTS],
                     [\RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD]]]], $rows);
     }
+
+    /** Unknown classifications cannot authorize iterator acquisition or entry inspection. */
+    public function testMalformedClassificationsStopBeforeFurtherDiscovery(): void
+    {
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach ([null, 0, 1, 1.5, '', 'true', [], [true], new \stdClass()] as $value) {
+    $rows[] = collect('', '\RuntimeException', $value);
+    $rows[] = collect('', '\RuntimeException', true, $value);
+}
+PHP)
+        );
+        $expected = [];
+        for ($i = 0; $i < 9; ++$i) {
+            $expected[] = [[], null, ['directory'], []];
+            $expected[] = [[], null, ['directory', 'open', 'wrap', 'first-file', 'second-file'],
+                [['/var/log', \FilesystemIterator::SKIP_DOTS],
+                    [\RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD]]];
+        }
+        $this->assertSame($expected, $rows);
+    }
 }

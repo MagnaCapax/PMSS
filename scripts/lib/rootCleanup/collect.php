@@ -13,7 +13,7 @@ function pmssSafeRootCleanupCollectRotatedLogs(int $olderThanDays, int $now): ar
     // Negative retention or overflow cannot certify that a log is old enough.
     if ($olderThanDays < 0 || !is_int($cutoff)) return $out;
     $root = '/var/log';
-    if (!is_dir($root)) {
+    if (is_dir($root) !== true) {
         return $out;
     }
     // SKIP_DOTS only — RecursiveDirectoryIterator does NOT descend into symlinked
@@ -33,7 +33,7 @@ function pmssSafeRootCleanupCollectRotatedLogs(int $olderThanDays, int $now): ar
     }
     foreach ($it as $fileInfo) {
         try {
-            if (!$fileInfo->isFile()) {
+            if ($fileInfo->isFile() !== true) {
                 continue;
             }
             $path = $fileInfo->getPathname();
@@ -90,7 +90,7 @@ function pmssSafeRootCleanupCollectAtopLogs(int $olderThanDays, int $now): array
     foreach ($paths as $path) {
         // A failed timestamp read is unknown age, never evidence of an old log.
         if (!is_string($path) || $path === '' || strpos($path, "\0") !== false
-            || !is_file($path) || !is_int($mtime = @filemtime($path)) || $mtime > $cutoff
+            || is_file($path) !== true || !is_int($mtime = @filemtime($path)) || $mtime > $cutoff
             || !is_string($real = realpath($path)) || strpos($real, "\0") !== false
             || strncmp($real, '/var/log/atop/atop_', 19) !== 0) {
             continue;
@@ -117,16 +117,16 @@ function pmssSafeRootCleanupCollectDistUpgradeTmp(): array
     return $out;
 }
 
-/** Bytes on disk for a file or directory (du -sb; bounded to a single path). */
+/** Bytes for native file/directory classifications only (du -sb; bounded to one path). */
 function pmssSafeRootCleanupPathBytes(string $path): int
 {
     // Shell quoting does not stop du from interpreting an option-shaped selector.
     if ($path === '' || $path[0] === '-' || strpos($path, "\0") !== false) return 0;
-    if (is_file($path)) {
+    if (($file = is_file($path)) === true) {
         $size = @filesize($path);
         return is_int($size) && $size >= 0 ? $size : 0;
     }
-    if (!is_dir($path)) {
+    if ($file !== false || is_dir($path) !== true) {
         return 0;
     }
     $out = @shell_exec('du -sb ' . escapeshellarg($path) . ' 2>/dev/null');
