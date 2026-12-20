@@ -1629,6 +1629,9 @@ Standalone distro, CLI-exit, executor-freshness, Node.js and version-cache
 fixtures also compose single-use preparation stages at their consumers.
 Keep reusable scenario bodies and incremental export loops explicit; preserve
 embedded source bytes, export order, case matrices and assertions.
+Heartbeat, memsw, metadata-fetch, port-manager and restart-grace fixtures follow
+this composition too. Docker installer fixtures reuse the entrypoint file-source
+helper's default directory relocation and retain dependency includes.
 
 Ioping latency extraction requires array captures with string value and unit
 fields before field access or conversion. Malformed summaries retain `null`;

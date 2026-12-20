@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once __DIR__.'/../../update/rootOwnedTree.php';
 
-class AiDockerInstallerSafetyTest extends TestCase
+class AiDockerInstallerSafetyTest extends EntrypointFixtureTestCase
 {
     /** Run the Node.js runtime resolver with every effect recorded; a tree that is not root-owned is refreshed first. */
     private function runNodeRuntimeResolve(bool $needsRefresh): array
@@ -91,13 +91,11 @@ class AiDockerInstallerSafetyTest extends TestCase
     /** Run the docker installer entrypoint on a fake Debian release and uname, recording what it installs. */
     private function runDockerEntrypoint(string $uname, int $debian): array
     {
-        $source = $this->pmssReadRepoFile('scripts/lib/update/apps/docker.php');
-        $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/lib/update/apps'), true), substr($source, strpos($source, '<?php') + 5));
         $out = explode('@@J@@', $this->pmssRunInlinePhp('namespace DockerSlirpFixture; $GLOBALS["uname"] = '.var_export($uname, true).'; $GLOBALS["debian"] = '.$debian.'; $GLOBALS["calls"] = [];'
             .'function runStep(...$args) {} function logmsg($message) { $GLOBALS["calls"][] = ["log", $message]; }'
             .'function shell_exec($command) { return $GLOBALS["uname"]; } function pmssDistroVersionFromEnv() { return $GLOBALS["debian"]; }'
             .'function pmssInstallPinnedRemoteBinary(...$args) { $GLOBALS["calls"][] = ["install", $args]; return true; }'
-            .'eval('.var_export('namespace DockerSlirpFixture;'.$source, true).'); echo "\\n@@J@@".json_encode([$GLOBALS["calls"], PMSS_DOCKER_SLIRP_SHA256]);',
+            .'eval('.var_export('namespace DockerSlirpFixture;'.$this->pmssEntrypointFileSource('scripts/lib/update/apps/docker.php'), true).'); echo "\\n@@J@@".json_encode([$GLOBALS["calls"], PMSS_DOCKER_SLIRP_SHA256]);',
             ['PMSS_DRY_RUN' => '1', 'PMSS_DOCKER_NO_ENTRYPOINT' => '0']));
         return $this->pmssDecodeJsonArray((string) end($out));
     }

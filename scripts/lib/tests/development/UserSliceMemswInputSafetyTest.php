@@ -59,8 +59,7 @@ class UserSliceMemswInputSafetyTest extends TestCase
         $start = strpos($source, '$DRY_RUN =');
         $this->assertTrue($start !== false);
         $script = \PMSS\Testing\ProcessFixture\source('MemswLimitInputFixture', ['observe']).'require_once '.
-            var_export($this->pmssRepoPath('scripts/lib/cgroup/userSliceMemsw.php'), true).';';
-        $script .= <<<'PHP'
+            var_export($this->pmssRepoPath('scripts/lib/cgroup/userSliceMemsw.php'), true).';'.<<<'PHP'
 // Intercept every host observation and write while preserving the real CLI exits.
 $GLOBALS['events'] = [];
 function posix_geteuid() { return 0; }

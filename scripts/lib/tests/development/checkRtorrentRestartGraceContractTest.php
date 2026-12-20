@@ -80,7 +80,7 @@ PHP
     {
         $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/checkRtorrent.php'), '/^\h*require_once [^\n]+;\n/m');
         $case['lock'] = $this->pmssMakeTempDir('pmss-check-lock-').'/lock';
-        $script = 'namespace CheckRtorrentFixture;$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
+        $run = $this->pmssExecInlinePhp('namespace CheckRtorrentFixture;$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 function record(...$event) { $GLOBALS['events'][] = $event; }
 function pmssCliArgvDebugSplit($argv) { return [false]; }
 function pmssCronLockAcquire($name, $onBusy = null) { $handle = fopen($GLOBALS['case']['lock'], 'c'); flock($handle, LOCK_EX | LOCK_NB); return $handle; }
@@ -108,9 +108,8 @@ function pmssCheckRtorrentPublishChangedConfigReport($changed, $path, $debug) { 
 $GLOBALS['events'] = [];
 register_shutdown_function(static function () { echo json_encode(['events' => $GLOBALS['events']]); });
 $argv = ['checkRtorrent.php'];
-PHP;
-        $script .= 'eval('.var_export('namespace CheckRtorrentFixture;'.$source, true).');';
-        $run = $this->pmssExecInlinePhp($script);
+PHP
+            .'eval('.var_export('namespace CheckRtorrentFixture;'.$source, true).');');
         $result = json_decode((string) end($run['lines']), true);
         $this->assertTrue(is_array($result) && $result['events'] !== [], 'checkRtorrent fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
         return $result;

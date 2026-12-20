@@ -9,18 +9,17 @@ final class PortManagerCharacterizationTest extends LibraryFixtureTestCase
 {
     private function runScenario(string $action, string $scenario, bool $present = true): array
     {
-        $script = $this->pmssLibraryFixture('PortManagerCharacterization', 'scripts/lib/portManager.php',
+        return $this->pmssRunInlinePhpJson(str_replace('ACTION', var_export($action, true),
+            $this->pmssLibraryFixture('PortManagerCharacterization', 'scripts/lib/portManager.php',
             'require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/portManagerCharacterization.php'), true).';',
-            ['network/portProbe.php', 'portManager/selection.php', 'portManager/assignment.php', 'portManager/cli.php']);
-        $script .= '$GLOBALS["scenario"] = '.var_export($scenario, true).'; $GLOBALS["present"] = '.var_export($present, true).';';
-        $script .= <<<'PHP'
+            ['network/portProbe.php', 'portManager/selection.php', 'portManager/assignment.php', 'portManager/cli.php'])
+            .'$GLOBALS["scenario"] = '.var_export($scenario, true).'; $GLOBALS["present"] = '.var_export($present, true).';'.<<<'PHP'
 \ob_start();
 try { $rc = \PortManagerCharacterization\pmssPortManagerMain(['portManager.php', ACTION, 'fixtur01', 'rclone']); }
 catch (\Throwable $error) { $rc = $error->getMessage(); }
 $stdout = \ob_get_clean();
 echo json_encode([$rc, $stdout, $GLOBALS['stderr'], $GLOBALS['events']]);
-PHP;
-        return $this->pmssRunInlinePhpJson(str_replace('ACTION', var_export($action, true), $script));
+PHP));
     }
 
     private function audit(string $action, ?int $port, string $status, string $message): array

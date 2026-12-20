@@ -27,8 +27,7 @@ function proc_get_status($process) { return $GLOBALS['status']; }
 function register_shutdown_function($callback) {}
 function proc_terminate($process) { ++$GLOBALS['stopped']; return true; }
 function proc_close($process) { ++$GLOBALS['closed']; return \proc_close($process); }
-PHP, []);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php', 'HeartbeatStatusFixture');
+PHP, []).$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/stdoutHeartbeat.php', 'HeartbeatStatusFixture');
         $observe = <<<'PHP'
 $GLOBALS['opened'] = $GLOBALS['stopped'] = $GLOBALS['closed'] = 0;
 $pid = pmssStdoutHeartbeatStart();

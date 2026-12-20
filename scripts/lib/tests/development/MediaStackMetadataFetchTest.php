@@ -86,7 +86,7 @@ class MediaStackMetadataFetchTest extends TestCase
             $script .= $name.'='.escapeshellarg($value)."\n";
         }
         // Shell functions intercept both clients; command discovery cannot reach the network.
-        $script .= <<<'SH'
+        return $this->pmssRunShellHarness($script.<<<'SH'
 command() {
     if [[ "$1" == -v && ( "$2" == curl || "$2" == wget ) ]]; then
         [[ "$2" == "$TRANSPORT" ]]
@@ -97,8 +97,8 @@ command() {
 curl() { printf '%s\n%s' "$BODY" "$HTTP"; printf '%s' "$DETAIL" >&2; return "$TRANSFER_RC"; }
 wget() { printf '%s' "$BODY"; printf '%s' "$DETAIL" >&2; return "$TRANSFER_RC"; }
 log_err() { printf '%s\n' "$*" >&2; }
-SH;
-        return $this->pmssRunShellHarness($script."\n".$this->pmssExtractShellFunction($source, 'fetch_text')."\n"
+SH
+            ."\n".$this->pmssExtractShellFunction($source, 'fetch_text')."\n"
             .'if payload=$(fetch_text https://example.invalid/metadata '.escapeshellarg($label).' 2>"$0.stderr"); then rc=0; else rc=$?; fi'."\n"
             .'printf "rc:%s\\nbody:%s\\nerrors:" "$rc" "$payload"; cat "$0.stderr"; printf "\\n"'."\n");
     }
