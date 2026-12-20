@@ -95,11 +95,11 @@ function userDockerWatchdogAction($user, $log) { note('probe', $user); return $u
 function userDockerWatchdogLaunchObserve($user, $log) { note('observe', $user); }
 function runCommand($command, $critical, $log) { note('run', $command); return 0; }
 STUBS;
-        $script = '$GLOBALS["events"] = []; eval('.var_export($stubs, true).');'
-            .'eval('.var_export('namespace RootlessDockerCronFixture;'.$this->pmssEntrypointFileSource(
-                'scripts/cron/checkRootlessDocker.php', ["'/scripts/" => "'".dirname($path, 2)."/"]), true).'); echo json_encode($GLOBALS["events"]);';
         $stop = "run:php '".dirname($path, 2)."/util/userDocker.php' 'fixtur01' 'stop'";
         $start = "run:php /scripts/util/userDocker.php 'fixtur03' 'start'";
-        $this->assertSame(['lock:checkRootlessDocker', $stop, 'probe:fixtur03', 'observe:fixtur03', $start, 'probe:fixtur04'], $this->pmssRunInlinePhpJson($script, [], '2>&1'));
+        $this->assertSame(['lock:checkRootlessDocker', $stop, 'probe:fixtur03', 'observe:fixtur03', $start, 'probe:fixtur04'],
+            $this->pmssRunInlinePhpJson('$GLOBALS["events"] = []; eval('.var_export($stubs, true).');'
+            .'eval('.var_export('namespace RootlessDockerCronFixture;'.$this->pmssEntrypointFileSource(
+                'scripts/cron/checkRootlessDocker.php', ["'/scripts/" => "'".dirname($path, 2)."/"]), true).'); echo json_encode($GLOBALS["events"]);', [], '2>&1'));
     }
 }

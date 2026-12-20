@@ -63,10 +63,9 @@ function networkIptablesRestore($data, $noflush = false) {
     return observe(['restore', $data, $noflush], $GLOBALS['restored'], 'restore');
 }
 PHP)
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/rules.php', 'NetworkTransactionFixture');
-        if (function_exists('networkIptablesRuleSetsApply')) {
-            $script .= \pmssTestingFunctionExport('networkIptablesRuleSetsApply', 'NetworkTransactionFixture');
-        }
+            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/network/rules.php', 'NetworkTransactionFixture')
+            .(function_exists('networkIptablesRuleSetsApply')
+                ? \pmssTestingFunctionExport('networkIptablesRuleSetsApply', 'NetworkTransactionFixture') : '');
         return $this->pmssRunInlinePhpJson($script.'$GLOBALS["restored"] = '.var_export($restored, true).';'
             .'echo json_encode(operationObserve(__NAMESPACE__.'.var_export($outputOnly
             ? '\\networkReplaceOutputRulesAtomically' : '\\networkApplyIptablesAtomically', true).', '

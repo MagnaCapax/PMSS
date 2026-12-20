@@ -78,8 +78,8 @@ function rtorrentProcessKillManagedPids($user, $signal) { $GLOBALS['events'][] =
 function pmssCheckRtorrentOptOutRepair($user, ...$a) { $GLOBALS['events'][] = [$user, 'opt-out repair']; return 'healthy'; }
 function pmssUserWatchdogBackoffActive($user, $service) { $GLOBALS['events'][] = [$user, 'start logic']; return true; }
 function pmssCheckRtorrentRecoverMissingConfig($user, ...$a) { $GLOBALS['events'][] = [$user, 'start logic']; return false; }
-PHP;
-        $script .= 'eval('.var_export('namespace RtorrentWatchdogFixture;'
+PHP
+            .'eval('.var_export('namespace RtorrentWatchdogFixture;'
             .$this->pmssEntrypointFileSource('scripts/cron/checkRtorrent.php'), true).'); echo json_encode($GLOBALS["events"]);';
         $states = ['parked' => ['parked' => true, 'disable' => 'file'], 'filemark' => ['disable' => 'file', 'rc' => true], 'linkmark' => ['disable' => 'link'],
             'norc' => ['rc' => false], 'plain' => ['rc' => true]];

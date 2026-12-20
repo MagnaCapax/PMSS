@@ -28,11 +28,10 @@ function networkApplyIptablesFallback($filter, $nat, $replacements) { note('fall
 function networkBuildFireqosConfig($config, $users, $localnets) { note('fireqos-config', $config['interface'], $config['speed'], $users, $localnets); return 'fireqos'; }
 function networkApplyFireqos($config) { note('fireqos-apply', $config); return true; }
 STUBS;
-        $script = '$GLOBALS["events"] = []; $GLOBALS["ownerMatch"] = '.var_export($ownerMatch, true).'; $GLOBALS["atomicApplies"] = '.var_export($atomicApplies, true).';'
+        $result = $this->pmssExecInlinePhp('$GLOBALS["events"] = []; $GLOBALS["ownerMatch"] = '.var_export($ownerMatch, true).'; $GLOBALS["atomicApplies"] = '.var_export($atomicApplies, true).';'
             .'register_shutdown_function(function () { echo "\n@@".json_encode($GLOBALS["events"]); }); eval('.var_export($stubs, true).');'
             .'eval('.var_export('namespace SetupNetworkFixture;'.$this->pmssEntrypointFileSource(
-                'scripts/util/setupNetwork.php', ["'/scripts/" => "'".dirname($path, 2)."/"]), true).');';
-        $result = $this->pmssExecInlinePhp($script);
+                'scripts/util/setupNetwork.php', ["'/scripts/" => "'".dirname($path, 2)."/"]), true).');');
         $this->assertSame(0, $result['rc'], $result['output']);
         return $this->pmssDecodeJsonArray(substr($result['output'], (int) strrpos($result['output'], '@@') + 2), $result['output']);
     }
