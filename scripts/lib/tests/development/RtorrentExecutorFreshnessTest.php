@@ -10,8 +10,6 @@ final class RtorrentExecutorFreshnessTest extends TestCase
     {
         $home = $this->pmssMakeTempDir('pmss-executor-freshness-');
         $this->pmssWriteFile($home.'/.scriptsInc.php', '<?php');
-        $source = $this->pmssReadRepoFile('etc/skel/.rtorrentExecute.php');
-        $source = preg_replace('/\A#![^\n]*\n<\?php\n/', '', $source);
         // Namespaced shims replace every child/system action; no rTorrent or cleanup command runs.
         $script = $this->pmssWriteFile($home.'/.rtorrentExecute.php', <<<'PHP'
 <?php
@@ -62,7 +60,7 @@ register_shutdown_function(static function () {
 });
 try {
 PHP
-            ."\n".$source
+            ."\n".preg_replace('/\A#![^\n]*\n<\?php\n/', '', $this->pmssReadRepoFile('etc/skel/.rtorrentExecute.php'))
             ."\n} catch (\\RuntimeException \$error) {\n"
             ."if (\$error->getMessage() !== 'fixture complete') throw \$error;\n}\n");
         return $this->pmssRunInlinePhpJson('chdir('.var_export($home, true).'); define("MODE", '

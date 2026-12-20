@@ -9,7 +9,6 @@ class AiDockerInstallerSafetyTest extends TestCase
     /** Run the Node.js runtime resolver with every effect recorded; a tree that is not root-owned is refreshed first. */
     private function runNodeRuntimeResolve(bool $needsRefresh): array
     {
-        $source = substr($this->pmssReadRepoFile('scripts/lib/update/apps/aiTools/node.php'), strlen('<?php'));
         return $this->pmssRunInlinePhpJson('namespace AiNodeFixture; $GLOBALS["ev"] = []; $GLOBALS["extracted"] = false;'
             .'function is_dir($p) { return true; } function is_executable($p) { return $GLOBALS["extracted"]; }'
             .'function pmssDirectoryEntriesRead($p) { return ["node-v20.1-linux-x64", ".pmss-remove-0123456789abcdef", "node-v22.23.4-linux-x64"]; }'
@@ -19,7 +18,8 @@ class AiDockerInstallerSafetyTest extends TestCase
             .'function pmssBuildCommand($b, array $a) { return $b." ".implode(" ", array_map("escapeshellarg", $a)); }'
             .'function runStep($label, $command) { $GLOBALS["ev"][] = ["step", $label, $command]; $GLOBALS["extracted"] = $GLOBALS["extracted"] || strpos($label, "Extracting") === 0; return 0; }'
             .'function pmssPinnedRemoteArtifactTempFileUse($label, $url, $hash, $use) { $GLOBALS["ev"][] = ["download", $url]; return $use("/fixture/node.tar.xz"); }'
-            .'eval('.var_export('namespace AiNodeFixture;'.$source, true).');'
+            .'eval('.var_export('namespace AiNodeFixture;'.substr(
+                $this->pmssReadRepoFile('scripts/lib/update/apps/aiTools/node.php'), strlen('<?php')), true).');'
             .'$logger = function ($m) { $GLOBALS["ev"][] = ["log", $m]; };'
             .'$binary = pmssAiToolsNodeRuntimeResolve(false, true, $logger);'
             .'echo json_encode([$binary, $GLOBALS["ev"]]);');

@@ -60,11 +60,11 @@ final class QbittorrentBuildDeadlineTest extends TestCase
         $this->pmssEnsureDir(dirname($cache));
         posix_mkfifo($cache, 0600);
         // A reader that opened the FIFO would block forever, so both readers run in a child under a hard timeout.
-        $script = 'require '.var_export(__DIR__.'/../../user/qbittorrentBuild.php', true).'; require '
+        $run = $this->pmssExecShellCommand($this->pmssBuildArgvCommand(['timeout', '20', PHP_BINARY, '-r',
+            'require '.var_export(__DIR__.'/../../user/qbittorrentBuild.php', true).'; require '
             .var_export(dirname(__DIR__, 4).'/etc/skel/www/qbittorrentBuild.php', true).'; $probe = ["probe" => static function () { return null; }]; '
             .FunctionObservationTestCase::pmssObservationRowsSource('foreach (["pmssQbittorrentBuildVersion", "pmssQbittorrentFrontendBuildVersion"] as $version) { $rows[] = $version('
-            .var_export($home, true).', '.var_export($binary, true).', $probe); }');
-        $run = $this->pmssExecShellCommand($this->pmssBuildArgvCommand(['timeout', '20', PHP_BINARY, '-r', $script]));
+            .var_export($home, true).', '.var_export($binary, true).', $probe); }')]));
         $this->assertTrue($run['rc'] !== 124, 'A reader blocked on the FIFO cache');
         $this->assertSame('[null,null]', $run['output']);
         unlink($cache);

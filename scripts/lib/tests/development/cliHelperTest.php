@@ -111,9 +111,8 @@ class CliHelperTest extends TestCase
     {
         // Capture streams separately: whitespace and NUL bytes belong to the diagnostic contract.
         foreach ([["exact failure\n", 7], ['', 0], ['  failure  ', 1], ["first\nsecond\n", 2], ["binary\0payload", 255]] as [$message, $exitCode]) {
-            $code = 'require_once '.var_export($this->pmssRepoPath('scripts/lib/cli/optionParser.php'), true).';'
-                .'pmssCliExitWithStderr('.var_export($message, true).', '.$exitCode.'); echo "unexpected return";';
-            $capture = $this->pmssExecInlinePhpWithTempStderr($code);
+            $capture = $this->pmssExecInlinePhpWithTempStderr('require_once '.var_export($this->pmssRepoPath('scripts/lib/cli/optionParser.php'), true).';'
+                .'pmssCliExitWithStderr('.var_export($message, true).', '.$exitCode.'); echo "unexpected return";');
             $this->pmssAssertArraySubsetSame(['rc' => $exitCode, 'output' => ''], $capture['result']);
             $this->assertSame($message, file_get_contents($capture['stderrPath']));
         }
