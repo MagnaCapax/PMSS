@@ -60,6 +60,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   were deleted, and tests remain on the testing VM/CI. Protected and cooling-period
   files remain untouched; retain the [testing boundaries](testing.md).
 - [ ] Preserve configuration policy boundaries before another generator split.
+  The 2026-12-20 recheck inspected the cgroup input/profile/IO/finalization
+  modules, user-config normalization/resource projections and diagnostic
+  acquisition alongside resource/traffic processors. Cgroup planning already
+  shares the handoff defined by [ADR 0175](adr/0175-cgroup-cli-plan-handoff.md);
+  user-config normalization already uses ordered numeric/toggle tables
+  ([ADR 0246](adr/0246-user-config-payload-and-persistence-boundaries.md)).
+  Diagnostics already use one recursive collector. Resource and traffic daily
+  selection, averages and interval accounting remain distinct
+  [aggregation contracts](contracts.md#resource-statistics). No safe substantial
+  net-negative arc was established within 20 files/2,000 changed lines; the
+  uncertainty stop applies. Runtime LOC delta 0; concepts delta 0; no behavior
+  lock added; simplification remains unmet. This audit changes documentation
+  only; tests stay on the testing VM/CI. Cooling and harness files are untouched.
   The 2026-12-18 devbox review surveyed tracked runtime sizes beyond the recent
   candidates and inspected statistics, MOTD, diagnostics, installers, storage
   parsing and cgroup CLI planning. The cgroup CLI already passes one plan from
