@@ -37,6 +37,18 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- The 2026-12-20 mode-3 follow-up surveyed tracked PHP/shell sizes beyond recent
+  commits and inspected web rendering, statistics, storage reports, diagnostics,
+  durable configuration and provisioning. The largest first-party PHP library
+  candidate, `wireguard/guides.php`, still reaches the credential-transport
+  prerequisite in [the WireGuard contracts](contracts.md#wireguard-provisioning--scriptslibwireguardphp):
+  bootstrap recovery and address synchronization both call `wgDerivePublicKey()`.
+  Moving the guide code alone neither resolves that boundary nor removes an
+  execution concept. The architectural stop applies before implementation.
+  Runtime LOC delta: 0; concepts delta: 0; no behavior lock added; the requested
+  net-negative simplification remains unmet. Only this record changed; cooling
+  files and the protected harness remain untouched. Documentation whitespace
+  review applies; test execution stays on the testing VM/CI.
 - The 2026-12-19 mode-3 survey reviewed older operator libraries and entrypoints
   alongside the supplied candidates, including diagnostics, service setup,
   durable account configuration, host statistics and direct cgroup-v1 controls.
