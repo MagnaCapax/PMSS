@@ -581,3 +581,16 @@ native read warnings, dependency overrides and thrown faults retain their existi
 behavior (ADR 0155). `SystemStatusDefaultReaderSafetyTest` intercepts both reads
 without host probes; execution stays on the testing VM/CI, with changed-file PHP
 syntax checks on the devbox.
+
+The 2026-12-20 mode-3 survey revisited older cgroup, storage-report and customer
+limits owners alongside the supplied candidates. `cgroup/dynamicIopsAllocation.php`
+already shares proposed/counterfactual projection, and `storageHealth/reportTable.php`
+already shares section traversal. `etc/skel/bin/userShowLimits` isolates collection
+failures per section. The Apps catalog's standalone/generated-source contract and
+the healed panel parts' delivery gate remain explicit in [the panel contracts](contracts.md#customer-apps-controls--etcskelwwwscriptsincappsstatusphp-and-related-parts).
+No safe, substantial arc was established within 20 files/2,000 changed lines;
+the uncertainty stop applies. Runtime LOC delta 0; concepts delta 0; no behavior
+lock added; the simplification objective remains unmet. Only this record changed.
+Verification is diff/whitespace review; PHP/shell checks and deleted-symbol searches
+are inapplicable. Tests remain on the testing VM/CI; cooling and harness files
+are untouched.
