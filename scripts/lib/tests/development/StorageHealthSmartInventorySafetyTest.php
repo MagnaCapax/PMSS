@@ -10,7 +10,7 @@ class StorageHealthSmartInventorySafetyTest extends TextContainerTestCase
     /** Unknown readability cannot authorize lookup or probing, even when truthy. */
     public function testReadabilityRequiresNativeTrueAndPreservesProbeFaults(): void
     {
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixtureScript(), '1', <<<'PHP'
+        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixtureScript(), '1', <<<'PHP'
     $disk = ['path' => '/fixture/device'];
     $arguments = [$disk, [], 'fixture'];
     $probe = __NAMESPACE__.'\\pmssStorageHealthSnapshotSmart';
@@ -18,20 +18,18 @@ class StorageHealthSmartInventorySafetyTest extends TextContainerTestCase
         \pmssStorageHealthDeviceEntryBuild('smart', $disk, 'fixture', 1),
         ['device_unreadable'], 'device unreadable');
     $events = [['readable', '/fixture/device']];
-    $failures = [];
     foreach (array_merge([false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'],
         $containers) as $index => $value) {
         $GLOBALS['readable'] = $value;
-        if (operationObserve($probe, $arguments) !== [$expected, $events]) $failures[] = $index;
+        if (operationObserve($probe, $arguments) !== [$expected, $events]) $rows[] = $index;
     }
     // Faults retain their original identity and stop acquisition at the same boundary.
     foreach (caseKinds(['readable' => 'readability fault']) as $kind) {
         [[$result, $caught], $observed] = operationObserve('pmssTestingOperationCapture', [$probe, $arguments]);
-        if ($result !== null || $caught !== $GLOBALS['faults']['readable'] || $observed !== $events) $failures[] = $kind;
+        if ($result !== null || $caught !== $GLOBALS['faults']['readable'] || $observed !== $events) $rows[] = $kind;
     }
     unset($GLOBALS['faults'], $GLOBALS['readable']);
-    if (!is_resource($stream) || ftell($stream) !== 0) $failures[] = 'consumed stream';
-    return $failures;
+    if (!is_resource($stream) || ftell($stream) !== 0) $rows[] = 'consumed stream';
 PHP));
     }
 

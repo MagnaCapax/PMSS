@@ -10,7 +10,7 @@ class RuntimeCommandPipeSelectionSafetyTest extends RuntimeCommandPipeTestCase
     /** Refuse inconsistent counts and foreign, duplicated or retired streams before consuming any selection. */
     public function testSelectionEvidencePreservesCaptureAndCallerOwnership(): void
     {
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
+        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture(
             $this->pmssCommandPipeFixture('CommandPipeSelectionFixture', <<<'PHP'
 function microtime($asFloat = false) { return 100.0; }
 function feof($stream) {
@@ -52,7 +52,6 @@ PHP
         $cases[] = [1, [$value], null, 0];
         $cases[] = [0, $value, $value === [] ? [] : null, 0];
     }
-    $failures = [];
     try {
         foreach ($cases as $index => [$ready, $selection, $accepted, $retired])
         foreach ([0, 3] as $limit) foreach (['', 'stream failed'] as $diagnostic) foreach ([false, true] as $mirror) {
@@ -68,13 +67,12 @@ PHP
             if ($actual !== $expected || $GLOBALS['reads'] !== $reads || $GLOBALS['phase'] !== 3
                 || $mirrored !== ($mirror ? $text[1] : '') || $GLOBALS['mirroredError'] !== ($mirror ? $text[2] : '')
                 || !is_resource($pipes[1]) || !is_resource($pipes[2]) || ftell($foreign) !== 0 || ftell($stream) !== 0) {
-                $failures[] = [$index, $limit, $diagnostic, $mirror];
+                $rows[] = [$index, $limit, $diagnostic, $mirror];
             }
         }
     } finally {
         \pmssTestingStreamLeaksClose(array_merge($pipes, [$foreign]));
     }
-    return $failures;
 PHP));
     }
 

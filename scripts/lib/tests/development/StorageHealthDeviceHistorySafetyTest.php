@@ -10,21 +10,19 @@ final class StorageHealthDeviceHistorySafetyTest extends TextContainerTestCase
     public function testMalformedRecordsAndMetricsUseAbsentHistoryWithoutConversions(): void
     {
         $this->assertSame([[], true, false, 0, 0, 0],
-            $this->pmssRunTextContainerFixture($this->fixture(), 'history', <<<'PHP'
+            $this->pmssRunTextContainerRowsFixture($this->fixture(), 'history', <<<'PHP'
     $expected = [\pmssStorageHealthParseSmartctlOutput($GLOBALS['output']."\n", $GLOBALS['disk'], null, 'fixture'),
         \pmssStorageHealthParseNvmeOutput($GLOBALS['output'], $GLOBALS['disk'], null, 'fixture')];
     $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN, '', 'record'], $containers,
         [new \ArrayObject(['metrics' => ['pending' => 0, 'media_errors' => 0]]),
             (object) ['metrics' => ['pending' => 0, 'media_errors' => 0]]]);
-    $failures = [];
     foreach ($values as $index => $value) {
         foreach ([$value, ['metrics' => $value]] as $level => $record) {
             [$entries, $events] = operationObserve(__NAMESPACE__.'\\snapshots', [$record]);
-            if ($entries !== $expected || $events !== $GLOBALS['expectedEvents']) $failures[] = [$index, $level];
+            if ($entries !== $expected || $events !== $GLOBALS['expectedEvents']) $rows[] = [$index, $level];
         }
     }
-    if (!is_resource($stream) || ftell($stream) !== 0) $failures[] = 'consumed history stream';
-    return $failures;
+    if (!is_resource($stream) || ftell($stream) !== 0) $rows[] = 'consumed history stream';
 PHP));
     }
 

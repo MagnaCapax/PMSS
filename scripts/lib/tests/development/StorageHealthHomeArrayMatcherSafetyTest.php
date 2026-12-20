@@ -11,21 +11,19 @@ final class StorageHealthHomeArrayMatcherSafetyTest extends TextContainerTestCas
     public function testMalformedCapturesRemainUnknownWithoutConversions(): void
     {
         $this->assertSame([[], true, false, 0, 0, 0],
-            $this->pmssRunTextContainerFixture($this->fixture(), 'md7', <<<'PHP'
+            $this->pmssRunTextContainerRowsFixture($this->fixture(), 'md7', <<<'PHP'
     $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers);
     // Both the capture row and its selected group must have native shapes.
     $cases = ['', 'md7'];
     foreach ($values as $value) {
         array_push($cases, $value, [0 => '/md7'], [1 => $value]);
     }
-    $failures = [];
     foreach ($cases as $index => $captures) {
         $GLOBALS['captures'] = $captures;
         [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve');
-        if ($result !== null || $events !== $GLOBALS['expectedEvents']) $failures[] = $index;
+        if ($result !== null || $events !== $GLOBALS['expectedEvents']) $rows[] = $index;
     }
-    if (!is_resource($stream) || ftell($stream) !== 0) $failures[] = 'consumed capture stream';
-    return $failures;
+    if (!is_resource($stream) || ftell($stream) !== 0) $rows[] = 'consumed capture stream';
 PHP));
     }
 
