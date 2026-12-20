@@ -3399,6 +3399,19 @@ survey again reached ADR 0056's frozen pipeline boundary before implementation.
 The architectural stop leaves runtime LOC delta 0, concepts delta 0 and no new
 behavior lock; the requested simplification remains unmet.
 
+The 2026-12-20 follow-up rechecked older FireQOS, storage-report, MOTD,
+rTorrent configuration and statistics internals against the tracked PHP size
+inventory. FireQOS already separates acquisition, rendering, application and
+reconciliation; storage tables already share section traversal. rTorrent keeps
+subclass allocation hooks around locked SCGI reservation and shares migration
+read/compare/write ownership. Statistics retain the detached interface described
+in [the update workflow](update.md), alongside inline cron processing. Moving
+these responsibilities alone would not remove execution concepts. No safe,
+substantial net-negative arc was established within 20 files/2,000 changed lines;
+the uncertainty stop applies. Runtime LOC delta: 0; concepts delta: 0; no new
+behavior lock; simplification remains unmet. Only this record changed. Diff and
+whitespace review applies; tests remain on the testing VM/CI.
+
 Cleanup fixtures compare complete expected batches built from caller-owned case tables;
 strict equality covers row count, order, fault identity, leaks and operation traces.
 File-acquisition, pipe read/retry and live-stat ring fixtures use the same batches;
