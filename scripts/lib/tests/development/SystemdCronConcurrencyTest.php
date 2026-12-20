@@ -69,9 +69,7 @@ class SystemdCronConcurrencyTest extends TestCase
         $bin = $this->pmssMakeExecutableStub('systemctl', "#!/bin/sh\nprintf '%s\\n' \"\$*\" >>".escapeshellarg($calls)."\n".$systemctlBody."\n", 'pmss-bonus-bin-');
         $path = $this->pmssRepoPath('scripts/cron/cgroupBonusCpuWeightApply.php');
         // The script has a shebang line and a strict_types declaration, so it is evaluated inside the fixture namespace.
-        $load = 'eval("namespace BonusCronFixture;".str_replace("__DIR__", '.var_export(var_export(dirname($path), true), true)
-            .', substr(preg_replace("/\A#![^\n]*\n|^declare\(strict_types=1\);\n/m", "", file_get_contents('.var_export($path, true).')), 5)));';
-        $script = 'namespace BonusCronFixture;'.<<<'PHP'
+        $run = $this->pmssExecInlinePhpWithTempStderr('namespace BonusCronFixture;'.<<<'PHP'
 function posix_geteuid() { return 0; }
 function openlog($ident, $flags, $facility) { return true; }
 function syslog($priority, $message) { return true; }
@@ -80,8 +78,9 @@ function pmssCommandCapture($command, $deadline = 0) { $GLOBALS['deadlines'][] =
 $GLOBALS['deadlines'] = [];
 register_shutdown_function(static function () { fwrite(STDOUT, "\nDEADLINES ".json_encode($GLOBALS['deadlines'])); });
 PHP
-            .$load;
-        $run = $this->pmssExecInlinePhpWithTempStderr($script, $this->pmssPathPrefixedEnvironment($bin, ['PMSS_RUNTIME_LOCK_DIR' => $lockDir]));
+            .'eval("namespace BonusCronFixture;".str_replace("__DIR__", '.var_export(var_export(dirname($path), true), true)
+            .', substr(preg_replace("/\A#![^\n]*\n|^declare\(strict_types=1\);\n/m", "", file_get_contents('.var_export($path, true).')), 5)));',
+            $this->pmssPathPrefixedEnvironment($bin, ['PMSS_RUNTIME_LOCK_DIR' => $lockDir]));
         $deadlines = preg_match('/\nDEADLINES (.*)\z/s', $run['result']['output'], $m) === 1 ? json_decode($m[1], true) : [];
         return [$run['result']['rc'], (string) file_get_contents($run['stderrPath']),
             is_file($calls) ? array_map('trim', file($calls)) : [], $deadlines];

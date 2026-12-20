@@ -29,8 +29,8 @@ class MediaStackPanelTest extends TestCase
             [12.5 * 1024 * 1024, 2, '12.5 MiB'],
             [12 * 1024 * 1024, 2, '12 MiB'],
         ];
-        $script = \pmssTestingCaseRowsSource($cases, '$rows[] = pmssFormatBytes($case[0], $case[1], 2, true);');
-        $actual = $this->pmssRunRepoInlinePhpRequireJson('etc/skel/www/scriptsIncFormat.php', $script);
+        $actual = $this->pmssRunRepoInlinePhpRequireJson('etc/skel/www/scriptsIncFormat.php',
+            \pmssTestingCaseRowsSource($cases, '$rows[] = pmssFormatBytes($case[0], $case[1], 2, true);'));
         $this->assertSame(array_column($cases, 2), $actual);
     }
 

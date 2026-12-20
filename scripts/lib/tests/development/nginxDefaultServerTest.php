@@ -72,9 +72,9 @@ class NginxDefaultServerTest extends TestCase
         $stderr = $root.'/stderr';
         $paths = [$root, $root.'/nested/dir', $root.'/file', $root.'/file/child',
             $root.'/file/child/deeper', '', $root."/nul\0dir"];
-        $script = \pmssTestingCaseRowsSource($paths, '$path = $case; $rows[] = pmssCreateNginxConfigSetupDirectory($path);');
         $results = $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/nginxConfig/setup.php',
-            $script, [], '2>'.escapeshellarg($stderr));
+            \pmssTestingCaseRowsSource($paths, '$path = $case; $rows[] = pmssCreateNginxConfigSetupDirectory($path);'),
+            [], '2>'.escapeshellarg($stderr));
         $this->assertSame([true, true, false, false, false, false, false], $results);
         $warnings = '';
         foreach (array_slice($paths, 2) as $path) {
@@ -103,11 +103,10 @@ class NginxDefaultServerTest extends TestCase
             $paths = [$root.'/remove.conf', $root.'/missing', $root.'/directory',
                 $root.'/linked.conf', $root.'/dangling.conf', $root.'/redirected/keep.conf'];
             if ($denied) $paths[] = $root.'/locked/default.conf';
-            $script = 'foreach ('.var_export($paths, true).' as $path) {'
-                .' pmssCreateNginxConfigSetupRemoveDefault($path); } echo "continued";';
             $stderr = $root.'/stderr';
             $output = $this->pmssRunRepoInlinePhpRequire('scripts/lib/nginxConfig/setup.php',
-                $script, [], '2>'.escapeshellarg($stderr));
+                'foreach ('.var_export($paths, true).' as $path) {'
+                .' pmssCreateNginxConfigSetupRemoveDefault($path); } echo "continued";', [], '2>'.escapeshellarg($stderr));
             $this->assertSame('continued', $output);
             $this->assertSame($denied
                 ? '[WARN] Failed to remove obsolete account UI default nginx config: '.$root.'/locked/default.conf'.PHP_EOL

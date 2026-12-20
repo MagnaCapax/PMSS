@@ -67,13 +67,12 @@ final class TorrentClientsStoreTest extends LibraryFixtureTestCase
     public function testFreeSpaceMeasurementRejectsInvalidNumbersBeforeCasting(): void
     {
         // Only the namespaced filesystem probe is replaced; conversion uses the real library.
-        $script = $this->pmssLibraryFixture('StoreSpaceFixture', 'scripts/lib/torrentClients/storePaths.php',
-            ' function disk_free_space($path) { return $GLOBALS["bytes"]; }');
-        $script .= FunctionObservationTestCase::pmssObservationRowsSource('foreach ([false, null, "42", [], -1, -0.5, INF, NAN, '
-            .'(float) PHP_INT_MAX, PHP_INT_MAX * 2.0, 0, 0.0, 42.75, PHP_INT_MAX] as $bytes) {'
-            .'$GLOBALS["bytes"] = $bytes; $rows[] = pmssTorrentClientsStoreFreeSpace(); }');
         $this->assertSame(array_merge(array_fill(0, 10, null), [0, 0, 42, PHP_INT_MAX]),
-            $this->pmssRunInlinePhpJson($script));
+            $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('StoreSpaceFixture', 'scripts/lib/torrentClients/storePaths.php',
+                ' function disk_free_space($path) { return $GLOBALS["bytes"]; }')
+                .FunctionObservationTestCase::pmssObservationRowsSource('foreach ([false, null, "42", [], -1, -0.5, INF, NAN, '
+                .'(float) PHP_INT_MAX, PHP_INT_MAX * 2.0, 0, 0.0, 42.75, PHP_INT_MAX] as $bytes) {'
+                .'$GLOBALS["bytes"] = $bytes; $rows[] = pmssTorrentClientsStoreFreeSpace(); }')));
     }
 
     public function testSpaceReserveUsesExactIntegerBoundariesBeforeInstallation(): void

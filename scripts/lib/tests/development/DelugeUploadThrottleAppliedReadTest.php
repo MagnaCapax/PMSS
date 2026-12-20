@@ -11,11 +11,10 @@ class DelugeUploadThrottleAppliedReadTest extends TestCase
         $dir = sys_get_temp_dir().'/pmss-deluge-cap-'.bin2hex(random_bytes(6));
         mkdir($dir.'/delugeUploadThrottle', 0700, true);
         if ($contents !== null) file_put_contents($dir.'/delugeUploadThrottle/capfixture', $contents);
-        $lib = dirname(__DIR__, 2);
-        $code = 'require_once '.var_export($lib.'/user/delugeUploadThrottle.php', true).';'
+        $out = (string) shell_exec('PMSS_RUNTIME_DIR='.escapeshellarg($dir).' '.escapeshellarg(PHP_BINARY).' -r '.escapeshellarg(
+            'require_once '.var_export(dirname(__DIR__, 2).'/user/delugeUploadThrottle.php', true).';'
             .'try { echo json_encode(["ok", pmssDelugeUploadThrottleAppliedRead("capfixture")]); }'
-            .'catch (\Throwable $e) { echo json_encode(["throw", get_class($e)]); }';
-        $out = (string) shell_exec('PMSS_RUNTIME_DIR='.escapeshellarg($dir).' '.escapeshellarg(PHP_BINARY).' -r '.escapeshellarg($code).' 2>&1');
+            .'catch (\Throwable $e) { echo json_encode(["throw", get_class($e)]); }').' 2>&1');
         @unlink($dir.'/delugeUploadThrottle/capfixture');
         @rmdir($dir.'/delugeUploadThrottle');
         @rmdir($dir);
