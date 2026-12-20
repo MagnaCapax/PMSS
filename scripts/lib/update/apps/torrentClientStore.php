@@ -23,4 +23,12 @@ function pmssTorrentClientStoreRun(array $ops = []): void {
 }
 
 // The development runner can load and exercise the hook without host effects.
-if (!defined('PMSS_TEST_MODE') || !PMSS_TEST_MODE) pmssTorrentClientStoreRun();
+if (!defined('PMSS_TEST_MODE') || !PMSS_TEST_MODE) {
+    try {
+        require_once dirname(__DIR__, 2).'/torrentClients/caBundle.php';
+        pmssTorrentClientsCaBundleEnsure();
+    } catch (Throwable $error) {
+        error_log('[WARN] torrent client CA bundle setup skipped: '.$error->getMessage());
+    }
+    pmssTorrentClientStoreRun();
+}

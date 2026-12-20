@@ -2023,8 +2023,15 @@ Tests run on the testing VM/CI; devbox verification checks changed-file PHP synt
   `/usr/local/bin/rtorrent` directly when no published store build is selected,
   regardless of its inherited `PATH`. Store launches pass a conditional `-O`
   default for Debian's CA bundle only when `network.http.cacert` and
-  `network.http.capath` are both empty. This covers old account configs while
-  preserving customer rc overrides across before/after-import option ordering.
+  `network.http.capath` are both empty. The #1188 investigation found it effective
+  on stickz 7.2 but inert on 0.16.25/0.16.26; jesec detects the bundle itself.
+  Normal updates separately attempt a create-only `/etc/ssl/cert.pem` link to
+  `/etc/ssl/certs/ca-certificates.crt` before catalog loading. Both parent directories
+  must be real and root-owned, the bundle regular and root-owned, and all three
+  entries must lack group/other write bits. Existing destination entries, including
+  dangling links, are preserved with a warning. Dry runs skip creation and test
+  mode skips host bootstrap. This route reaches old account configs without
+  regeneration; successful verified HTTPS announces remain the acceptance gate.
   Store compatibility families 0.16 and later also receive a separate `-O`
   setting `network.block.ipv6.set = yes` under the existing `-D` family gate
   (ADR 0114). Upstream applies it before rc imports; explicit rc settings retain

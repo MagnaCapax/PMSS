@@ -24,10 +24,23 @@ Update Flow Smoke
 - Validate that no filesystem mutation occurs in `--dry-run` mode; capture logs under `/tmp/pmss-tests-root/`.
 
 rTorrent HTTPS Announce Acceptance (Refs #1188)
-- On a testing machine, announce a private fixture torrent to a controlled HTTPS tracker with the generated config under 0.16.25, 0.9.8-r16 and 0.9.8-stickz7.2; require a successful tracker reply using Debian's CA bundle.
-- Repeat through the executor with a pre-fix account rc and with custom CA file/directory overrides; jesec applies command-line options after rc imports, unlike upstream and stickz.
+- On the QA VM, require a real, verified HTTPS tracker announce for every row below,
+  using a private fixture torrent and a controlled tracker. Exercise generated
+  configs and pre-fix account rc files through the executor, with the create-only
+  `/etc/ssl/cert.pem` link present. The CA-setting observations below come from
+  the #1188 investigation; they are not announce acceptance evidence.
+
+| Store build | CA route to retain/check | HTTPS announce acceptance |
+| --- | --- | --- |
+| 0.16.25 | Compiled-in path through the link; launch option leaves CA setting empty | Unverified |
+| 0.16.26 | Compiled-in path through the link; launch option leaves CA setting empty | Unverified |
+| 0.9.8-r16 | jesec's bundle autodetection | Unverified |
+| 0.9.8-stickz7.2 | Existing conditional launch option | Unverified |
+
+- Repeat with custom CA file/directory overrides; jesec applies command-line options after rc imports, unlike upstream and stickz.
+- On the QA VM, create the link while a store process is already running and record whether its next announce recovers or needs a restart. No recovery timing is established yet.
 - Repeat with an untrusted certificate and a hostname mismatch; both must fail certificate verification. Keep certificate verification enabled and redact tracker credentials from logs.
-- Add this matrix to the store-build acceptance gate before rollout; template assertions alone do not establish successful announces. This live acceptance remains unverified.
+- Retain this matrix in the store-build acceptance gate before rollout; template assertions, link-creation tests and reading `network.http.cacert` alone do not establish successful announces.
 
 Docblocks (Tighten Coverage)
 - Make `docblock-lint.sh` required for `scripts/lib/update/**` as the first gating step (keep advisory elsewhere initially).
