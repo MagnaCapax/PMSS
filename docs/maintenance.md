@@ -247,6 +247,13 @@ identity stay unchanged (ADR 0178). `StorageBenchmarkJobResultSafetyTest`
 intercepts runners and JSONL publication without executing benchmarks or writing
 logs. Tests run on the testing machine; devbox checks changed-file PHP syntax.
 
+Successful fio results also require each present bandwidth, IOPS and p95 latency
+field to contain a finite nonnegative number or numeric string before publication.
+Invalid measurements use the same result exception before publication, yielding
+or the next job. Empty and partial metric arrays, original value types, raw data,
+extension fields and failure results retain their behavior. The same safety suite
+covers every measurement field, including refusal after an earlier completed job.
+
 The shared dd executor requires an array result, a native integer exit status
 and explicit `mbps`/`secs` fields containing null or finite nonnegative native
 numbers. Malformed results raise `RuntimeException('Invalid dd job result')`

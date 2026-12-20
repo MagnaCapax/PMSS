@@ -24,6 +24,18 @@ function storageBenchmarkFioJobsRun(string $jsonLog, string $path, int $size, in
                 : (isset($result['error']) && !is_string($result['error'])))) {
             throw new \RuntimeException('Invalid fio job result');
         }
+        // Validate present measurement fields before persisting success; retain partial and extended payloads.
+        if ($result['ok']) {
+            foreach (['read_bw_MBps', 'write_bw_MBps', 'read_iops', 'write_iops', 'read_p95_ms', 'write_p95_ms'] as $field) {
+                if (!array_key_exists($field, $result['result'])) continue;
+                $value = $result['result'][$field];
+                // Normalize numeric whitespace consistently on PHP 7.3 without concealing NUL corruption.
+                if ((is_string($value) && pmssFilesystemPathHasNulByte($value))
+                    || pmssFiniteNonNegativeFloat(is_string($value) ? trim($value) : $value) === null) {
+                    throw new \RuntimeException('Invalid fio job result');
+                }
+            }
+        }
         $entry['ok'] = $result['ok'];
         storageBenchmarkAppendJsonLine($jsonLog, storageBenchmarkApplyRunResult($entry, $result, $fallbackError));
         yield $job['name'] => $result;

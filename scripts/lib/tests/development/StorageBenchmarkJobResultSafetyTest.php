@@ -23,6 +23,13 @@ foreach ($bad as $value) {
     if ($value !== null && !is_string($value)) $cases[] = ['ok' => false, 'error' => $value];
 }
 $cases[] = ['ok' => true];
+// Every displayed fio measurement must reject corrupt values before a success entry is persisted.
+foreach (['read_bw_MBps', 'write_bw_MBps', 'read_iops', 'write_iops', 'read_p95_ms', 'write_p95_ms'] as $field) {
+    foreach ([null, false, true, -1, -0.5, INF, -INF, NAN, '', 'result', '-1', '1e309', "1\0", "\0 1\0\n",
+        [], [1], $object, $stream] as $value) {
+        $cases[] = ['ok' => true, 'result' => [$field => $value]];
+    }
+}
 $valid = true;
 foreach ($cases as $response) {
     // Both an initial refusal and a refusal after one completed job must stop the sequence.
@@ -52,6 +59,12 @@ $cases = [['ok' => true, 'result' => []],
     ['ok' => true, 'result' => ['read_bw_MBps' => 12.5], 'extension' => 'kept'],
     ['ok' => false], ['ok' => false, 'error' => null], ['ok' => false, 'error' => ''],
     ['ok' => false, 'error' => 'fixture failure', 'extension' => ['kept']]];
+// Keep native numeric types, numeric strings, zeroes, partial metrics and opaque extension fields.
+foreach (['read_bw_MBps', 'write_bw_MBps', 'read_iops', 'write_iops', 'read_p95_ms', 'write_p95_ms'] as $field) {
+    foreach ([0, 0.0, -0.0, 12, 12.5, PHP_INT_MAX, 1.0e100, '0', '12.5', '1e2', " \t12.5\r\n"] as $value) {
+        $cases[] = ['ok' => true, 'result' => [$field => $value, 'raw' => ['jobs' => []], 'extension' => ['kept']]];
+    }
+}
 $valid = true;
 foreach (['unknown', 'fio failed'] as $fallback) foreach ($cases as $response) {
     $GLOBALS['responses'] = [$response, $response];
