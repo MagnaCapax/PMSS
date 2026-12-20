@@ -1,9 +1,9 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
-class OpenvpnHelpersTest extends TestCase
+class OpenvpnHelpersTest extends EntrypointFixtureTestCase
 {
     private function assertOpenvpnArtifactPathsRemainInlined(string $path, array $needles = []): void
     {
@@ -26,8 +26,7 @@ class OpenvpnHelpersTest extends TestCase
         $dir = '/etc/openvpn/easy-rsa';
         $base = ['/etc/openvpn', $dir, $dir.'/easyrsa', $dir.'/vars', $dir.'/pki/ca.crt', '/etc/skel/www', '/etc/seedbox/config/template.openvpn.client.config'];
         $scenario = $scenario + ['hostname' => 'node.example.test', 'openvpn' => false, 'present' => $base];
-        $source = $this->pmssReadRepoFile('scripts/util/configureOpenvpn.php');
-        $source = preg_replace('/^\h*require_once [^\n]+;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/util/configureOpenvpn.php'), '/^\h*require_once [^\n]+;\n/m');
         $script = 'namespace OpenvpnFixture; $GLOBALS["scenario"] = '.var_export($scenario, true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystemHost.php'), true).';'.<<<'FIXTURE'
 $GLOBALS['events'] = [];

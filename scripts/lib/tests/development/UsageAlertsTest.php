@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/usageAlertDelivery.php';
 
-class UsageAlertsTest extends TestCase
+class UsageAlertsTest extends EntrypointFixtureTestCase
 {
     public function testThresholdBoundariesAreDeterministic(): void
     {
@@ -245,9 +245,7 @@ class UsageAlertsTest extends TestCase
     /** Run scripts/cron/usageAlertsNotify.php with per-account statuses, condition keys or failures given; returns its log lines. */
     private function observeUsageCron(array $accounts): array
     {
-        $source = $this->pmssReadRepoFile('scripts/cron/usageAlertsNotify.php');
-        $source = substr($source, strpos($source, '<?php') + 5);
-        $source = preg_replace('/\bexit\(/', 'fixtureExit(', preg_replace('/^(require_once|pmssRequireRelativeFiles)[^\n]+;\n/m', '', $source));
+        $source = preg_replace('/\bexit\(/', 'fixtureExit(', $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/usageAlertsNotify.php'), '/^(require_once|pmssRequireRelativeFiles)[^\n]+;\n/m'));
         $script = 'namespace UsageCronFixture;use Throwable;$GLOBALS["accounts"] = '.var_export($accounts, true).';'.<<<'PHP'
 function fixtureExit($code) { $GLOBALS['result']['exit'] = $code; exit($code); }
 function fwrite($handle, $text) { if ($handle === STDERR) { $GLOBALS['result']['stderr'][] = preg_replace('/^\S+/', '', rtrim($text)); return strlen($text); } return \fwrite($handle, $text); }

@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once __DIR__.'/../../user/traffic.php';
 require_once __DIR__.'/../../user/trafficLimit.php';
 
-class UserTrafficStateHelpersTest extends TestCase
+class UserTrafficStateHelpersTest extends EntrypointFixtureTestCase
 {
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-traffic-state-']; }
 
@@ -425,9 +425,7 @@ class UserTrafficStateHelpersTest extends TestCase
         $this->pmssEnsureDir($runtime.'/trafficLimits');
         if ($limit === 'directory') mkdir($runtime.'/trafficLimits/fixtur01');
         elseif ($limit !== 'absent') $this->pmssWriteFile($runtime.'/trafficLimits/fixtur01', $limit."\n");
-        $source = $this->pmssReadRepoFile('scripts/cron/trafficLimits.php');
-        $source = substr($source, strpos($source, '<?php') + 5);
-        $source = preg_replace('/^require_once [^\n]+;\n/m', '', $source);
+        $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/trafficLimits.php'), '/^require_once [^\n]+;\n/m');
         $script = 'namespace { require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/trafficLimit.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/userConfigStore.php'), true).';'

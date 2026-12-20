@@ -1,6 +1,8 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
+
 /**
  * Run scripts/util/userConfig.php unchanged for an account called fixtur01 with every host operation recorded, never executed.
  * The account is new: no rclone port, no qBittorrent config; its rTorrent lock names a process the account owns.
@@ -14,8 +16,7 @@ trait UserConfigFlowTrait
      */
     protected function pmssRunUserConfigFlow(array $scenario = []): array
     {
-        $source = $this->pmssReadRepoFile('scripts/util/userConfig.php');
-        $source = preg_replace('/^\h*require_once [^\n]+;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $source = EntrypointFixtureTestCase::pmssEntrypointSource($this->pmssReadRepoFile('scripts/util/userConfig.php'), '/^\h*require_once [^\n]+;\n/m');
         $script = 'namespace UserConfigFlowFixture; $GLOBALS["scenario"] = '.var_export($scenario + ['live' => [], 'user' => [],
             'present' => ['/home/fixtur01/session/rtorrent.lock', '/bin/bash']], true).';'.<<<'PHP'
 $GLOBALS['events'] = [];

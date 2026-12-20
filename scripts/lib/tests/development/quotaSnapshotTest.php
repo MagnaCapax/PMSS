@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 3).'/cron/quotaSnapshot.php';
 
-class QuotaSnapshotTest extends TestCase
+class QuotaSnapshotTest extends EntrypointFixtureTestCase
 {
     public function testParserExtractsNumericRowsWithoutGraceColumns(): void
     {
@@ -89,9 +89,7 @@ class QuotaSnapshotTest extends TestCase
         ] as [$options, $rc, $output, $alert]) {
             $this->pmssWriteFile($fstab, 'UUID=fixture /home ext4 '.$options." 0 0\n");
             // Run the real cron callback with in-memory logging and a simulated repquota.
-            $source = $this->pmssReadRepoFile('scripts/cron/quotaSnapshot.php');
-            $source = substr($source, strpos($source, '<?php') + 5);
-            $source = preg_replace('/^require_once [^\n]+;\n/m', '', $source);
+            $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/quotaSnapshot.php'), '/^require_once [^\n]+;\n/m');
             $script = <<<'PHP'
 namespace QuotaSnapshotAlertFixture;
 use function pmssSnapshotWriteWarn, pmssSnapshotWriteLine, pmssSnapshotWarnToken,

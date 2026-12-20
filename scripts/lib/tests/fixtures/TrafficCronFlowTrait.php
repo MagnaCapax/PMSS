@@ -1,6 +1,8 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
+
 /**
  * Run a traffic cron script unchanged with its host effects replaced: the helper output and the iptables
  * listing come from the scenario, restores and shell calls are recorded, and its log directories are a temp tree.
@@ -16,8 +18,7 @@ trait TrafficCronFlowTrait
     protected function pmssRunTrafficCron(string $cron, array $scenario): array
     {
         $root = $this->pmssMakeTempDir('pmss-traffic-cron-');
-        $source = $this->pmssReadRepoFile('scripts/cron/'.$cron.'.php');
-        $source = preg_replace('/^\h*require_once [^\n]+;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $source = EntrypointFixtureTestCase::pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/'.$cron.'.php'), '/^\h*require_once [^\n]+;\n/m');
         $dirs = ["'/var/log/pmss/traffic/'" => $root.'/traffic/', "'/var/log/pmss/traffic-ingress'" => $root.'/ingress', "'/var/run/pmss/trafficIngress'" => $root.'/state'];
         foreach ($dirs as $literal => $path) {
             $count = 0;

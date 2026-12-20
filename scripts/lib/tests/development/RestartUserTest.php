@@ -1,13 +1,13 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/userLifecycle.php';
 require_once dirname(__DIR__, 2).'/user/restart.php';
 require_once dirname(__DIR__, 2).'/user/restartLog.php';
 require_once dirname(__DIR__, 2).'/mediaStackRecoveryCommand.php';
 
-final class RestartUserTest extends TestCase
+final class RestartUserTest extends EntrypointFixtureTestCase
 {
     /** Write only the proc fields the selector is allowed to inspect. */
     private function process(string $root, int $pid, int $uid, string $comm, string $cmdline = '', string $state = 'S'): void
@@ -144,9 +144,7 @@ SH
      */
     private function restartFixture(string $stubs, string $scenario, array $environment = []): array
     {
-        $source = $this->pmssReadRepoFile('scripts/lib/user/restart.php');
-        $source = substr($source, strpos($source, '<?php') + 5);
-        $source = preg_replace('/^\h*require_once [^\n]+;\n/m', '', $source);
+        $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/lib/user/restart.php'), '/^\h*require_once [^\n]+;\n/m');
         preg_match_all('/function (pmssRestartUser\w+)\(/', $stubs, $stubbed);
         foreach ($stubbed[1] as $name) {
             $source = str_replace('function '.$name.'(', 'function '.$name.'Real(', $source);

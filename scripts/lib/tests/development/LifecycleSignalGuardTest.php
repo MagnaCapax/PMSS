@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/terminationCleanup.php';
 
 /**
@@ -159,8 +160,7 @@ PHP
     /** A lifecycle script's own source run for the name root, with its collaborators outside the guard stood in; $withGuard false leaves the guard a no-op. */
     private function lifecycleCallerScript(string $action, string $changesFile, bool $withGuard): string
     {
-        $source = $this->pmssReadRepoFile($action === 'suspend' ? 'scripts/suspend.php' : 'scripts/terminateUser.php');
-        $source = preg_replace('/^(require_once|pmssRequireRelativeFiles\\().*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
+        $source = EntrypointFixtureTestCase::pmssEntrypointSource($this->pmssReadRepoFile($action === 'suspend' ? 'scripts/suspend.php' : 'scripts/terminateUser.php'), '/^(require_once|pmssRequireRelativeFiles\\().*;\n/m');
         $script = 'namespace { $GLOBALS["changes"] = []; register_shutdown_function(static function () { file_put_contents('.var_export($changesFile, true).', json_encode($GLOBALS["changes"])); });';
         foreach (['user/identity.php', 'runtime/cli.php', 'user/userFilesystem.php'] as $lib) {
             $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/'.$lib), true).';';
