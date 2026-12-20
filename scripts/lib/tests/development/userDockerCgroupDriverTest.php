@@ -2,9 +2,10 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/rootlessDockerConfig.php';
 
-class UserDockerCgroupDriverTest extends TestCase
+class UserDockerCgroupDriverTest extends LibraryFixtureTestCase
 {
     public function testUserDockerSourceContractsKeepRootlessConfigFlow(): void
     {
@@ -170,14 +171,13 @@ class UserDockerCgroupDriverTest extends TestCase
         mkdir($store.'/containerd', 0755, true);
 
         // Inject a scan failure without relying on runner permissions.
-        $script = 'namespace RootlessDockerStoreScanFixture;'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('RootlessDockerStoreScanFixture', 'scripts/lib/user/rootlessDockerConfig.php', <<<'PHP'
 function pmssDirectoryEntriesRead(string $path) {
     if ($path === $GLOBALS['store'].'/containerd') return false;
     return \pmssDirectoryEntriesRead($path);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/rootlessDockerConfig.php', 'RootlessDockerStoreScanFixture', ['rootlessDockerStore.php']);
-        $script .= '$GLOBALS["store"] = '.var_export($store, true).';'.<<<'PHP'
+PHP
+            , ['rootlessDockerStore.php']).'$GLOBALS["store"] = '.var_export($store, true).';'.<<<'PHP'
 echo json_encode(['exists' => pmssUserRootlessDockerStoreExists($GLOBALS['store'])]);
 PHP;
         $result = $this->pmssRunInlinePhpJson($script);
@@ -251,14 +251,13 @@ PHP;
         $this->pmssWriteFile($path, '{"keep":true}');
 
         // Inject a read failure independently of the runner's privileges.
-        $script = 'namespace RootlessDockerConfigReadFixture;'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('RootlessDockerConfigReadFixture', 'scripts/lib/user/rootlessDockerConfig.php', <<<'PHP'
 function pmssReadRegularFileContentsVerified($path, ...$args) {
     if ($path === $GLOBALS['path']) return null;
     return \pmssReadRegularFileContentsVerified($path, ...$args);
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/rootlessDockerConfig.php', 'RootlessDockerConfigReadFixture');
-        $script .= '$path = '.var_export($path, true).';'.<<<'PHP'
+PHP
+            ).'$path = '.var_export($path, true).';'.<<<'PHP'
 $result = pmssUserRootlessDockerConfigConverge('fixtur01', dirname(dirname(dirname($path))), 0, 0, [
     'create_when_missing' => true, 'invalid_json_as_empty' => true,
 ]);
@@ -307,17 +306,15 @@ PHP;
 
     public function testRootlessDockerConfigWriteRunsAsAccountWhenRoot(): void
     {
-        $script = <<<'PHP'
-namespace RootlessDockerAccountWriteFixture;
+        $script = $this->pmssLibraryFixture('RootlessDockerAccountWriteFixture', 'scripts/lib/user/rootlessDockerConfig.php', <<<'PHP'
 function posix_geteuid() { return 0; }
 function posix_getpwuid($uid) { return ['gid' => 1002]; }
 function pmssAccountHomeIdentity($path) { return $GLOBALS['identity']; }
 function pmssReplaceAccountFile(...$args) { $GLOBALS['calls'][] = $args; return $GLOBALS['written']; }
 function pmssReplaceUserFile(...$args) { throw new \RuntimeException('Root must use the account writer'); }
 function pmssLockFilePathIsSafe($path) { return true; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/rootlessDockerConfig.php', 'RootlessDockerAccountWriteFixture');
-        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+PHP
+            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([
     [1001, 1002, ['/srv/pmss-test-home', 'fixtur01', 1001], true],
     [1001, 1002, null, true],
@@ -346,11 +343,10 @@ PHP);
     public function testRootlessDockerConfigFailedPublicationPreservesExistingFile(): void
     {
         $root = $this->pmssMakeTempDir('pmss-rootless-docker-short-write-');
-        $script = 'namespace RootlessDockerConfigWriteFixture;';
-        $script .= $this->pmssInlinePhpAtomicPublicationShims('temp');
-        $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'RootlessDockerConfigWriteFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileWrite.php', 'RootlessDockerConfigWriteFixture', \PMSS_USER_FILE_MODULES);
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/rootlessDockerConfig.php', 'RootlessDockerConfigWriteFixture');
+        $script = $this->pmssLibraryFixture('RootlessDockerConfigWriteFixture',
+            ['scripts/lib/lighttpd/userFileWrite.php', 'scripts/lib/user/rootlessDockerConfig.php'],
+            $this->pmssInlinePhpAtomicPublicationShims('temp')
+                .\pmssTestingFunctionExport('pmssFileOpenWithUmask', 'RootlessDockerConfigWriteFixture'), \PMSS_USER_FILE_MODULES);
         $observe = '$path = '.var_export($root.'/daemon.json', true).';'.<<<'PHP'
 $GLOBALS['tempCalls'] = 0;
 \file_put_contents($path, '{"keep":true}');

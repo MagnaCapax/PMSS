@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../update/users/docker.php';
 
-class UserMaintenanceDockerModuleTest extends TestCase
+class UserMaintenanceDockerModuleTest extends LibraryFixtureTestCase
 {
     public function testStaleLingerPruneKeepsLiveNamesAndUnsafeEntries(): void
     {
@@ -96,15 +96,15 @@ class UserMaintenanceDockerModuleTest extends TestCase
             if ($kind === 'masked') symlink('/dev/null', $unit);
             else $this->pmssWriteFile($unit, "[Service]\nExecStart=".PHP_BINARY." --version\n");
         }
-        $script = 'namespace { require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/config.php'), true).'; } namespace DockerUnitFixture { $GLOBALS["home"] = '.var_export($home, true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('DockerUnitFixture', 'scripts/lib/update/users/dockerInstall.php',
+            ' require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/config.php'), true).'; $GLOBALS["home"] = '.var_export($home, true).';'.<<<'PHP'
 function pmssUserMaintenanceUsernameAllowed($user, $context) { return true; }
 function pmssUserAccountLookup($user) { return ['dir' => $GLOBALS['home']]; }
 function pmssUserLog($user, $message) {}
 function pmssRunAndLog($user, $label, $command, $asUser = false) { $GLOBALS['runs'][] = [$label, $asUser]; return 0; }
 $GLOBALS['runs'] = [];
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/dockerInstall.php', 'DockerUnitFixture')
-            .'pmssEnsureRootlessDockerInstalled("fixtur01"); echo json_encode($GLOBALS["runs"]); }';
+            ).'pmssEnsureRootlessDockerInstalled("fixtur01"); echo json_encode($GLOBALS["runs"]);';
         $run = $this->pmssExecInlinePhp($script);
         $runs = json_decode((string) end($run['lines']), true);
         $this->assertTrue(is_array($runs), 'docker unit fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1000)));

@@ -2,9 +2,9 @@
 /** Characterize APT planning, publication, and default cache-clean execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-class AptRepositoryCharacterizationTest extends TestCase
+class AptRepositoryCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testPlanRetainsTemplateOrderHashAndUnknownVersionShortCircuit(): void
     {
@@ -92,9 +92,9 @@ class AptRepositoryCharacterizationTest extends TestCase
 
     private function fixture(array $state): array
     {
-        return $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace AptRepositoryFixture;
-use Throwable;
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('AptRepositoryFixture; use \\Throwable',
+            ['scripts/lib/update/apt.php', 'scripts/lib/update/repositories.php',
+                'scripts/lib/update/aptSources.php', 'scripts/lib/update/aptMaintenance.php'], <<<'PHP'
 function logMessage($message) { $GLOBALS['events'][] = ['log', $message]; }
 function pmssResolvePathFromEnv($key, $default) { return ['PMSS_APT_SOURCES_PATH' => '/sources.list', 'PMSS_CONFIG_DIR' => '/config'][$key] ?? $default; }
 function file_get_contents($path) { $GLOBALS['events'][] = ['read', $path]; return $GLOBALS['files'][$path] ?? false; }
@@ -120,10 +120,7 @@ function exec($command, &$output, &$rc) {
     return $GLOBALS['state']['execution'] ?? '';
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apt.php', 'AptRepositoryFixture; use \\Throwable')
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/repositories.php', 'AptRepositoryFixture')
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/aptSources.php',
-                'AptRepositoryFixture; use \\Throwable', ['aptMaintenance.php'])
+            )
             .'$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["files"] = $GLOBALS["state"]["files"] ?? []; $GLOBALS["events"] = [];'
             .'$distro = $GLOBALS["state"]["distro"] ?? "debian"; $version = $GLOBALS["state"]["version"] ?? 12;'
             .'$logger = __NAMESPACE__."\\\\logMessage";'

@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/quotaSnapshot.php';
 
 /** Numeric quota fixtures only: no host quota commands or account lookups. */
-class QuotaSnapshotUsageTest extends TestCase
+class QuotaSnapshotUsageTest extends LibraryFixtureTestCase
 {
     public function setUp(): void
     {
@@ -47,18 +47,16 @@ class QuotaSnapshotUsageTest extends TestCase
         $report = str_replace('/dev/example', '/dev/exam;ple', implode("\n", $this->usage()['lines'])."\n");
         $this->pmssWriteExecutableFile($dir.'/bin/quota', "#!/bin/sh\ncat <<'EOF'\n".$primary."EOF\n");
         $this->pmssWriteExecutableFile($dir.'/bin/repquota', "#!/bin/sh\n[ \"\$*\" = '-u -n /dev/exam;ple' ] || exit 9\ncat <<'EOF'\n".$report."EOF\n");
-        $stubs = <<<'STUBS'
-namespace QuotaWritersFixture;
+        $script = $this->pmssLibraryFixture('QuotaWritersFixture',
+            ['scripts/lib/user/traffic.php', 'scripts/lib/quota/snapshotRefresh.php'], '$GLOBALS["writes"] = [];'.<<<'STUBS'
 function pmssQuotaSnapshotWrite($path, $content, $mode = 0640) { $GLOBALS['writes'][] = [basename($path), $content]; return true; }
 function pmssQuotaRootCopyWrite($user, $content) { return true; }
 function pmssUserLifecycleContextLog(...$a) {}
 function pmssUserLog(...$a) {}
 function pmssLogStatus(...$a) {}
 function runStep($description, $command) { return 0; }
-STUBS;
-        $script = '$GLOBALS["writes"] = []; eval('.var_export($stubs, true).');'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/traffic.php', 'QuotaWritersFixture')
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/snapshotRefresh.php', 'QuotaWritersFixture')
+STUBS
+            )
             .'\QuotaWritersFixture\userApplyDiskQuota(["name" => "fixtur01", "quota" => 10]);'
             .'\QuotaWritersFixture\pmssQuotaSnapshotRefreshUser("fixtur01", function ($message) {});'
             .'echo json_encode($GLOBALS["writes"]);';

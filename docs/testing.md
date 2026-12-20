@@ -1,5 +1,10 @@
 # Testing Orchestration
 
+Seven panel-release, APT, logrotate, quota, Docker and discovery suites share
+`LibraryFixtureTestCase::pmssLibraryFixture()` for eleven namespace/setup/library
+builders. Scenarios, assertions, shims and load order stay local; native dependency
+includes keep their global definitions. Devbox checks PHP syntax; tests run on CI.
+
 `LogReaderLifetimeSafetyTest` checks that an empty-string JSON Lines read stops
 before decoding, retrying or claiming EOF, and still closes the reader. Its
 bounded read queues cover empty input, prior valid/invalid records and LF/CRLF
