@@ -1841,6 +1841,13 @@ iptables helpers:
   - Safety: validates username/resource path before shelling, clamps line count
     to `1..10080`, resolves `tail` through runtime command helpers, and returns
     `''` on invalid paths, missing commands, non-zero tail exit, or timeout.
+  - Raw acquisition differs from `trafficStatistics::getData()` in
+    `scripts/lib/traffic.php`: traffic validates its traffic user key, defaults to
+    5050 lines, applies only a minimum of one after integer conversion, and trims
+    shell stdout without checking the exit status. Resource acquisition in
+    `scripts/lib/resources.php` also rejects non-scalar counts to one line and
+    uses a five-second capture deadline. A shared reader must preserve both
+    selector policies, count conversions, bounds and command-failure semantics.
 
 - Statistics dispatch in `scripts/lib/stats/userStatsProcessor.php` retains two
   interfaces: the concrete traffic/resource processors aggregate inline, while
