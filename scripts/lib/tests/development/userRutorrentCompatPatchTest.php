@@ -283,20 +283,20 @@ PHP
             .var_export($this->pmssRepoPath('etc/skel/www/rutorrent/php/settings.php'), true).';'
             . <<<'PHP'
 $settings = (new ReflectionClass('rTorrentSettings'))->newInstanceWithoutConstructor();
-$result = [];
+PHP
+            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([0x903, 0x904, 0x908, 0xfff, 0x1000, 0x100f, 0x1010, 0x1019] as $version) {
     $settings->iVersion = $version;
     foreach (['view', 'ratio.min', 'ratio.max', 'ratio.upload', 'enable'] as $name) {
         foreach ([$name, $name.'.set'] as $command) {
             foreach ([12, [12], [], null, ''] as $args) {
                 $rpc = $settings->getRatioGroupCommand('rat_1', $command, $args);
-                $result[] = [$version, $command, $args, $rpc->command, $rpc->args];
+                $rows[] = [$version, $command, $args, $rpc->command, $rpc->args];
             }
         }
     }
 }
-echo json_encode($result);
-PHP;
+PHP);
         $rows = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(400, count($rows));
         foreach ($rows as [$version, $command, $args, $name, $actual]) {

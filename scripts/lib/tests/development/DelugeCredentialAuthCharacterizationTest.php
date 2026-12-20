@@ -2,7 +2,7 @@
 /** Characterize Deluge auth-file byte preservation, writer selection and refusal order. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/delugePasswords.php';
 require_once dirname(__DIR__, 2).'/testing/filesystem.php';
 
@@ -31,8 +31,8 @@ PHP;
 
     public function testFirstMatchingLineAndAppendShareExactLegacyBytesAndModes(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
-$failures = []; $GLOBALS['safe'] = true; $GLOBALS['regular'] = true; $GLOBALS['existing'] = false;
+        $script = $this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+$GLOBALS['safe'] = true; $GLOBALS['regular'] = true; $GLOBALS['existing'] = false;
 foreach ([
     [null, "localclient:new-service:10\n"],
     ['', "\nlocalclient:new-service:10\n"],
@@ -46,20 +46,18 @@ foreach ([
     $events = [['safe'], ['stat'], ['read', null, 65536]];
     if ($raw === null) $events[] = ['exists'];
     $events[] = ['write', $expected, $owner, 0600];
-    if ([pmssDelugeAuthWriteLocalclientPassword('/fixture/auth', 'new-service', $owner), $GLOBALS['events']] !== [$written, $events]) $failures[] = [$raw, $owner, $written];
+    if ([pmssDelugeAuthWriteLocalclientPassword('/fixture/auth', 'new-service', $owner), $GLOBALS['events']] !== [$written, $events]) $rows[] = [$raw, $owner, $written];
 }
-echo json_encode($failures);
-PHP;
+PHP);
         $this->assertSame([], $this->pmssRunInlinePhpJson($script));
     }
 
     public function testRefusalsNeverPublishOrReadPastTheirGuard(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
-$observed = [];
+        $script = $this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', 'bad:service', "bad\rservice", "bad\nservice"] as $password) {
     $GLOBALS['events'] = [];
-    $observed[] = [pmssDelugeAuthWriteLocalclientPassword('/fixture/auth', $password), $GLOBALS['events']];
+    $rows[] = [pmssDelugeAuthWriteLocalclientPassword('/fixture/auth', $password), $GLOBALS['events']];
 }
 foreach ([
     [false, false, true, '', false, null],
@@ -69,10 +67,9 @@ foreach ([
 ] as [$safe, $existing, $regular, $raw, $exists, $owner]) {
     $GLOBALS['safe'] = $safe; $GLOBALS['existing'] = $existing; $GLOBALS['regular'] = $regular;
     $GLOBALS['raw'] = $raw; $GLOBALS['exists'] = $exists; $GLOBALS['events'] = [];
-    $observed[] = [pmssDelugeAuthWriteLocalclientPassword('/fixture/auth', 'new-service', $owner), $GLOBALS['events']];
+    $rows[] = [pmssDelugeAuthWriteLocalclientPassword('/fixture/auth', 'new-service', $owner), $GLOBALS['events']];
 }
-echo json_encode($observed);
-PHP;
+PHP);
         $this->assertSame(array_merge(array_fill(0, 4, [false, []]), [
             [false, [['safe']]], [false, [['safe'], ['stat'], ['regular']]],
             [false, [['safe'], ['stat'], ['read', null, 65536]]],
@@ -82,15 +79,13 @@ PHP;
 
     public function testReaderKeepsFirstValidCrLfRecordAndItsBound(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
-$observed = [];
+        $script = $this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, '', 'localclient::10', "localclient:bad:extra:10\nlocalclient:kept:10\r\n",
     "localclient:first:1\nlocalclient:second:10\n"] as $raw) {
     $GLOBALS['raw'] = $raw; $GLOBALS['events'] = [];
-    $observed[] = [pmssDelugeAuthLocalclientPasswordRead('/fixture/auth'), $GLOBALS['events']];
+    $rows[] = [pmssDelugeAuthLocalclientPasswordRead('/fixture/auth'), $GLOBALS['events']];
 }
-echo json_encode($observed);
-PHP;
+PHP);
         $events = [['read', null, 65536]];
         $this->assertSame([['', $events], ['', $events], ['', $events], ['kept', $events], ['first', $events]],
             $this->pmssRunInlinePhpJson($script));

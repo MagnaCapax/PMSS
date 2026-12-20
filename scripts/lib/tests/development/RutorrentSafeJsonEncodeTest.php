@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/users.php';
 
 /** A torrent name that no encoder pass can repair must not turn ruTorrent's JSON reply into an empty body. */
@@ -124,7 +124,6 @@ class RutorrentSafeJsonEncodeTest extends TestCase
         $end = strpos($src, 'function sortArrayTime(');
         $this->assertTrue($start !== false && $end !== false && $start < $end, 'util.php helper block moved');
         return $this->pmssRunInlinePhpJson('eval('.var_export(substr($src, $start, $end - $start), true).');'
-            .'$out=[];foreach(unserialize(base64_decode("'.base64_encode(serialize($values)).'")) as $k=>$v){$out[$k]=(string)safe_json_encode($v);}'
-            .'echo json_encode($out);');
+            .FunctionObservationTestCase::pmssObservationRowsSource('foreach(unserialize(base64_decode("'.base64_encode(serialize($values)).'")) as $k=>$v){$rows[$k]=(string)safe_json_encode($v);}'));
     }
 }

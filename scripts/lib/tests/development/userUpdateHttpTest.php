@@ -5,6 +5,8 @@ namespace {
 
 namespace PMSS\Tests {
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+
 require_once dirname(__DIR__, 2).'/update/users.php';
 
 class UserUpdateHttpTest extends TestCase
@@ -34,17 +36,15 @@ function is_dir($path) { return false; }
 function pmssEnsureUserHomeDir($user, $home, $path, ...$args) { $GLOBALS['continued'][] = $path; return false; }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/users/http.php', 'HttpRefreshFixture');
-        $script .= <<<'PHP'
-$runs = [];
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([['fixtur01', 1], ['fixtur02', 0], ['fixtur01', 0]] as [$user, $rc]) {
     $GLOBALS['rc'] = $rc;
     $GLOBALS['logs'] = $GLOBALS['continued'] = [];
     pmssUserConfigureHttp(['user' => $user, 'home' => '/fixture/'.$user, 'user_esc' => escapeshellarg($user)]);
-    $runs[] = ['continued' => $GLOBALS['continued'], 'logs' => implode("\n", $GLOBALS['logs']),
+    $rows[] = ['continued' => $GLOBALS['continued'], 'logs' => implode("\n", $GLOBALS['logs']),
         'failed' => [pmssUserLighttpdRefreshFailed('fixtur01'), pmssUserLighttpdRefreshFailed('fixtur02')]];
 }
-echo json_encode($runs);
-PHP;
+PHP);
         $runs = $this->pmssRunInlinePhpJson($script);
         foreach ($runs as $run) {
             $this->assertSame(['qbittorrent-auth', 'qbittorrent', 'deluge', 'php.ini', '.tmp', '.irssi', 'www/recycle'], $run['continued']);

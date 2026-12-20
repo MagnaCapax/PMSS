@@ -142,10 +142,9 @@ PHP)));
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';'
             .'function pmssUserAccountLookup($username) { return $GLOBALS[\'live\'] ? [\'uid\' => 1000] : null; }'
             .'function pmssTerminateUserUnlinkPath($u, $phase, $path, $dry) { $GLOBALS[\'calls\'][] = [$phase, $path, $dry]; return true; }')
-            .'$out = []; foreach ([[true, false], [false, false], [false, true]] as [$live, $dry]) { $calls = [];'
-            .' $out[] = [pmssTerminateUserClearIopsBudgetState(\'user1234\', $dry, '.var_export($root, true).'), $calls]; }'
-            .' try { pmssTerminateUserClearIopsBudgetState(\'../user1234\', false); } catch (\InvalidArgumentException $e) { $out[] = $e->getMessage(); }'
-            .' echo json_encode($out);'));
+            .FunctionObservationTestCase::pmssObservationRowsSource('foreach ([[true, false], [false, false], [false, true]] as [$live, $dry]) { $calls = [];'
+            .' $rows[] = [pmssTerminateUserClearIopsBudgetState(\'user1234\', $dry, '.var_export($root, true).'), $calls]; }'
+            .' try { pmssTerminateUserClearIopsBudgetState(\'../user1234\', false); } catch (\InvalidArgumentException $e) { $rows[] = $e->getMessage(); }')));
         // The termination flow clears it once the final removal steps have run, and in a dry run only reports it.
         foreach ([['--confirm', 'fixtur01'], ['--dry-run', '--confirm', 'fixtur01']] as $arguments) {
             $flow = $this->pmssRunTerminateFlow($arguments);

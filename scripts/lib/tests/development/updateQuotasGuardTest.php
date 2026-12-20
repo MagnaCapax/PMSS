@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/quotaSnapshot.php';
 require_once dirname(__DIR__, 2).'/quota/snapshotRefresh.php';
 
@@ -155,9 +155,8 @@ class UpdateQuotasGuardTest extends TestCase
         $paths = [$directory.'/regular', $directory.'/empty', $directory.'/missing',
             $directory, $directory.'/link', $directory.'/dangling', $directory.'/fifo'];
         $script = 'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
-            .'$results = []; foreach ('.var_export($paths, true).' as $quotaFile) {'
-            .$matches[0].'$results[] = [$existingQuotaContent, $hasExistingSnapshot]; }'
-            .'echo json_encode($results);';
+            .FunctionObservationTestCase::pmssObservationRowsSource('foreach ('.var_export($paths, true).' as $quotaFile) {'
+            .$matches[0].'$rows[] = [$existingQuotaContent, $hasExistingSnapshot]; }');
         $result = $this->pmssExecShellCommand('timeout --kill-after=2s 5s '.$this->pmssBuildInlinePhpCommand($script));
 
         $this->assertSame(0, $result['rc'], 'Snapshot reads must finish without opening the FIFO');

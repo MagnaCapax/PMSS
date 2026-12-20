@@ -2,7 +2,7 @@
 /** Characterize Deluge credential lifecycle results, retry order and secret-free diagnostics. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/delugePasswords.php';
 require_once dirname(__DIR__, 2).'/testing/filesystem.php';
 
@@ -36,8 +36,8 @@ PHP;
 
     public function testEnsureAndRotateKeepResultsAndDiagnosticsAcrossSuccessAndFailure(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
-$failures = []; $GLOBALS['fault'] = null;
+        $script = $this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+$GLOBALS['fault'] = null;
 foreach ([
     ['pmssEnsureDelugeServicePassword', '', 'sync', false],
     ['pmssEnsureDelugeServicePassword', 'template-token', 'sync', false],
@@ -55,28 +55,26 @@ foreach ([
         if (!$success && $logging && $available) $events[] = ['log', 'WARN', $kept
             ? 'Deluge Web UI password hash sync failed' : 'Deluge service credential '.$diagnostic.' failed', 1];
         $call = __NAMESPACE__.'\\'.$function;
-        if ([$call('fixtur01', $logging), $GLOBALS['events']] !== [$expected, $events]) $failures[] = [$function, $current, $success, $logging, $available];
+        if ([$call('fixtur01', $logging), $GLOBALS['events']] !== [$expected, $events]) $rows[] = [$function, $current, $success, $logging, $available];
     }
 }
-echo json_encode($failures);
-PHP;
+PHP);
         $this->assertSame([], $this->pmssRunInlinePhpJson($script));
     }
 
     public function testApplyThrowablesPropagateWithoutFallbackOrLogging(): void
     {
-        $script = $this->fixtureScript().<<<'PHP'
-$failures = []; $GLOBALS['current'] = ''; $GLOBALS['loggerAvailable'] = true;
+        $script = $this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+$GLOBALS['current'] = ''; $GLOBALS['loggerAvailable'] = true;
 foreach (['pmssEnsureDelugeServicePassword', 'pmssDelugeServicePasswordRotate'] as $function) {
     foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure')] as $fault) {
         $GLOBALS['events'] = []; $GLOBALS['fault'] = $fault; $caught = null;
         $call = __NAMESPACE__.'\\'.$function;
         try { $call('fixtur01'); } catch (\Throwable $error) { $caught = $error; }
-        if ($caught !== $fault || $GLOBALS['events'] !== [['generate'], ['apply', 'fixtur01', 'generated-service']]) $failures[] = $function;
+        if ($caught !== $fault || $GLOBALS['events'] !== [['generate'], ['apply', 'fixtur01', 'generated-service']]) $rows[] = $function;
     }
 }
-echo json_encode($failures);
-PHP;
+PHP);
         $this->assertSame([], $this->pmssRunInlinePhpJson($script));
     }
 
@@ -92,14 +90,12 @@ PHP;
         $script .= \pmssTestingFunctionExport('pmssDelugeCredentialReadyForStart', 'DelugeStartFixture', [
             "'pmssEnsureDelugeServicePassword'" => var_export('DelugeStartFixture\\pmssEnsureDelugeServicePassword', true),
             "'pmssDelugeServicePasswordRotate'" => var_export('DelugeStartFixture\\pmssDelugeServicePasswordRotate', true),
-        ]).<<<'PHP'
-$observed = [];
+        ]).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[false], [true, false], [true, true]] as $legacy) {
     $GLOBALS['legacy'] = $legacy; $GLOBALS['events'] = [];
-    $observed[] = [pmssDelugeCredentialReadyForStart('fixtur01'), $GLOBALS['events']];
+    $rows[] = [pmssDelugeCredentialReadyForStart('fixtur01'), $GLOBALS['events']];
 }
-echo json_encode($observed);
-PHP;
+PHP);
         $first = [['ensure', 'fixtur01', false], ['legacy', 'fixtur01']];
         $both = array_merge($first, [['rotate', 'fixtur01', false], ['legacy', 'fixtur01']]);
         $this->assertSame([[true, $first], [true, $both], [false, array_merge($both, [

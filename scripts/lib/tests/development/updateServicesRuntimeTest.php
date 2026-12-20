@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/services/bootstrap.php';
 require_once dirname(__DIR__, 2).'/update/services/systemd.php';
 
@@ -314,10 +314,9 @@ function logMessage($message) { $GLOBALS['messages'][] = $message; }
 PHP;
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/services/bootstrap.php'), true).';'
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/services/sshd.php', 'SshdRestartFixture')
-            .'$dir = '.var_export($root.'/ssh.service.d', true).'; $file = $dir."/10-pmss-starvation-resistance.conf"; $out = [];'
-            .'foreach ([1, 0] as $rc) { $GLOBALS["validationRc"] = $rc; $GLOBALS["steps"] = $GLOBALS["messages"] = []; @unlink($file); ob_start();'
-            .' $ok = pmssEnsureSshdStarvationDropin($dir, $file, '.var_export($root, true).'); ob_end_clean(); $out[] = [$ok, $GLOBALS["steps"], $GLOBALS["messages"]]; }'
-            .'echo json_encode($out);';
+            .'$dir = '.var_export($root.'/ssh.service.d', true).'; $file = $dir."/10-pmss-starvation-resistance.conf"; '
+            .FunctionObservationTestCase::pmssObservationRowsSource('foreach ([1, 0] as $rc) { $GLOBALS["validationRc"] = $rc; $GLOBALS["steps"] = $GLOBALS["messages"] = []; @unlink($file); ob_start();'
+            .' $ok = pmssEnsureSshdStarvationDropin($dir, $file, '.var_export($root, true).'); ob_end_clean(); $rows[] = [$ok, $GLOBALS["steps"], $GLOBALS["messages"]]; }');
         $results = $this->pmssRunInlinePhpJson($script, ['PMSS_DRY_RUN' => '0', 'PMSS_CONFIG_DIR' => $this->pmssRepoPath('etc/seedbox/config')]);
 
         $reload = 'Reloading systemd unit files (ssh starvation resistance)';

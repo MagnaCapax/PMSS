@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 
 final class AddUserFatalPathCharacterizationTest extends TestCase
 {
@@ -62,8 +62,7 @@ function pmssUpdateQbittorrentPassword($user, $password) { $GLOBALS['calls'][] =
 function is_file($path) { return $path === '/etc/nginx/users/fixtur01' && !empty($GLOBALS['nginxConfigPresent']); }
 PHP;
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/userConfigApply.php', 'AddUserApplyFixture');
-        $script .= <<<'PHP'
-$runs = [];
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, true] as $present) {
     $GLOBALS['nginxConfigPresent'] = $present;
     $GLOBALS['calls'] = [];
@@ -71,10 +70,9 @@ foreach ([false, true] as $present) {
         pmssAddUserUserConfigApply(new users(), ['name' => 'fixtur01', 'memory' => 1024, 'quota' => 100, 'password' => 'fixture-credential'], getenv('FIXTURE_HOME'));
     } catch (\RuntimeException $stop) {
     }
-    $runs[] = $GLOBALS['calls'];
+    $rows[] = $GLOBALS['calls'];
 }
-echo json_encode($runs);
-PHP;
+PHP);
         [$missing, $present] = $this->pmssRunInlinePhpJson($script, ['FIXTURE_HOME' => $home]);
         $steps = static function (array $calls): array {
             return array_values(array_map(static function ($call) { return $call[1] ?? $call[0]; }, array_filter($calls, static function ($call) { return $call[0] === 'step'; })));

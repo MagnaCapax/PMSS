@@ -2,6 +2,8 @@
 /** Verify stopped-only qBittorrent managed writes during HTTP maintenance. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 final class QbittorrentManagedUpdateTest extends LibraryFixtureTestCase
@@ -40,8 +42,7 @@ function pmssQbittorrentApplyManagedConfig($user, $path, &$keys) {
 function pmssDelugeApplyManagedConfig(...$args) { $GLOBALS['calls'][] = 'deluge'; return false; }
 function file_exists($path) { return false; }
 function is_dir($path) { return true; }
-PHP).<<<'PHP'
-$runs = [];
+PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([
     [false, ['uid' => 424242], [], true],
     [false, ['uid' => 424242], [101], true],
@@ -56,11 +57,10 @@ foreach ([
     $GLOBALS['logs'] = $GLOBALS['calls'] = [];
     $GLOBALS['pidArgs'] = $GLOBALS['writeArgs'] = null;
     pmssUserConfigureHttp(['user' => 'fixtur01', 'home' => '/fixture/fixtur01', 'user_esc' => "'fixtur01'"]);
-    $runs[] = ['calls' => $GLOBALS['calls'], 'logs' => $GLOBALS['logs'],
+    $rows[] = ['calls' => $GLOBALS['calls'], 'logs' => $GLOBALS['logs'],
         'pidArgs' => $GLOBALS['pidArgs'], 'writeArgs' => $GLOBALS['writeArgs']];
 }
-echo json_encode($runs);
-PHP);
+PHP));
         foreach ([0, 5] as $i) {
             $this->assertSame(['auth', 'account', 'pids', 'managed', 'deluge'], $runs[$i]['calls']);
         }

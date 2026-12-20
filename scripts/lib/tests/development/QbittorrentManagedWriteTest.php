@@ -2,6 +2,8 @@
 /** Verify managed qBittorrent writes report changed section/key names without values. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 final class QbittorrentManagedWriteTest extends LibraryFixtureTestCase
@@ -20,8 +22,7 @@ function pmssQbittorrentConfigMutate($user, $mutator, $path) {
     $GLOBALS['config'] = $after;
     return true;
 }
-PHP).<<<'PHP'
-$runs = [];
+PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([
     ['', "[Preferences]\nWebUI\\Password_PBKDF2=fixture-secret\n", true, true],
     ['lt1.2', "[BitTorrent]\nSession\\DiskIOType=fixture-old-value\n", true, true],
@@ -34,15 +35,14 @@ foreach ([
     $GLOBALS['read'] = $read; $GLOBALS['write'] = $write;
     $keys = ['stale'];
     $written = pmssQbittorrentApplyManagedConfig('fixtur01', '/fixture/config', $keys);
-    $runs[] = ['written' => $written, 'keys' => $keys, 'config' => $GLOBALS['config']];
+    $rows[] = ['written' => $written, 'keys' => $keys, 'config' => $GLOBALS['config']];
     if ($written) {
         $keys = ['stale'];
         $again = pmssQbittorrentApplyManagedConfig('fixtur01', '/fixture/config', $keys);
-        $runs[count($runs) - 1]['again'] = [$again, $keys];
+        $rows[count($rows) - 1]['again'] = [$again, $keys];
     }
 }
-echo json_encode($runs);
-PHP);
+PHP));
         foreach ([0, 1, 2, 3] as $i) {
             $this->assertTrue($runs[$i]['written']);
             $this->assertSame([false, []], $runs[$i]['again']);

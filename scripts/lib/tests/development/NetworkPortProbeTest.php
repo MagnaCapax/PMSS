@@ -24,22 +24,20 @@ function stream_socket_server($address, &$errno, &$error, $flags) {
     return strpos($address, $GLOBALS['fail']) !== false ? false : \fopen('php://memory', 'w+');
 }
 function fclose($stream) { $GLOBALS['trace'][] = ['close', 'fixture-stream']; return \fclose($stream); }
-$results = [];
 PHP
-            , ['../portManager/selection.php']).<<<'PHP'
+            , ['../portManager/selection.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['none', '127.0.0.1', '0.0.0.0'] as $fail) {
-    $trace = []; $result = pmssNetworkPortBindIsAvailable(45678); $results[] = [$result, $trace];
+    $trace = []; $result = pmssNetworkPortBindIsAvailable(45678); $rows[] = [$result, $trace];
 }
 foreach ([0, 80, 1023, 65536] as $port) {
-    $trace = []; $result = pmssNetworkPortBindIsAvailable($port); $results[] = [$result, $trace];
+    $trace = []; $result = pmssNetworkPortBindIsAvailable($port); $rows[] = [$result, $trace];
 }
 foreach ([1024, 1999, 38001, 65535] as $port) {
-    $trace = []; $result = pmssPortManagerPortIsAvailable($port); $results[] = [$result, $trace];
+    $trace = []; $result = pmssPortManagerPortIsAvailable($port); $rows[] = [$result, $trace];
 }
 $fail = 'none'; $trace = [];
-$results[] = [pmssPortManagerPortIsAvailable(2000), pmssPortManagerPortIsAvailable(38000), count($trace)];
-echo json_encode($results);
-PHP));
+$rows[] = [pmssPortManagerPortIsAvailable(2000), pmssPortManagerPortIsAvailable(38000), count($trace)];
+PHP)));
     }
 
     /** Use live memory streams while intercepting bind results and close acknowledgements. */

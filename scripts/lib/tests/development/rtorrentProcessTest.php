@@ -8,6 +8,8 @@
 
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+
 require_once dirname(__DIR__, 2).'/rtorrent/process.php';
 
 class RtorrentProcessTest extends TestCase
@@ -311,18 +313,16 @@ function exec($command) { $GLOBALS['calls'][] = $command; }
 PHP;
         $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';';
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/processRows.php', 'RtorrentSignalFixture', ['processLifecycle.php']);
-        $script .= <<<'PHP'
-$result = [];
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([true, false] as $posix) {
     $GLOBALS['posix'] = $posix;
     $GLOBALS['calls'] = [];
     rtorrentProcessKillPids([null, true, false, [], [17], new \stdClass(), 17.9,
         0, -1, '', '+17', '17tail', '1e2', "\00017", "17\0", PHP_INT_MAX.'0',
         17, '0017', " 9\n"], 15);
-    $result[] = $GLOBALS['calls'];
+    $rows[] = $GLOBALS['calls'];
 }
-echo json_encode($result);
-PHP;
+PHP);
         $this->assertSame([[[17, 15], [17, 15], [9, 15]], ['kill -15 17', 'kill -15 17', 'kill -15 9']],
             $this->pmssRunInlinePhpJson($script));
     }
