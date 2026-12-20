@@ -16,6 +16,20 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Preserve terminal snapshot failure boundaries in a future decomposition.
+  The 2026-12-20 devbox size survey reached older runtime and customer commands
+  beyond recent commits. `userShowLimits` catches failures per section and
+  discards that section's partial metrics; explicit unlimited CPU state is
+  human-only and differs from an unreadable quota. `UserShowLimitsTest` executes
+  missing-helper isolation, JSON/JSONL output and unlimited/unreadable cases.
+  Any split must retain these contracts and customer-only helper loading
+  ([ADR 0098](adr/0098-customer-terminal-commands-reuse-panel-helpers.md)).
+  No safe, substantial net-negative arc was established within 20 files/2,000
+  changed lines; the uncertainty stop applies. Runtime LOC delta 0; concepts
+  delta 0; no new behavior lock; the simplification objective remains unmet.
+  This documentation-only record leaves cooling-period and protected harness
+  files untouched. Verification is diff/whitespace review; tests stay on the
+  testing VM/CI. No PHP/shell files or symbols changed.
 - [ ] Preserve fixture-local interception when consolidating remaining source
   exports. The 2026-12-12 DRY survey inventoried 5,486 tracked paths and selected
   3,691 sources by extension, PHP prefix or shebang. Variable-normalized
