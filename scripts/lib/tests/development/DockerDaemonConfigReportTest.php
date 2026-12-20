@@ -68,7 +68,6 @@ PHP
 // Directory stats simulate account ownership; the real file has a different UID.
 $GLOBALS['uid'] = \fileowner($home) + 1;
 foreach (['directory', 'file', 'home'] as $kind) {
-    $GLOBALS['kind'] = $kind;
     $rows[] = pmssDockerDaemonConfigInspect(['uid' => $GLOBALS['uid'], 'dir' => $home])['reason'];
 }
 PHP)));

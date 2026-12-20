@@ -54,7 +54,6 @@ PHP
             , ['recovery.php'])
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$quotaOffOk, $types, $rc, $stdout, $stderr] = $case;
-    $GLOBALS['types'] = $types;
     $GLOBALS['headers'] = [];
     $commands = [];
     $runner = static function ($command) use (&$commands, $rc, $stdout, $stderr) {

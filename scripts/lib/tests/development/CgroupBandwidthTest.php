@@ -61,7 +61,6 @@ function file_put_contents($path, $value) { return observe(['write', $value], $G
 PHP
             .$this->pmssInlinePhpFileWriteCompleteShim())
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
-    $GLOBALS['case'] = $case;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupBandwidthWriteThrottle',
         [$case['path'] ?? '/sys/fs/cgroup/blkio/user.slice/user-1001.slice/blkio.throttle.read_bps_device',
             $case['device'] ?? '8:0', $case['rate'] ?? 5000000, $case['dry'] ?? false]);

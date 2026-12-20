@@ -107,7 +107,6 @@ PHP);
         // Only acquisition helpers are replaced; the observer and held predicate run unchanged.
         $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([-1, -900, PHP_INT_MIN, 0, 100] as $then) {
-    $GLOBALS['then'] = $then;
     $row = pmssDynamicIopsContentionObserve(['fixtur01' => []], '8:0', 400, true);
     $rows[] = $row['held']['fixtur01'];
 }

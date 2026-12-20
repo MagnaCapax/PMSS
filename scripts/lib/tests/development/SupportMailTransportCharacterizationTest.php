@@ -42,7 +42,6 @@ function fclose($stream) {
 PHP, ['smtp.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['ok', 'forwarded', 'multiline', 'host', 'connect', 'invalid', 'greeting', 'recipient', 'body', 'quit',
     'eof', 'timeout', 'command-write', 'body-write', 'quit-write', 'read-throw', 'close-throw'] as $case) {
-    $GLOBALS['case'] = $case;
     $GLOBALS['stream'] = null;
     $GLOBALS['open'] = $GLOBALS['timeout'] = null;
     $GLOBALS['writes'] = [];
@@ -123,7 +122,6 @@ function stream_get_contents($stream) {
 }
 PHP, ['sendmail.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['ok', 'open', 'exit', 'write', 'read', 'read-false'] as $case) {
-    $GLOBALS['case'] = $case;
     $GLOBALS['events'] = $GLOBALS['handles'] = [];
     $GLOBALS['process'] = null;
     $GLOBALS['fault'] = new \Error('injected failure');

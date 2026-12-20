@@ -123,8 +123,6 @@ function fclose($handle) { $GLOBALS['closed']++; return \fclose($handle); }
 PHP
         ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[true, 0, ''], [false, 111, 'refused'], [true, 111, ''], [true, 0, 'warning'], [false, 0, ''], [true, '0', '']] as $case) {
-    $GLOBALS['case'] = $case;
-    $GLOBALS['closed'] = 0;
     foreach (['/socket', '/socket with spaces', 'relative.socket', ' /socket ', '/socket-0'] as $path) {
         $GLOBALS['closed'] = 0;
         $rows[] = [pmssLighttpdWatchdogSocketConnect($path, 7), $GLOBALS['args'], $GLOBALS['closed'], is_resource($GLOBALS['handle'])];

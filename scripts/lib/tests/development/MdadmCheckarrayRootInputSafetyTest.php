@@ -82,7 +82,6 @@ function pmssFileWriteComplete($path, $bytes) {
 }
 PHP, ['observe'])
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
-    $GLOBALS['case'] = $case;
     $GLOBALS['events'] = [];
     $array = $case['array'] ?? 'md0';
     $state = pmssMdadmCheckarrayEntryDegradedState(['array' => $array, 'detail' => $case['detail'] ?? ''], $case['root']);
