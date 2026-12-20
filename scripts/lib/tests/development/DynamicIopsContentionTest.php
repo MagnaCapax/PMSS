@@ -95,7 +95,9 @@ PHP;
 
     public function testObserverDiscardsNegativeEpochsBeforeComputingElapsedTime(): void
     {
-        $script = $this->pmssLibraryFixture('ContentionEpochFixture', 'scripts/lib/cgroup/dynamicIopsContention.php', <<<'PHP'
+        // Only acquisition helpers are replaced; the observer and held predicate run unchanged.
+        $this->assertSame([false, false, false, true, true], $this->pmssRunInlinePhpJson(
+            $this->pmssLibraryFixture('ContentionEpochFixture', 'scripts/lib/cgroup/dynamicIopsContention.php', <<<'PHP'
 function pmssJsonFileReadAssoc($path, $safe) { return ['time' => $GLOBALS['then'], 'counts' => [1001 => 0]]; }
 function file_get_contents($path) { return "full avg300=1.00\n8:0 Read 6000\n"; }
 function is_dir($path) { return true; }
@@ -103,15 +105,13 @@ function pmssCgroupDirectUserUidOrError($user, &$errors) { return 1001; }
 function pmssCgroupDirectUserSliceDir($uid) { return '/fixture/slice'; }
 function pmssCgroupDirectDeviceValueParse($raw, $device) { return 25; }
 function pmssUnsignedDecimalIntParse($raw) { return (int) $raw; }
-PHP);
-        // Only acquisition helpers are replaced; the observer and held predicate run unchanged.
-        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+PHP
+            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([-1, -900, PHP_INT_MIN, 0, 100] as $then) {
     $row = pmssDynamicIopsContentionObserve(['fixtur01' => []], '8:0', 400, true);
     $rows[] = $row['held']['fixtur01'];
 }
-PHP);
-        $this->assertSame([false, false, false, true, true], $this->pmssRunInlinePhpJson($script));
+PHP)));
     }
 
     public function testContentionLeavesOutReadersAtHalfTheirCapButThePanelDoesNot(): void
@@ -180,11 +180,12 @@ PHP);
             'slice/blkio.throttle.io_service_bytes' => "8:0 Read 4096000\n",
             'slice/blkio.throttle.read_iops_device' => "8:0 100\n", 'host' => $this->psi(40.0),
             'unified/user.slice/.keep' => '']);
-        $script = $this->pmssLibraryFixture('ContentionDemandFixture', 'scripts/lib/cgroup/dynamicIopsContention.php', <<<'PHP'
+        [$first, $savedFirst, $second, $savedSecond, $preview, $afterPreview, $third, $savedThird, $mode] =
+            $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ContentionDemandFixture', 'scripts/lib/cgroup/dynamicIopsContention.php', <<<'PHP'
 function pmssCgroupDirectUserUidOrError($user, &$errors) { return 1001; }
 function pmssCgroupDirectUserSliceDir($uid) { return $GLOBALS['root'].'/slice'; }
-PHP);
-        $script .= '$root = '.var_export($root, true).';'.<<<'PHP'
+PHP
+            ).'$root = '.var_export($root, true).';'.<<<'PHP'
 $state = $root.'/state/contention.json';
 $users = ['fixture' => []];
 // No unified hierarchy: save counts so the next cycle has a baseline.
@@ -200,9 +201,7 @@ $afterPreview = pmssJsonFileReadAssoc($state, true);
 $third = pmssDynamicIopsContentionObserve($users, '8:0', 1600, false, $state, $root.'/unified', $root.'/missing');
 echo json_encode([$first, $savedFirst, $second, $savedSecond, $preview, $afterPreview, $third,
     pmssJsonFileReadAssoc($state, true), fileperms($state) & 0777], JSON_PRESERVE_ZERO_FRACTION);
-PHP;
-        [$first, $savedFirst, $second, $savedSecond, $preview, $afterPreview, $third, $savedThird, $mode] =
-            $this->pmssRunInlinePhpJson($script);
+PHP);
         $this->pmssAssertArraySubsetSame(['current' => null, 'rates' => ['fixture' => null],
             'wants_more' => ['fixture' => false]], $first);
         $this->pmssAssertArraySubsetSame(['time' => 1000, 'counts' => [1001 => 1000], 'held' => [], 'rows' => []], $savedFirst);
@@ -218,14 +217,14 @@ PHP;
 
     public function testRateValidationMatchesHeldElapsedAndMonotonicCounterChecks(): void
     {
-        $script = $this->pmssLibraryFixture('ContentionRateFixture', 'scripts/lib/cgroup/dynamicIopsContention.php', <<<'PHP'
+        $rows = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ContentionRateFixture', 'scripts/lib/cgroup/dynamicIopsContention.php', <<<'PHP'
 function pmssCgroupDirectUserUidOrError($user, &$errors) { return $user === 'unresolved' ? null : 1001; }
 function pmssCgroupDirectUserSliceDir($uid) { return '/fixture/slice'; }
 function pmssJsonFileReadAssoc($path, $safe) { return $GLOBALS['state']; }
 function file_get_contents($path) { return $GLOBALS['raw']; }
 function is_dir($path) { return false; }
-PHP);
-        $script .= <<<'PHP'
+PHP
+            ).<<<'PHP'
 $result = [];
 foreach ([[1000, 0, 6000], [1000, null, 6000], [1000, -1, 6000], [1000, 7000, 6000],
     [1241, 0, 6000], [1240, 0, 6000], [1300, 0, 6000], [1400, 0, 6000], [-1, 0, 6000],
@@ -237,8 +236,7 @@ foreach ([[1000, 0, 6000], [1000, null, 6000], [1000, -1, 6000], [1000, 7000, 60
     $result[] = [$row['rates'], $row['wants_more']];
 }
 echo json_encode($result, JSON_PRESERVE_ZERO_FRACTION);
-PHP;
-        $rows = $this->pmssRunInlinePhpJson($script);
+PHP);
         // The last two: a 900-second baseline still gives a rate; 901 seconds is stale.
         foreach ([20.0, null, null, null, null, 100.0, null, null, null, 0.0, null, 10.0, null] as $i => $rate) {
             $this->assertSame([['fixture' => $rate, 'unresolved' => null],

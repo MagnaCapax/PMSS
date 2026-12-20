@@ -69,7 +69,7 @@ class ScheduledConfigBackupCharacterizationTest extends LibraryFixtureTestCase
     {
         $module = 'scripts/lib/user/scheduledConfigBackupCommand.php';
         // The same characterization runs against the original facade on the testing VM.
-        $script = $this->pmssLibraryFixture('ScheduledBackupCommandFixture', is_file($this->pmssRepoPath($module))
+        $rows = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ScheduledBackupCommandFixture', is_file($this->pmssRepoPath($module))
             ? $module : 'scripts/lib/user/scheduledConfigBackup.php', <<<'PHP'
 class UserValidator { public static function isValidUsername($user) { return $user === 'fixtur01'; } }
 function pmssRegularFilePathIsReadable($path) { $GLOBALS['trace'][] = ['readable', $path]; return true; }
@@ -89,8 +89,7 @@ foreach ([[true], [false, true], [false, false]] as $executables) {
     $result = pmssScheduledConfigBackupCustomerAction('fixtur01', '/srv/pmss-fixture', 'prune', 3);
     $rows[] = [$result, $GLOBALS['argv'], $GLOBALS['trace'], PHP_BINARY];
 }
-PHP);
-        $rows = $this->pmssRunInlinePhpJson($script);
+PHP));
         foreach ($rows as $index => [$result, $argv, $trace, $phpBinary]) {
             $this->assertSame(['ok' => true, 'message' => '', 'bytes' => 0, 'path' => '', 'keptCount' => 0, 'deletedCount' => 0], $result);
             $this->assertSame([$phpBinary, '/usr/bin/php', 'php'][$index], $argv[0]);

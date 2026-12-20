@@ -96,7 +96,7 @@ class UserMaintenanceDockerModuleTest extends LibraryFixtureTestCase
             if ($kind === 'masked') symlink('/dev/null', $unit);
             else $this->pmssWriteFile($unit, "[Service]\nExecStart=".PHP_BINARY." --version\n");
         }
-        $script = $this->pmssLibraryFixture('DockerUnitFixture', 'scripts/lib/update/users/dockerInstall.php',
+        $run = $this->pmssExecInlinePhp($this->pmssLibraryFixture('DockerUnitFixture', 'scripts/lib/update/users/dockerInstall.php',
             ' require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/config.php'), true).'; $GLOBALS["home"] = '.var_export($home, true).';'.<<<'PHP'
 function pmssUserMaintenanceUsernameAllowed($user, $context) { return true; }
 function pmssUserAccountLookup($user) { return ['dir' => $GLOBALS['home']]; }
@@ -104,8 +104,7 @@ function pmssUserLog($user, $message) {}
 function pmssRunAndLog($user, $label, $command, $asUser = false) { $GLOBALS['runs'][] = [$label, $asUser]; return 0; }
 $GLOBALS['runs'] = [];
 PHP
-            ).'pmssEnsureRootlessDockerInstalled("fixtur01"); echo json_encode($GLOBALS["runs"]);';
-        $run = $this->pmssExecInlinePhp($script);
+            ).'pmssEnsureRootlessDockerInstalled("fixtur01"); echo json_encode($GLOBALS["runs"]);');
         $runs = json_decode((string) end($run['lines']), true);
         $this->assertTrue(is_array($runs), 'docker unit fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1000)));
         clearstatcache();

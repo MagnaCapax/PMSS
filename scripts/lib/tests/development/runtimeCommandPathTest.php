@@ -48,14 +48,14 @@ class RuntimeCommandPathTest extends LibraryFixtureTestCase
     {
         // Inject only command lookup; real executable checks keep the boundary realistic.
         $runtime = var_export(dirname(__DIR__, 2).'/runtime.php', true);
-        $script = $this->pmssLibraryFixture('CommandPathOutputFixture', 'scripts/lib/runtime/commandLookup.php', <<<'PHP'
+        $this->assertSame(array_fill(0, 16, [true, true]), $this->pmssRunInlinePhpJson(
+            $this->pmssLibraryFixture('CommandPathOutputFixture', 'scripts/lib/runtime/commandLookup.php', <<<'PHP'
 function shell_exec($command) {
     $GLOBALS['lookupCommands'][] = $command;
     return $GLOBALS['lookupOutput'];
 }
 PHP
-            ."require {$runtime};");
-        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            ."require {$runtime};").FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $path = PHP_BINARY;
 $cases = [
     [null, ''], [false, ''], ['', ''], [" \t\n", ''],
@@ -71,8 +71,7 @@ foreach ($cases as [$output, $expected]) {
     $rows[] = [pmssCommandPath(' php ') === $expected,
         $GLOBALS['lookupCommands'] === ["command -v 'php' 2>/dev/null"]];
 }
-PHP);
-        $this->assertSame(array_fill(0, 16, [true, true]), $this->pmssRunInlinePhpJson($script));
+PHP)));
     }
 
     public function testCommandPathRejectsResolvedPathsWithLineBreaks(): void
