@@ -656,3 +656,15 @@ lock added; the simplification objective remains unmet. Only this record changed
 Verification is diff/whitespace review; PHP/shell checks and deleted-symbol searches
 are inapplicable. Tests remain on the testing VM/CI; cooling and harness files
 are untouched.
+
+A further whole-tree runtime inventory and source survey covered tracker cleanup,
+status probes, config backups, traffic reports, benchmark modes, logging and cgroup
+CLI planning. `storageBenchmark/jobs.php` already shares fio execution/publication
+and dd dispatch. Cgroup planning retains an ordered core-property map and a list
+of repeatable IO assignments: parsing groups repeated IO flags by property, display
+keeps separate headings, and application appends IO pairs after core properties.
+Unifying those representations needs proof that duplicates, ordering and public
+output survive; no safe, substantial net-negative arc was established here.
+The uncertainty stop applies: runtime LOC delta 0; concepts delta 0; no behavior
+lock added; simplification remains unmet. This continuation changes documentation
+only. Verify its diff/whitespace; test execution stays on the testing VM/CI.
