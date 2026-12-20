@@ -46,6 +46,20 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- The next mode-3 devbox survey ranked tracked operator PHP sizes beyond the
+  supplied candidates and inspected installer orchestration, diagnostics, CLI
+  parsing, customer rendering, storage health, iostat and resource aggregation.
+  `diskIostat/sample.php` already shares final-report selection through
+  `pmssDiskIostatLatestReport()`. Its disk projection preserves textual values
+  and throws for missing headers/rows; its CPU projection requires six valid
+  percentages and retains nullable failure results. Resource aggregation already
+  shares window/day accumulation and projection in `ResourceStatsAccumulator`.
+  These inspections established no safe, substantial net-negative arc within
+  20 files/2,000 changed lines; the uncertainty stop applies. Cumulative runtime
+  LOC delta: 0; concepts delta: 0; no behavior lock added; simplification remains
+  unmet. Only this record changed. Diff/whitespace review applies; test execution
+  stays on the testing VM/CI. Cooling-period and protected harness files are
+  unchanged.
 - A further 2026-12-20 mode-3 survey reviewed the tracked runtime size inventory
   beyond recent commits, then inspected CLI parsing, rTorrent configuration,
   integer settings, ruTorrent compatibility delivery, storage reporting and
