@@ -51,15 +51,16 @@ A future split must also characterize the existing eager start, recovery and
 secure-action gate probes and their first-failure message precedence. Installed
 app detection accepts any catalog marker, whereas secure-action prerequisites
 require every marker; the Servarr recipes also retain their catalog order.
-The 2026-12-14 architectural recheck inspected operator resource aggregation,
-traffic reporting, web configuration and updater entrypoints before reviewing
-this 767-line panel. These reads do not establish that the whole codebase lacks
-other simplification opportunities. The external delivery prerequisite above
-remains unverified, so the run's architectural-issue stop applies before a split.
-Runtime LOC delta: 0; concepts delta: 0; no new behavior lock was added, and the
-net-negative simplification objective remains unmet. Only this record changed;
-cooling-period and protected harness files remain untouched. No PHP/shell syntax
-checks apply; tests remain on the testing VM/CI.
+The 2026-12-20 architectural recheck ranked tracked runtime files beyond recent
+commits and inspected statistics, CLI, network, rTorrent configuration and MOTD
+modules before this 767-line panel. In `update/users/panelCompatibility.php`,
+the delivery check still enumerates exactly the two files above. Neither that
+readback nor this survey establishes external allowlisting or dependency-first
+delivery for new helpers. The architectural-issue stop applies before a split;
+this does not rule out other simplification opportunities. Runtime LOC delta:
+0; concepts delta: 0; no behavior lock added; the simplification goal remains
+unmet. Only this record changed. Cooling-period and protected harness files are
+untouched; whitespace review applies, with test execution left to the testing VM/CI.
 
 ## Jellyfin Media Library Path
 
