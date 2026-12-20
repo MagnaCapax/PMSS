@@ -4,6 +4,13 @@ Security for PMSS emphasizes defense-in-depth on a shared host.
 
 ## Negative Tests
 - Invalid/edge inputs for parsers (spec parsing, config readers) must return safe defaults or explicit errors.
+- Root-cleanup apply helpers enforce the CLI's existing 50 MB journal minimum
+  and ADR 0357's 90% security-log floor for direct callers. Undersized journal
+  targets skip only the vacuum class; lower security floors and unknown capacity
+  cannot authorize security-log removal. `RootCleanupApplyInputSafetyTest`
+  intercepts commands and filesystem probes, checks valid boundaries and exact
+  diagnostics, and retains the real root-use calculation. Run it on the testing
+  VM/CI; devbox verification is changed-file PHP syntax only.
 - Deleted-executable observations in `scripts/lib/runtime/processExe.php` require
   native nonnegative UID metadata at both ownership checks and NUL-free executable
   and matching namespace links. Malformed evidence retains the existing no-drift

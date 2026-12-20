@@ -28,6 +28,11 @@ function pmssSafeRootCleanupApply(array $candidates, int $journalMb): array
         'apt_cache' => ['/var/cache/apt/archives', 'apt-get clean 2>/dev/null'],
         'journald' => ['/var/log/journal', 'journalctl --vacuum-size=' . escapeshellarg($journalMb . 'M') . ' 2>/dev/null'],
     ] as $name => [$path, $command]) {
+        // Direct callers cannot bypass the CLI's journal retention minimum.
+        if ($name === 'journald' && $journalMb < 50) {
+            $freed[$name] = 0;
+            continue;
+        }
         $before = pmssSafeRootCleanupPathBytes($path);
         @shell_exec($command);
         $freed[$name] = max(0, $before - pmssSafeRootCleanupPathBytes($path));
@@ -64,6 +69,8 @@ function pmssSafeRootCleanupApply(array $candidates, int $journalMb): array
 function pmssSafeRootCleanupApplySecurityLogs(array $security, int $floorPct, int $totalBytes): array
 {
     $removed = [];
+    // The last-resort floor also applies when the CLI is not the caller (ADR 0357).
+    if ($floorPct < 90) return $removed;
     // Reject malformed entries before even the age-sort callback can probe their paths.
     $security = pmssSafeRootCleanupCandidatesFilter($security);
     // Oldest first: the newest generations are the ones an investigation needs most.
@@ -76,8 +83,8 @@ function pmssSafeRootCleanupApplySecurityLogs(array $security, int $floorPct, in
     });
     foreach ($security as $path => $size) {
         $free = pmssSafeRootCleanupSpaceBytes(@disk_free_space('/'));
-        // An unavailable or unrepresentable reading cannot authorize deleting security history.
-        if ($free === null) {
+        // Unknown free space or capacity cannot authorize deleting security history.
+        if ($free === null || $totalBytes <= 0) {
             break;
         }
         $use = pmssSafeRootCleanupRootUsePct($free, $totalBytes);
