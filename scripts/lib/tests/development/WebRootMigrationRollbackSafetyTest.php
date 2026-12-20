@@ -77,7 +77,7 @@ PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
             .'$cases = '.var_export($input, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$case, $phases]) {
     foreach (caseKinds($phases) as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['sourceChecks'] = 0;
+        $GLOBALS['sourceChecks'] = 0;
         $GLOBALS['linked'] = $GLOBALS['restored'] = false;
         [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserMigrateWebRootPath',
             ['fixtur01', '/fixture/home', 'www/state', 'durable/state', static function () {}]);

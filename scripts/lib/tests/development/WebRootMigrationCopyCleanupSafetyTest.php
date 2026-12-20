@@ -109,7 +109,6 @@ PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$case, $phases] = $case;
     foreach (caseKinds($phases) as $kind) {
-        $GLOBALS['case'] = $case;
         $GLOBALS['published'] = false; $GLOBALS['message'] = null;
         [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserMigrateWebRootBasenameCollapsePath',
             ['fixtur01', '/fixture/home', 'www/state', 'durable/state', 'misfile', static function () {}]);

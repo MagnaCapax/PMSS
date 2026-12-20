@@ -47,12 +47,11 @@ function pmssUserWebRootMigrationLog($user, $logger, $message) {
     observe(['log', $user, $message], null, 'log');
 }
 PHP
-            , ['observe']).$this->pmssObservationRowsSource(<<<'PHP'
+            ).$this->pmssObservationRowsSource(<<<'PHP'
 foreach (['success', 'snapshot-null', 'snapshot-mismatch', 'link-false', 'rollback-false',
     'verify-rollback-false', 'source-race', 'move-false', 'conflict', 'prepare-false', 'unsafe', 'before-null'] as $mode) {
-    $GLOBALS['mode'] = $mode; $GLOBALS['events'] = [];
-    pmssUserMigrateWebRootPath('fixtur01', '/fixture/home/', 'www/state', 'durable/state', static function () {});
-    $rows[$mode] = $GLOBALS['events'];
+    $rows[$mode] = operationObserve(__NAMESPACE__.'\\pmssUserMigrateWebRootPath',
+        ['fixtur01', '/fixture/home/', 'www/state', 'durable/state', static function () {}])[1];
 }
 PHP));
         $this->assertSame(12, count($rows));

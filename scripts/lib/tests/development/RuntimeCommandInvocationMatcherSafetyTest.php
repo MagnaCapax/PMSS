@@ -61,9 +61,7 @@ PHP)));
             $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[false, 'apt-get update'], ['', 'apt-get update'],
     ['/fixture/bin', 'apt-get update | cat'], ['/fixture/bin', 'printf ok']] as [$path, $command]) {
-    $GLOBALS['events'] = [];
-    pmssCommandBashInvocation($command);
-    $rows[] = $GLOBALS['events'];
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssCommandBashInvocation', [$command])[1];
 }
 PHP)));
     }
@@ -111,6 +109,6 @@ function preg_match($pattern, $subject, &$matches = null) {
 function getenv($key) { observe('getenv'); return $GLOBALS['path']; }
 function pmssLockChildClosePrefix() { observe('locks'); return 'close-fds; '; }
 PHP
-        , ['observe', 'operationFaultRows']);
+        , ['observe', 'operationObserve', 'operationFaultRows']);
     }
 }

@@ -30,7 +30,6 @@ foreach (array_keys($base) as $field) {
 }
 $valid = true;
 foreach ($cases as $response) {
-    $GLOBALS['response'] = $response;
     [[, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\consume']);
     $valid = $valid && $caught instanceof \RuntimeException
         && $caught->getMessage() === 'Invalid dd job result'
@@ -52,7 +51,7 @@ foreach ([[0, 2.5, 0.5], [0, 0, 0], [0, 2, 1], [0, 0.0, 0.0],
     [0, PHP_INT_MAX, PHP_INT_MAX], [0, 1.0e100, 1.0e100], [0, null, null],
     [1, null, null], [124, null, null], [-1, null, null],
     [0, 2.5, null], [0, null, 0.5], [1, 2.5, 0.5]] as [$rc, $mbps, $secs]) {
-    $GLOBALS['response'] = $response = ['rc' => $rc, 'mbps' => $mbps, 'secs' => $secs, 'extension' => ['kept']];
+    $response = ['rc' => $rc, 'mbps' => $mbps, 'secs' => $secs, 'extension' => ['kept']];
     [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\consume']);
     $entry = ['run_id' => 'fixture', 'test' => 'fixture-dd',
         'params' => ['bs' => '1M', 'count' => 2, 'skip_blocks' => 0], 'ok' => $rc === 0 && $mbps !== null];
