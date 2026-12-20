@@ -46,6 +46,18 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- The next mode-3 devbox survey compared tracked runtime sizes beyond recent
+  candidates and inspected configuration, statistics and command execution.
+  `rtorrentConfig::migrateConfig()` already shares guarded migration writes;
+  `pmssCommandProcessCapture()` already owns both piped and inherited-TTY
+  lifecycles. Their terminal grouping, deadline comparisons and failed-status
+  results deliberately differ. Direct IOPS and bandwidth writers also retain
+  different read-failure and convergence rules. No safe, substantial net-negative
+  arc was established within 20 files/2,000 changed lines; the uncertainty stop
+  applies. Runtime LOC delta: 0; concepts delta: 0; no behavior lock added;
+  simplification remains unmet. This record changes documentation only; cooling
+  files and the protected harness are unchanged. Verification is diff/whitespace
+  review; test execution stays on the testing VM/CI.
 - A further mode-3 survey inspected older traffic/resource processors, tracker
   cleanup, diagnostic acquisition, storage-health reporting and cgroup planning
   after ranking tracked runtime sizes beyond the supplied candidates.
