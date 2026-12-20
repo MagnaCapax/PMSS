@@ -34,7 +34,7 @@ function pmssCreateManagedPathBackup(string $path, string $label, callable $logg
 
         // A substituted FIFO must not block before the opened inode is checked.
         $source = @fopen($path, 'rbn');
-        if (!is_resource($source)) {
+        if (!pmssStreamHandleIsOpen($source)) {
             $logger('[WARN] Unable to open '.$label.' for backup at '.$path);
             return '';
         }
@@ -45,25 +45,29 @@ function pmssCreateManagedPathBackup(string $path, string $label, callable $logg
                     // A reported match still needs usable opened-file metadata before copying.
                     && is_array($opened) && is_int($opened['mode'] ?? null)
                     && pmssFilesystemStatSameInode($entry, $opened)
-                    && ($opened['mode'] & 0170000) === 0100000;
+                    && ($opened['mode'] & 0170000) === 0100000
+                    && pmssStreamHandleIsOpen($source);
                 if ($sourceMatches) {
                     $target = @fopen($backup, 'xb');
-                    if (is_resource($target)) {
+                    // Invalid opens transfer neither stream ownership nor permission to unlink.
+                    if (!pmssStreamHandleIsOpen($target)) $target = false;
+                    if ($target !== false) {
                         try {
-                            $sourceStat = @fstat($source);
+                            $sourceStat = pmssStreamHandleIsOpen($source) ? @fstat($source) : false;
                             // Unusable metadata cannot authorize copying or later permission changes.
                             $copied = is_array($sourceStat) && is_int($sourceStat['size'] ?? null)
                                 && $sourceStat['size'] >= 0 && is_int($sourceStat['mode'] ?? null)
+                                && pmssStreamHandleIsOpen($source) && pmssStreamHandleIsOpen($target)
                                 ? @stream_copy_to_stream($source, $target) : false;
                         } finally {
                             // The destination closes before the source, including failed copies.
-                            $targetClosed = @fclose($target);
+                            $targetClosed = pmssStreamHandleIsOpen($target) ? @fclose($target) : false;
                         }
                     }
                 }
             } finally {
-                // Metadata/open/copy throwables must not retain the acquired source.
-                $sourceClosed = @fclose($source);
+                // Retired streams cannot certify closure or mask a callback's original fault.
+                $sourceClosed = pmssStreamHandleIsOpen($source) ? @fclose($source) : false;
             }
             if (!$sourceMatches) {
                 $logger('[WARN] Unable to open '.$label.' for backup at '.$path);

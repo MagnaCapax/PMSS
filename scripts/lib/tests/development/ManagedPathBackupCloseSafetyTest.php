@@ -51,7 +51,8 @@ class ManagedPathBackupCloseSafetyTest extends InputObservationTestCase
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->pmssObservationLibraryFixture('ManagedBackupCloseFixture', 'scripts/lib/update/managedPathBackup.php', <<<'PHP'
+            $this->pmssObservationLibraryFixture('ManagedBackupCloseFixture', 'scripts/lib/update/managedPathBackup.php',
+                'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystemStream.php', true).';'.<<<'PHP'
 // Acquisition and copying are isolated; only real memory streams are opened.
 function pmssManagedPathIsSafe($path, $label, $logger) { return true; }
 function clearstatcache($all, $path) {}

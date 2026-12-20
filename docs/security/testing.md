@@ -24,6 +24,14 @@ Security for PMSS emphasizes defense-in-depth on a shared host.
   and skips destination creation and copying. `ManagedPathBackupSafetyTest` covers
   missing fields, malformed values, non-regular types and valid regular modes
   with memory streams. Run it on the testing VM/CI; devbox checks syntax only.
+- Managed backup opens transfer only live streams. Retirement during matching,
+  destination acquisition, metadata reads, copying or destination closure cannot
+  authorize publication or managed-file replacement. Cleanup skips retired handles,
+  preserves callback throwables and removes only an exclusively acquired copy.
+  `ManagedPathBackupStreamSafetyTest` checks invalid opens, unrelated resources,
+  retirement, exception/error identity, copied bytes and existing diagnostics with
+  memory streams. Successful backup behavior remains covered by the transaction
+  characterization suite. Run these tests on the testing VM/CI; devbox checks syntax.
 - Regular-file readers share `pmssRegularFileOpenVerified()` in `runtime/filesystemStream.php`.
   It snapshots or accepts an existing regular inode, opens with `rbn`, checks device/inode
   identity, and closes rejected streams. Callers retain path, owner, link-count, size,

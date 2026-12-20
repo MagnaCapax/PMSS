@@ -67,6 +67,15 @@ existing missing/empty-version warning and false result without publishing a
 marker. `ManagedPathVersionInputSafetyTest` intercepts reads and writes to cover
 these refusals, normal trimming, publication results and propagated failures.
 
+Backup opens also require live streams, using the existing runtime stream guard.
+Matching, target acquisition and metadata callbacks may retire an acquired stream;
+copying requires both handles to remain live. Cleanup closes only live streams,
+and a retired stream cannot satisfy the existing successful-close requirement.
+`ManagedPathBackupStreamSafetyTest` covers invalid opens, unrelated resources,
+retirement and original callback faults for direct backups and backup-before-write.
+Successful copies, warning text, permissions and exclusive-copy removal retain
+their existing policy. No new public interface or ownership model is introduced.
+
 ## Security Review
 
 The relevant attack vectors are path substitution, symlinks, substituted FIFOs,
