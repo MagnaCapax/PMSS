@@ -92,8 +92,6 @@ PHP
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$case, $phases, $returnFalse] = $case;
 foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
-    $GLOBALS['case'] = $case;
-    $GLOBALS['returnFalse'] = $returnFalse;
     $GLOBALS['stdinFailed'] = false;
     [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssCommandPipedCapture',
         ['fixture-command', 'fixture-command', 0, 0, false, 'launch failure', 17]);

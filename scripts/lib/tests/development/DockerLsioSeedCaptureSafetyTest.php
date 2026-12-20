@@ -63,7 +63,6 @@ function proc_terminate($process) { return observe('terminate', $GLOBALS['case']
 function proc_close($process) { return release('reap', $process, $GLOBALS['case'] === 'exit-failed' ? 7 : 0); }
 PHP, ['caseKinds', 'launchRecord', 'observe', 'operationTrace', 'processOpen', 'release'])
             .\pmssTestingProcessKeyedRowsSource($cases, <<<'PHP'
-    $GLOBALS['case'] = $case;
     $GLOBALS['input'] = null;
     $rows[] = array_merge(operationTrace(__NAMESPACE__.'\\pmssDockerLsioSeedCapture',
         [['docker', 'exec', 'fixture-app', 'two words'], $case === 'empty-input' ? '' : "fixture-input\n"]), [$GLOBALS['launch'], $GLOBALS['input']]);

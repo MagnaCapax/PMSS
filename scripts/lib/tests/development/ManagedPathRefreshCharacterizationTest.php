@@ -24,7 +24,6 @@ $options = ['skipMessage' => 'same', 'successMessage' => 'changed'];
 foreach (['missing', 'changed', 'identical', 'empty', 'mkdir-failed', 'unsafe-directory', 'symlink-parent',
     'unsafe-target', 'write-failed', 'owned', 'null-options', 'quiet', 'install', 'install-identical',
     'install-override', 'identical-unsafe', 'identical-log-error', 'read-error', 'ensure-error', 'atomic-error', 'log-error'] as $case) {
-    $GLOBALS['case'] = $case;
     $GLOBALS['existing'] = in_array($case, ['identical', 'install-identical', 'identical-unsafe', 'identical-log-error'], true) ? $bytes : ($case === 'missing' ? null : 'old');
     $GLOBALS['fault'] = $case === 'identical-log-error' ? 'log' : (substr($case, -6) === '-error' ? substr($case, 0, -6) : '');
     $GLOBALS['error'] = new \RuntimeException('fixture');

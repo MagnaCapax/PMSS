@@ -53,7 +53,6 @@ PHP
             , ['caseKinds'])
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseKinds(['read' => 'read fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
-        $GLOBALS['case'] = $case;
         [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssCustomerNativePidsRead', $GLOBALS['handles'], [['/fixture/app'], '/fixture/proc', 1001]);
         $expectedFailure = in_array($case, ['close-throw', 'read-close-throw'], true)
             ? $GLOBALS['faults']['close'] : $GLOBALS['faults']['read'];
@@ -117,7 +116,6 @@ PHP
             , ['caseKinds'])
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseKinds(['operation' => 'operation fault', 'unlock' => 'unlock fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
-        $GLOBALS['case'] = $case;
         $system = static function (): void {
             $GLOBALS['events'][] = ['system'];
             if (strpos($GLOBALS['case'], 'launch-') === 0) throw $GLOBALS['faults']['operation'];

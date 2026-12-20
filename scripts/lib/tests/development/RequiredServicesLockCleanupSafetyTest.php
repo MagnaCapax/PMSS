@@ -73,7 +73,6 @@ PHP
 foreach ($cases as $case => $stages) {
     foreach ([false, '', '7,9'] as $prior) {
         foreach (caseKinds($stages, true, ' fault') as $kind) {
-            $GLOBALS['case'] = $case; $GLOBALS['prior'] = $prior;
             $GLOBALS['restores'] = $GLOBALS['logs'] = $GLOBALS['arguments'] = [];
             $GLOBALS['handle'] = null; $GLOBALS['releasedOwned'] = false;
             [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssRecoverRequiredSystemdServices', ['/fixture/update.lock']);
