@@ -46,6 +46,19 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- A further 2026-12-20 mode-3 survey reviewed the tracked runtime size inventory
+  beyond recent commits, then inspected CLI parsing, rTorrent configuration,
+  integer settings, ruTorrent compatibility delivery, storage reporting and
+  host/resource statistics. Resource billing and telemetry already share
+  `pmssResourceV1ReadMetrics()`; billing requires paired IO bytes/operations,
+  whereas telemetry retains partial IO observations. The resource accumulator
+  already shares window/day totals, and storage tables already share section
+  rendering. These inspections did not establish a safe, substantial
+  net-negative arc within 20 files/2,000 changed lines. The uncertainty stop
+  applies: cumulative runtime LOC delta 0; concepts delta 0; no behavior lock
+  added; the simplification objective remains unmet. This record changes only
+  documentation. Diff/whitespace review applies; test execution stays on the
+  testing VM/CI. Cooling-period files and the protected harness are unchanged.
 - The 2026-12-20 mode-3 follow-up surveyed tracked PHP/shell sizes beyond recent
   commits and inspected web rendering, statistics, storage reports, diagnostics,
   durable configuration and provisioning. The largest first-party PHP library
