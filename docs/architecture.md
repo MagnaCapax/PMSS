@@ -71,6 +71,19 @@ Keep the canonical installer/update details under `docs/install.md` and
   uncertainty stop applies: runtime LOC delta 0, concepts delta 0, no behavior
   lock added and the simplification objective remains unmet. This continuation
   changes documentation only; tests remain on the testing VM/CI.
+  A further runtime inventory and source survey covered benchmark jobs, CLI
+  parsing, MOTD, storage reports, cgroup allocation/planning, web configuration
+  and customer statistics. Customer quota readers retain different grammars:
+  `index.php` removes stars before size parsing, whereas
+  `statsAccountResourcesState.php` accepts only an optional trailing star and
+  rejects non-finite or integer-overflowing sizes. Daily chart gates likewise
+  use different evidence: CPU series length, I/O label count or outbound daily
+  traffic count. The account-limits collector already shares its section-failure
+  boundary. No safe, substantial net-negative arc was established; the
+  uncertainty stop applies. Runtime LOC delta 0; concepts delta 0; no behavior
+  lock added; the requested simplification remains unmet. Only this record
+  changed; whitespace review applies, with test execution left to the testing
+  VM/CI. Cooling-period and protected harness files remain untouched.
 - The 2026-12-19 mode-3 survey reviewed older operator libraries and entrypoints
   alongside the supplied candidates, including diagnostics, service setup,
   durable account configuration, host statistics and direct cgroup-v1 controls.
