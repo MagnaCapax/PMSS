@@ -1,7 +1,8 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class FstrimTimerTest extends TestCase
 {
@@ -14,8 +15,8 @@ function logmsg(string $message): void { $GLOBALS['trimLogs'][] = $message; }
 require_once %s;
 putenv('PMSS_DRY_RUN=1');
 PHP
-            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['enabled', 'disabled', 'masked', '', 'not-found', null] as $state) {
+            .\pmssTestingCaseRowsSource(['enabled', 'disabled', 'masked', '', 'not-found', null], <<<'PHP'
+    $state = $case;
     $GLOBALS['trimLogs'] = [];
     $GLOBALS['PMSS_PROFILE'] = [];
     pmssTestingStdoutCapture('pmssEnsureFstrimTimerForState', [$state, 'test']);
@@ -24,7 +25,6 @@ foreach (['enabled', 'disabled', 'masked', '', 'not-found', null] as $state) {
         'descriptions' => array_column($GLOBALS['PMSS_PROFILE'], 'description'),
         'logs' => $GLOBALS['trimLogs'],
     ];
-}
 PHP), var_export(dirname(__DIR__, 2).'/update/services/systemd.php', true)), [], '2>&1');
         $this->assertSame(0, $result['rc']);
         $states = $this->pmssDecodeJsonArray($result['output'], $result['output']);

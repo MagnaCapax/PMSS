@@ -2,8 +2,8 @@
 /** Lock customer cgroup source precedence and fallback probe order without host reads. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 final class StatsCgroupCharacterizationTest extends LibraryFixtureTestCase
 {
@@ -18,8 +18,7 @@ function pmssCustomerCgroupMemoryRead($uid, $dir) {
 function pmssCustomerCgroupCounterPaths(...$arguments) { return []; }
 function pmssCustomerCgroupCounterRead($paths) { return 7; }
 PHP
-            , ['statsState.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['filled', 'empty', 'zero', 'process-error', 'uid-error', 'uid-invalid'] as $case) {
+            , ['statsState.php']).\pmssTestingCaseRowsSource(['filled', 'empty', 'zero', 'process-error', 'uid-error', 'uid-invalid'], <<<'PHP'
     $trace = [];
     $runner = static function ($command, $label) use ($case, &$trace) {
         $trace[] = [$command, $label];
@@ -29,7 +28,6 @@ foreach (['filled', 'empty', 'zero', 'process-error', 'uid-error', 'uid-invalid'
             'error' => $case === 'process-error' ? 'process unavailable' : null];
     };
     $rows[$case] = [pmssStatsBaseResourcesBuild($runner, ['cgroup_dir' => '/fixture/cgroup/']), $trace];
-}
 PHP)
         );
         foreach ($results as $case => [$report, $trace]) {
@@ -60,15 +58,13 @@ function pmssCustomerCgroupSelfEntries($path) {
     return [['controllers' => ['memory'], 'path' => '/fixture-slice']];
 }
 PHP
-            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['explicit', 'candidate', 'memory', 'unified', 'unavailable'] as $case) {
+            ).\pmssTestingCaseRowsSource(['explicit', 'candidate', 'memory', 'unified', 'unavailable'], <<<'PHP'
     $GLOBALS['trace'] = [];
     $GLOBALS['accepted'] = ['candidate' => '/fixture/second', 'memory' => '/sys/fs/cgroup/memory/fixture-slice',
         'unified' => '/sys/fs/cgroup/unified/fixture-slice'][$case] ?? '';
     $overrides = ['cgroup_dir_candidates' => ['/fixture/first', '/fixture/second'], 'self_cgroup_file' => '/fixture/self'];
     if ($case === 'explicit') $overrides['cgroup_dir'] = '/fixture/explicit///';
     $rows[$case] = [pmssStatsCgroupDirDetect('1001', $overrides), $GLOBALS['trace']];
-}
 PHP)
         );
         $candidates = [['probe', '/fixture/first'], ['probe', '/fixture/second']];

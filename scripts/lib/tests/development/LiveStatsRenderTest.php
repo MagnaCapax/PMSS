@@ -2,8 +2,8 @@
 /** Render live-statistics labels and legends using synthetic customer data only. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class LiveStatsRenderTest extends LibraryFixtureTestCase
 {
@@ -20,9 +20,8 @@ function is_file($path) { return isset($GLOBALS['rings'][$path]); }
 function file_get_contents($path) { return json_encode(['samples' => $GLOBALS['rings'][$path]]); }
 PHP
             , ['statsLiveVisual.php', 'statsLive.php'])
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['known', 'unknown', 'old-ring', 'latest-missing', 'latest-zero',
-    'inbound-unknown', 'outbound-unknown', 'no-own-samples', 'collecting'] as $case) {
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.\pmssTestingCaseRowsSource(['known', 'unknown', 'old-ring', 'latest-missing', 'latest-zero',
+    'inbound-unknown', 'outbound-unknown', 'no-own-samples', 'collecting'], <<<'PHP'
     $node = $mine = [];
     foreach ([1000, 1300] as $t) {
         $sample = ['t' => $t, 'dt' => 300, 'cb' => 300, 'ct' => 600,
@@ -38,7 +37,6 @@ foreach (['known', 'unknown', 'old-ring', 'latest-missing', 'latest-zero',
     $GLOBALS['rings'] = $case === 'collecting' ? [] : ['/var/lib/pmss/public/node-live.json' => $node];
     if ($case !== 'no-own-samples') $GLOBALS['rings']['/var/lib/pmss/live/fixtur01.json'] = $mine;
     [, $rows[$case]] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssStatsLiveRender');
-}
 PHP)
         );
         foreach ($results as $case => $html) {

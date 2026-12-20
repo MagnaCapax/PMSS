@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class BlockDeviceLeavesObservationSafetyTest extends TextContainerTestCase
 {
@@ -47,8 +48,9 @@ PHP)
     /** A singleton without the native glob index supplies no partition path. */
     public function testMissingParentIndexStopsBeforeDerivedProbes(): void
     {
-        $this->assertSame(array_fill(0, 3, $this->refusal('parent')), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([-1, 7, 'parent'] as $key) $rows[] = walkObserve('parent', [$key => '/fixture/sys/sda/sda1/partition'], true);
+        $this->assertSame(array_fill(0, 3, $this->refusal('parent')), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource([-1, 7, 'parent'], <<<'PHP'
+    $key = $case;
+    $rows[] = walkObserve('parent', [$key => '/fixture/sys/sda/sda1/partition'], true);
 PHP)
         ));
     }
@@ -58,10 +60,9 @@ PHP)
     {
         $events = array_merge($this->prefix('slave'), $this->leafEvents('sda'), $this->leafEvents('sdb'));
         $this->assertSame(array_fill(0, 6, [['leaves' => ['sda', 'sdb'], 'complete' => false], $events]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([null, false, 1, [], '', "/fixture/sys/dm-0/slaves/sda\0"] as $value) {
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource([null, false, 1, [], '', "/fixture/sys/dm-0/slaves/sda\0"], <<<'PHP'
+    $value = $case;
     $rows[] = walkObserve('slave', ['/fixture/sys/dm-0/slaves/sda', $value, '/fixture/sys/dm-0/slaves/sdb'], true);
-}
 PHP)
         ));
     }

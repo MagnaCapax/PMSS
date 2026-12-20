@@ -2,7 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class RuntimeForkDiagnosticsTest extends LibraryFixtureTestCase
 {
@@ -21,8 +21,7 @@ function closedir($handle) { $GLOBALS['scanClosed'][] = 'directory-handle'; \fcl
 // Keep diagnostics hermetic: no host reads or cgroup traversal.
 function is_readable($path) { return false; }
 function pmssCgroupSelfPath() { return ''; }
-PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['success', 'empty', 'open-failure', 'exception', 'error'] as $case) {
+PHP).\pmssTestingCaseRowsSource(['success', 'empty', 'open-failure', 'exception', 'error'], <<<'PHP'
     $GLOBALS['scanOpen'] = $case !== 'open-failure';
     $GLOBALS['scanEntries'] = $case === 'empty' ? [] : ['.', '..', 'self', '1', '12', '12x'];
     $GLOBALS['scanFailure'] = $case === 'exception' ? new \RuntimeException('scan failed')
@@ -36,7 +35,6 @@ foreach (['success', 'empty', 'open-failure', 'exception', 'error'] as $case) {
         'sameThrowable' => $caught === $GLOBALS['scanFailure'],
         'logs' => $logs,
     ];
-}
 PHP)
         );
 

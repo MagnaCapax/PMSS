@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Lock config results and maintenance effects through recording dependencies only. */
 final class RootlessDockerMaintenanceCharacterizationTest extends LibraryFixtureTestCase
@@ -51,12 +52,10 @@ function pmssJsonEncodePretty($data) { return !empty($GLOBALS['case']['encodeFai
 function pmssReplaceAccountFile(...$args) { $GLOBALS['effects'][] = ['write', $args]; return empty($GLOBALS['case']['writeFailure']); }
 PHP
             , ['rootlessDockerPolicy.php'])
-            .'$cases = '.var_export($input, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as $GLOBALS['case']) {
+            .\pmssTestingCaseRowsSource($input, <<<'PHP'
     $GLOBALS['effects'] = [];
     $result = pmssUserRootlessDockerConfigConverge('fixtur01', '/srv/pmss-fixture', 1234, 1235, $GLOBALS['case']['policy']);
     $rows[] = [$result, $GLOBALS['effects']];
-}
 PHP));
         $path = '/srv/pmss-fixture/.config/docker/daemon.json';
         foreach ($cases as $index => $case) {
@@ -137,14 +136,12 @@ function pmssRunAndLog($user, $label, $command, $asUser = false) { $GLOBALS['cal
 function pmssEnsureRootlessDockerInstalled($user) { $GLOBALS['calls'][] = ['install', $user]; }
 function pmssEnsureDockerDependencies($user) { $GLOBALS['calls'][] = ['dependencies', $user]; }
 PHP)
-            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([[true, true, '0'], [true, true, '1'], [false, true, '0'], [false, false, '0']] as $case) {
+            .\pmssTestingCaseRowsSource([[true, true, '0'], [true, true, '1'], [false, true, '0'], [false, false, '0']], <<<'PHP'
     [$GLOBALS['enabled'], $GLOBALS['linger'], $changed] = $case;
     putenv('PMSS_DOCKER_PACKAGES_CHANGED='.$changed);
     $GLOBALS['calls'] = [];
     pmssEnsureLingerAndDocker('fixtur01');
     $rows[] = $GLOBALS['calls'];
-}
 PHP)));
     }
 

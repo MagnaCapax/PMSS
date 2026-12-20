@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/lighttpd/userFileWrite.php';
 
 /** Ownership policy in scripts/lib/lighttpd/userFileReplace.php; no host metadata is changed. */
@@ -39,9 +40,8 @@ function pmssReplaceAccountFile($user, $home, $path, $content, $mode, $legacy) {
     $GLOBALS['bytes'] = $content;
     return $GLOBALS['published'] = true;
 }
-PHP, ['observe']).$this->pmssObservationRowsSource(<<<'PHP'
-foreach (['fresh', 'existing', 'nonroot', 'parent-unreadable', 'occupied',
-    'mode', 'owner', 'group', 'invalid-mode', '.rclonePort', '.qbittorrentPort'] as $case) {
+PHP, ['observe']).\pmssTestingCaseRowsSource(['fresh', 'existing', 'nonroot', 'parent-unreadable', 'occupied',
+    'mode', 'owner', 'group', 'invalid-mode', '.rclonePort', '.qbittorrentPort'], <<<'PHP'
     $GLOBALS['managed'] = $case[0] === '.';
     $GLOBALS['uid'] = $case === 'nonroot' ? 1201 : 0;
     $GLOBALS['existing'] = $case === 'existing' ? ['mode' => 0100600, 'uid' => 1202, 'gid' => 1302] : false;
@@ -52,7 +52,6 @@ foreach (['fresh', 'existing', 'nonroot', 'parent-unreadable', 'occupied',
     $path = $GLOBALS['managed'] ? '/fixture/fixtur01/'.$case : '/fixture/port';
     $ok = pmssNetworkPortFileWrite($path, 25001, 1024, 65500, $case === 'invalid-mode' ? -1 : 0640);
     $rows[$case] = [$ok, $GLOBALS['published'], $GLOBALS['bytes'], $GLOBALS['events']];
-}
 PHP));
         $this->assertSame(11, count($rows));
         $opened = '/proc/self/fd/73';

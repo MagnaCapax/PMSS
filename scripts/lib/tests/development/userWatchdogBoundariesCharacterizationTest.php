@@ -1,8 +1,8 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/user/watchdog.php';
 
 /** Freeze watchdog records and dispatch order without starting account services. */
@@ -79,15 +79,13 @@ function pmssUserLog($user, $message) { $GLOBALS['events'][] = ['log', $user, $m
 function pmssResolvePathFromEnv($key, $default) { return '/fixture-home'; }
 PHP
         , ['operationObserve'], ['../testing/outputFixture.php'])
-            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([[], ['running' => true], ['backoff' => true], ['allowed' => false], ['record' => false], ['empty' => true], ['discover' => true]] as $case) {
+            .\pmssTestingCaseRowsSource([[], ['running' => true], ['backoff' => true], ['allowed' => false], ['record' => false], ['empty' => true], ['discover' => true]], <<<'PHP'
     $GLOBALS['case'] = $case + ['running' => false, 'backoff' => false, 'allowed' => true, 'record' => true, 'empty' => false];
     $command = static function ($user) { $GLOBALS['events'][] = ['build', $user]; return $GLOBALS['case']['empty'] ? '' : 'start'; };
     [[$states, $output], $events] = operationObserve(__NAMESPACE__.'\\pmssTestingStdoutCapture', [__NAMESPACE__.'\\pmssUserWatchdogEnsureServices',
         ['fixture', [[], pmssUserWatchdogServiceSpec('demo', $command, 'requested', 'Demo')],
             !empty($case['discover']) ? [] : ['demo' => $GLOBALS['case']['running']]]]);
     $rows[] = [$states, $output, $events];
-}
 PHP)));
     }
 }

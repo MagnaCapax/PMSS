@@ -2,8 +2,8 @@
 /** Guard iostat device arguments against option injection without running probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/diskIostat.php';
 
 class DiskIostatDeviceArgumentSafetyTest extends InputObservationTestCase
@@ -36,8 +36,8 @@ class RuntimeException extends \RuntimeException {}
 function pmssCommandPath($name) { return observe(['lookup', $name], '/fixture/iostat', 'lookup'); }
 function escapeshellarg($value) { observe(['quote', $value], null, 'quote'); return \escapeshellarg($value); }
 PHP
-            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['-', '--', '--help', '-V', '-x', '-123', '-disk.name', '--disk_name'] as $device) {
+            ).\pmssTestingCaseRowsSource(['-', '--', '--help', '-V', '-x', '-123', '-disk.name', '--disk_name'], <<<'PHP'
+    $device = $case;
     foreach (['', '/fixture/iostat'] as $binary) {
         // A valid prefix must not cause any command preparation before the bad entry is checked.
         foreach ([[$device], ['sda', $device], [$device, 'sda']] as $devices) {
@@ -46,7 +46,6 @@ foreach (['-', '--', '--help', '-V', '-x', '-123', '-disk.name', '--disk_name'] 
             $rows[] = [pmssDiskIostatDeviceNameIsSafe($device), $error ?? $result, $events];
         }
     }
-}
 PHP)));
     }
 

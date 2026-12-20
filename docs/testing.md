@@ -1,5 +1,14 @@
 # Testing Orchestration
 
+The next whole-tree DRY scan inventoried 5,650 tracked paths and compared 2,568
+first-party sources, including extensionless PHP/shebang commands. Twelve suites
+reuse `pmssTestingCaseRowsSource()` for sixteen more case-loop envelopes. Case
+bindings stay at child top level; scenarios, shims, cleanup and assertions stay
+local. Static reconstruction recovers the original envelopes and remaining source
+apart from imports. Runtime LOC delta: 0; test PHP delta: -19; duplicated assembly
+sites: -16; behavior concepts delta: 0. Devbox checks changed-file PHP syntax;
+execution remains on the testing VM/CI. Shared helpers and protected files are unchanged.
+
 Seven panel-release, APT, logrotate, quota, Docker and discovery suites share
 `LibraryFixtureTestCase::pmssLibraryFixture()` for eleven namespace/setup/library
 builders. Scenarios, assertions, shims and load order stay local; native dependency

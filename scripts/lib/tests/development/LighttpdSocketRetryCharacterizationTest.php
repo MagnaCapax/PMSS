@@ -2,7 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogSocketProbe.php';
 
 /** Characterize both retry consumers without socket connections, commands or real sleeps. */
@@ -99,10 +99,9 @@ function fsockopen($path, $port, &$errno, &$errstr, $timeout) {
     throw new \LogicException('Malformed path reached socket transport');
 }
 PHP
-        ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['', "\0", "\0/socket", "/soc\0ket", "/socket\0", "/socket\0ignored"] as $path) {
+        ).\pmssTestingCaseRowsSource(['', "\0", "\0/socket", "/soc\0ket", "/socket\0", "/socket\0ignored"], <<<'PHP'
+    $path = $case;
     $rows[] = pmssLighttpdWatchdogSocketConnect($path, 7);
-}
 PHP));
         $this->assertSame(['ok' => false, 'errno' => 0, 'errstr' => 'socket path missing'], $results[0]);
         foreach (array_slice($results, 1) as $result) {
@@ -121,13 +120,11 @@ function fsockopen($path, $port, &$errno, &$errstr, $timeout) {
 }
 function fclose($handle) { $GLOBALS['closed']++; return \fclose($handle); }
 PHP
-        ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([[true, 0, ''], [false, 111, 'refused'], [true, 111, ''], [true, 0, 'warning'], [false, 0, ''], [true, '0', '']] as $case) {
+        ).\pmssTestingCaseRowsSource([[true, 0, ''], [false, 111, 'refused'], [true, 111, ''], [true, 0, 'warning'], [false, 0, ''], [true, '0', '']], <<<'PHP'
     foreach (['/socket', '/socket with spaces', 'relative.socket', ' /socket ', '/socket-0'] as $path) {
         $GLOBALS['closed'] = 0;
         $rows[] = [pmssLighttpdWatchdogSocketConnect($path, 7), $GLOBALS['args'], $GLOBALS['closed'], is_resource($GLOBALS['handle'])];
     }
-}
 PHP));
         foreach ([[true, 0, '', 1], [false, 111, 'refused', 0], [false, 111, '', 1],
             [false, 0, 'warning', 1], [false, 0, '', 0], [false, 0, '', 1]] as $i => $case) {

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/update/users/webRoot.php';
 
 class WebRootMigrationRollbackSafetyTest extends FunctionObservationTestCase
@@ -74,8 +75,8 @@ function pmssUserWebRootMigrationRun($user, $home, $paths, $command) {
 }
 function pmssUserWebRootMigrationLog(...$args) { observe('log'); }
 PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
-            .'$cases = '.var_export($input, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as [$case, $phases]) {
+            .\pmssTestingCaseRowsSource($input, <<<'PHP'
+    [$case, $phases] = $case;
     foreach (caseKinds($phases) as $kind) {
         $GLOBALS['sourceChecks'] = 0;
         $GLOBALS['linked'] = $GLOBALS['restored'] = false;
@@ -86,7 +87,6 @@ foreach ($cases as [$case, $phases]) {
         $rows[] = [$GLOBALS['events'], $GLOBALS['linked'], $GLOBALS['restored'], $phase,
             $caught === ($phase === null ? null : ($GLOBALS['faults'][$phase] ?? null))];
     }
-}
 PHP)));
     }
 }

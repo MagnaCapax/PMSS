@@ -108,11 +108,9 @@ function pmssFileWriteComplete($path, $payload, $flags) {
     $GLOBALS['trace'][] = ['write', $path, $payload, $flags];
     return $GLOBALS['case'][2];
 }
-PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([[false, 2, true], [true, 2, false], [true, 0, true], [true, 2, true], [true, -2, true]] as $case) {
+PHP).\pmssTestingCaseRowsSource([[false, 2, true], [true, 2, false], [true, 0, true], [true, 2, true], [true, -2, true]], <<<'PHP'
     $GLOBALS['trace'] = [];
     $rows[] = [pmssLighttpdWatchdogRecordSocketFailure('account', ['runtimeDir' => '/runtime', 'threshold' => 3]), $GLOBALS['trace']];
-}
 PHP));
         $path = '/runtime/checkLighttpdInstances-socket-account.count';
         $directory = ['directory', '/runtime', 0755];
