@@ -1,5 +1,23 @@
 # Refactoring Guidelines
 
+The 2026-12-20 mode-3 survey used the tracked runtime size inventory to look
+beyond recent commits, then inspected older rendering, statistics, network,
+configuration and port-allocation modules. In `portManager/selection.php`, a
+preferred-port request first calls assignment, then deliberately reacquires the
+lock and rereads the reservation before replacing it. The two scans have
+different failure outcomes: initial assignment reports a status; a rejected
+replacement retains the current port. `assignment.php` already shares their
+lock lifetime. Removing the second transaction would change that observation
+sequence rather than merely decompose it. The catalog's generated-source
+contract also rules out treating its expanded static records as removable
+execution concepts (ADR 0174 and `docs/contracts.md`). No safe, substantial
+net-negative arc was established within 20 files/2,000 changed lines; the
+uncertainty stop applies. Runtime LOC delta: 0; concepts delta: 0; no behavior
+lock added; the simplification objective remains unmet. This record changes
+documentation only; runtime, tests, cooling-period and protected harness files
+remain unchanged. Diff/whitespace review applies; test execution stays on the
+testing VM/CI.
+
 The follow-up 2026-12-19 mode-3 survey compared normalized function bodies in
 tracked PHP under `scripts/lib` and `etc/skel/www`, excluding selected vendor
 and test trees. Five matching function shapes were customer/operator
