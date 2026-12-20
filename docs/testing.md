@@ -1,5 +1,13 @@
 # Testing Orchestration
 
+`LogReaderLifetimeSafetyTest` checks that an empty-string JSON Lines read stops
+before decoding, retrying or claiming EOF, and still closes the reader. Its
+bounded read queues cover empty input, prior valid/invalid records and LF/CRLF
+blank lines; collecting wrappers retain only records delivered before the stalled
+read. Nonempty lines and normal EOF retain their existing handling. The guard
+matches the nginx watchdog reader's existing nonempty-read requirement. Devbox
+verification is changed-file PHP syntax only; execution stays on the testing VM/CI.
+
 Five command, cgroup, NVMe and systemd suites share
 `TextContainerTestCase::pmssTextContainerRowsSource()` for seven callback-local
 row collectors. The instance API uses the same source assembler; captures,

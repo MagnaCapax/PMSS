@@ -70,6 +70,33 @@ echo json_encode([$valid, $retained]);
 PHP));
     }
 
+    /** A stalled read must preserve delivered rows without consuming a later record. */
+    public function testZeroLengthReadsStopBeforeDecodingOrRetrying(): void
+    {
+        $this->assertSame(array_fill(0, 6, [true, true, true]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+foreach ([
+    [[], [], []],
+    [["{\"id\":1}\n"], [['id' => 1]], ['read', 'decode', 'handler']],
+    [["invalid\n"], [], ['read', 'decode']],
+    [["\n"], [], ['read', 'decode']],
+    [["\r\n"], [], ['read', 'decode']],
+    [["{\"id\":1}\n", "invalid\n"], [['id' => 1]], ['read', 'decode', 'handler', 'read', 'decode']],
+] as [$prefix, $seen, $expectedEvents]) {
+    // Queue EOF after a later valid record so regressions fail without hanging the test.
+    $scenario = ['payload' => '', 'reads' => array_merge($prefix, ['', "{\"id\":2}\n", false])];
+    $observed = readerObserve($scenario);
+    $GLOBALS['case'] = $scenario;
+    $all = pmssJsonLineFileRead('/fixture/events.jsonl');
+    $GLOBALS['case'] = $scenario;
+    $last = pmssJsonLineFileLast('/fixture/events.jsonl');
+    $rows[] = [$observed === [false, true, false, array_merge(['open'], $expectedEvents, ['read', 'close']), $seen],
+        $all === $seen, $last === ($seen === [] ? null : end($seen))];
+}
+echo json_encode($rows);
+PHP));
+    }
+
     /** Intercept scripts/lib/log/jsonFiles.php without opening a host file or launching a command. */
     private function fixture(): string
     {
@@ -88,7 +115,10 @@ function step($phase, $value) {
     }
     return ($GLOBALS['case']['override'] ?? null) === $phase ? $GLOBALS['case']['value'] : $value;
 }
-function fgets($handle) { return step('read', \fgets($handle)); }
+function fgets($handle) {
+    return step('read', isset($GLOBALS['case']['reads'])
+        ? (array_shift($GLOBALS['case']['reads']) ?? false) : \fgets($handle));
+}
 function pmssJsonDecodeAssoc($line) {
     $decoded = \json_decode($line, true);
     return step('decode', is_array($decoded) ? $decoded : null);

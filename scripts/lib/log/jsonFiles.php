@@ -41,7 +41,8 @@ function pmssJsonLineFileEach(string $path, callable $handler): bool
                 $complete = feof($handle) === true && is_resource($handle);
                 break;
             }
-            if (!is_string($line)) break;
+            // Empty text proves no read progress; stop rather than retrying indefinitely.
+            if (!is_string($line) || $line === '') break;
             if (($decoded = pmssJsonDecodeAssoc($line)) !== null) {
                 if (!is_resource($handle)) break;
                 $handler($decoded);
