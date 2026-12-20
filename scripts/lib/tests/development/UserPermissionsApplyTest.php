@@ -3,10 +3,10 @@ namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/user/permissionsApply.php';
 require_once dirname(__DIR__, 2).'/shell.php';
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** userPermissions repairs act on the entry they checked, never on a renamed or linked replacement. */
-class UserPermissionsApplyTest extends TestCase
+class UserPermissionsApplyTest extends LibraryFixtureTestCase
 {
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-user-permissions-apply-']; }
 
@@ -154,16 +154,14 @@ class UserPermissionsApplyTest extends TestCase
         // user): nothing is started and the miss is reported.
         $home = $this->pmssEnsureDir($this->tempDir.'/home');
         $file = $this->file($home.'/.viminfo', 0600);
-        $script = <<<'PHP'
-namespace ModeAccountFixture;
+        $script = $this->pmssLibraryFixture('ModeAccountFixture',
+            ['scripts/lib/lighttpd/accountPath.php', 'scripts/lib/user/permissionsApply.php'], <<<'PHP'
 function posix_getpwnam($name) { return ['name' => $name, 'uid' => 64321, 'gid' => 64321, 'dir' => $GLOBALS['home']]; }
 function posix_geteuid() { return 1234; }
 function fileowner($path) { return 64321; }
 function proc_open(...$arguments) { $GLOBALS['launched'] = true; return false; }
-PHP;
-        $script .= '$GLOBALS["home"] = '.var_export($home, true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/accountPath.php', 'ModeAccountFixture')
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/permissionsApply.php', 'ModeAccountFixture')
+PHP
+            .'$GLOBALS["home"] = '.var_export($home, true).';')
             .'pmssUserPermissionsModeApply("fixtur02", $GLOBALS["home"], 64321, '.var_export($file, true).', 0640);'
             .'echo json_encode([$GLOBALS["PMSS_USER_PERMISSIONS_FAILED_COUNT"] ?? 0, $GLOBALS["PMSS_USER_PERMISSIONS_FIRST_FAILED_COMMAND"] ?? "", $GLOBALS["launched"] ?? false]);';
         [$failed, $command, $launched] = $this->pmssRunInlinePhpJson($script);
@@ -283,16 +281,14 @@ PHP;
     /** Recursive configured modes keep traversal and identity guards in both mode policies. */
     public function testRecursiveModeCommandsStayOnTheirStartingFilesystem(): void
     {
-        $script = <<<'PHP'
-namespace PermissionModeWalkFixture;
+        $script = $this->pmssLibraryFixture('PermissionModeWalkFixture', 'scripts/lib/user/permissionsApply.php', <<<'PHP'
 function lstat($path) { return false; }
 function pmssPathShellTargetPaths($path) { return [$path]; }
 function pmssAccountPathRun($user, $home, $paths, $command, $input, $timeout, &$timedOut, &$failure) {
     $GLOBALS['commands'][] = $command; return true;
 }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/permissionsApply.php', 'PermissionModeWalkFixture');
-        $script .= <<<'PHP'
+PHP
+        ).<<<'PHP'
 foreach ([[false, false], [true, false], [true, true]] as [$recursive, $strip]) {
     pmssUserPermissionsModeApply('fixtur01', '/home/fixtur01', 1001, '/home/fixtur01/.config', 0770, $recursive, $strip);
 }
@@ -364,8 +360,7 @@ PHP;
     {
         // Run the whole convergence with the repair objects replaced by recorders: every mode and owner change goes
         // through them, in phase order, and no repair runs as a bare shell command.
-        $script = <<<'PHP'
-namespace PermissionsRoutingFixture;
+        $script = $this->pmssLibraryFixture('PermissionsRoutingFixture', 'scripts/lib/user/permissions.php', <<<'PHP'
 function note(...$effect) { $GLOBALS['effects'][] = $effect; }
 function lstat($path) { return ['uid' => 0, 'mode' => 0100600, 'nlink' => 1]; }
 function pmssUserPermissionsHomePrepare($user, $home, $ids) { note('prepare'); }
@@ -378,8 +373,8 @@ function pmssUserPermissionsOpenedGroupSet($user, $home, $path, $group, $uid) { 
 function pmssUserPermissionsAccountRun($user, $home, $paths, $command) { note('account', $command); }
 function pmssUserPermissionsModeApply($user, $home, $uid, $path, $mode, $recursive = false, $strip = false) { note('mode', $path, $mode, $recursive, $strip); }
 function pmssRun($command) { note('bare', $command); return 0; }
-PHP;
-        $script .= '$GLOBALS["effects"] = [];'.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/permissions.php', 'PermissionsRoutingFixture')
+PHP
+            .'$GLOBALS["effects"] = [];')
             .'pmssUserPermissionsConverge("fixtur01", "/home/fixtur01", ["uid" => 1234, "gid" => 1234]); echo json_encode($GLOBALS["effects"]);';
         $effects = $this->pmssRunInlinePhpJson($script);
 

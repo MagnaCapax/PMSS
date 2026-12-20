@@ -4,10 +4,10 @@ namespace PMSS\Tests;
 require_once dirname(__DIR__, 2).'/lighttpd/userFileWrite.php';
 require_once dirname(__DIR__, 2).'/user/integerSetting.php';
 require_once dirname(__DIR__, 2).'/network/fireqos.php';
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 
-final class ManagedFileWriteSafetyTest extends TestCase
+final class ManagedFileWriteSafetyTest extends LibraryFixtureTestCase
 {
     use MiniMachineCaseTrait;
 
@@ -132,18 +132,16 @@ CODE
         touch($kept['symlink'], $old);
 
         // The fixture runs unprivileged: the child reports uid 0 for every object but the two named foreign ones.
-        $script = <<<'PHP'
-namespace RootStageSweepFixture;
+        $script = $this->pmssLibraryFixture('RootStageSweepFixture', 'scripts/lib/lighttpd/rootStage.php', <<<'PHP'
 function lstat($path) {
     $stat = \lstat($path);
     if (is_array($stat)) $stat['uid'] = in_array($path, $GLOBALS['foreign'], true) ? 1234 : 0;
     return $stat;
 }
 function error_log($message) { $GLOBALS['log'][] = $message; return true; }
-PHP;
-        $script .= '$GLOBALS["foreign"] = '.var_export([$kept['foreignfile'].'/file', $kept['foreigndir']], true).'; $GLOBALS["log"] = [];';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/rootStage.php', 'RootStageSweepFixture');
-        $script .= 'pmssRootStageSweep('.var_export($this->tempDir, true).'); pmssRootStageSweep('.var_export($this->tempDir, true).');'
+PHP
+            .'$GLOBALS["foreign"] = '.var_export([$kept['foreignfile'].'/file', $kept['foreigndir']], true).'; $GLOBALS["log"] = [];')
+            .'pmssRootStageSweep('.var_export($this->tempDir, true).'); pmssRootStageSweep('.var_export($this->tempDir, true).');'
             .'echo json_encode($GLOBALS["log"]);';
         $log = $this->pmssRunInlinePhpJson($script);
 
@@ -173,14 +171,12 @@ PHP;
     public function testEnsureSafeDirReportsModeFailure(): void
     {
         $root = $this->pmssMakeTempDir('pmss-safe-dir-');
-        $library = $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileWrite.php', 'SafeDirModeFixture', \PMSS_USER_FILE_MODULES);
-        $result = $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace SafeDirModeFixture;
+        $result = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('SafeDirModeFixture', 'scripts/lib/lighttpd/userFileWrite.php', <<<'PHP'
 function chmod($path, $mode) {
     return $GLOBALS['failMode'] ? false : \chmod($path, $mode);
 }
 PHP
-            .$library.'$path = '.var_export($root.'/state', true).';'.<<<'PHP'
+        , \PMSS_USER_FILE_MODULES).'$path = '.var_export($root.'/state', true).';'.<<<'PHP'
 $GLOBALS['failMode'] = true;
 $failed = pmssEnsureSafeDir($path, 0700);
 $GLOBALS['failMode'] = false;
@@ -323,11 +319,11 @@ PHP
     private function atomicJsonWriteFixture(string $mode): array
     {
         $root = $this->pmssMakeTempDir('atomic-json-write-');
-        $script = 'namespace AtomicJsonWriteFixture; require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).'; use function pmssTestingOperationCapture;';
-        $script .= $this->pmssInlinePhpAtomicPublicationShims('temp');
-        $script .= \pmssTestingFunctionExport('pmssFileOpenWithUmask', 'AtomicJsonWriteFixture');
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/userFileWrite.php', 'AtomicJsonWriteFixture', \PMSS_USER_FILE_MODULES);
-        $script .= '[$GLOBALS["mode"], $path] = '.var_export([$mode, $root.'/status.json'], true).';'.<<<'PHP'
+        $script = $this->pmssLibraryFixture('AtomicJsonWriteFixture', 'scripts/lib/lighttpd/userFileWrite.php',
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).'; use function pmssTestingOperationCapture;'
+            .$this->pmssInlinePhpAtomicPublicationShims('temp')
+            .\pmssTestingFunctionExport('pmssFileOpenWithUmask', 'AtomicJsonWriteFixture'), \PMSS_USER_FILE_MODULES)
+            .'[$GLOBALS["mode"], $path] = '.var_export([$mode, $root.'/status.json'], true).';'.<<<'PHP'
 $GLOBALS['tempCalls'] = 0;
 $GLOBALS['throwable'] = $GLOBALS['mode'] === 'writeError'
     ? new \Error($GLOBALS['mode']) : new \RuntimeException($GLOBALS['mode']);

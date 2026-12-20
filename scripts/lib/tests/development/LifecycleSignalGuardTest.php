@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/terminationCleanup.php';
 
 /**
@@ -9,14 +10,14 @@ require_once dirname(__DIR__, 2).'/user/terminationCleanup.php';
  * The decision runs against stubbed passwd records; the callers are checked for the guard
  * ahead of their first change, and one real lookup (root, daemon) drives the orphan cleanup.
  */
-class LifecycleSignalGuardTest extends TestCase
+class LifecycleSignalGuardTest extends LibraryFixtureTestCase
 {
     private function guardScript(): string
     {
-        $script = 'namespace SignalGuardFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/user/identity.php'), true).';'
+        return $this->pmssLibraryFixture('SignalGuardFixture', 'scripts/lib/user/lifecycleSignalGuard.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/identity.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/cli.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/userFilesystem.php'), true).';';
-        $script .= <<<'PHP'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/userFilesystem.php'), true).';'.<<<'PHP'
 function pmssUserAccountLookup($name) { return $GLOBALS['accounts'][$name] ?? null; }
 function pmssPasswdEntryLookup($name) { return $GLOBALS['files'][$name] ?? null; }
 // Class names do not fall back to the global namespace; hand the real filter list to the namespaced guard.
@@ -31,8 +32,8 @@ function pmssUserLifecycleContextLogStatusMessage($action, $phase, $user, $statu
     $GLOBALS['logs'][] = [$action, $phase, $user, $status, $message, $extra];
 }
 $GLOBALS['logs'] = $GLOBALS['accounts'] = $GLOBALS['files'] = $GLOBALS['owners'] = []; $GLOBALS['current'] = '';
-PHP;
-        return $script.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/lifecycleSignalGuard.php', 'SignalGuardFixture');
+PHP
+        );
     }
 
     /**
@@ -251,11 +252,10 @@ PHP;
             'nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin',
             'short:x:1:2',
         ];
-        $script = 'namespace PasswdListFixture; $records = '.var_export($records, true).';'
-            .'function file($path, $flags = 0) { return $path === "/etc/passwd" ? $GLOBALS["records"] : \file($path, $flags); }';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/userFilesystem.php', 'PasswdListFixture');
-        $script .= 'echo json_encode(userFilesystem::listPasswdUsers());';
-        $this->assertSame(['cust1000', 'cust1001', 'cust1002'], $this->pmssRunInlinePhpJson($script));
+        $this->assertSame(['cust1000', 'cust1001', 'cust1002'], $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('PasswdListFixture', 'scripts/lib/user/userFilesystem.php',
+            '$records = '.var_export($records, true).';'
+            .'function file($path, $flags = 0) { return $path === "/etc/passwd" ? $GLOBALS["records"] : \file($path, $flags); }')
+            .'echo json_encode(userFilesystem::listPasswdUsers());'));
     }
 
     /** Real passwd lookups for root and daemon; the recorded runner shows no step is ever started. */

@@ -2,10 +2,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/update/services/bootstrap.php';
 require_once dirname(__DIR__, 2).'/update/services/systemd.php';
 
-class UpdateServicesRuntimeTest extends TestCase
+class UpdateServicesRuntimeTest extends LibraryFixtureTestCase
 {
     public function testSshdTemplateSetsRecoveryQueueHardeningWithoutBreakingLegacyClients(): void
     {
@@ -306,14 +307,12 @@ class UpdateServicesRuntimeTest extends TestCase
     {
         // A changed drop-in restarts sshd only after the configuration validates; a failed validation warns and leaves sshd running.
         $root = $this->pmssMakeTempDir('pmss-ssh-dropin-restart-');
-        $script = <<<'PHP'
-namespace SshdRestartFixture;
+        $script = $this->pmssLibraryFixture('SshdRestartFixture', 'scripts/lib/update/services/sshd.php', <<<'PHP'
 function runStep($description, $command) { $GLOBALS['steps'][] = $description; return strpos($description, 'Validating sshd') === 0 ? $GLOBALS['validationRc'] : 0; }
 function pmssSshdValidationCommand() { return 'sshd -t'; }
 function logMessage($message) { $GLOBALS['messages'][] = $message; }
-PHP;
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/services/bootstrap.php'), true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/services/sshd.php', 'SshdRestartFixture')
+PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/services/bootstrap.php'), true).';')
             .'$dir = '.var_export($root.'/ssh.service.d', true).'; $file = $dir."/10-pmss-starvation-resistance.conf"; '
             .FunctionObservationTestCase::pmssObservationRowsSource('foreach ([1, 0] as $rc) { $GLOBALS["validationRc"] = $rc; $GLOBALS["steps"] = $GLOBALS["messages"] = []; @unlink($file); ob_start();'
             .' $ok = pmssEnsureSshdStarvationDropin($dir, $file, '.var_export($root, true).'); ob_end_clean(); $rows[] = [$ok, $GLOBALS["steps"], $GLOBALS["messages"]]; }');

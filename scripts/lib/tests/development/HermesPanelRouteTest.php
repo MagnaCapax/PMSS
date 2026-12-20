@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../fixtures/HermesHandoffRenderTrait.php';
 require_once __DIR__.'/../fixtures/NodeBrowserTrait.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssHermesRuntime.php';
@@ -10,7 +10,7 @@ require_once dirname(__DIR__, 2).'/nginxConfig/templates.php';
 require_once dirname(__DIR__, 2).'/nginxConfig/userConfigsGenerate.php';
 
 /** Panel prefix and authentication contracts; fixtures run only on the testing VM. */
-final class HermesPanelRouteTest extends TestCase
+final class HermesPanelRouteTest extends LibraryFixtureTestCase
 {
     use HermesHandoffRenderTrait;
     use NodeBrowserTrait;
@@ -62,9 +62,8 @@ final class HermesPanelRouteTest extends TestCase
     /** The route is rendered from the reserved port alone: an account with no installed Hermes already gets it, one without a reservation does not. */
     public function testRouteIsRenderedFromTheReservedPortBeforeAnyInstall(): void
     {
-        $script = 'namespace HermesRouteFixture; define("PMSS_TEST_MODE", true); '
-            .'function pmssReadRegularFileNetworkPort($path) { return $path === "/etc/seedbox/runtime/ports/media-stack-hermes-fixtur01" ? 24000 : null; } '
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/configRender.php', 'HermesRouteFixture')
+        $script = $this->pmssLibraryFixture('HermesRouteFixture', 'scripts/lib/lighttpd/configRender.php', 'define("PMSS_TEST_MODE", true); '
+            .'function pmssReadRegularFileNetworkPort($path) { return $path === "/etc/seedbox/runtime/ports/media-stack-hermes-fixtur01" ? 24000 : null; } ')
             .'$template = \\file_get_contents('.var_export($this->pmssRepoPath('etc/seedbox/config/template.lighttpd'), true).'); '
             .'echo json_encode(array_map(static function ($user) use ($template) { return strpos(pmssLighttpdRenderUserConfig($template, $user, 31234, 0, 0, ["maxProcs" => 2, "children" => 6]), "^/user-".$user."/hermes/") !== false; }, ["fixtur01", "fixtur02"]));';
         $this->assertSame([true, false], $this->pmssRunInlinePhpJson($script));

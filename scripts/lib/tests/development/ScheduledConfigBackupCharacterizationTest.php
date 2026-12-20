@@ -2,11 +2,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/scheduledConfigBackup.php';
 
 /** Lock the cron controller's protocol and account decisions without starting customer PHP. */
-class ScheduledConfigBackupCharacterizationTest extends TestCase
+class ScheduledConfigBackupCharacterizationTest extends LibraryFixtureTestCase
 {
     private $homeRoot;
     private $home;
@@ -67,8 +67,10 @@ class ScheduledConfigBackupCharacterizationTest extends TestCase
 
     public function testNativeCaptureArgumentsAndPhpFallbackOrder(): void
     {
-        $script = <<<'PHP'
-namespace ScheduledBackupCommandFixture;
+        $module = 'scripts/lib/user/scheduledConfigBackupCommand.php';
+        // The same characterization runs against the original facade on the testing VM.
+        $script = $this->pmssLibraryFixture('ScheduledBackupCommandFixture', is_file($this->pmssRepoPath($module))
+            ? $module : 'scripts/lib/user/scheduledConfigBackup.php', <<<'PHP'
 class UserValidator { public static function isValidUsername($user) { return $user === 'fixtur01'; } }
 function pmssRegularFilePathIsReadable($path) { $GLOBALS['trace'][] = ['readable', $path]; return true; }
 function pmssPathWithinResolvedRoot($path, $home) { $GLOBALS['trace'][] = ['within', $path, $home]; return true; }
@@ -78,13 +80,9 @@ function pmssBuildUserShellCommand(...$args) { $GLOBALS['trace'][] = ['shell', $
 function pmssCommandBashInvocation($command) { $GLOBALS['trace'][] = ['bash', $command]; return 'bash invocation'; }
 function pmssCommandTimeoutSeconds($command) { $GLOBALS['trace'][] = ['timeout', $command]; return 45; }
 function pmssCommandPipedCapture(...$args) { $GLOBALS['trace'][] = ['capture', $args]; return ['rc' => 0, 'stdout' => '{"ok":true}']; }
-PHP;
-        // The same characterization runs against the original facade on the testing VM.
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/scheduledConfigBackup.php'), true).';';
-        $module = 'scripts/lib/user/scheduledConfigBackupCommand.php';
-        $script .= $this->pmssInlinePhpLibraryInNamespace(is_file($this->pmssRepoPath($module))
-            ? $module : 'scripts/lib/user/scheduledConfigBackup.php', 'ScheduledBackupCommandFixture');
-        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/scheduledConfigBackup.php'), true).';')
+            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[true], [false, true], [false, false]] as $executables) {
     $GLOBALS['executables'] = $executables;
     $GLOBALS['trace'] = [];
