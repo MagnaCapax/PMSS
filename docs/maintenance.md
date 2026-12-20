@@ -303,6 +303,15 @@ measurements, units, array payloads and findings retain their existing behavior.
 results and throwable identity without host probes. Execution belongs on the
 testing machine; the devbox checks changed-file PHP syntax only.
 
+The 2026-12-20 safety survey stopped before adding filesystem counter-relationship
+guards in `scripts/lib/storageHealth/space.php`.
+`StorageHealthSpaceArithmeticSafetyTest::testRepresentableBoundariesRetainIntegerByteCounts()`
+explicitly preserves representable counters that produce 200% block and inode
+free space. Rejecting those counters would change the established parser contract;
+that requires a separate behavior decision, outside a no-behavior-change safety run.
+Runtime LOC delta: 0; concepts delta: 0. No runtime or test changes were made;
+verification is documentation whitespace review, with test execution left to CI.
+
 MOTD storage warnings ignore health-log records whose device labels, RAID fields
 or flags, or NVMe metrics contain malformed nested containers. Other accepted
 records remain available, including later lines. Valid warning text, encounter
