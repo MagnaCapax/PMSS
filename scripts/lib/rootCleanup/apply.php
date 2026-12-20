@@ -5,6 +5,20 @@
 
 require_once __DIR__.'/spaceObservation.php';
 
+/** Keep only discovery-shaped candidates before metadata probes or destructive operations. */
+function pmssSafeRootCleanupCandidatesFilter($candidates): array
+{
+    if (!is_array($candidates)) return [];
+    $valid = [];
+    foreach ($candidates as $path => $size) {
+        // Unknown selectors or byte counts cannot authorize removal or audit accounting.
+        if (!is_string($path) || $path === '' || strpos($path, "\0") !== false
+            || !is_int($size) || $size < 0) continue;
+        $valid[$path] = $size;
+    }
+    return $valid;
+}
+
 /** Run canonical commands first, then guarded file and scratch removals in discovery order. */
 function pmssSafeRootCleanupApply(array $candidates, int $journalMb): array
 {
@@ -21,7 +35,7 @@ function pmssSafeRootCleanupApply(array $candidates, int $journalMb): array
     // Rotated and atop logs share the per-file realpath/whitelist gate and unlink accounting.
     foreach (['rotated_logs', 'atop_logs'] as $name) {
         $freed[$name] = 0;
-        foreach ($candidates[$name] as $path => $size) {
+        foreach (pmssSafeRootCleanupCandidatesFilter($candidates[$name] ?? []) as $path => $size) {
             if (pmssSafeRootCleanupIsDeletableFile($path) && @unlink($path) === true) {
                 $freed[$name] += (int) $size;
             }
@@ -29,7 +43,7 @@ function pmssSafeRootCleanupApply(array $candidates, int $journalMb): array
     }
     // Scratch retains its separate prefix predicate and post-command existence check.
     $freed['distupgrade_tmp'] = 0;
-    foreach ($candidates['distupgrade_tmp'] as $path => $size) {
+    foreach (pmssSafeRootCleanupCandidatesFilter($candidates['distupgrade_tmp'] ?? []) as $path => $size) {
         if (pmssSafeRootCleanupIsDistUpgradeTmp($path)) {
             @shell_exec('rm -rf ' . escapeshellarg($path) . ' 2>/dev/null');
             if (file_exists($path) === false) {
@@ -50,6 +64,8 @@ function pmssSafeRootCleanupApply(array $candidates, int $journalMb): array
 function pmssSafeRootCleanupApplySecurityLogs(array $security, int $floorPct, int $totalBytes): array
 {
     $removed = [];
+    // Reject malformed entries before even the age-sort callback can probe their paths.
+    $security = pmssSafeRootCleanupCandidatesFilter($security);
     // Oldest first: the newest generations are the ones an investigation needs most.
     uksort($security, static function (string $a, string $b): int {
         $aTime = @filemtime($a);

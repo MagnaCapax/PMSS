@@ -385,6 +385,14 @@ after the command. Valid removals, warning bytes and path guards remain unchange
 `RootCleanupRemovalEvidenceSafetyTest` exercises these boundaries with intercepted
 operations; tests run on the testing VM/CI, with changed-file PHP syntax checks here.
 
+All candidate-based cleanup classes require an array map of nonempty, NUL-free
+string paths to nonnegative integer byte counts. Missing or malformed class maps
+are empty; invalid entries are skipped before path probes, security-log age sorting
+or removal. Valid neighbours keep their discovery order (or oldest-first security
+order), including zero-byte candidates. Existing path, pressure and removal-result
+gates still apply. `RootCleanupCandidateInputSafetyTest` covers these boundaries
+without host I/O; execution stays on the testing VM/CI.
+
 Rotated and atop log discovery requires an integer modification time and a
 nonnegative integer size before admitting a deletion candidate. Failed metadata
 reads skip that log; a rotated log disappearing during metadata lookup does not
