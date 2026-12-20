@@ -1,5 +1,22 @@
 # Refactoring Guidelines
 
+The next 2026-12-20 mode-3 survey ranked tracked runtime PHP sizes beyond the
+recent-file candidates and inspected customer statistics rendering, account
+limits, operator status, resource/traffic processors and transfer categories.
+`systemStatus.php` already collects component and system probe views through
+`pmssStatusChecks()`. In `etc/skel/bin/userShowLimits`, each section builder has
+its own captured inputs; a throwable discards that section's accumulated metrics
+while later sections continue. Moving those builders to includes alone would
+not remove an execution concept and would need to preserve their scope and
+failure isolation (ADR 0098). Customer charts already share dataset normalization
+and rendering in `statsCharts.php`. No safe, substantial net-negative arc was
+established within 20 files/2,000 changed lines, so the uncertainty stop applies.
+Cumulative runtime LOC delta: 0; concepts delta: 0; no behavior lock added;
+the simplification objective remains unmet. This documentation-only record
+leaves runtime, tests, cooling-period and protected harness files unchanged.
+Verification is diff/whitespace review; no PHP/shell files or deleted symbols
+require checks. Test execution remains on the testing VM/CI.
+
 The 2026-12-20 mode-3 survey used the tracked runtime size inventory to look
 beyond recent commits, then inspected older rendering, statistics, network,
 configuration and port-allocation modules. In `portManager/selection.php`, a
