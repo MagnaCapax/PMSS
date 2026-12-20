@@ -11,8 +11,7 @@ final class DelugeUploadThrottleTest extends TestCase
     /** Run the actual controllers with memory-backed I/O, independent of the testing UID. */
     private function observe(array $cases): array
     {
-        $script = 'namespace DelugeThrottleFixture; require '.var_export($this->pmssRepoPath('scripts/lib/user/deluge.php'), true).';';
-        $script .= <<<'PHP'
+        return $this->pmssRunInlinePhpJson('namespace DelugeThrottleFixture; require '.var_export($this->pmssRepoPath('scripts/lib/user/deluge.php'), true).';'.<<<'PHP'
 function pmssValidateUsername($user) { return $user === 'fixtur01'; }
 function pmssUserWatchdogProcessRunning($user, $process) { return $GLOBALS['case']['running'] ?? false; }
 function pmssReadTorrentThrottle($user) { return $GLOBALS['case']['cap'] ?? null; }
@@ -35,10 +34,10 @@ function pmssDelugeConfigFileWrite($path, $content, $label) {
 }
 function pmssIntegerSettingFileRemove($path) { $GLOBALS['events'][] = ['remove']; $GLOBALS['applied'] = 0; return true; }
 function pmssLogStatus($level, $message, $rc) { $GLOBALS['events'][] = ['log', $level]; }
-PHP;
-        $script .= \pmssTestingFunctionExports(['pmssDelugeApplyUploadThrottle', 'pmssDelugeUploadThrottleNeedsUpdate',
-            'pmssDelugeUploadThrottleRecordWrite', 'pmssDelugeUploadThrottleRecordPath', 'pmssDelugeUploadThrottleAppliedRead'], 'DelugeThrottleFixture');
-        $script .= \pmssTestingCaseRowsSource($cases, <<<'PHP'
+PHP
+            .\pmssTestingFunctionExports(['pmssDelugeApplyUploadThrottle', 'pmssDelugeUploadThrottleNeedsUpdate',
+                'pmssDelugeUploadThrottleRecordWrite', 'pmssDelugeUploadThrottleRecordPath', 'pmssDelugeUploadThrottleAppliedRead'], 'DelugeThrottleFixture')
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $GLOBALS['raw'] = $GLOBALS['case']['raw']; $GLOBALS['applied'] = $GLOBALS['case']['applied']; $GLOBALS['events'] = [];
     $user = $GLOBALS['case']['user'] ?? 'fixtur01';
     $needed = pmssDelugeUploadThrottleNeedsUpdate($user);
@@ -47,8 +46,7 @@ PHP;
     $changed = pmssDelugeApplyUploadThrottle($user);
     $rows[] = [$needed, $readOnly, $changed, $GLOBALS['events'], $GLOBALS['raw'], $GLOBALS['applied'],
         pmssDelugeUploadThrottleNeedsUpdate($user)];
-PHP);
-        return $this->pmssRunInlinePhpJson($script);
+PHP));
     }
 
     private function config($value): string

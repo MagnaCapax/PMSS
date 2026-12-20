@@ -9,7 +9,7 @@ class NginxSetupFlowCharacterizationTest extends InputObservationTestCase
     /** Real setup code, with every host read, mutation and command intercepted. */
     private function runSetup(array $options = []): array
     {
-        $script = $this->pmssObservationLibraryFixture('NginxSetupFlowFixture', 'scripts/lib/nginxConfig/setup.php',
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('NginxSetupFlowFixture', 'scripts/lib/nginxConfig/setup.php',
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/nginxUserHosts.php'), true).';'
             .' $GLOBALS["options"] = '.var_export($options, true).'; $GLOBALS["faults"] = [];'
             .'if (isset($GLOBALS["options"]["throw"])) { $class = $GLOBALS["options"]["throwClass"] ?? "RuntimeException";'
@@ -69,10 +69,8 @@ function pmssNginxUserSubdomainTemplates() { record(['subdomains']); return ['pu
 PHP
         , ['observe'], [
             'setupFilesystem.php', 'setupTls.php', 'setupDefaultSite.php', 'setupAccountUi.php',
-        ]);
-        $script .= '[$context, $fault] = \\pmssTestingOperationSnapshot(__NAMESPACE__."\\\\pmssCreateNginxConfigSetup");'
-            .' echo json_encode([$context, $GLOBALS["events"], $GLOBALS["warnings"], $fault]);';
-        return $this->pmssRunInlinePhpJson($script);
+        ]).'[$context, $fault] = \\pmssTestingOperationSnapshot(__NAMESPACE__."\\\\pmssCreateNginxConfigSetup");'
+            .' echo json_encode([$context, $GLOBALS["events"], $GLOBALS["warnings"], $fault]);');
     }
 
     /** Explicit pre-refactor publication trace, including the full context key order. */

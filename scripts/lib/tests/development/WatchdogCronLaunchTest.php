@@ -18,11 +18,10 @@ final class WatchdogCronLaunchTest extends TestCase
     private function cronScript(string $cron, string $stubs, string $after): string
     {
         $path = $this->pmssRepoPath('scripts/cron/'.$cron);
-        $script = 'namespace WatchdogLaunchFixture; function pmssCronLockAcquire(...$a) { return true; } function pmssUserLog(...$a) {} '
+        return 'namespace WatchdogLaunchFixture; function pmssCronLockAcquire(...$a) { return true; } function pmssUserLog(...$a) {} '
             .'function pmssBuildUserServiceShellCommand($user, $inner) { return $inner; } $GLOBALS["out"] = []; '.$stubs
             .'eval("namespace WatchdogLaunchFixture;".str_replace("__DIR__", '.var_export(var_export(dirname($path), true), true)
             .', substr(\file_get_contents('.var_export($path, true).'), strpos(\file_get_contents('.var_export($path, true).'), "<?php") + 5))); '.$after;
-        return $script;
     }
 
     private function runCron(string $cron, string $stubs, string $after): array

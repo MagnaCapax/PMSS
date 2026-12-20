@@ -11,7 +11,7 @@ final class RtorrentSessionResetCliTest extends TestCase
         $source = $this->pmssReadRepoFile('scripts/util/rtorrentSessionReset.php');
         $source = substr($source, strpos($source, '<?php') + 5);
         $source = preg_replace('/^\h*require_once [^\n]+;\n/m', '', $source);
-        $script = <<<'PHP'
+        return $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace RtorrentSessionResetCliFixture;
 function pmssValidateUsername($user) { return \pmssValidateUsername($user); }
 function pmssPasswdEntryPositiveUid($account) { return \pmssPasswdEntryPositiveUid($account); }
@@ -38,16 +38,15 @@ function rtorrentProcessResetSessionDirectory($home, $user, $log) {
     $log('session.broken-fixture', true);
     return $GLOBALS['case']['resetSuccess'] ?? true;
 }
-PHP;
-        $script .= 'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/identity.php'), true).';';
-        $script .= 'eval('.var_export('namespace RtorrentSessionResetCliFixture;'.$source, true).');';
-        $script .= '$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
+PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/identity.php'), true).';'
+            .'eval('.var_export('namespace RtorrentSessionResetCliFixture;'.$source, true).');'
+            .'$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 $GLOBALS['uid'] = $GLOBALS['case']['uid'] ?? 0;
 $GLOBALS['events'] = $GLOBALS['messages'] = [];
 $rc = pmssRtorrentSessionResetCli($GLOBALS['case']['argv'] ?? ['script', 'fixtur01']);
 echo json_encode([$rc, $GLOBALS['events'], $GLOBALS['messages']]);
-PHP;
-        return $this->pmssRunInlinePhpJson($script);
+PHP);
     }
 
     public function testInvalidArgumentsNeverReachAccountLookup(): void

@@ -47,10 +47,9 @@ function getCmd($c) { return $c; }
 function cachedEcho($content, $type) { echo $content; }
 function safe_json_encode($value) { return json_encode($value); }
 PHP);
-        $script = 'chdir('.var_export($fixture.'/plugins/httprpc', true).'); $HTTP_RAW_POST_DATA = '.var_export($post, true).';'
+        return $this->pmssRunInlinePhpJson('chdir('.var_export($fixture.'/plugins/httprpc', true).'); $HTTP_RAW_POST_DATA = '.var_export($post, true).';'
             .' ob_start(); include "action.php"; $output = ob_get_clean();'
-            .' echo json_encode(["sent" => $sent, "trusted" => $trustedFlags, "output" => $output]);';
-        return $this->pmssRunInlinePhpJson($script);
+            .' echo json_encode(["sent" => $sent, "trusted" => $trustedFlags, "output" => $output]);');
     }
 
     /** The mode sends the one fixed command for each submitted torrent, on the trusted connection, whatever else the request carries. */

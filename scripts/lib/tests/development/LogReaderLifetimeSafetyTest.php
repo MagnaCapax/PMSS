@@ -2,6 +2,7 @@
 /** Verify JSON Lines reader lifetime and completion evidence with memory-only observations. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -73,8 +74,7 @@ PHP));
     /** A stalled read must preserve delivered rows without consuming a later record. */
     public function testZeroLengthReadsStopBeforeDecodingOrRetrying(): void
     {
-        $this->assertSame(array_fill(0, 6, [true, true, true]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 6, [true, true, true]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([
     [[], [], []],
     [["{\"id\":1}\n"], [['id' => 1]], ['read', 'decode', 'handler']],
@@ -93,8 +93,7 @@ foreach ([
     $rows[] = [$observed === [false, true, false, array_merge(['open'], $expectedEvents, ['read', 'close']), $seen],
         $all === $seen, $last === ($seen === [] ? null : end($seen))];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/log/jsonFiles.php without opening a host file or launching a command. */

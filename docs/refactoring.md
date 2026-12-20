@@ -1,5 +1,12 @@
 # Refactoring Guidelines
 
+Deluge throttle, nginx setup, session-reset, tracker-route and watchdog fixtures
+assemble source directly at its consumer; JSONL stall cases reuse the existing
+row assembler. Child code, setup order and assertions retain their contracts.
+Runtime LOC delta: 0; test LOC delta: -8; assembly concepts delta: -6 (five
+buffers, one envelope). Devbox checks changed-file PHP syntax; test execution
+remains on the testing VM/CI.
+
 The next 2026-12-20 mode-3 survey ranked tracked runtime PHP sizes beyond the
 recent-file candidates and inspected customer statistics rendering, account
 limits, operator status, resource/traffic processors and transfer categories.
