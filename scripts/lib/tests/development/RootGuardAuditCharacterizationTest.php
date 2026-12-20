@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/arrRootGuard.php';
 
 final class RootGuardAuditCharacterizationTest extends FunctionObservationTestCase
@@ -74,11 +75,10 @@ PHP));
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as [$hasPgid, $pgid, $result]) {
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$hasPgid, $pgid, $result] = $case;
     $events = [];
     $rows[] = [pmssRootGuardSignal(201, 9), $events];
-}
 PHP)));
     }
 

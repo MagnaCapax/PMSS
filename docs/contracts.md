@@ -3430,6 +3430,12 @@ Eight more block-device, ownership-scan, timeout, restart, memsw, watchdog,
 backup-part and support-snapshot fixtures use `pmssTestingCaseRowsSource()` for
 their list-case envelopes. Tuple unpacking stays at child top level before fault
 iteration; keyed catalogs, setup, cleanup and expected rows remain caller-owned.
+Rollback, throttle, socket-health, service-recovery, root-guard, fork-counter and
+memsw suites use that same assembler for eight more envelopes. Keyed catalogs
+are paired with their keys before serialization and unpacked at child top level;
+scenario bodies and expected reports stay local. The assembler keeps its existing
+interface and plain JSON policy. Runtime LOC delta: 0; test LOC delta: -8;
+behavior concepts delta: 0; duplicated envelope sites: -8.
 Reflected characterization fixtures share `pmssTestingFunctionExport()` and
 ordered `pmssTestingFunctionExports()` batches in
 `scripts/lib/testing/filesystem.php`, loaded by `TestCase.php`; fixtures need no

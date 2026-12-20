@@ -2,7 +2,7 @@
 /** Verify representable memory counters in scripts/lib/runtime/commandDiagnostics.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 class RuntimeForkDiagnosticsCounterSafetyTest extends LibraryFixtureTestCase
@@ -30,8 +30,8 @@ function file_get_contents($path, $includePath, $context, $offset, $length) {
     return $GLOBALS['meminfo'];
 }
 function pmssCgroupSelfPath() { return ''; }
-PHP, ['values.php']).'$fields = '.var_export(array_keys($fields), true).';$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as $case => [$raw]) {
+PHP, ['values.php']).'$fields = '.var_export(array_keys($fields), true).';'.\pmssTestingCaseRowsSource(array_map(null, array_keys($cases), array_values($cases)), <<<'PHP'
+    [$case, [$raw]] = $case;
     foreach ($fields as $field) {
         $GLOBALS['meminfo'] = '';
         // Reverse input order so the assertions also lock the output catalog order.
@@ -42,7 +42,6 @@ foreach ($cases as $case => [$raw]) {
         $logs = \pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', 'counter-fixture');
         $rows[] = [$logs, $GLOBALS['reads']];
     }
-}
 PHP)
         );
 

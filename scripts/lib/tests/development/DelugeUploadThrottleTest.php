@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/user/deluge.php';
 
@@ -38,8 +38,7 @@ function pmssLogStatus($level, $message, $rc) { $GLOBALS['events'][] = ['log', $
 PHP;
         $script .= \pmssTestingFunctionExports(['pmssDelugeApplyUploadThrottle', 'pmssDelugeUploadThrottleNeedsUpdate',
             'pmssDelugeUploadThrottleRecordWrite', 'pmssDelugeUploadThrottleRecordPath', 'pmssDelugeUploadThrottleAppliedRead'], 'DelugeThrottleFixture');
-        $script .= '$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as $GLOBALS['case']) {
+        $script .= \pmssTestingCaseRowsSource($cases, <<<'PHP'
     $GLOBALS['raw'] = $GLOBALS['case']['raw']; $GLOBALS['applied'] = $GLOBALS['case']['applied']; $GLOBALS['events'] = [];
     $user = $GLOBALS['case']['user'] ?? 'fixtur01';
     $needed = pmssDelugeUploadThrottleNeedsUpdate($user);
@@ -48,7 +47,6 @@ foreach ($cases as $GLOBALS['case']) {
     $changed = pmssDelugeApplyUploadThrottle($user);
     $rows[] = [$needed, $readOnly, $changed, $GLOBALS['events'], $GLOBALS['raw'], $GLOBALS['applied'],
         pmssDelugeUploadThrottleNeedsUpdate($user)];
-}
 PHP);
         return $this->pmssRunInlinePhpJson($script);
     }

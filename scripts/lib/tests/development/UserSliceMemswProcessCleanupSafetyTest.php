@@ -2,7 +2,7 @@
 /** Verify owned-child recovery after reap faults in scripts/lib/cgroup/userSliceMemsw.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class UserSliceMemswProcessCleanupSafetyTest extends InputObservationTestCase
@@ -48,8 +48,8 @@ function proc_close($handle) {
 }
 PHP
             , ['caseKinds', 'observe', 'processOpen', 'releaseThenObserve', 'resourcesClose'], ['../cgroup/userSliceMemsw.php'])
-            .'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as $case => $stages) {
+            .\pmssTestingCaseRowsSource(array_map(null, array_keys($cases), array_values($cases)), <<<'PHP'
+    [$case, $stages] = $case;
     foreach (caseKinds($stages) as $kind) {
         $GLOBALS['reaps'] = 0;
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserSliceMemswWrite', ['/fixture/memory limit', '-1']);
@@ -59,7 +59,6 @@ foreach ($cases as $case => $stages) {
         // Inspect ownership first, then release any leaked fixture handles.
         resourcesClose();
     }
-}
 PHP)));
     }
 }

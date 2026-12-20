@@ -2,7 +2,6 @@
 /** Verify complete writes and child cleanup in scripts/lib/cgroup/userSliceMemsw.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -95,8 +94,8 @@ function proc_close($handle) {
 }
 PHP
             , ['caseKinds', 'releaseThenObserve'])
-            .'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as $case => $stages) {
+            .\pmssTestingCaseRowsSource(array_map(null, array_keys($cases), array_values($cases)), <<<'PHP'
+    [$case, $stages] = $case;
     foreach (caseKinds($stages) as $faultType) {
         $GLOBALS['pipe'] = null; $GLOBALS['input'] = null;
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserSliceMemswWrite', ['/fixture/memory limit', '-1']);
@@ -107,7 +106,6 @@ foreach ($cases as $case => $stages) {
             is_resource($GLOBALS['pipe']), is_resource($GLOBALS['process'])];
         pmssTestingStreamLeaksClose([$GLOBALS['pipe'], $GLOBALS['process']]);
     }
-}
 PHP)));
     }
 }

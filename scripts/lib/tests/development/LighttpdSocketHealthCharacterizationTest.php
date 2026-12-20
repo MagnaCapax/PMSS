@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogSocketProbe.php';
 
 /** Lock the former inline cron decision, including diagnostic bytes and side-effect order. */
@@ -66,14 +67,13 @@ function pmssLighttpdWatchdogRecordSocketFailure($user) {
 function pmssLighttpdWatchdogClearSocketFailure($user) { $GLOBALS['trace'][] = ['clear', $user]; }
 PHP
             .'require '.var_export($this->pmssRepoPath('scripts/lib/lighttpd/watchdogSocketProbe.php'), true).';')
-            .'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as $name => $case) {
+            .\pmssTestingCaseRowsSource(array_map(null, array_keys($cases), array_values($cases)), <<<'PHP'
+    [$name, $case] = $case;
     [$running, $paths, $GLOBALS['probes'], $GLOBALS['listeners'], $GLOBALS['failure']] = $case;
     $GLOBALS['trace'] = [];
     [$restart, $output] = pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssLighttpdWatchdogSocketRestartRequired',
         ['account', '/home/account', $paths, $running]);
     $rows[$name] = [$restart, $output, $GLOBALS['trace']];
-}
 PHP));
         foreach ($cases as $name => $case) $this->assertSame($case[5], $results[$name], $name);
     }

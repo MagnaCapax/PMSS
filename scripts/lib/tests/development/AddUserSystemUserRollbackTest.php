@@ -2,7 +2,7 @@
 /** Verify unknown useradd status arms rollback only for newly present state. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 class AddUserSystemUserRollbackTest extends LibraryFixtureTestCase
@@ -57,8 +57,8 @@ function pmssUserConfigNormaliseToggleValue($user, $key) {
     // A successful create reaches policy setup; stop before later provisioning.
     throw new \RuntimeException('success boundary');
 }
-PHP, ['systemUserCreate.php']).'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as [$rc, $account, $home]) {
+PHP, ['systemUserCreate.php']).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$rc, $account, $home] = $case;
     $GLOBALS['rc'] = $rc;
     $GLOBALS['account'] = $account;
     $GLOBALS['home'] = $home;
@@ -74,7 +74,6 @@ foreach ($cases as [$rc, $account, $home]) {
         !empty($state['systemUserCreated']),
         pmssAddUserFailureRollbackShouldRun($state, ['status' => 'FAIL', 'exit_code' => 1]),
         $GLOBALS['steps'], $GLOBALS['lookups'], $GLOBALS['homes']];
-}
 PHP)));
     }
 }
