@@ -76,8 +76,7 @@ function proc_close($process) { observe('reap'); \fclose($process); return 0; }
 function profileClean($profile) { observe('profile-clean'); }
 PHP
             )
-            .'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
+            .$this->buildProbeRowsSource($cases, <<<'PHP'
     foreach ($cases as [$chunks, $exited]) {
         $GLOBALS['events'] = $GLOBALS['limits'] = [];
         $GLOBALS['readIndex'] = 0;
@@ -93,7 +92,6 @@ foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $
             pmssTestingStreamLeaksClose([$GLOBALS['pipe'], $GLOBALS['process']]);
         }
     }
-}
 PHP)));
     }
 }

@@ -8,7 +8,6 @@ class QbittorrentBuildCleanupSafetyTest extends QbittorrentBuildProbeTestCase
 {
     public function testBothProbesAttemptEveryCleanupAfterExceptionsAndErrors(): void
     {
-        $probes = ['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'];
         $cases = array_fill_keys(['success', 'exit-failure', 'cached-exit', 'timeout', 'oversized', 'cleanup-false',
             'launch-false', 'initial-status-false', 'blocking-false', 'poll-status-false'], null);
         foreach (['launch', 'initial-status', 'blocking', 'clock', 'pause', 'poll-status',
@@ -97,8 +96,7 @@ function profileClean($profile) {
 }
 PHP
             )
-            .'[$probes, $cases] = '.var_export([$probes, $cases], true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-foreach ($probes as $probe) {
+            .$this->buildProbeRowsSource($cases, <<<'PHP'
     foreach ($cases as $case => $stage) {
         foreach (caseFailures($case, $stage) as $failure) {
             $GLOBALS['signals'] = []; $GLOBALS['cleaned'] = null;
@@ -118,7 +116,6 @@ foreach ($probes as $probe) {
             resourcesClose();
         }
     }
-}
 PHP)));
     }
 }

@@ -44,8 +44,7 @@ function proc_open($command, $descriptors, &$pipes, $cwd, $env) {
 function profileClean($profile) { observe(['clean', $profile], null, 'cleanup'); }
 PHP
             )
-            .'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
+            .$this->buildProbeRowsSource($cases, <<<'PHP'
     foreach ($cases as [$mkdirOk, $path, $environmentThrows, $cleanupThrows])
     foreach (caseKinds(['environment'], $environmentThrows) as $kind) {
         $cleanupKind = $kind === \RuntimeException::class ? \Error::class : \RuntimeException::class;
@@ -53,7 +52,6 @@ foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.$probe, ['/fixture/qbittorrent-nox']);
         $rows[] = [$result, $caught === ($GLOBALS['faults']['cleanup'] ?? $GLOBALS['faults']['environment']), $GLOBALS['events']];
     }
-}
 PHP)));
     }
 }

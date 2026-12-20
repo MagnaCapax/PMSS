@@ -48,12 +48,10 @@ function proc_open($command, $descriptors, &$pipes, $cwd, $env) {
 }
 function profileClean($path) { observe(['clean', $path], null, 'clean'); }
 PHP
-        ).'$paths = '.var_export($paths, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-foreach (['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'] as $probe) {
-    foreach ($paths as $path) {
+        ).$this->buildProbeRowsSource($paths, <<<'PHP'
+    foreach ($cases as $path) {
         $rows[] = operationObserve(__NAMESPACE__.'\\'.$probe, [$path]);
     }
-}
 PHP));
     }
 }

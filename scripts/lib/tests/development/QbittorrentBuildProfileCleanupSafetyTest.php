@@ -8,7 +8,6 @@ class QbittorrentBuildProfileCleanupSafetyTest extends QbittorrentBuildProbeTest
 {
     public function testBothProfilesAttemptRootRemovalAfterTraversalAndEntryFaults(): void
     {
-        $cleaners = ['pmssQbittorrentBuildProbeClean', 'pmssQbittorrentFrontendBuildProbeClean'];
         $normal = ['directory-open', 'iterator-open', 'walk', 'path:link', 'link:link', 'unlink:link',
             'path:file', 'link:file', 'type:file', 'unlink:file', 'path:directory', 'link:directory',
             'type:directory', 'rmdir:directory', 'walk-end', 'rmdir:profile'];
@@ -73,8 +72,7 @@ function unlink($path) { $GLOBALS['removed'][] = $path; return observe('unlink:'
 function rmdir($path) { $GLOBALS['removed'][] = $path; return observe('rmdir:'.basename($path)); }
 PHP
             , true)
-            .'[$cleaners, $cases] = '.var_export([$cleaners, $cases], true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-foreach ($cleaners as $cleaner) {
+            .$this->buildProbeRowsSource($cases, <<<'PHP'
     foreach ($cases as [$mode, $stage])
     foreach (in_array($mode, ['throw', 'combined'], true) ? [\RuntimeException::class, \Error::class, UnexpectedValueException::class] : [null] as $kind) {
         caseStart($stage === null ? [] : [$stage => 'fixture fault'], $kind);
@@ -88,11 +86,10 @@ foreach ($cleaners as $cleaner) {
         if ($mode === 'combined') {
             $expectedFault = $GLOBALS['faults']['rmdir:profile'] = new \Error('root cleanup fault');
         }
-        [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.$cleaner, ['/fixture/profile']);
+        [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.$probe, ['/fixture/profile']);
         $rows[] = [$caught === $expectedFault, $result,
             $GLOBALS['events'], $GLOBALS['removed'], $GLOBALS['directory'], $GLOBALS['order']];
     }
-}
-PHP)));
+PHP, true)));
     }
 }
