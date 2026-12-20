@@ -90,15 +90,44 @@ echo json_encode([$valid, $identity]);
 PHP));
     }
 
+    public function testPublicationFaultsStopBeforeYieldAndLaterJobs(): void
+    {
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$valid = true;
+// Failure after an earlier publication must preserve that result without yielding the current one.
+foreach ([['ok' => true, 'result' => ['read_bw_MBps' => 12.5]],
+    ['ok' => false, 'error' => 'fixture failure']] as $response) {
+    foreach (['first', 'second'] as $failedName) foreach ([new \RuntimeException('append fault'), new \Error('append fault')] as $failure) {
+        $GLOBALS['responses'] = [$response, $response];
+        $GLOBALS['faults'] = ['append:'.$failedName => $failure];
+        [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\consume']);
+        $expected = [];
+        foreach (['first', 'second'] as $name) {
+            $entry = ['run_id' => 'fixture', 'test' => $name, 'params' => ['rw' => 'read', 'runtime' => 3],
+                'ok' => $response['ok']];
+            if ($response['ok']) $entry['metrics'] = $response['result'];
+            else $entry['error'] = $response['error'];
+            array_push($expected, ['run', $name], ['append', '/fixture/log', $entry]);
+            if ($name === $failedName) break;
+            $expected[] = ['yield', $name, $response];
+        }
+        $valid = $valid && $result === null && $caught === $failure && $events === $expected
+            && count($GLOBALS['responses']) === ($failedName === 'first' ? 1 : 0);
+    }
+}
+echo json_encode([$valid]);
+PHP));
+    }
+
     /** Load scripts/lib/storageBenchmark/jobs.php beside in-memory runner and log observations. */
     private function fixture(): string
     {
         return $this->pmssObservationFixture('BenchmarkJobResultFixture', 'scripts/lib/storageBenchmark/jobs.php',
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
-function storageBenchmarkAppendJsonLine($path, $entry) { observe(['append', $path, $entry]); }
+function storageBenchmarkAppendJsonLine($path, $entry) { observe(['append', $path, $entry], null, 'append:'.$entry['test']); }
 function consume($fallback = 'unknown'): void {
     $runner = static function ($path, $size, $runtime, $job) {
-        observe(['run', $job['name']]);
+        observe(['run', $job['name']], null, 'run:'.$job['name']);
         $response = array_shift($GLOBALS['responses']);
         if ($response instanceof \Throwable) throw $response;
         return $response;
@@ -106,7 +135,7 @@ function consume($fallback = 'unknown'): void {
     foreach (storageBenchmarkFioJobsRun('/fixture/log', '/fixture/data', 4096, 3,
         [['name' => 'first', 'rw' => 'read'], ['name' => 'second', 'rw' => 'read']],
         ['run_id' => 'fixture'], ['rw' => null], $fallback, $runner) as $name => $result) {
-        observe(['yield', $name, $result]);
+        observe(['yield', $name, $result], null, 'yield:'.$name);
     }
 }
 PHP

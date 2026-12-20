@@ -247,6 +247,11 @@ identity stay unchanged (ADR 0178). `StorageBenchmarkJobResultSafetyTest`
 intercepts runners and JSONL publication without executing benchmarks or writing
 logs. Tests run on the testing machine; devbox checks changed-file PHP syntax.
 
+The same suite injects publication exceptions and errors for successful and failed
+fio results, both initially and after a completed job. It checks original fault
+identity, retained earlier yields and refusal to yield the unpublished result or
+start another job. Runtime behavior is unchanged.
+
 Successful fio results also require each present bandwidth, IOPS and p95 latency
 field to contain a finite nonnegative number or numeric string before publication.
 Invalid measurements use the same result exception before publication, yielding
