@@ -57,22 +57,27 @@ function pmssStorageHealthReadLastEntries(string $path): array
     pmssJsonLineFileEach($path, static function (array $entry) use (&$last): void {
         $kind = $entry['kind'] ?? '';
         $device = $entry['device'] ?? ($entry['array'] ?? 'global');
-        // Malformed JSON containers cannot name a history key; retain scalar coercion.
-        if (!is_scalar($kind) || !is_scalar($device)) return;
+        // Containers and NUL-corrupted JSON strings cannot name a history key; retain scalar coercion.
+        foreach ([$kind, $device] as $value) {
+            if (!is_scalar($value) || (is_string($value) && pmssFilesystemPathHasNulByte($value))) return;
+        }
         // Reports cast this metadata to text; corrupt records must not replace usable history.
         foreach (['timestamp', 'severity', 'kname', 'size', 'model', 'array', 'level', 'state', 'detail', 'operation', 'message'] as $field) {
-            if (isset($entry[$field]) && !is_scalar($entry[$field])) return;
+            if (isset($entry[$field]) && (!is_scalar($entry[$field])
+                || (is_string($entry[$field]) && pmssFilesystemPathHasNulByte($entry[$field])))) return;
         }
         // Validate only nested fields the table consumes; unused extension data stays intact.
         if (in_array($kind, ['smart', 'nvme', 'fs'], true) && is_array($entry['flags'] ?? null)) {
             foreach ($entry['flags'] as $flag) {
-                if ($flag !== null && !is_scalar($flag)) return;
+                if (($flag !== null && !is_scalar($flag))
+                    || (is_string($flag) && pmssFilesystemPathHasNulByte($flag))) return;
             }
         }
         $metrics = is_array($entry['metrics'] ?? null) ? $entry['metrics'] : [];
         $textFields = $kind === 'fs' ? ['free_percent', 'inode_free_percent'] : ($kind === 'smart' ? ['health'] : []);
         foreach ($textFields as $field) {
-            if (isset($metrics[$field]) && !is_scalar($metrics[$field])) return;
+            if (isset($metrics[$field]) && (!is_scalar($metrics[$field])
+                || (is_string($metrics[$field]) && pmssFilesystemPathHasNulByte($metrics[$field])))) return;
         }
         // Boolean operands retain legacy arithmetic; numeric overflow cannot certify free space.
         if ($kind === 'fs' && isset($metrics['free_bytes'])

@@ -94,6 +94,14 @@ arithmetic, null defaults and unconsumed metrics keep their existing handling.
 `StorageHealthHistoryFiniteBytesSafetyTest` covers retained history, later recovery,
 and raw JSON exponent overflow; execute it only on the testing machine.
 
+Storage-health history also refuses decoded NUL-containing strings in identity,
+report metadata, consumed flags and displayed metric text. Escaped JSON NULs
+cannot replace usable history or publish a corrupt new key; later intact rows
+remain eligible. Scalar conversions, null defaults, encounter order and opaque
+extension data keep their existing handling. `StorageHealthHistoryNulSafetyTest`
+covers these cases without host probes; execution stays on the testing machine,
+with changed-file PHP syntax checks on the devbox.
+
 ## 1. Run The Tests
 ```
 php scripts/lib/tests/development/Runner.php
