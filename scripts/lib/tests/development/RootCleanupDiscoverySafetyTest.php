@@ -13,7 +13,8 @@ class RootCleanupDiscoverySafetyTest extends InputObservationTestCase
     {
         return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture(
             'RootCleanupDiscoveryFixture', 'scripts/lib/rootCleanup/collect.php',
-            \pmssTestingDirectoryIteratorSource("[new FileInfo('first'), new FileInfo('second')]",
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
+            .\pmssTestingDirectoryIteratorSource("[new FileInfo('first'), new FileInfo('second')]",
                 "observe('open'); \$GLOBALS['arguments'][] = [\$path, \$flags];",
                 "observe('wrap'); \$GLOBALS['arguments'][] = [\$mode, \$flags];").<<<'PHP'
 function is_dir($path) { return observe('directory', $GLOBALS['directory']); }
@@ -23,7 +24,11 @@ class FileInfo {
     private $name;
     public function __construct($name) { $this->name = $name; }
     public function isFile() { return observe($this->name.'-file', $GLOBALS['regular']); }
-    public function getPathname() { return observe($this->name.'-path', '/var/log/'.$this->name.'.log.1'); }
+    public function getPathname() {
+        $path = $this->name === 'first' && array_key_exists('path', $GLOBALS)
+            ? $GLOBALS['path'] : '/var/log/'.$this->name.'.log.1';
+        return observe($this->name.'-path', $path);
+    }
     public function getMTime() { return observe($this->name.'-mtime', 1); }
     public function getSize() { return observe($this->name.'-size', 9); }
 }
@@ -113,5 +118,22 @@ PHP)
                     [\RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD]]];
         }
         $this->assertSame($expected, $rows);
+    }
+
+    /** Corrupt iterator paths skip only that entry, without conversion or metadata probes. */
+    public function testMalformedPathnamesKeepValidNeighbours(): void
+    {
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+$object = \pmssTestingStringableValue('/var/log/first.log.1', new \Error('conversion'));
+foreach (array_merge([null, false, true, 0, 1.5, [], ['path'], new \stdClass(), $object, ''],
+    iterator_to_array(\pmssTestingNulInsertions('/var/log/first.log.1'))) as $path) {
+    $GLOBALS['path'] = $path;
+    $rows[] = array_slice(collect(), 0, 3) === [['/var/log/second.log.1' => 9], null,
+        ['directory', 'open', 'wrap', 'first-file', 'first-path', 'second-file', 'second-path',
+            'rotated', 'second-mtime', 'guard', 'second-size']] && $object->calls === 0;
+}
+PHP
+        ));
+        $this->assertSame(array_fill(0, 11 + strlen('/var/log/first.log.1'), true), $rows);
     }
 }

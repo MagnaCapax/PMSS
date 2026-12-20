@@ -403,6 +403,9 @@ cover these guards; tests run on the testing VM/CI, with changed-file PHP lint h
 Rotated-log iterator acquisition failures also return no candidates, and file
 classification or pathname lookup failures skip the affected entry. The existing
 non-following iterator flags and successful scan order remain unchanged.
+Iterator pathnames must be nonempty, NUL-free strings before string operations,
+metadata reads or deletion gates; malformed entries do not hide valid neighbours
+or invoke object conversion hooks.
 `RootCleanupDiscoverySafetyTest` covers these failure boundaries and successful
 discovery without reading host logs; execution stays on the testing machine.
 

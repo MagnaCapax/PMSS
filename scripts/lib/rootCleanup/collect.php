@@ -32,7 +32,8 @@ function pmssSafeRootCleanupCollectRotatedLogs(int $olderThanDays, int $now): ar
                 if ($fileInfo->isFile() !== true) {
                     continue;
                 }
-                $path = $fileInfo->getPathname();
+                // Corrupt iterator selectors cannot reach string operations or deletion gates.
+                if (!is_string($path = $fileInfo->getPathname()) || $path === '' || strpos($path, "\0") !== false) continue;
                 // atop handled by its own class; skip here to avoid double-count.
                 if (strncmp($path, '/var/log/atop/', 14) === 0
                     || !pmssSafeRootCleanupIsRotatedLog($path)
