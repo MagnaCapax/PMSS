@@ -188,6 +188,17 @@ identity remain unchanged (ADR 0220). `RuntimeForkDiagnosticsMatcherSafetyTest`
 covers capture shapes, conversion hooks and borrowed streams without host probes.
 Tests run on the testing machine; devbox checks changed-file PHP syntax only.
 
+Log-directory preparation in `log/append.php` requires native `true` from an
+existing-directory probe, recursive creation or the concurrent-creation recheck.
+Unknown truthy observations retain the existing `false`/`create` failure path
+unless a later native success establishes the directory. Native boolean results,
+short-circuit order, current-directory handling, path-policy arguments, requested
+mode and throwable propagation retain their behavior (ADR 0266).
+`LogDirectoryEvidenceSafetyTest` intercepts every filesystem boundary and checks
+results, diagnostics and effects without creating directories. Runtime physical
+LOC delta: +2; public behavior concepts delta: 0. Devbox checks changed-file PHP
+syntax; test execution remains on the testing VM/CI.
+
 The 2026-12-14 mode-3 survey inspected older installer, status, resource,
 configuration and customer-panel sources beyond the recent-file candidates.
 The selected 767-line `etc/skel/www/userMediaStackPanel.php` decomposition

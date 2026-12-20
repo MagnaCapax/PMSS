@@ -30,7 +30,9 @@ function pmssLogWriteDirectoryPrepare(
         $error = 'unsafe';
         return false;
     }
-    if ($directory !== '.' && !(is_dir($directory) || @mkdir($directory, $mode, true) || is_dir($directory))) {
+    // Unknown probe/creation evidence cannot certify a prepared log directory.
+    if ($directory !== '.' && !(is_dir($directory) === true
+        || @mkdir($directory, $mode, true) === true || is_dir($directory) === true)) {
         $error = 'create';
         return false;
     }
