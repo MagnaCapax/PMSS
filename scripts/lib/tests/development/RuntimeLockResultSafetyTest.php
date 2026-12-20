@@ -77,7 +77,7 @@ PHP)));
     {
         $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach ([1, 123, 123456, PHP_INT_MAX] as $pid) {
-    $GLOBALS['pid'] = $pid; $handle = \pmssTestingMemoryStreamCreate('previous longer pid');
+    $handle = \pmssTestingMemoryStreamCreate('previous longer pid');
     try {
         \fseek($handle, 5);
         if (operationObserve(__NAMESPACE__.'\\pmssLockHandleWritePid', [$handle]) !== [true, ['pid']]

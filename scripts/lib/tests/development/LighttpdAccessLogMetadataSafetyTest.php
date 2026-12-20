@@ -102,7 +102,6 @@ PHP)));
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$stat, $threshold, $cap] = $case;
     $GLOBALS['line'] = $case[3] ?? 'custom log entry';
-    $GLOBALS['stat'] = $stat;
     [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssLighttpdAccessLogTrimFile',
         ['/fixture/access.log', $threshold, $cap, 1800000000]);
     $rows[] = [$result, $events, $GLOBALS['contents'], is_resource($GLOBALS['handle'])];

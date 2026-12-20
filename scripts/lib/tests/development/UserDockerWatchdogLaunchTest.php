@@ -24,8 +24,6 @@ PHP
 foreach ($setup as [$user, $age]) pmssUserWatchdogLaunchMarkerWrite($user, 'docker', time() - $age);
 $results = [];
 foreach ($ticks as [$user, $pids, $checkOk]) {
-    $GLOBALS['pids'] = $pids;
-    $GLOBALS['checkOk'] = $checkOk;
     $logs = $GLOBALS['userLogs'] = [];
     userDockerWatchdogLaunchObserve($user, static function ($line) use (&$logs) { $logs[] = $line; });
     $marker = pmssUserWatchdogLaunchMarkerRead($user, 'docker');

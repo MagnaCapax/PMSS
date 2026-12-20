@@ -48,7 +48,7 @@ $results = [];
 foreach (['success', 'refused', 'missing', 'no-account', 'read-throw', 'run-throw'] as $mode) {
     foreach (['', "panel\0\xff\n"] as $body) foreach ([false, true] as $noReplace) {
         foreach ([\RuntimeException::class, \Error::class] as $kind) {
-            $GLOBALS['mode'] = $mode; $GLOBALS['body'] = $body; $GLOBALS['events'] = [];
+            $GLOBALS['events'] = [];
             $GLOBALS['fault'] = new $kind('fixture fault');
             $stats = ['files_restored' => 4, 'preserved_conflict' => 2];
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserWebRootReconcileInstallFile',

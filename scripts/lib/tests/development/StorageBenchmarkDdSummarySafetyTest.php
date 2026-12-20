@@ -21,7 +21,6 @@ PHP
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';')
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $capture = $case;
-    $GLOBALS['capture'] = $capture;
     [$dd, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDdSeqread', ['/dev/fixture', 2, 3]);
     $rows[] = [$dd, storageBenchmarkDdResultEntry(['device' => '/dev/fixture'], 'fixture-dd', 2, 3, $dd), $events];
 PHP));
