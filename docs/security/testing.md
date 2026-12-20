@@ -289,6 +289,21 @@ with the legacy loader. The architectural stop applies: no consolidation was
 implemented; runtime LOC delta 0; concepts delta 0. Only this record changed;
 tests remain on the testing VM/CI and protected paths remain untouched.
 
+The 2026-12-20 mode-3 devbox survey ranked runtime PHP sizes beyond the supplied
+recent-file candidates and inspected cgroup planning/allocation, installer
+helpers, diagnostics, statistics, storage reports, media-stack observation and
+SCGI modules. Storage tables already share section traversal; SCGI separates
+codec, transport and queue observations. These inspections established no safe,
+substantial net-negative arc within 20 files/2,000 changed lines. Decomposing
+`etc/skel/www/index.php` also retains ADR 0022's delivery prerequisite: its remote
+frame payload is evaluated on load, while the local skeleton manifest cannot
+establish external retrieval allowlisting or helper delivery order. The tracked
+tree contains no `retrieve.php`, `guiFrames.php` or `framesV2.php` implementation.
+The architectural stop applies. Runtime LOC delta: 0; concepts delta: 0; no
+behavior lock added; the simplification objective remains unmet. Only this record
+changed; cooling-period and protected harness files remain untouched. Verification
+is documentation diff/whitespace review; test execution stays on the testing VM/CI.
+
 ## Production Probes (read-only)
 - Validate presence/versions of binaries and services.
 - Confirm repo sources and apt metadata hashes when safe.
