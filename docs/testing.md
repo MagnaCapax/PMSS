@@ -1,5 +1,17 @@
 # Testing Orchestration
 
+The next whole-tree DRY survey inventoried 5,664 tracked paths and compared
+2,583 first-party source files, including PHP-bearing and shebang commands.
+Exact-block and variable-normalized comparisons led to compound row reports in
+benchmark, lock, snapshot and storage-health fixtures. Their shared
+`FunctionObservationTestCase::pmssObservationRowsSource()` emits only `$rows`;
+extending it to support those reports would select 307 directly naming test
+files, exceeding the lane's 100-test limit before indirect consumers. Reports
+inside cleanup boundaries also cannot move to the end of a scenario unchanged.
+No safe, substantial consolidation was established, so the uncertainty stop
+applies. Runtime LOC delta: 0; concepts delta: 0; consolidation remains unmet.
+Only this survey record changed; test execution stays on the testing VM/CI.
+
 Five cleanup, nginx-reader, storage-parser and systemd suites consume fixture
 results directly, removing fifteen single-use result bindings. Static inlining
 reproduces the edited PHP tokens; child sources, assertions, test names and
