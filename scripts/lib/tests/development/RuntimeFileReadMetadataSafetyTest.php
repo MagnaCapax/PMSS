@@ -51,6 +51,21 @@ PHP)));
 PHP));
     }
 
+    public function testNonStringReadResultsCloseWithoutPublishingMetadata(): void
+    {
+        $pair = [];
+        foreach ([17, -1] as $length) $pair[] = [null, null, false, ['open', ['read', $length], 'close'], 0, true];
+        // The envelope also checks that unrelated streams stay open and no text conversion runs.
+        $this->assertSame([array_merge(array_merge(...array_fill(0, 20, $pair)), [0]),
+            true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), 'data', <<<'PHP'
+    foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN], $containers) as $read) {
+        foreach ([16, null] as $limit) $rows[] = readObserve(4, $limit, true, 'data', [$read]);
+    }
+    // A resource returned as corrupt read evidence must not be consumed either.
+    $rows[] = ftell($stream);
+PHP));
+    }
+
     /** Intercept acquisition, reads and closure; the shared helper detects leaks before cleanup. */
     private function fixture(): string
     {
@@ -65,19 +80,22 @@ function pmssRegularFileOpenVerified($path, $entry, &$opened) {
 }
 function stream_get_contents($handle, $length = -1) {
     observe(['read', $length]);
-    return \stream_get_contents($handle, $length);
+    return $GLOBALS['readResult'] === null ? \stream_get_contents($handle, $length) : $GLOBALS['readResult'][0];
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['close']); }
-function readObserve($size, $limit = 16, $close = true, $bytes = 'data') {
+function readObserve($size, $limit = 16, $close = true, $bytes = 'data', ?array $readResult = null) {
     $GLOBALS['stat'] = ['mode' => 0100600, 'nlink' => 1, 'dev' => 7, 'ino' => 19, 'uid' => 17];
     if ($size !== 'missing') $GLOBALS['stat']['size'] = $size;
     $GLOBALS['bytes'] = $bytes;
     $GLOBALS['close'] = $close;
+    // Wrap injected results so null remains testable beside the native-read default.
+    $GLOBALS['readResult'] = $readResult;
     $GLOBALS['events'] = $GLOBALS['handles'] = [];
     $metadata = ['stale' => true];
     [$value, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRegularFileRead',
         $GLOBALS['handles'], ['/fixture/record', null, $limit, &$metadata]);
-    return [$value, $metadata['size'] ?? null, $metadata === $GLOBALS['stat'],
+    // Expose all failure metadata so stale fields cannot hide behind an absent size.
+    return [$value, $value === null ? $metadata : ($metadata['size'] ?? null), $metadata === $GLOBALS['stat'],
         $GLOBALS['events'], $live, $caught === null];
 }
 PHP
