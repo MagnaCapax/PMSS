@@ -20,34 +20,31 @@ class RuntimeForkDiagnosticsMatcherSafetyTest extends LibraryFixtureTestCase
 
     public function testMalformedMatchResultsCannotPublishPlausibleOrAbsentCaptures(): void
     {
-        $rows = $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        foreach ($this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['native', 'empty', 'missing'] as $captures) {
     foreach ([false, null, true, 0, -1, 2, 1.0, '1', '', [], [1], INF, NAN] as $evidence) {
         foreach ($targets as $target) $rows[] = [$target, collect($target, $evidence, $captures)];
     }
 }
 PHP)
-        );
-        foreach ($rows as [$target, $logs]) {
-            $expected = array_map(static function ($line) use ($target) {
+        ) as [$target, $logs]) {
+            $this->assertSame(array_map(static function ($line) use ($target) {
                 return str_replace(' '.self::TOKENS[$target], '', $line);
-            }, self::LOGS);
-            $this->assertSame($expected, $logs, $target);
+            }, self::LOGS), $logs, $target);
         }
     }
 
     public function testNativeSuccessPreservesZeroValuesOrderingAndExactText(): void
     {
-        $rows = $this->observe(<<<'PHP'
+        $this->assertSame(array_fill(0, count(self::TOKENS), self::LOGS), $this->observe(<<<'PHP'
 echo json_encode(array_map(static function ($target) { return collect($target, 1); }, $targets));
 PHP
-        );
-        $this->assertSame(array_fill(0, count(self::TOKENS), self::LOGS), $rows);
+        ));
     }
 
     public function testNativeSuccessCannotAuthorizeMalformedCaptureShapes(): void
     {
-        $rows = $this->observe(<<<'PHP'
+        foreach ($this->observe(<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
 PHP
             ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
@@ -58,12 +55,10 @@ foreach ([null, false, 0, 1, 1.0, '', '12', [], [0 => 'match'], [1 => null],
     foreach ($targets as $target) $rows[] = [$target, collect($target, 1)];
 }
 PHP)
-        );
-        foreach ($rows as [$target, $logs]) {
-            $expected = array_map(static function ($line) use ($target) {
+        ) as [$target, $logs]) {
+            $this->assertSame(array_map(static function ($line) use ($target) {
                 return str_replace(' '.self::TOKENS[$target], '', $line);
-            }, self::LOGS);
-            $this->assertSame($expected, $logs, $target);
+            }, self::LOGS), $logs, $target);
         }
     }
 
@@ -71,8 +66,7 @@ PHP)
     {
         $this->assertSame([true, true, false, 0, 0, 0], $this->observe(TextContainerTestCase::pmssTextContainerSource('1', <<<'PHP'
     foreach ($containers as $evidence) foreach ($targets as $target) {
-        $logs = collect($target, $evidence);
-        foreach ($logs as $line) if (strpos($line, ' '.$GLOBALS['tokens'][$target]) !== false) return false;
+        foreach (collect($target, $evidence) as $line) if (strpos($line, ' '.$GLOBALS['tokens'][$target]) !== false) return false;
     }
     // Neither the capture row nor its counter may convert containers or consume borrowed streams.
     foreach ($containers as $value) foreach ([$value, [1 => $value]] as $captures) foreach ($targets as $target) {

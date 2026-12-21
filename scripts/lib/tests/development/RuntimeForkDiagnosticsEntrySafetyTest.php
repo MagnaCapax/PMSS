@@ -9,7 +9,7 @@ class RuntimeForkDiagnosticsEntrySafetyTest extends TextContainerTestCase
 {
     public function testMalformedDirectoryHandlesKeepTheUnavailableCountWithoutReadOrClose(): void
     {
-        $result = $this->observe('\\PMSS\\Testing\\ProcessFixture\\warningsThrow();'.$this->pmssTextContainerSource('directory-handle', <<<'PHP'
+        $this->assertSame([[[], 0, true], true, false, 0, 0, 0], $this->observe('\\PMSS\\Testing\\ProcessFixture\\warningsThrow();'.$this->pmssTextContainerSource('directory-handle', <<<'PHP'
     // Live memory streams model valid directory handles in the ordinary scan cases.
     unset($containers['stream']);
     $context = stream_context_create();
@@ -22,23 +22,22 @@ class RuntimeForkDiagnosticsEntrySafetyTest extends TextContainerTestCase
         if (scan(['17', '99']) !== $expected) $failures[] = $index;
     }
     return [$failures, ftell($stream), is_resource($context)];
-PHP));
-        $this->assertSame([[[], 0, true], true, false, 0, 0, 0], $result);
+PHP)));
     }
 
     public function testMalformedEntriesDiscardPartialCountsWithoutConversionOrRetry(): void
     {
-        $result = $this->observe($this->pmssTextContainerRowsSource('17', <<<'PHP'
+        $pair = [$this->expected('n/a', ['open', 'read', 'close', 'cgroup'], ['99']),
+            $this->expected('n/a', ['open', 'read', 'read', 'close', 'cgroup'], ['99'])];
+        $this->assertSame([[array_merge(...array_fill(0, 25, $pair)), 0], true, false, 0, 0, 0],
+            $this->observe($this->pmssTextContainerRowsSource('17', <<<'PHP'
     foreach (array_merge([null, true, 0, 1, -1, 48, 57, 1.0, 1.5, INF, -INF, NAN, "\0"],
         iterator_to_array(\pmssTestingNulInsertions('17')), $containers) as $value) {
         // Refuse the first entry and corruption after an already counted process.
         $rows[] = scan([$value, '99']);
         $rows[] = scan(['17', $value, '99']);
     }
-PHP, [], 'conversion fault', '[$rows, ftell($stream)]'));
-        $pair = [$this->expected('n/a', ['open', 'read', 'close', 'cgroup'], ['99']),
-            $this->expected('n/a', ['open', 'read', 'read', 'close', 'cgroup'], ['99'])];
-        $this->assertSame([[array_merge(...array_fill(0, 25, $pair)), 0], true, false, 0, 0, 0], $result);
+PHP, [], 'conversion fault', '[$rows, ftell($stream)]')));
     }
 
     public function testNativeEntriesAndEofKeepCountsAndCleanupOrder(): void
@@ -80,8 +79,8 @@ function pmssCgroupSelfPath() { return observe('cgroup', ''); }
 function scan(array $entries): array {
     $GLOBALS['events'] = [];
     $GLOBALS['entries'] = $entries;
-    $logs = \pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', 'entry-fixture');
-    return [$logs, $GLOBALS['events'], $GLOBALS['entries']];
+    return [\pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', 'entry-fixture'),
+        $GLOBALS['events'], $GLOBALS['entries']];
 }
 PHP
             .'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';', ['observe']).$script);

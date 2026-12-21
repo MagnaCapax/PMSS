@@ -50,8 +50,8 @@ PHP, ['values.php']).'$fields = '.var_export(array_keys($fields), true).';'.\pms
             $GLOBALS['meminfo'] .= $key.': '.($key === $field || $case === 'all-overflow' ? $raw : '1024')." kB\n";
         }
         $GLOBALS['reads'] = [];
-        $logs = \pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', 'counter-fixture');
-        $rows[] = [$logs, $GLOBALS['reads']];
+        $rows[] = [\pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', 'counter-fixture'),
+            $GLOBALS['reads']];
     }
 PHP)
         ));

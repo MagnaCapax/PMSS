@@ -29,7 +29,9 @@ PHP));
 
     public function testReadFaultsKeepTheirIdentityAndCloseOnlySurvivingHandles(): void
     {
-        $rows = $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $pair = [[true, ['open', 'read', 'close'], ['99'], false],
+            [true, ['open', 'read'], ['99'], false]];
+        $this->assertSame(array_merge($pair, $pair), $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $kind) foreach ([null, 1] as $retireAt) {
     $GLOBALS['failure'] = new $kind('directory read fault');
     [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\scan', [['17', '99']]);
@@ -37,10 +39,7 @@ foreach ([\RuntimeException::class, \Error::class] as $kind) foreach ([null, 1] 
         is_resource($GLOBALS['directory'])];
 }
 PHP)
-        );
-        $pair = [[true, ['open', 'read', 'close'], ['99'], false],
-            [true, ['open', 'read'], ['99'], false]];
-        $this->assertSame(array_merge($pair, $pair), $rows);
+        ));
     }
 
     public function testLiveDirectoryCountsAndNativeEofKeepTheirCleanupOrder(): void
@@ -74,8 +73,8 @@ function is_readable($path) { return false; }
 function pmssCgroupSelfPath() { return observe('cgroup', ''); }
 function scan(array $entries): array {
     $GLOBALS['events'] = []; $GLOBALS['entries'] = $entries; $GLOBALS['reads'] = 0;
-    $logs = \pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', 'lifetime-fixture');
-    return [$logs, $GLOBALS['events'], $GLOBALS['entries'], is_resource($GLOBALS['directory'])];
+    return [\pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', 'lifetime-fixture'),
+        $GLOBALS['events'], $GLOBALS['entries'], is_resource($GLOBALS['directory'])];
 }
 PHP
             , ['observe'])

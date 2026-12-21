@@ -1,5 +1,11 @@
 # Refactoring Guidelines
 
+Five fork-diagnostic safety suites consume single-use observations and expected
+projections directly in assertions, loops and result arrays. Fourteen local
+bindings are removed; case tables, probe order, cleanup and test names remain.
+Runtime LOC delta: 0; test LOC delta: -10; staging concepts delta: -14.
+Devbox verification checks changed-file PHP syntax; tests stay on the testing VM/CI.
+
 Diagnostics, repository, archive-listing, iprange and kernel-pin fixtures consume
 single-use observations at their assertions. Six suites drop sixteen local
 result bindings; multi-use observations and fixture/assertion tokens remain.

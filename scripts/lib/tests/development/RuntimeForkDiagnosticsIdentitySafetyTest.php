@@ -35,15 +35,14 @@ PHP, [], 'conversion fault', '[$rows, ftell($stream)]'));
 
     public function testMissingProbesKeepOmittedFieldsAndProbeOrder(): void
     {
-        $rows = $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        foreach ($this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 for ($mask = 0; $mask < 8; ++$mask) {
     $available = [];
     foreach (['getmypid', 'posix_geteuid', 'posix_getuid'] as $index => $probe) $available[$probe] = (bool) ($mask & (1 << $index));
     $rows[] = collect(['getmypid' => 17, 'posix_geteuid' => 0, 'posix_getuid' => 23], $available);
 }
 PHP)
-        );
-        foreach ($rows as $mask => $actual) {
+        ) as $mask => $actual) {
             $this->assertSame($this->expected(['getmypid' => $mask & 1 ? '17' : null,
                 'posix_geteuid' => $mask & 2 ? '0' : null, 'posix_getuid' => $mask & 4 ? '23' : null], $mask), $actual);
         }
@@ -51,7 +50,8 @@ PHP)
 
     public function testProbeFaultsRetainIdentityBeforeLoggingOrHostReads(): void
     {
-        $rows = $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $events = [];
+        foreach ($this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $kind) foreach (['getmypid', 'posix_geteuid', 'posix_getuid'] as $probe) {
     $failure = new $kind('identity probe fault');
     $GLOBALS['faults'] = [$probe => $failure];
@@ -59,9 +59,7 @@ foreach ([\RuntimeException::class, \Error::class] as $kind) foreach (['getmypid
     $rows[] = [$caught === $failure, $GLOBALS['logs'], $GLOBALS['events']];
 }
 PHP)
-        );
-        $events = [];
-        foreach ($rows as $index => [$same, $logs, $actualEvents]) {
+        ) as $index => [$same, $logs, $actualEvents]) {
             if ($index % 3 === 0) $events = [];
             $probe = ['getmypid', 'posix_geteuid', 'posix_getuid'][$index % 3];
             $events = array_merge($events, ['exists:'.$probe, $probe]);
