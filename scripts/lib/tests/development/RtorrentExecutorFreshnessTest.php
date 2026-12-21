@@ -77,15 +77,13 @@ PHP
 
     public function testChangedScriptYieldsAndReleasesLock(): void
     {
-        $result = $this->runExecutor('changed');
         $this->pmssAssertArraySubsetSame(['children' => 1, 'childLocks' => [true],
-            'lockFree' => true, 'marker' => '0'], $result);
+            'lockFree' => true, 'marker' => '0'], $this->runExecutor('changed'));
     }
 
     public function testAlreadyDeletedBinaryYieldsBeforeFirstChild(): void
     {
-        $result = $this->runExecutor('deletedNow');
-        $this->pmssAssertArraySubsetSame(['children' => 0, 'lockFree' => true, 'marker' => '0'], $result);
+        $this->pmssAssertArraySubsetSame(['children' => 0, 'lockFree' => true, 'marker' => '0'], $this->runExecutor('deletedNow'));
     }
 
     public function testFreshAndUnavailableProbesKeepSupervising(): void
@@ -99,8 +97,7 @@ PHP
 
     public function testExistingExecutorLockStillPreventsAnotherChild(): void
     {
-        $result = $this->runExecutor('locked');
         $this->pmssAssertArraySubsetSame(['children' => 0, 'lockFree' => false,
-            'marker' => null, 'logs' => ['executor already running; exiting']], $result);
+            'marker' => null, 'logs' => ['executor already running; exiting']], $this->runExecutor('locked'));
     }
 }

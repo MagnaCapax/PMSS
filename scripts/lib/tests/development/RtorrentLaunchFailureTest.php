@@ -61,8 +61,8 @@ final class RtorrentLaunchFailureTest extends TestCase
     /** Healthy recovery must discard earlier config-failure evidence. */
     public function testStableProcessClearsFailureCounterWithoutQuarantine(): void
     {
-        $result = $this->observe(['count' => 3, 'polls' => [[1234], [1234]], 'stable' => true]);
-        $this->pmssAssertArraySubsetSame(['count' => 0, 'custom' => true, 'quarantines' => 0], $result);
+        $this->pmssAssertArraySubsetSame(['count' => 0, 'custom' => true, 'quarantines' => 0],
+            $this->observe(['count' => 3, 'polls' => [[1234], [1234]], 'stable' => true]));
     }
 
     /** A start already holding the lock is a skip, not a failure: busy closes the handle and returns false. */
@@ -85,15 +85,15 @@ final class RtorrentLaunchFailureTest extends TestCase
     /** The lock means "a start is in flight": launched screen and rtorrent must not inherit its descriptor. */
     public function testLaunchedServicesDoNotInheritTheStartLock(): void
     {
-        $result = $this->observe(['polls' => [[1234], [1234]], 'stable' => true]);
-        $this->pmssAssertArraySubsetSame(['launches' => 1, 'exportedBeforeLaunch' => true, 'exit' => 0], $result);
+        $this->pmssAssertArraySubsetSame(['launches' => 1, 'exportedBeforeLaunch' => true, 'exit' => 0],
+            $this->observe(['polls' => [[1234], [1234]], 'stable' => true]));
     }
 
     /** Failed prelaunch cleanup leaves both the launcher and counter untouched. */
     public function testLegacyCleanupFailureDoesNotCountAsConfigFailure(): void
     {
-        $result = $this->observe(['executor' => false, 'cleanup' => false, 'count' => 3]);
-        $this->pmssAssertArraySubsetSame(['launches' => 0, 'count' => 3, 'custom' => true], $result);
+        $this->pmssAssertArraySubsetSame(['launches' => 0, 'count' => 3, 'custom' => true],
+            $this->observe(['executor' => false, 'cleanup' => false, 'count' => 3]));
     }
 
     /** Malformed command fields cannot be converted into launch or config-failure evidence. */

@@ -13,7 +13,6 @@ final class RtorrentStartPreflightCharacterizationTest extends TestCase
     {
         foreach (['rTorrent', 'executorProbe'] as $probe) {
             foreach ([0, 1, 2, 124, -1] as $rc) {
-                $result = $this->observe([$probe => ['pids' => [1234], 'rc' => $rc], 'count' => 3]);
                 $this->pmssAssertArraySubsetSame([
                     'exit' => 0, 'launches' => 0, 'count' => 3, 'custom' => true,
                     'probes' => $probe === 'rTorrent' ? ['rTorrent'] : ['rTorrent', 'executor'],
@@ -21,7 +20,7 @@ final class RtorrentStartPreflightCharacterizationTest extends TestCase
                     'messages' => [$probe === 'rTorrent'
                         ? 'rTorrent already running for fixtur01; skipping start'
                         : 'Executor already running for fixtur01 but rtorrent missing; refusing to start another executor'],
-                ], $result);
+                ], $this->observe([$probe => ['pids' => [1234], 'rc' => $rc], 'count' => 3]));
             }
         }
     }
@@ -31,13 +30,12 @@ final class RtorrentStartPreflightCharacterizationTest extends TestCase
         foreach (['rTorrent', 'executorProbe'] as $probe) {
             foreach ([2, 124, 255, -1] as $rc) {
                 $kind = $probe === 'rTorrent' ? 'rTorrent' : 'executor';
-                $result = $this->observe([$probe => ['rc' => $rc, 'output' => ['first', ' second ']], 'count' => 3]);
                 $this->pmssAssertArraySubsetSame([
                     'exit' => 1, 'launches' => 0, 'count' => 3, 'custom' => true,
                     'probes' => $probe === 'rTorrent' ? ['rTorrent'] : ['rTorrent', 'executor'],
                     'snapshots' => [],
                     'messages' => ["[WARN] Failed to check {$kind} process state for fixtur01 (rc={$rc}): first |  second "],
-                ], $result);
+                ], $this->observe([$probe => ['rc' => $rc, 'output' => ['first', ' second ']], 'count' => 3]));
             }
         }
     }
@@ -46,13 +44,12 @@ final class RtorrentStartPreflightCharacterizationTest extends TestCase
     {
         foreach ([0, 1] as $rtorrentRc) {
             foreach ([0, 1] as $executorRc) {
-                $result = $this->observe(['rTorrent' => ['rc' => $rtorrentRc], 'executorProbe' => ['rc' => $executorRc],
-                    'command' => ['rc' => 127, 'stderr' => 'launch unavailable'], 'count' => 3]);
                 $this->pmssAssertArraySubsetSame([
                     'exit' => 1, 'launches' => 1, 'count' => 3, 'quarantines' => 0,
                     'probes' => ['rTorrent', 'executor'], 'snapshots' => [],
                     'exportedBeforeLaunch' => true,
-                ], $result);
+                ], $this->observe(['rTorrent' => ['rc' => $rtorrentRc], 'executorProbe' => ['rc' => $executorRc],
+                    'command' => ['rc' => 127, 'stderr' => 'launch unavailable'], 'count' => 3]));
             }
         }
     }
@@ -75,12 +72,11 @@ final class RtorrentStartPreflightCharacterizationTest extends TestCase
     public function testFailedSnapshotDiscardsPartialRowsWithoutFailingAStableStart(): void
     {
         foreach ([1, 2, 124, 255] as $rc) {
-            $result = $this->observe(['snapshot' => ['rc' => $rc, 'lines' => ['77 rtorrent']],
-                'polls' => [[1234], [1234]], 'stable' => true, 'count' => 3]);
             $this->pmssAssertArraySubsetSame(['exit' => 0, 'count' => 0, 'launches' => 1, 'messages' => [
                 'Starting rTorrent for fixtur01 via .rtorrentExecute.php',
                 '[INFO] Waiting up to 30s for rTorrent to appear for fixtur01 and 30s more to confirm survival',
-            ]], $result);
+            ]], $this->observe(['snapshot' => ['rc' => $rc, 'lines' => ['77 rtorrent']],
+                'polls' => [[1234], [1234]], 'stable' => true, 'count' => 3]));
         }
     }
 }

@@ -11,8 +11,8 @@ final class RtorrentStartRecoveryCharacterizationTest extends TestCase
 
     public function testStableStartClearsBothMarkersAfterWaiting(): void
     {
-        $result = $this->observe(['count' => 3, 'polls' => [[1234], [1234]], 'stable' => true]);
-        $this->assertSame(['backoff', 'launch', 'wait', 'clear:ts', 'clear:count'], $result['events']);
+        $this->assertSame(['backoff', 'launch', 'wait', 'clear:ts', 'clear:count'],
+            $this->observe(['count' => 3, 'polls' => [[1234], [1234]], 'stable' => true])['events']);
     }
 
     public function testMissingProcessAndObservedCrashRetainDistinctCounterPolicies(): void
