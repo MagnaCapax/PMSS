@@ -1,5 +1,13 @@
 # Testing Orchestration
 
+`PrivateTempRemovalBoundarySafetyTest` exercises the real temporary-removal
+validator with intercepted filesystem probes and executors. Exceptions and errors
+at each validation probe, refusal logging and default-executor discovery must
+propagate unchanged without executing removal. Accepted canonical paths retain
+literal shell quoting through both executors, including quotes, shell syntax and
+trailing whitespace. Runtime LOC delta: 0; behavior concepts delta: 0. Devbox
+verification checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
 The whole-tree DRY pass inventoried 5,660 tracked paths and compared 2,582
 first-party sources, including extensionless shebang/PHP commands. Ten resource,
 logging, journal, cleanup and support suites reuse `pmssTestingCaseRowsSource()`
