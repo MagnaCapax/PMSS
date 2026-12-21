@@ -62,6 +62,18 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   Only this audit changed; documentation diff/whitespace review applies.
   Runtime, tests, cooling-period and protected harness files are untouched;
   execution remains on the testing VM/CI.
+  A further 2026-12-21 review ranked runtime PHP sizes across operator and
+  customer trees, then inspected SCGI, statistics, network rendering, web-config
+  generation and older app installers. AI-tool installers already share stub
+  rendering, artifact comparison and ordered publication; portable installers
+  already share verified-download and install/marker lifetimes. Remaining stale
+  binary replacement timing is an explicit [installer contract](contracts.md):
+  Syncthing removes before downloading, while rclone replaces only after zip
+  verification. This review established no safe, substantial net-negative arc
+  within 20 files/2,000 changed lines. The uncertainty stop applies: runtime LOC
+  delta 0; concepts delta 0; no behavior lock added; the objective remains unmet.
+  Only this audit changed; documentation diff/whitespace review applies, with
+  execution left to the testing VM/CI. Cooling and protected files are unchanged.
 - [ ] Preserve terminal snapshot failure boundaries in a future decomposition.
   The 2026-12-20 devbox size survey reached older runtime and customer commands
   beyond recent commits. `userShowLimits` catches failures per section and
