@@ -9,7 +9,7 @@ class LiveStatsRenderTest extends LibraryFixtureTestCase
 {
     public function testTrendCopyWithKnownUnknownAndMissingSamples(): void
     {
-        $results = $this->pmssRunInlinePhpJson(
+        foreach ($this->pmssRunInlinePhpJson(
             $this->pmssLibraryFixture('LiveStatsRenderFixture', 'etc/skel/www/statsLiveModel.php', <<<'PHP'
 // Intercept identity and ring reads so the renderer never observes the host.
 function function_exists($name) { return $name === 'posix_getpwuid' || \function_exists($name); }
@@ -38,8 +38,7 @@ PHP
     if ($case !== 'no-own-samples') $GLOBALS['rings']['/var/lib/pmss/live/fixtur01.json'] = $mine;
     [, $rows[$case]] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssStatsLiveRender');
 PHP)
-        );
-        foreach ($results as $case => $html) {
+        ) as $case => $html) {
             $this->assertStringNotContainsString('24 h trend', $html);
             if ($case === 'collecting') {
                 $this->assertStringContainsAndOmitsStrings(['Live statistics are being collected.'], ['<table'], $html);

@@ -42,14 +42,13 @@ PHP));
     public function testDiscoveryKeepsDefinitionOrderAndDirectoryBeforeBinaryProbes(): void
     {
         // Only the discovered apps and their order are checked; the order of the filesystem probes behind them is not.
-        $result = $this->pmssRunInlinePhpJson($this->source().<<<'CHILD'
+        $this->assertSame(['sonarr' => ['label' => 'Sonarr', 'config' => '.config/sonarr', 'binary' => '.bin/Sonarr/Sonarr.dll'],
+            'radarr' => ['label' => 'Radarr', 'config' => '.config/radarr', 'binary' => '.bin/Radarr/Radarr.dll']], $this->pmssRunInlinePhpJson($this->source().<<<'CHILD'
 $GLOBALS['directories'] = ['/fixture/home/.config/sonarr'];
 $GLOBALS['files'] = ['/fixture/home/.bin/Radarr/Radarr.dll'];
 echo json_encode(operationObserve(__NAMESPACE__.'\\pmssMediaStackWatchdogExpectedApps', ['/fixture/home']));
 CHILD
-        );
-        $this->assertSame(['sonarr' => ['label' => 'Sonarr', 'config' => '.config/sonarr', 'binary' => '.bin/Sonarr/Sonarr.dll'],
-            'radarr' => ['label' => 'Radarr', 'config' => '.config/radarr', 'binary' => '.bin/Radarr/Radarr.dll']], $result[0]);
+        )[0]);
     }
     public function testMixedStatesKeepFullPayloadAndDoNotProbeDisabledApps(): void
     {

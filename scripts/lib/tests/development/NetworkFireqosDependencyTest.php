@@ -20,7 +20,8 @@ class NetworkFireqosDependencyTest extends TestCase
         $root = $this->pmssMakeTempDir('pmss-fireqos-dependency-', 0700);
         $emptyPath = $this->pmssMakeTempDir('pmss-fireqos-empty-path-', 0700);
         // Capture logging in the child so the fixture cannot write operator logs.
-        $result = $this->pmssRunInlinePhpJson(<<<'PHP'
+        $this->pmssAssertArraySubsetSame(['result' => false, 'config' => "interface eth0\nrate 1000\n",
+            'logs' => ['[WARN] fireqos binary not found; shaping policy rendered but NOT applied']], $this->pmssRunInlinePhpJson(<<<'PHP'
 function logMessage(string $message, array $context = []): void { $GLOBALS['logs'][] = $message; }
 PHP
             .'require '.var_export($this->pmssRepoPath('scripts/lib/network/fireqos.php'), true).';'
@@ -34,9 +35,6 @@ PHP, [
             'PMSS_TEST_MODE' => '1',
             'PMSS_FIREQOS_CONFIG_PATH' => $root.'/fireqos.conf',
             'PMSS_FIREQOS_LOG_PATH' => $root.'/fireqos.log',
-        ]);
-
-        $this->pmssAssertArraySubsetSame(['result' => false, 'config' => "interface eth0\nrate 1000\n",
-            'logs' => ['[WARN] fireqos binary not found; shaping policy rendered but NOT applied']], $result);
+        ]));
     }
 }

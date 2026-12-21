@@ -9,7 +9,7 @@ final class StatsServerCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testServerReportKeepsBytesAndReadBoundaries(): void
     {
-        $results = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('StatsServerFixture', 'etc/skel/www/statsServer.php', <<<'PHP'
+        foreach ($this->pmssRunInlinePhpJson($this->pmssLibraryFixture('StatsServerFixture', 'etc/skel/www/statsServer.php', <<<'PHP'
 function pmssInfoShellExec($command, $label) {
     $GLOBALS['trace'][] = [$command, $label];
     return $GLOBALS['uptime'];
@@ -37,8 +37,7 @@ foreach (['both', 'some', 'full', 'missing', 'invalid', 'empty', 'partial', 'dup
     $rows[$case] = [pmssStatsServerResourceTextBuild(), $GLOBALS['trace']];
 }
 PHP)
-        );
-        foreach ($results as $case => [$actual, $trace]) {
+        ) as $case => [$actual, $trace]) {
             $expected = ($case === 'uptime-error' ? 'Uptime unavailable' : 'synthetic uptime')."\n\nMemory usage:\n";
             $expectedTrace = [['uptime', 'Uptime'], ['/proc/meminfo', true]];
             if (in_array($case, ['missing', 'invalid', 'empty'], true)) {

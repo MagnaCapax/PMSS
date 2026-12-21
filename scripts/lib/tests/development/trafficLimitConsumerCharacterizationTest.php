@@ -117,14 +117,13 @@ final class trafficLimitConsumerCharacterizationTest extends EntrypointFixtureTe
         $this->assertTrue(is_array(\pmssResourceBuildReport($dir, ['fixtur01'])));
         $this->assertFalse(file_exists($marker), 'the report scripts must not build objects from the state file');
         // The cron reads usage as root: a file the account itself owns (and groups) is refused, a root-owned one is read.
-        $rows = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('TrafficOwnerFixture', 'scripts/lib/traffic/storage.php', 'require_once '
+        $this->assertSame([true, false], $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('TrafficOwnerFixture', 'scripts/lib/traffic/storage.php', 'require_once '
             .var_export($this->pmssRepoPath('scripts/lib/traffic/storage.php'), true).';'.<<<'PHP'
 function stat($path) { return ['uid' => $GLOBALS['owner'], 'gid' => 1000, 'mode' => 0100600]; }
 function posix_getgrgid($gid) { return ['name' => 'fixtur01']; }
 PHP
             ).'$rows = []; foreach ([0, 1000] as $GLOBALS["owner"]) $rows[] = pmssTrafficReadRootOwnedStatsPayload('
-            .var_export($dir.'/fixtur01', true).', "fixtur01") !== null; echo json_encode($rows);');
-        $this->assertSame([true, false], $rows, 'only a root-owned payload is trusted');
+            .var_export($dir.'/fixtur01', true).', "fixtur01") !== null; echo json_encode($rows);'), 'only a root-owned payload is trusted');
         $this->assertFalse(file_exists($marker));
     }
 }

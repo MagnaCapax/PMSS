@@ -20,7 +20,18 @@ class RuntimeForkDiagnosticsCounterSafetyTest extends LibraryFixtureTestCase
             'long' => [str_repeat('9', 1000), null], 'padded-overflow' => ['000'.$firstOverflow, null],
             'negative' => ['-1', null], 'signed' => ['+1', null], 'fraction' => ['1.5', null],
             'exponent' => ['1e3', null], 'empty' => ['', null], 'all-overflow' => [$firstOverflow, null]];
-        $rows = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ForkCounterFixture', 'scripts/lib/runtime/commandDiagnostics.php',
+        $expectedRows = [];
+        foreach ($cases as $case => [, $formatted]) foreach (array_keys($fields) as $field) {
+            $expected = ['[FORK] diag: kernel procs=n/a pid_max=n/a threads_max=n/a loadavg=n/a'];
+            $values = [];
+            foreach ($fields as $key => $label) {
+                if ($case === 'all-overflow' || ($key === $field && $formatted === null)) continue;
+                $values[] = $label.'='.($key === $field ? $formatted : '1.0MiB');
+            }
+            if ($values !== []) $expected[] = '[FORK] diag: mem '.implode(' ', $values);
+            $expectedRows[] = [$expected, [['/proc/meminfo', 0, 16385]]];
+        }
+        $this->assertSame($expectedRows, $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ForkCounterFixture', 'scripts/lib/runtime/commandDiagnostics.php',
             'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'.<<<'PHP'
 // Intercept all host observations; the test reads no real proc or cgroup files.
 function opendir($path) { return false; }
@@ -43,19 +54,6 @@ PHP, ['values.php']).'$fields = '.var_export(array_keys($fields), true).';'.\pms
         $rows[] = [$logs, $GLOBALS['reads']];
     }
 PHP)
-        );
-
-        $expectedRows = [];
-        foreach ($cases as $case => [, $formatted]) foreach (array_keys($fields) as $field) {
-            $expected = ['[FORK] diag: kernel procs=n/a pid_max=n/a threads_max=n/a loadavg=n/a'];
-            $values = [];
-            foreach ($fields as $key => $label) {
-                if ($case === 'all-overflow' || ($key === $field && $formatted === null)) continue;
-                $values[] = $label.'='.($key === $field ? $formatted : '1.0MiB');
-            }
-            if ($values !== []) $expected[] = '[FORK] diag: mem '.implode(' ', $values);
-            $expectedRows[] = [$expected, [['/proc/meminfo', 0, 16385]]];
-        }
-        $this->assertSame($expectedRows, $rows);
+        ));
     }
 }

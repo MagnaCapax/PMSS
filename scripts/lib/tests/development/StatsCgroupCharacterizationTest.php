@@ -9,7 +9,7 @@ final class StatsCgroupCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testBaseReportKeepsCounterOrderAndProcessFallbacks(): void
     {
-        $results = $this->pmssRunInlinePhpJson(
+        foreach ($this->pmssRunInlinePhpJson(
             $this->pmssLibraryFixture('StatsBaseFixture', 'etc/skel/www/statsCgroup.php', <<<'PHP'
 function function_exists($name) { return \function_exists(__NAMESPACE__.'\\'.$name); }
 function pmssCustomerCgroupMemoryRead($uid, $dir) {
@@ -29,8 +29,7 @@ PHP
     };
     $rows[$case] = [pmssStatsBaseResourcesBuild($runner, ['cgroup_dir' => '/fixture/cgroup/']), $trace];
 PHP)
-        );
-        foreach ($results as $case => [$report, $trace]) {
+        ) as $case => [$report, $trace]) {
             $expectedTrace = [['/usr/bin/id -u', 'User ID']];
             if (strpos($case, 'uid-') === 0) {
                 $expected = ['uid' => null, 'text' => $case === 'uid-error' ? "uid unavailable\n" : "Error: Could not determine user ID.\n"];
@@ -46,7 +45,16 @@ PHP)
 
     public function testDiscoveryKeepsExplicitCandidateAndSelfEntryPrecedence(): void
     {
-        $results = $this->pmssRunInlinePhpJson(
+        $candidates = [['probe', '/fixture/first'], ['probe', '/fixture/second']];
+        $memory = array_merge($candidates, [['self', '/fixture/self'], ['probe', '/sys/fs/cgroup/memory/fixture-slice']]);
+        $unified = array_merge($memory, [['probe', '/sys/fs/cgroup/fixture-slice'], ['probe', '/sys/fs/cgroup/unified/fixture-slice']]);
+        $this->assertSame([
+            'explicit' => ['/fixture/explicit', []],
+            'candidate' => ['/fixture/second', $candidates],
+            'memory' => ['/sys/fs/cgroup/memory/fixture-slice', $memory],
+            'unified' => ['/sys/fs/cgroup/unified/fixture-slice', $unified],
+            'unavailable' => ['', $unified],
+        ], $this->pmssRunInlinePhpJson(
             $this->pmssLibraryFixture('StatsCgroupFixture', 'etc/skel/www/statsCgroup.php', <<<'PHP'
 function function_exists($name) { return \function_exists(__NAMESPACE__.'\\'.$name); }
 function pmssCustomerCgroupDirOwnsMemoryController($path) {
@@ -66,16 +74,6 @@ PHP
     if ($case === 'explicit') $overrides['cgroup_dir'] = '/fixture/explicit///';
     $rows[$case] = [pmssStatsCgroupDirDetect('1001', $overrides), $GLOBALS['trace']];
 PHP)
-        );
-        $candidates = [['probe', '/fixture/first'], ['probe', '/fixture/second']];
-        $memory = array_merge($candidates, [['self', '/fixture/self'], ['probe', '/sys/fs/cgroup/memory/fixture-slice']]);
-        $unified = array_merge($memory, [['probe', '/sys/fs/cgroup/fixture-slice'], ['probe', '/sys/fs/cgroup/unified/fixture-slice']]);
-        $this->assertSame([
-            'explicit' => ['/fixture/explicit', []],
-            'candidate' => ['/fixture/second', $candidates],
-            'memory' => ['/sys/fs/cgroup/memory/fixture-slice', $memory],
-            'unified' => ['/sys/fs/cgroup/unified/fixture-slice', $unified],
-            'unavailable' => ['', $unified],
-        ], $results);
+        ));
     }
 }

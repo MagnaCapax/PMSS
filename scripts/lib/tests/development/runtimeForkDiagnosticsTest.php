@@ -8,7 +8,7 @@ class RuntimeForkDiagnosticsTest extends LibraryFixtureTestCase
 {
     public function testProcessScanClosesDirectoryAndPreservesResults(): void
     {
-        $results = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ForkScanFixture', 'scripts/lib/runtime/commandDiagnostics.php',
+        foreach ($this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ForkScanFixture', 'scripts/lib/runtime/commandDiagnostics.php',
             'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function opendir($path) { return $GLOBALS['scanOpen'] ? \pmssTestingMemoryStreamCreate() : false; }
@@ -36,9 +36,7 @@ PHP).\pmssTestingCaseRowsSource(['success', 'empty', 'open-failure', 'exception'
         'logs' => $logs,
     ];
 PHP)
-        );
-
-        foreach ($results as $case => $result) {
+        ) as $case => $result) {
             $this->pmssAssertArraySubsetSame(['closed' => $case === 'open-failure' ? [] : ['directory-handle'],
                 'sameThrowable' => true], $result, $case.' ');
             $failed = $case === 'exception' || $case === 'error';

@@ -37,15 +37,14 @@ class ArrActivationCharacterizationTest extends TestCase
                 $trace[] = ['command', 'fixture-cleanup'];
             }
             // Read the real implementation so the fixture never carries a second activation flow.
-            $observed = $this->pmssRunInlinePhpJson('namespace ArrActivationCharacterization; require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/arrActivationCharacterization.php'), true).';'
+            $this->assertSame(['result' => $message === null, 'trace' => $trace], $this->pmssRunInlinePhpJson('namespace ArrActivationCharacterization; require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/arrActivationCharacterization.php'), true).';'
                 // Legacy string callbacks bypass namespace resolution; bind only those predicates to the same stubs.
                 .\pmssTestingFunctionExport('pmssArrReleaseActivate', 'ArrActivationCharacterization', [
                     "'is_file'" => var_export('ArrActivationCharacterization\\is_file', true), "'is_dir'" => var_export('ArrActivationCharacterization\\is_dir', true),
                 ])
                 .'$GLOBALS["scenario"] = '.var_export($scenario, true).';'
                 .'$result = pmssArrReleaseActivate(["extract_dir" => "Package", "install_path" => "/fixture/install"], "Radarr", "https://example.invalid/bundle", "bundle.tar.gz", static function ($message) { $GLOBALS["trace"][] = ["log", $message]; });'
-                .'echo json_encode(["result" => $result, "trace" => $GLOBALS["trace"]]);');
-            $this->assertSame(['result' => $message === null, 'trace' => $trace], $observed, $scenario);
+                .'echo json_encode(["result" => $result, "trace" => $GLOBALS["trace"]]);'), $scenario);
         }
     }
 }

@@ -1,5 +1,12 @@
 # Testing Orchestration
 
+Nine activation, shaping, statistics, diagnostics and traffic suites pass fixture
+results directly to assertions or loops, removing ten single-use result bindings.
+Static comparison preserves all twelve fixture-call token sequences and test
+method names; the token delta contains only removed assignments and references.
+Runtime LOC delta: 0; test PHP delta: -13; staging concepts delta: -10; behavior
+concepts delta: 0. Changed-file PHP syntax passes; execution stays on the testing VM/CI.
+
 Seven cleanup, iostat, meminfo, systemd and timeout suites reuse the existing
 `ProcessFixture\operationFaultRows()` / `operationFaultArgumentRows()` helpers
 for 42 faulted invocations. Local shims, inputs, assertions and test names stay
