@@ -1924,6 +1924,17 @@ their PID selectors, signal checks, budgets and return values. Only an empty
 PID array proves exit; every failed probe retains its pause, including the last
 one. Boundary and fault fixtures use injected observations and pauses only.
 
+The 2026-12-21 mode-3 review compared exact and variable-normalized significant
+line windows across operator libraries and customer PHP, then inspected older
+traffic/resource processors, cgroup CLI planning and transfer category handling.
+The three-file matches were panel facade compatibility preflights governed by
+ADR 0322. AppProcess and ActionJs decomposition also reaches ADR 0022's external
+delivery prerequisite; the existing TODO records why native start/stop helpers
+remain in the independently healed AppProcess part. The architectural stop
+applies before extraction. Runtime LOC delta: 0; concepts delta: 0; no behavior
+lock added; the simplification objective remains unmet. Only this record changed;
+verification is documentation diff/whitespace review, with tests left to CI/the VM.
+
 Operator CLI, anchored permission paths and pinned archive validators reuse
 `pmssPathRelativeStringIsSafe()` for lexical components. Absolute-path framing,
 control-byte rules, archive types, prefixes and empty-component policies stay
