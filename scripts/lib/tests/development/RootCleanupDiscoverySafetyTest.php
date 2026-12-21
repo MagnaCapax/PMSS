@@ -46,28 +46,26 @@ PHP, ['observe']).$body);
 
     public function testAcquisitionFailuresReturnNoCandidatesBeforeEntryInspection(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 2, [[], null, ['directory', 'open']]),
+            array_fill(0, 2, [[], null, ['directory', 'open', 'wrap']])),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['open', 'wrap'] as $phase) {
     foreach (['\RuntimeException', '\UnexpectedValueException'] as $kind) $rows[] = array_slice(collect($phase, $kind), 0, 3);
 }
-PHP)
-        );
-        $this->assertSame(array_merge(array_fill(0, 2, [[], null, ['directory', 'open']]),
-            array_fill(0, 2, [[], null, ['directory', 'open', 'wrap']])), $rows);
+PHP)));
     }
 
     public function testEntryFailuresSkipOnlyTheAffectedLog(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 8, [['/var/log/second.log.1' => 9], null, 'second-size']),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['first-file', 'first-path', 'first-mtime', 'first-size'] as $phase) {
     foreach (['\RuntimeException', '\UnexpectedValueException'] as $kind) {
         [$result, $caught, $events] = collect($phase, $kind);
         $rows[] = [$result, $caught, end($events)];
     }
 }
-PHP)
-        );
-        $this->assertSame(array_fill(0, 8, [['/var/log/second.log.1' => 9], null, 'second-size']), $rows);
+PHP)));
     }
 
     public function testSuccessfulDiscoveryKeepsOrderAndNonFollowingIteratorFlags(): void
@@ -82,34 +80,26 @@ PHP)
 
     public function testProgrammingErrorsStillPropagateFromAcquisitionAndEntries(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 6, [null, true]),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['open', 'wrap', 'first-file', 'first-path', 'first-mtime', 'first-size'] as $phase) {
     $rows[] = array_slice(collect($phase, '\Error'), 0, 2);
 }
-PHP)
-        );
-        $this->assertSame(array_fill(0, 6, [null, true]), $rows);
+PHP)));
     }
 
     public function testMissingDirectoryAndNonFilesKeepTheirEarlyRefusals(): void
     {
-        $rows = $this->fixture("echo json_encode([collect('', '\\RuntimeException', false), collect('', '\\RuntimeException', true, false)]);");
         $this->assertSame([[[], null, ['directory'], []],
             [[], null, ['directory', 'open', 'wrap', 'first-file', 'second-file'],
                 [['/var/log', \FilesystemIterator::SKIP_DOTS],
-                    [\RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD]]]], $rows);
+                    [\RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD]]]],
+            $this->fixture("echo json_encode([collect('', '\\RuntimeException', false), collect('', '\\RuntimeException', true, false)]);"));
     }
 
     /** Unknown classifications cannot authorize iterator acquisition or entry inspection. */
     public function testMalformedClassificationsStopBeforeFurtherDiscovery(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([null, 0, 1, 1.5, '', 'true', [], [true], new \stdClass()] as $value) {
-    $rows[] = collect('', '\RuntimeException', $value);
-    $rows[] = collect('', '\RuntimeException', true, $value);
-}
-PHP)
-        );
         $expected = [];
         for ($i = 0; $i < 9; ++$i) {
             $expected[] = [[], null, ['directory'], []];
@@ -117,13 +107,19 @@ PHP)
                 [['/var/log', \FilesystemIterator::SKIP_DOTS],
                     [\RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD]]];
         }
-        $this->assertSame($expected, $rows);
+        $this->assertSame($expected, $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach ([null, 0, 1, 1.5, '', 'true', [], [true], new \stdClass()] as $value) {
+    $rows[] = collect('', '\RuntimeException', $value);
+    $rows[] = collect('', '\RuntimeException', true, $value);
+}
+PHP)));
     }
 
     /** Corrupt iterator paths skip only that entry, without conversion or metadata probes. */
     public function testMalformedPathnamesKeepValidNeighbours(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 11 + strlen('/var/log/first.log.1'), true),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $object = \pmssTestingStringableValue('/var/log/first.log.1', new \Error('conversion'));
 foreach (array_merge([null, false, true, 0, 1.5, [], ['path'], new \stdClass(), $object, ''],
     iterator_to_array(\pmssTestingNulInsertions('/var/log/first.log.1'))) as $path) {
@@ -133,7 +129,6 @@ foreach (array_merge([null, false, true, 0, 1.5, [], ['path'], new \stdClass(), 
             'rotated', 'second-mtime', 'guard', 'second-size']] && $object->calls === 0;
 }
 PHP
-        ));
-        $this->assertSame(array_fill(0, 11 + strlen('/var/log/first.log.1'), true), $rows);
+        )));
     }
 }

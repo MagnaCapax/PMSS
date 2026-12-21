@@ -28,14 +28,13 @@ PHP, ['observe', 'operationObserve']).$body);
     /** Invalid selectors must stop before any file, directory, metadata or command probe. */
     public function testCorruptPathsSkipAllProbes(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 11, [0, []]),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', "\0", "\0/var/tmp/fixture", "/var/tmp/fixt\0ure", "/var/tmp/fixture\0",
     '-', '--', '-s', '--help', '--files0-from=fixture', '-fixture'] as $path) {
     $rows[] = measure($path, true, true, 42, "42\tfixture\n");
 }
-PHP)
-        );
-        $this->assertSame(array_fill(0, 11, [0, []]), $rows);
+PHP)));
     }
 
     /** Explicit relative paths remain usable even when the final component starts with a dash. */
@@ -52,13 +51,12 @@ PHP)));
     /** A file disappearing after classification cannot fall through to a directory command. */
     public function testUnusableFileSizesReturnZeroWithoutFurtherProbes(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 11, [0, [['file', '/var/tmp/fixture'], ['size', '/var/tmp/fixture']]]),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, true, '', '42', 42.0, -1, [], new \stdClass(), INF, NAN] as $size) {
     $rows[] = measure('/var/tmp/fixture', true, true, $size);
 }
-PHP)
-        );
-        $this->assertSame(array_fill(0, 11, [0, [['file', '/var/tmp/fixture'], ['size', '/var/tmp/fixture']]]), $rows);
+PHP)));
     }
 
     /** Integer zero and the platform limit remain valid native file-size observations. */
@@ -77,15 +75,14 @@ PHP
     /** Corruption anywhere in the observation and unrepresentable counts cannot certify bytes. */
     public function testMalformedDirectoryCountsReturnZero(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 15, [0, $this->directoryEvents('/var/tmp/fixture')]),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, false, true, [], new \stdClass(), '', "\tfixture\n", "-1\tfixture\n", "1.5\tfixture\n",
     "1e3\tfixture\n", "42junk\tfixture\n", PHP_INT_MAX."0\tfixture\n", "\00042\tfixture\n",
     "42\0\tfixture\n", "42\tfixt\0ure\n"] as $output) {
     $rows[] = measure('/var/tmp/fixture', false, true, false, $output);
 }
-PHP)
-        );
-        $this->assertSame(array_fill(0, 15, [0, $this->directoryEvents('/var/tmp/fixture')]), $rows);
+PHP)));
     }
 
     /** Preserve whitespace normalization, zero padding, bounds and quoting for usable counts. */
@@ -112,32 +109,29 @@ PHP)
     /** Unknown file kinds cannot certify sizes or fall through into a du command. */
     public function testMalformedClassificationsStopBeforeMeasurement(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([null, 0, 1, 1.5, '', 'true', [], [true], new \stdClass()] as $value) {
-    $rows[] = measure('/var/tmp/fixture', $value, true, 42, "42\tfixture\n");
-    $rows[] = measure('/var/tmp/fixture', false, $value, 42, "42\tfixture\n");
-}
-PHP)
-        );
         $expected = [];
         for ($i = 0; $i < 9; ++$i) {
             $expected[] = [0, [['file', '/var/tmp/fixture']]];
             $expected[] = [0, [['file', '/var/tmp/fixture'], ['directory', '/var/tmp/fixture']]];
         }
-        $this->assertSame($expected, $rows);
+        $this->assertSame($expected, $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach ([null, 0, 1, 1.5, '', 'true', [], [true], new \stdClass()] as $value) {
+    $rows[] = measure('/var/tmp/fixture', $value, true, 42, "42\tfixture\n");
+    $rows[] = measure('/var/tmp/fixture', false, $value, 42, "42\tfixture\n");
+}
+PHP)));
     }
 
     /** Classification exceptions and errors still propagate as the original object. */
     public function testClassificationThrowablesRetainTheirIdentity(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 4, true),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['file', 'directory'] as $phase) foreach ([new \RuntimeException('probe'), new \Error('probe')] as $fault) {
     $GLOBALS['faults'] = [$phase => $fault];
     $rows[] = \pmssTestingOperationCapture(__NAMESPACE__.'\\measure', ['/var/tmp/fixture'])[1] === $fault;
 }
-PHP)
-        );
-        $this->assertSame(array_fill(0, 4, true), $rows);
+PHP)));
     }
 
     /** The historical command remains bounded to the one shell-quoted path. */

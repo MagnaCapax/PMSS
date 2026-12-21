@@ -33,16 +33,15 @@ PHP, ['observe', 'operationObserve'], ['apply.php']).$body);
     /** A refused observation consumes one sample and never reaches a removal gate. */
     public function testUnusableReadingsStopBeforeAnyRemovalGate(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 15, [[], [['space', '/']], 1]),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, true, '', '0', '500', [], new \stdClass(), -1, -1.0,
     INF, -INF, NAN, (float) PHP_INT_MAX, PHP_INT_MAX] as $sample) {
     $GLOBALS['samples'] = [$sample, 0];
     [$removed, $events] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [$security, 90, 10000]);
     $rows[] = [$removed, $events, count($GLOBALS['samples'])];
 }
-PHP)
-        );
-        $this->assertSame(array_fill(0, 15, [[], [['space', '/']], 1]), $rows);
+PHP)));
     }
 
     /** Preserve numeric zero, float truncation, percentage rounding and unknown-capacity fallback. */
@@ -69,31 +68,28 @@ PHP)
     /** Each removal needs a fresh usable observation; later samples cannot rescue a failed read. */
     public function testFailureBetweenRemovalsPreservesRemainingLogs(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $events = array_merge([['space', '/']], $this->removalEvents('/var/log/wtmp.1', 20, 95), [['space', '/']]);
+        $this->assertSame(array_fill(0, 5, [['/var/log/wtmp.1' => [20, 10]], $events, 1]),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, -1, INF, NAN, (float) PHP_INT_MAX] as $sample) {
     $GLOBALS['samples'] = [500, $sample, 0];
     [$removed, $events] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [$security, 90, 10000]);
     $rows[] = [$removed, $events, count($GLOBALS['samples'])];
 }
-PHP)
-        );
-        $events = array_merge([['space', '/']], $this->removalEvents('/var/log/wtmp.1', 20, 95), [['space', '/']]);
-        $this->assertSame(array_fill(0, 5, [['/var/log/wtmp.1' => [20, 10]], $events, 1]), $rows);
+PHP)));
     }
 
     /** Space pressure cannot bypass the path gate or turn failed unlinks into removals. */
     public function testValidObservationsRetainPathAndUnlinkGuardsInOldestFirstOrder(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-$GLOBALS['samples'] = [500, 500, 500];
-$GLOBALS['denied'] = '/var/log/wtmp.1'; $GLOBALS['unlinkFailure'] = '/var/log/users.log.1';
-echo json_encode(operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [$security, 90, 10000]));
-PHP
-        );
         $events = [['space', '/'], ['guard', '/var/log/wtmp.1'], ['space', '/'],
             ['guard', '/var/log/users.log.1'], ['unlink', '/var/log/users.log.1'], ['space', '/']];
         $this->assertSame([['/var/log/auth.log.1' => [10, 30]],
-            array_merge($events, $this->removalEvents('/var/log/auth.log.1', 10, 95))], $rows);
+            array_merge($events, $this->removalEvents('/var/log/auth.log.1', 10, 95))], $this->fixture(<<<'PHP'
+$GLOBALS['samples'] = [500, 500, 500];
+$GLOBALS['denied'] = '/var/log/wtmp.1'; $GLOBALS['unlinkFailure'] = '/var/log/users.log.1';
+echo json_encode(operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [$security, 90, 10000]));
+PHP));
     }
 
     /** Authorized removals retain the gate/unlink order and exact stderr warning bytes. */

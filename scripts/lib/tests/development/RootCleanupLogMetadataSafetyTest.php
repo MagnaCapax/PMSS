@@ -56,52 +56,50 @@ PHP, ['operationObserve']).$body);
     /** An unusable timestamp cannot reach path authorization or size lookup. */
     public function testMalformedModificationTimesNeverAdmitCandidates(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 12, [[], ['directory', 'file', 'rotated', 'mtime']]),
+            array_fill(0, 12, [[], ['glob', 'file', 'mtime']])),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['rotated', 'atop'] as $kind) {
     foreach ([false, null, true, '', '0', '13600', 0.0, -1.0, [], new \stdClass(), INF, NAN] as $mtime) {
         [$result, $events] = collect($kind, ['mtime' => $mtime, 'size' => 5]);
         $rows[] = [$result, $events];
     }
 }
-PHP)
-        );
-        $this->assertSame(array_merge(array_fill(0, 12, [[], ['directory', 'file', 'rotated', 'mtime']]),
-            array_fill(0, 12, [[], ['glob', 'file', 'mtime']])), $rows);
+PHP)));
     }
 
     /** Failed sizes must not enter deletion maps as false, negative or coerced byte counts. */
     public function testMalformedSizesNeverAdmitCandidates(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 22, [[], 'size']),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['rotated', 'atop'] as $kind) {
     foreach ([false, null, true, '', '5', 5.0, -1, [], new \stdClass(), INF, NAN] as $size) {
         [$result, $events] = collect($kind, ['mtime' => 1, 'size' => $size]);
         $rows[] = [$result, end($events)];
     }
 }
-PHP)
-        );
-        $this->assertSame(array_fill(0, 22, [[], 'size']), $rows);
+PHP)));
     }
 
     /** A disappearing rotated log is skipped while the following log is still discovered. */
     public function testMetadataExceptionsDoNotAbortRemainingDiscovery(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 2, ['/var/log/fixture.log.2' => 9]),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (\pmssTestingFieldMutations(['mtime' => 1, 'size' => 5], ['mtime', 'size'],
     [new \RuntimeException('fixture metadata unavailable')]) as [, $bad]) {
     $GLOBALS['files'] = ['/var/log/fixture.log.1' => $bad, '/var/log/fixture.log.2' => ['mtime' => 1, 'size' => 9]];
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupCollectRotatedLogs', [1, 100000])[0];
 }
-PHP)
-        );
-        $this->assertSame(array_fill(0, 2, ['/var/log/fixture.log.2' => 9]), $rows);
+PHP)));
     }
 
     /** Keep zero sizes, pre-epoch stamps, the inclusive cutoff and existing path refusals. */
     public function testValidMetadataRetainsAgeAndPathBoundaries(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 12, true),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['rotated', 'atop'] as $kind) {
     foreach ([[-1, 0], [0, 5], [13600, PHP_INT_MAX], [13601, 5]] as [$mtime, $size]) {
         [$result, $events, $path] = collect($kind, ['mtime' => $mtime, 'size' => $size]);
@@ -112,24 +110,21 @@ foreach (['rotated', 'atop'] as $kind) {
         $rows[] = $result === [];
     }
 }
-PHP)
-        );
-        $this->assertSame(array_fill(0, 12, true), $rows);
+PHP)));
     }
 
     /** A corrupt file classification cannot authorize timestamp, path or size lookup. */
     public function testMalformedFileClassificationsStopBeforeMetadata(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 9, [[], ['directory', 'file']]),
+            array_fill(0, 9, [[], ['glob', 'file']])),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['rotated', 'atop'] as $kind) {
     foreach ([null, 0, 1, 1.5, '', 'true', [], [true], new \stdClass()] as $value) {
         [$result, $events] = collect($kind, ['file' => $value, 'mtime' => 1, 'size' => 5]);
         $rows[] = [$result, $events];
     }
 }
-PHP)
-        );
-        $this->assertSame(array_merge(array_fill(0, 9, [[], ['directory', 'file']]),
-            array_fill(0, 9, [[], ['glob', 'file']])), $rows);
+PHP)));
     }
 }

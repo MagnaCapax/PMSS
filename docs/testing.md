@@ -369,6 +369,10 @@ Array-shaped JSON outputs use `TestCase::pmssDecodeJsonArray()`; JSON fixture
 files use `pmssReadJsonArrayFile()`. Keep exit-status checks, scenario assertions
 and custom decode diagnostics at callers; nullable or scalar JSON stays explicit.
 
+Root-cleanup discovery, traversal, metadata, byte-count and free-space suites
+compare fixture results directly in strict assertions. Expected-record setup
+precedes child execution; child programs and scenario matrices remain unchanged.
+
 Fixed locale, account-I/O, partition-discovery, access-log, inode-density,
 temporary-probe and RAID observation traces live in class constants, as do the
 torrent-store catalog row and primary quota report. Scenario-specific copies

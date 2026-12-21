@@ -11,12 +11,6 @@ class RootCleanupTraversalSafetyTest extends InputObservationTestCase
     /** Both filesystem exception families stop traversal without losing earlier safe entries. */
     public function testTraversalFailuresKeepOnlyCompletedCandidates(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['rewind', 'advance', 'finish'] as $phase) {
-    foreach (['\RuntimeException', '\UnexpectedValueException'] as $kind) $rows[] = collect($phase, $kind);
-}
-PHP
-        ));
         $first = ['/var/log/first.log.1' => 9];
         $both = $first + ['/var/log/second.log.1' => 9];
         $this->assertSame([
@@ -24,7 +18,11 @@ PHP
             [$first, false, ['rewind', 'first', 'advance']], [$first, false, ['rewind', 'first', 'advance']],
             [$both, false, ['rewind', 'first', 'advance', 'second', 'finish']],
             [$both, false, ['rewind', 'first', 'advance', 'second', 'finish']],
-        ], $rows);
+        ], $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach (['rewind', 'advance', 'finish'] as $phase) {
+    foreach (['\RuntimeException', '\UnexpectedValueException'] as $kind) $rows[] = collect($phase, $kind);
+}
+PHP)));
     }
 
     /** Successful traversal retains discovery order, candidate bytes and iterator flags. */
@@ -41,7 +39,10 @@ PHP
     /** Unrelated exceptions and programming errors still propagate as the original object. */
     public function testNonFilesystemThrowablesKeepTheirIdentity(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame([[null, true, 'rewind'], [null, true, 'rewind'],
+            [null, true, 'advance'], [null, true, 'advance'],
+            [null, true, 'finish'], [null, true, 'finish']],
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['rewind', 'advance', 'finish'] as $phase) {
     foreach (['\LogicException', '\Error'] as $kind) {
         [$result, $caught, $events] = collect($phase, $kind);
@@ -49,10 +50,7 @@ foreach (['rewind', 'advance', 'finish'] as $phase) {
     }
 }
 PHP
-        ));
-        $this->assertSame([[null, true, 'rewind'], [null, true, 'rewind'],
-            [null, true, 'advance'], [null, true, 'advance'],
-            [null, true, 'finish'], [null, true, 'finish']], $rows);
+        )));
     }
 
     /** Execute scripts/lib/rootCleanup/collect.php with an observed in-memory traversal. */
