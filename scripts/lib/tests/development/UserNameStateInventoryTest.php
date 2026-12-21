@@ -2,12 +2,12 @@
 /** Verify shared name-state registration, guarded retirement and reuse reporting with private fixtures. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/user/nameState.php';
 
-class UserNameStateInventoryTest extends LibraryFixtureTestCase
+class UserNameStateInventoryTest extends EntrypointFixtureTestCase
 {
     public function testInventoryRejectsUnsafeNames(): void
     {
@@ -40,10 +40,9 @@ class UserNameStateInventoryTest extends LibraryFixtureTestCase
         file_put_contents($root.'/fixtureBucket/fixtur02', 'neighbor');
         $roots = array_fill_keys(array('iops', 'usage', 'cache', 'cron', 'cron_legacy', 'screen', 'linger'), $root);
         // Change inventory data alone: neither lifecycle consumer knows this bucket's name.
-        $source = $this->pmssReadRepoFile('scripts/lib/user/nameState.php');
+        $source = $this->pmssEntrypointFileSource('scripts/lib/user/nameState.php');
         $source = str_replace("'iopsLimits/'.\$username,", "'fixtureBucket/'.\$username, 'iopsLimits/'.\$username,", $source);
         $source = str_replace('$roots += array(', '$roots += $GLOBALS["roots"]; $roots += array(', $source);
-        $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/lib/user'), true), $source);
         $this->assertSame(array(
             array('username_state_residue', array('Username state requires remove before reuse: '.$root.'/fixtureBucket/fixtur01')),
             false, true, true, true, true, false, array(), 'neighbor',
@@ -51,7 +50,7 @@ class UserNameStateInventoryTest extends LibraryFixtureTestCase
             ['scripts/lib/user/termination/filesystem.php', 'scripts/lib/user/add/preflight.php'],
             ' require_once '.var_export($this->pmssRepoPath('scripts/lib/user/terminationCleanup.php'), true).';'
             .'$GLOBALS["roots"] = '.var_export($roots, true).';'
-            .'eval('.var_export('namespace NameStateFixture;'.substr($source, 5), true).');'.<<<'PHP'
+            .'eval('.var_export('namespace NameStateFixture;'.$source, true).');'.<<<'PHP'
 class users {}
 function pmssUserAccountLookup($name) { return $GLOBALS['live'] ? ['uid' => 1234] : null; }
 function pmssPasswdEntryLookup($name) { return null; }

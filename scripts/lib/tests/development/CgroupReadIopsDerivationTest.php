@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once __DIR__.'/../../cgroup/policy.php';
 require_once __DIR__.'/../../cgroup/ioCeilingHistory.php';
 
@@ -11,7 +11,7 @@ require_once __DIR__.'/../../cgroup/ioCeilingHistory.php';
  * @license GPL-3.0-only
  * @author PMSS Team
  */
-class CgroupReadIopsDerivationTest extends LibraryFixtureTestCase
+class CgroupReadIopsDerivationTest extends EntrypointFixtureTestCase
 {
     private function policy(array $extra = []): array
     {
@@ -240,7 +240,6 @@ class CgroupReadIopsDerivationTest extends LibraryFixtureTestCase
         $options = ['kernel' => $paths, 'uids' => ['fixtur01' => 1001, 'fixtur02' => 1002], 'hostReads' => 3000.0,
             'policy' => ['ioWeight' => 100, 'cgroup' => ['dynamicIops' => ['mode' => 'off'], 'assignMax' => ['iops' => 2.0],
                 'readIopsClassFloors' => ['default' => 200, 'hdd' => 200]]]];
-        $source = $this->pmssReadRepoFile('scripts/lib/cgroup/directIopsCycle.php');
         return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('DirectIopsCycleFixture',
             ['scripts/lib/cgroup/directApply.php', 'scripts/lib/user/iopsLimit.php'],
             ' require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
@@ -286,8 +285,9 @@ $GLOBALS['state'] = ['kernel' => $GLOBALS['options']['kernel'], 'files' => [], '
 \pmssTestingStdoutShutdownCapture(static function () { return json_encode($GLOBALS['state']); });
 PHP
             // The cycle reads the account configs from the fixture directory, so any write that reaches one is real and shows in its hash.
-            .str_replace(["declare(strict_types=1);", '__DIR__', "'/etc/seedbox/config/users'"],
-                ['', var_export($this->pmssRepoPath('scripts/lib/cgroup'), true), var_export($configDir, true)], substr($source, strpos($source, '<?php') + 5))
+            .$this->pmssEntrypointFileSource('scripts/lib/cgroup/directIopsCycle.php', [
+                'declare(strict_types=1);' => '', '__DIR__' => var_export($this->pmssRepoPath('scripts/lib/cgroup'), true),
+                "'/etc/seedbox/config/users'" => var_export($configDir, true)])
             .'exit(pmssCgroupIopsCycle(false, false));', ['PMSS_DRY_RUN' => '0']);
     }
 

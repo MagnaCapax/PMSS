@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/moved.php';
 
 /** A store that counts the writes that also refresh the account's home cache. */
@@ -102,8 +103,7 @@ class UserMovedTest extends InputObservationTestCase
     public function testTransmissionWatchdogParksMovedAccountsBeforeAnyStartLogic(): void
     {
         // The cron body runs for one parked and one running account with its account-facing steps recorded.
-        $source = $this->pmssReadRepoFile('scripts/cron/transmissionInstancesCheck.php');
-        $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/cron'), true), substr($source, strpos($source, '<?php') + 5));
+        $source = str_replace('__DIR__', var_export($this->pmssRepoPath('scripts/cron'), true), EntrypointFixtureTestCase::pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/transmissionInstancesCheck.php'), null));
         $script = 'namespace TransmissionWatchdogFixture; $GLOBALS["events"] = [];'
             .'function pmssCronLockAcquire(...$a) { return true; } function pmssListManagedUsersResult(...$a) { return []; }'
             .'function pmssListManagedUsersFromResult($r) { return ["parked", "active"]; }'

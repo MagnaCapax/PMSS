@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
 /** Exercise the real executor loop with inert children and simulated freshness probes. */
-final class RtorrentExecutorFreshnessTest extends TestCase
+final class RtorrentExecutorFreshnessTest extends EntrypointFixtureTestCase
 {
     private function runExecutor(string $mode): array
     {
@@ -60,7 +60,7 @@ register_shutdown_function(static function () {
 });
 try {
 PHP
-            ."\n".preg_replace('/\A#![^\n]*\n<\?php\n/', '', $this->pmssReadRepoFile('etc/skel/.rtorrentExecute.php'))
+            .$this->pmssEntrypointFileSource('etc/skel/.rtorrentExecute.php', [])
             ."\n} catch (\\RuntimeException \$error) {\n"
             ."if (\$error->getMessage() !== 'fixture complete') throw \$error;\n}\n");
         return $this->pmssRunInlinePhpJson('chdir('.var_export($home, true).'); define("MODE", '

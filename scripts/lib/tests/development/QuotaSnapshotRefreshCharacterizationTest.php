@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
 /** Source-derived legacy traces: no quota commands, home reads or artifact writes run here. */
-class QuotaSnapshotRefreshCharacterizationTest extends TestCase
+class QuotaSnapshotRefreshCharacterizationTest extends EntrypointFixtureTestCase
 {
     private const USER = 'fixtur01';
     private const HOME = '/home/fixtur01';
@@ -19,8 +19,7 @@ class QuotaSnapshotRefreshCharacterizationTest extends TestCase
     /** Evaluate only the refresh definitions in a namespace whose I/O records calls. */
     private function observe(array $scenario = [], bool $sweep = false): array
     {
-        $source = $this->pmssReadRepoFile('scripts/lib/quota/snapshotRefresh.php');
-        $source = preg_replace('/^require_once .*;\R/m', '', substr($source, 5));
+        $source = $this->pmssEntrypointFileSource('scripts/lib/quota/snapshotRefresh.php', [], '/^require_once .*;\R/m');
         $stubs = <<<'PHP'
 namespace PMSS\QuotaSnapshotFixture;
 function record(array $call) {

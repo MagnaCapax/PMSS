@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
 /** Render etc/skel/www/index.php with quota-like I/O failures; run only on testing machines. */
-class IndexRemoteFramesFailoverTest extends TestCase
+class IndexRemoteFramesFailoverTest extends EntrypointFixtureTestCase
 {
     public function testWriteFailuresSkipRemoteHealAndRenderFileManager(): void
     {
@@ -102,8 +102,7 @@ function fflush($handle) {
     return \fflush($handle);
 }
 PHP;
-        $source = $this->pmssReadRepoFile('etc/skel/www/index.php');
-        $fixture = $this->pmssWriteFile($home.'/www/index.php', '<?php '.$shims.substr($source, 5));
+        $fixture = $this->pmssWriteFile($home.'/www/index.php', '<?php '.$shims.$this->pmssEntrypointFileSource('etc/skel/www/index.php', []));
         return $this->pmssRunInlinePhpJson('function pmssWelcomeHttpContextCreate() { return null; }'
             .'$home = '.var_export($home, true).'; $failure = '.var_export($failure, true).';'
             .'$payload = '.var_export($payload, true).'; $fetches = 0; $probes = [];'

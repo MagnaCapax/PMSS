@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/torrentClients/catalog.php';
 require_once dirname(__DIR__, 2).'/torrentClients/store.php';
 require_once dirname(__DIR__, 2).'/torrentClients/projection.php';
@@ -10,7 +10,7 @@ require_once dirname(__DIR__, 4).'/etc/skel/www/configureSettings.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/configureTorrentClientsSwitch.php';
 
 /** Exercise the pinned catalog and customer selection without a live daemon. */
-final class TorrentClientsCuratedRtorrentTest extends TestCase
+final class TorrentClientsCuratedRtorrentTest extends EntrypointFixtureTestCase
 {
     private function entries(): array
     {
@@ -108,7 +108,7 @@ final class TorrentClientsCuratedRtorrentTest extends TestCase
         $home = $this->pmssMakeTempDir('pmss-executor-stop-');
         $this->pmssWriteFile($home.'/.scriptsInc.php', '<?php');
         if ($stopped) $this->pmssWriteFile($home.'/.rtorrentDisable', '');
-        $source = preg_replace('/\A#![^\n]*\n<\?php\n/', '', $this->pmssReadRepoFile('etc/skel/.rtorrentExecute.php'));
+        $source = $this->pmssEntrypointFileSource('etc/skel/.rtorrentExecute.php', []);
         $script = $this->pmssWriteFile($home.'/.rtorrentExecute.php', <<<'PHP'
 <?php
 namespace PMSS\ExecutorStopFixture;
@@ -126,7 +126,7 @@ function proc_close($process) { fclose($process); return -1; }
 register_shutdown_function(static function () { echo json_encode(['children' => $GLOBALS['children'], 'logs' => $GLOBALS['logs']]); });
 try {
 PHP
-            ."\n".$source
+            .$source
             ."\n} catch (\\RuntimeException \$error) {\nif (\$error->getMessage() !== 'fixture complete') throw \$error;\n}\n");
         return $this->pmssRunInlinePhpJson('chdir('.var_export($home, true).'); require '.var_export($script, true).';', [], '2>&1');
     }

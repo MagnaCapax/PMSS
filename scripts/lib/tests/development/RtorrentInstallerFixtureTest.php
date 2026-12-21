@@ -2,7 +2,7 @@
 /** Provide hermetic legacy rTorrent installer observations and lock its disabled entrypoint. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
 trait RtorrentInstallerFixture
 {
@@ -17,10 +17,10 @@ trait RtorrentInstallerFixture
         foreach (['prerequisites', 'xmlrpc', 'activation'] as $module) {
             $include = "require_once __DIR__.'/rtorrent/".$module.".php';";
             if (strpos($source, $include) !== false) {
-                $source = str_replace($include, substr($this->pmssReadRepoFile(dirname($path).'/rtorrent/'.$module.'.php'), 5), $source);
+                $source = str_replace($include, EntrypointFixtureTestCase::pmssEntrypointSource($this->pmssReadRepoFile(dirname($path).'/rtorrent/'.$module.'.php'), null), $source);
             }
         }
-        $source = preg_replace('/^require_once .*;$/m', '', $source);
+        $source = EntrypointFixtureTestCase::pmssEntrypointSource($source, '/^require_once .*;$/m');
         // The original include uses a global callback string; bind only that logger to the fixture.
         $source = str_replace("\$log = 'logmsg';", "\$log = __NAMESPACE__.'\\\\logmsg';", $source);
         if (isset($state['missingPin'])) {
@@ -65,7 +65,7 @@ function unlink($path) { event('unlink', $path); return $GLOBALS['state']['unlin
 PHP
             .'$GLOBALS["state"] = '.var_export($state + ['prereqs' => [0, 0]], true).'; $GLOBALS["events"] = [];'
             // Model include's implicit EOF result as well as explicit refusal returns.
-            .'[[$returned, $error], $output] = \\pmssTestingStdoutCapture("pmssTestingOperationSnapshot", [static function () { return eval('.var_export('namespace RtorrentInstallerFixture;'.substr($source, 5)."\nreturn 1;", true).'); }]);'
+            .'[[$returned, $error], $output] = \\pmssTestingStdoutCapture("pmssTestingOperationSnapshot", [static function () { return eval('.var_export('namespace RtorrentInstallerFixture;'.$source."\nreturn 1;", true).'); }]);'
             .'echo json_encode(["events" => $GLOBALS["events"], "output" => $output, "error" => $error, "returned" => $returned]);');
     }
 
