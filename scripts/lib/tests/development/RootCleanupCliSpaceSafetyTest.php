@@ -83,10 +83,8 @@ PHP
     public function testObservationThrowablesRetainTheirIdentity(): void
     {
         $rows = $this->fixture(<<<'PHP'
-foreach (['free', 'total', 'after'] as $phase) foreach ([new \RuntimeException('probe'), new \Error('probe')] as $fault) {
-    $GLOBALS['faults'] = [$phase => $fault];
-    $rows[] = \pmssTestingOperationCapture(__NAMESPACE__.'\\cleanup', [500, 10000])[1] === $fault;
-}
+array_push($rows, ...array_column(operationFaultRows(['free' => 'probe', 'total' => 'probe', 'after' => 'probe'],
+    __NAMESPACE__.'\\cleanup', [500, 10000]), 1));
 PHP
         );
         $this->assertSame(array_fill(0, 6, true), $rows);
@@ -129,6 +127,6 @@ $handle = fopen('php://memory', 'w+');
 $invalid = [false, null, true, '0', '500', '', [], [100], new \stdClass(), $object,
     -1, -1.0, INF, -INF, NAN, (float) PHP_INT_MAX, PHP_INT_MAX, $handle];
 PHP
-            ).FunctionObservationTestCase::pmssObservationRowsSource($body."\nfclose(\$handle);"));
+            , ['observe', 'operationObserve', 'operationFaultRows']).FunctionObservationTestCase::pmssObservationRowsSource($body."\nfclose(\$handle);"));
     }
 }

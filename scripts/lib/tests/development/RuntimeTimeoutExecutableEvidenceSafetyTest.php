@@ -24,7 +24,7 @@ function wrapObserve($first, $second, $seconds = 2, $logger = true) {
 $warning = 'WARNING: coreutils timeout not found -- command runs WITHOUT process-group '
     .'containment; a daemonizing grandchild can survive its timeout (ADR 0035)';
 PHP
-        );
+            , ['observe', 'operationObserve', 'operationFaultRows']);
     }
 
     public function testMalformedEvidenceCannotSelectEitherExecutable(): void
@@ -70,12 +70,10 @@ PHP)));
     public function testProbeFaultsRetainOriginalThrowableWithoutFurtherProbesOrWarnings(): void
     {
         $this->assertSame(array_fill(0, 4, true), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['RuntimeException', 'Error'] as $class) foreach (['/usr/bin/timeout', '/bin/timeout'] as $phase) {
-    $failure = new $class('fixture probe failure');
-    $GLOBALS['faults'] = [$phase => $failure];
-    [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\wrapObserve', [false, true]);
-    $rows[] = $caught === $failure && $GLOBALS['events'] === ($phase === '/usr/bin/timeout'
-        ? ['/usr/bin/timeout'] : ['/usr/bin/timeout', '/bin/timeout']);
+foreach (['/usr/bin/timeout', '/bin/timeout'] as $phase) {
+    foreach (operationFaultRows([$phase => 'fixture probe failure'], __NAMESPACE__.'\\wrapObserve', [false, true])
+        as [, $same, $events]) $rows[] = $same && $events === ($phase === '/usr/bin/timeout'
+            ? ['/usr/bin/timeout'] : ['/usr/bin/timeout', '/bin/timeout']);
 }
 PHP)));
     }

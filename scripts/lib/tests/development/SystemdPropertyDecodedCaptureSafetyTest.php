@@ -115,14 +115,11 @@ PHP));
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $valid = true;
-foreach (['match', 'extract'] as $phase) foreach ([new \RuntimeException('capture fault'), new \Error('capture fault')] as $failure) {
-    $GLOBALS['faults'] = [$phase => $failure];
-    $functions = $phase === 'match' ? ['pmssSystemdPropertyTrailingInt' => ['12']]
-        : ['pmssSystemdTimeSpanUsec' => ['1s'], 'pmssSystemdCpuQuotaPercent' => [['CPUQuotaPerSecUSec' => '1s']]];
-    foreach ($functions as $function => $arguments) {
-        [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.$function, $arguments);
-        $valid = $valid && $caught === $failure;
-    }
+foreach (['match' => [[__NAMESPACE__.'\\pmssSystemdPropertyTrailingInt', ['12']]],
+    'extract' => [[__NAMESPACE__.'\\pmssSystemdTimeSpanUsec', ['1s']],
+        [__NAMESPACE__.'\\pmssSystemdCpuQuotaPercent', [['CPUQuotaPerSecUSec' => '1s']]]]] as $phase => $calls) {
+    foreach (operationFaultArgumentRows([$phase => 'capture fault'], 'call_user_func_array', $calls)
+        as [, $same]) $valid = $valid && $same;
 }
 echo json_encode([$valid]);
 PHP));
@@ -141,6 +138,6 @@ PHP
                 'observe(\'match\', null, \'match\');')
             .\pmssTestingMatcherCaptureSource('$GLOBALS[\'override\']', 'observe(\'extract\', null, \'extract\');',
                 '$GLOBALS[\'captures\']', true)
-        );
+            , ['observe', 'operationObserve', 'operationFaultArgumentRows']);
     }
 }

@@ -104,10 +104,8 @@ PHP
     {
         $rows = $this->fixture(<<<'PHP'
 foreach (['logs' => ['unlink'], 'scratch' => ['exists'], 'security' => ['mtime', 'unlink']] as $kind => $phases) {
-    foreach ($phases as $phase) foreach ([new \RuntimeException('probe'), new \Error('probe')] as $fault) {
-        $GLOBALS['faults'] = [$phase => $fault];
-        $rows[] = \pmssTestingOperationCapture(__NAMESPACE__.'\\removal', [$kind, $kind !== 'scratch'])[1] === $fault;
-    }
+    array_push($rows, ...array_column(operationFaultRows(array_fill_keys($phases, 'probe'),
+        __NAMESPACE__.'\\removal', [$kind, $kind !== 'scratch']), 1));
 }
 PHP
         );
@@ -140,6 +138,6 @@ function removal($kind, $value, $mtime = 10, $allowed = true) {
             'distupgrade_tmp' => $kind === 'scratch' ? ['/var/tmp/mkinitramfs_fixture' => 13] : []], 200]);
 }
 PHP
-            ).FunctionObservationTestCase::pmssObservationRowsSource($body));
+            , ['observe', 'operationObserve', 'operationFaultRows']).FunctionObservationTestCase::pmssObservationRowsSource($body));
     }
 }

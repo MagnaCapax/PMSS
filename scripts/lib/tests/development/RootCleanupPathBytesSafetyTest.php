@@ -22,7 +22,7 @@ function measure($path, $file = false, $directory = true, $size = false, $output
     $GLOBALS['size'] = $size; $GLOBALS['output'] = $output;
     return operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupPathBytes', [$path]);
 }
-PHP, ['observe', 'operationObserve']).$body);
+PHP, ['observe', 'operationObserve', 'operationFaultRows']).$body);
     }
 
     /** Invalid selectors must stop before any file, directory, metadata or command probe. */
@@ -126,12 +126,10 @@ PHP)));
     public function testClassificationThrowablesRetainTheirIdentity(): void
     {
         $this->assertSame(array_fill(0, 4, true),
-            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['file', 'directory'] as $phase) foreach ([new \RuntimeException('probe'), new \Error('probe')] as $fault) {
-    $GLOBALS['faults'] = [$phase => $fault];
-    $rows[] = \pmssTestingOperationCapture(__NAMESPACE__.'\\measure', ['/var/tmp/fixture'])[1] === $fault;
-}
-PHP)));
+            $this->fixture(<<<'PHP'
+echo json_encode(array_column(operationFaultRows(['file' => 'probe', 'directory' => 'probe'],
+    __NAMESPACE__.'\\measure', ['/var/tmp/fixture']), 1));
+PHP));
     }
 
     /** The historical command remains bounded to the one shell-quoted path. */

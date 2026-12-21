@@ -1,5 +1,13 @@
 # Testing Orchestration
 
+Seven cleanup, iostat, meminfo, systemd and timeout suites reuse the existing
+`ProcessFixture\operationFaultRows()` / `operationFaultArgumentRows()` helpers
+for 42 faulted invocations. Local shims, inputs, assertions and test names stay
+unchanged; timeout cases now group by probe before throwable family. Runtime LOC
+delta: 0; test PHP delta: -13; duplicated fault-matrix implementations: -7;
+behavior concepts delta: 0. Devbox checks changed-file PHP syntax; execution stays
+on the testing VM/CI. Shared helpers, cooling files and the protected harness are unchanged.
+
 `PrivateTempRemovalBoundarySafetyTest` exercises the real temporary-removal
 validator with intercepted filesystem probes and executors. Exceptions and errors
 at each validation probe, refusal logging and default-executor discovery must

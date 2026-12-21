@@ -76,14 +76,13 @@ PHP));
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $lines = ['MemTotal: 2048 kB'];
 $valid = true;
-foreach (['read', 'match'] as $phase) foreach ([new \RuntimeException('meminfo fault'), new \Error('meminfo fault')] as $failure) {
-    $GLOBALS['faults'] = [$phase => $failure];
-    foreach (['pmssProcMeminfoFieldsRead', 'pmssProcMeminfoTotalMiBRead'] as $function) {
-        [[, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\\'.$function, ['/fixture/meminfo']]);
-        $expected = [['read', '/fixture/meminfo']];
-        if ($phase === 'match') $expected[] = ['match', 'MemTotal: 2048 kB'];
-        $valid = $valid && $caught === $failure && $events === $expected;
-    }
+foreach (['read', 'match'] as $phase) {
+    $expected = [['read', '/fixture/meminfo']];
+    if ($phase === 'match') $expected[] = ['match', 'MemTotal: 2048 kB'];
+    foreach (operationFaultArgumentRows([$phase => 'meminfo fault'], 'call_user_func', [
+        [__NAMESPACE__.'\\pmssProcMeminfoFieldsRead', '/fixture/meminfo'],
+        [__NAMESPACE__.'\\pmssProcMeminfoTotalMiBRead', '/fixture/meminfo'],
+    ]) as [, $same, $events]) $valid = $valid && $same && $events === $expected;
 }
 echo json_encode([$valid]);
 PHP));
@@ -102,6 +101,6 @@ function pmssReadRegularFileNonEmptyLines($path) {
 PHP
             .\pmssTestingMatcherCaptureSource('$GLOBALS[\'override\'] && $subject === \'MemTotal: 2048 kB\'',
                 'observe([\'match\', $subject], null, \'match\');')
-            , ['observe', 'operationObserve'], ['values.php']);
+            , ['observe', 'operationObserve', 'operationFaultArgumentRows'], ['values.php']);
     }
 }

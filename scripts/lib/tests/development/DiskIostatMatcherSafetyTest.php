@@ -78,11 +78,10 @@ PHP));
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $ok = true;
 // Failure identity survives each match boundary without a replacement fault.
-foreach (['latency', 'blocked', 'raid'] as $phase) foreach ([new \RuntimeException('match fault'), new \Error('match fault')] as $failure) {
-    $faults = [$phase => $failure];
+foreach (['latency', 'blocked', 'raid'] as $phase) {
     $function = $phase === 'latency' ? 'pmssDiskIostatReadIopingHomeMs' : 'pmssDiskIostatReadContention';
-    [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.$function, $phase === 'latency' ? [] : ['/fixture/proc']);
-    $ok = ($result === null && $caught === $failure) && $ok;
+    foreach (operationFaultRows([$phase => 'match fault'], __NAMESPACE__.'\\'.$function,
+        $phase === 'latency' ? [] : ['/fixture/proc']) as [$result, $same]) $ok = ($result === null && $same) && $ok;
 }
 echo json_encode([$ok]);
 PHP));
@@ -134,6 +133,6 @@ PHP
 $phase = strpos($pattern, 'procs_blocked') !== false ? 'blocked' : (strpos($pattern, 'resync') !== false ? 'raid' : 'latency');
 observe(['match', $phase, $subject], null, $phase);
 PHP
-            ), ['observe', 'operationObserve'], ['../runtime/values.php']);
+            ), ['observe', 'operationObserve', 'operationFaultRows'], ['../runtime/values.php']);
     }
 }
