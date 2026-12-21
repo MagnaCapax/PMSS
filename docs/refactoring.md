@@ -1766,8 +1766,8 @@ records explicit when a scenario mutates prepared files or reruns convergence.
 In-process stdout fixtures use `TestCase::pmssCaptureStdout()` for buffer setup,
 capture and exceptional cleanup. Deluge patch catalogs, boot relaunch passes,
 Pikkumies pages/status and RAID tables retain their calls and assertions at the
-scenarios. Isolated installer, reservation, storage-table and web-root fixtures
-reuse `testing/outputFixture.php` for stdout capture. Installer faults retain
+scenarios. Installer, reservation, storage, Docker, throttle, tracker, delivery
+and web-root fixtures reuse `testing/outputFixture.php` for stdout capture. Installer faults retain
 class/message snapshots; reservation faults retain throwable identity and leak
 observations. Child fixtures use `pmssTestingRemoveTree()` for temporary-tree
 cleanup instead of declaring another recursive remover. Execution belongs on

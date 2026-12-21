@@ -129,7 +129,7 @@ final class QbittorrentNativeIsolationTest extends LibraryFixtureTestCase
     /** The watchdogs stop the native client by identity and an account that is suspended or moved loses every client process. */
     public function testStopSitesUseScopedIdentityWhileSuspensionKeepsAllClientStop(): void
     {
-        $stubs = <<<'PHP'
+        $stubs = 'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
 $GLOBALS['events'] = [];
 function pmssTorrentClientNativeStop($user, $client, $signal) { $GLOBALS['events'][] = ['scoped stop', $user, $client, $signal]; return 1; }
 function pmssTorrentClientLauncherLivenessPids($user, $client) { $GLOBALS['events'][] = ['liveness', $client]; return array_shift($GLOBALS['alive']) ?? []; }
@@ -153,7 +153,7 @@ $GLOBALS['alive'] = [[101], [], []];
 pmssQbittorrentWatchdogRunning('fixtur01', '/fixture/home', ['portResolve' => static function () { return 31000; }, 'portRepairNeeded' => $yes, 'portCollision' => static function () {},
     'account' => $yes, 'port' => $yes, 'auth' => static function () { return false; }, 'managed' => static function () {}, 'proxy' => $yes, 'throttle' => static function () { return false; }]);
 $repair = $GLOBALS['events']; $GLOBALS['events'] = [];
-ob_start(); pmssUserWatchdogHandleSuspended('fixtur01', ['qbittorrent-nox', 'transmission-daemon'], 'stopped', getenv('FIXTURE_HOMES')); ob_end_clean();
+\pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUserWatchdogHandleSuspended', ['fixtur01', ['qbittorrent-nox', 'transmission-daemon'], 'stopped', getenv('FIXTURE_HOMES')]);
 echo json_encode([$throttle, $repair, $GLOBALS['events']]);
 PHP;
         // The account's web root is switched off, which is how a suspended account looks.

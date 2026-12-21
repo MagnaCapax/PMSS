@@ -18,11 +18,12 @@ class UpdateCompressionCharacterizationTest extends LibraryFixtureTestCase
         symlink($root.'/outside/target', $root.'/linkedindex/www/index.html');
         symlink($root.'/outside/other', $root.'/linkedpublic/www/public/index.html');
         symlink($root.'/outside/dir', $root.'/linkedroot/www');
-        $result = $this->pmssRunInlinePhpJson('require '.var_export($this->pmssRepoPath('scripts/lib/user/directories.php'), true).'; '
+        $result = $this->pmssRunInlinePhpJson('require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/user/directories.php'), true).'; '
             .'require '.var_export($this->pmssRepoPath('scripts/lib/lighttpd/userFileWrite.php'), true).'; '
-            .'eval('.var_export(substr($source, $start), true).'); ob_start(); '
-            .'$landed = array_map(function ($home) { return pmssCreateSuspendedLanding($home, getenv("FIXTURE_USER")); }, '
-            .var_export([$root.'/plain', $root.'/linkedindex', $root.'/linkedpublic', $root.'/linkedroot'], true).'); ob_end_clean(); echo json_encode($landed);', ['FIXTURE_USER' => $user]);
+            .'eval('.var_export(substr($source, $start), true).'); '
+            .'echo json_encode(\pmssTestingStdoutCapture("array_map", [function ($home) { return pmssCreateSuspendedLanding($home, getenv("FIXTURE_USER")); }, '
+            .var_export([$root.'/plain', $root.'/linkedindex', $root.'/linkedpublic', $root.'/linkedroot'], true).'])[0]);', ['FIXTURE_USER' => $user]);
         $this->assertSame([true, false, false, false], $result);
         foreach (['/plain/www/index.html', '/plain/www/public/index.html'] as $page) {
             $this->assertStringContainsString($user, (string) file_get_contents($root.$page));

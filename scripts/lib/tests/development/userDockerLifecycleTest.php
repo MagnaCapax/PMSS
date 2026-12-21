@@ -10,7 +10,8 @@ class UserDockerLifecycleTest extends LibraryFixtureTestCase
     public function testFailedContainerRuntimeBindDiagnostics(): void
     {
         // Execute only the container handler with account commands and both log sinks intercepted.
-        $script = $this->pmssLibraryFixture('DockerMountFixture', 'scripts/lib/user/docker/containers.php', <<<'PHP'
+        $script = $this->pmssLibraryFixture('DockerMountFixture', 'scripts/lib/user/docker/containers.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
 class UserConfigStore {}
 function pmssUserDockerEnabled($user, $store) { return true; }
 function pmssUserLog($user, $message) { $GLOBALS['logs'][] = $message; }
@@ -44,9 +45,8 @@ foreach ($cases as $name => $mounts) {
     $GLOBALS['mounts'] = $name === 'invalid-json' ? "not json\nnull\n42" : implode("\n", array_map('json_encode', $mounts));
     $GLOBALS['commands'] = $GLOBALS['logs'] = $GLOBALS['errors'] = [];
     $GLOBALS['startRc'] = $name === 'success' ? 0 : 1;
-    ob_start();
-    $rc = userDockerStartContainers('fixtur01', '/run/user/1001', '/run/user/1001/docker.sock', [str_repeat('a', 64), str_repeat('b', 64)]);
-    $rows[$name] = [$rc, ob_get_clean(), $GLOBALS['commands'], $GLOBALS['logs'], $GLOBALS['errors']];
+    $rows[$name] = array_merge(\pmssTestingStdoutCapture(__NAMESPACE__.'\\userDockerStartContainers',
+        ['fixtur01', '/run/user/1001', '/run/user/1001/docker.sock', [str_repeat('a', 64), str_repeat('b', 64)]]), [$GLOBALS['commands'], $GLOBALS['logs'], $GLOBALS['errors']]);
 }
 PHP);
         $results = $this->pmssRunInlinePhpJson($script);

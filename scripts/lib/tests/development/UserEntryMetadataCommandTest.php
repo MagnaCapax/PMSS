@@ -66,7 +66,8 @@ final class UserEntryMetadataCommandTest extends LibraryFixtureTestCase
     public function testPluginMaintenanceActsThroughTheAccountWithSingleEntryCommands(): void
     {
         [$fresh, $existing] = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('PluginStepsFixture', 'scripts/lib/update/users/rutorrentAssets.php',
-            'require '.var_export($this->pmssRepoPath('scripts/lib/update/runtime/commands.php'), true).'; '
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/update/runtime/commands.php'), true).'; '
             .'function pmssUserContextIdentity($ctx) { return [$ctx["user"], $ctx["home"]]; } '
             .'function file_exists($path) { return in_array($path, $GLOBALS["exists"], true); } '
             .'function pmssReadRegularFileContentsVerified($path, $owner, $limit) { return null; } '
@@ -76,7 +77,7 @@ final class UserEntryMetadataCommandTest extends LibraryFixtureTestCase
             )
             .'$home = "/fixture/home/fixtur01"; $share = $home."/www/rutorrent/share"; '
             .FunctionObservationTestCase::pmssObservationRowsSource('foreach ([[], [$home."/www/rutorrent/plugins/cpuload", $home."/www/rutorrent/plugins/unpack", $share."/users/fixtur01", $share."/settings/rss"]] as $exists) { '
-            .'$GLOBALS["steps"] = []; ob_start(); pmssUserEnsurePlugins(["user" => "fixtur01", "home" => $home]); ob_end_clean(); $rows[] = $GLOBALS["steps"]; } '));
+            .'$GLOBALS["steps"] = []; \pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssUserEnsurePlugins", [["user" => "fixtur01", "home" => $home]]); $rows[] = $GLOBALS["steps"]; } '));
         $home = '/fixture/home/fixtur01';
         $this->assertSame([
             ['Installing unpack plugin', '/fixture/skel/www/rutorrent/plugins/unpack', $home.'/www/rutorrent/plugins'],

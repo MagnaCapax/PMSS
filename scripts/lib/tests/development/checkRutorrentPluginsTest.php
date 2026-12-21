@@ -118,12 +118,7 @@ class CheckRutorrentPluginsTest extends TestCase
     /** Run the check for fixtur01 and keep its progress lines out of the test output. */
     private function pmssSync(string $accessIni): bool
     {
-        ob_start();
-        try {
-            return \pmssCheckRutorrentPluginsSyncUser('fixtur01', $accessIni, $this->pmssPaths());
-        } finally {
-            ob_end_clean();
-        }
+        return $this->pmssCaptureStdout(function () use ($accessIni) { return \pmssCheckRutorrentPluginsSyncUser('fixtur01', $accessIni, $this->pmssPaths()); })[0];
     }
 
     private function pmssPaths(): array

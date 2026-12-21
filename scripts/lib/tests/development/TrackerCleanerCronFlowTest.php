@@ -14,7 +14,8 @@ final class TrackerCleanerCronFlowTest extends LibraryFixtureTestCase
     /** Run pmssTrackerCleanerRunUser on a fixture home with the log, change log and backup steps recorded. */
     private function runTrackerCleaner(string $homeRoot, string $user, ?int $accountUid = null): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('TrackerRunFixture', 'scripts/lib/trackerCleaner/run.php', <<<'PHP'
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('TrackerRunFixture', 'scripts/lib/trackerCleaner/run.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
 function pmssTrackerCleanerWriteUserVerboseLog($user, $payload) { $GLOBALS['log'] .= $payload; }
 function pmssTrackerCleanerAppendUserChangeLog($user, $changes, $homeRoot = '/home') { return ''; }
 // The account's uid is looked up by name; a fixture may name a different one.
@@ -24,9 +25,8 @@ PHP
             .'$GLOBALS["log"] = ""; $GLOBALS["backups"] = []; $GLOBALS["accountUid"] = '.var_export($accountUid, true).'; require_once '.var_export($this->pmssRepoPath('scripts/lib/trackerCleaner.php'), true).'; require_once '.var_export($this->pmssRepoPath('scripts/lib/user/watchdog.php'), true).';'
             .implode('', array_map(function (string $file): string { return 'require_once '.var_export($this->pmssRepoPath('scripts/lib/devristo/'.$file), true).';'; }, ['Torrent.php', 'Bee.php', 'File.php']))
             )
-            .'$modified = 0; $work = $changes = false; ob_start();'
-            .'$stop = pmssTrackerCleanerRunUser('.var_export($user, true).', pmssTrackerCleanerBlockRules(), time() + 600, 50, 50, $modified, $work, $changes, $summary, '.var_export($homeRoot, true).');'
-            .'ob_end_clean(); echo json_encode([$stop, $GLOBALS["backups"], $GLOBALS["log"], $modified]);', ['PMSS_TEST_MODE' => '1'], '2>&1');
+            .'$modified = 0; $work = $changes = false; [$stop] = \pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssTrackerCleanerRunUser", ['.var_export($user, true).', pmssTrackerCleanerBlockRules(), time() + 600, 50, 50, &$modified, &$work, &$changes, &$summary, '.var_export($homeRoot, true).']);'
+            .'echo json_encode([$stop, $GLOBALS["backups"], $GLOBALS["log"], $modified]);', ['PMSS_TEST_MODE' => '1'], '2>&1');
     }
 
     public function testTrackerCleanerReadsOnlyFilesTheAccountOwns(): void

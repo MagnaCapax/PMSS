@@ -21,7 +21,8 @@ class PanelJqueryLocalAssetTest extends FunctionObservationTestCase
         $home = $this->pmssEnsureDir($root.'/'.$user);
         $result = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('SkeletonDeliveryRun',
             ['pmssUserApplySkeletonFiles', 'pmssUserPanelHelperFiles', 'pmssUserSkeletonHomeFiles', 'pmssUserSkeletonPanelFiles'],
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).'; $GLOBALS["order"] = [];'
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).'; $GLOBALS["order"] = [];'
             .'function pmssUserContextIdentity($ctx) { return [$ctx["user"], $ctx["home"]]; }'
             .'function pmssTrafficLimitHomeArtifactReconcile($user, $root, $value, $log) {}'
             .'function pmssUserRefreshPanelIndexForFrameDataCompat($ctx) {} function pmssUserEnsureWebRootSymlinks($ctx) {} function pmssUserMigrateWebRootState($ctx) {}'
@@ -29,7 +30,7 @@ class PanelJqueryLocalAssetTest extends FunctionObservationTestCase
             .'function pmssUserPatchWritableStrings($path, $patches) {} function pmssUserFilemanagerDownloadRows() { return [[], []]; }'
             .'function pmssUpdateUserRootStageCounts($user) { return [0, 0]; }'
             .'function updateUserFile($file, $user) { $GLOBALS["order"][] = $file; \updateUserFile($file, $user); }', [])
-            .'ob_start(); pmssUserApplySkeletonFiles(["user" => '.var_export($user, true).', "home" => '.var_export($home, true).']); ob_end_clean();'
+            .'\pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssUserApplySkeletonFiles", [["user" => '.var_export($user, true).', "home" => '.var_export($home, true).']]);'
             .'echo json_encode(["order" => $GLOBALS["order"], "parts" => pmssUserPanelHelperFiles("www/")]);',
             ['PMSS_SKEL_DIR' => $this->pmssRepoPath('etc/skel'), 'PMSS_HOME_DIR' => $root]);
         return [$home, $result['order'], $result['parts']];

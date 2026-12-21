@@ -10,12 +10,13 @@ class checkRtorrentContractTest extends EntrypointFixtureTestCase
     public function testScgiThrottleCallRequiresConfiguredThrottleAndKeepsHealthyLogOutsideGuard(): void
     {
         $rows = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('RtorrentThrottleFixture', 'scripts/lib/rtorrent/watchdog.php',
-            'function pmssReadTorrentThrottle($user) { return $GLOBALS["throttle"]; }'
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
+            .'function pmssReadTorrentThrottle($user) { return $GLOBALS["throttle"]; }'
             .' function rtorrentScgiCall($socket, $method, $args, $timeout) { $GLOBALS["calls"][] = [$socket, $method, $args]; return $GLOBALS["accepted"] ? "ok" : false; }'
             .' function pmssUserLog($user, $message) { $GLOBALS["userLog"][] = $message; }')
             .FunctionObservationTestCase::pmssObservationRowsSource('foreach ([[null, true], [250, true], [250, false]] as [$GLOBALS["throttle"], $GLOBALS["accepted"]]) {'
-            .' $GLOBALS["calls"] = []; $GLOBALS["userLog"] = []; ob_start(); pmssCheckRtorrentApplyThrottle("fixtur01", "/socket", true);'
-            .' $rows[] = [$GLOBALS["calls"], $GLOBALS["userLog"], ob_get_clean()]; }'));
+            .' $GLOBALS["calls"] = []; $GLOBALS["userLog"] = []; [, $stdout] = \pmssTestingStdoutCapture(__NAMESPACE__."\\\\pmssCheckRtorrentApplyThrottle", ["fixtur01", "/socket", true]);'
+            .' $rows[] = [$GLOBALS["calls"], $GLOBALS["userLog"], $stdout]; }'));
 
         $this->assertSame([[], [], ''], $rows[0]);
         $send = [['/socket', 'throttle.global_up.max_rate.set_kb', ['', 250]]];
