@@ -88,8 +88,8 @@ class UserMovedTest extends InputObservationTestCase
     {
         $this->store();
         $this->pmssWriteFile($this->tempDir.'/home/mvdtst/www/index.php', 'keep');
-        $script = 'namespace MovedPredicateFixture; function pmssUserMovedUntil($user) { return \\pmssUserMovedUntil($user, $GLOBALS["store"]); }';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdog.php', 'MovedPredicateFixture');
+        $script = $this->pmssObservationLibraryFixture('MovedPredicateFixture', 'scripts/lib/user/watchdog.php',
+            'function pmssUserMovedUntil($user) { return \\pmssUserMovedUntil($user, $GLOBALS["store"]); }');
         $script .= '$GLOBALS["store"] = new \\UserConfigStore('.var_export($this->tempDir.'/config', true).');';
         $script .= '$root = '.var_export($this->tempDir.'/home', true).'; $out = [];';
         $script .= '$out[] = pmssUserServicesParked("mvdtst", $root); $GLOBALS["store"]->setMovedUntil("mvdtst", "2020-01-01");';
@@ -120,10 +120,10 @@ class UserMovedTest extends InputObservationTestCase
     {
         $this->store();
         // Keep logging/shell work hermetic; subclass internal exceptions since PHP cannot alias them.
-        $script = 'namespace MovedLifecycleFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/user/moved.php'), true).';';
-        $script .= 'class_alias("UserConfigStore", __NAMESPACE__."\\\\UserConfigStore"); class RuntimeException extends \\RuntimeException {}';
-        $script .= 'function pmssUserLifecycleContextLogHomeInfo(...$args) {} function pmssUserLifecycleContextLogStatusMessage(...$args) {}';
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/moved.php', 'MovedLifecycleFixture');
+        $script = $this->pmssObservationLibraryFixture('MovedLifecycleFixture', 'scripts/lib/user/moved.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/moved.php'), true).';'
+            .'class_alias("UserConfigStore", __NAMESPACE__."\\\\UserConfigStore"); class RuntimeException extends \\RuntimeException {}'
+            .'function pmssUserLifecycleContextLogHomeInfo(...$args) {} function pmssUserLifecycleContextLogStatusMessage(...$args) {}');
         $script .= '$store = new UserConfigStore('.var_export($this->tempDir.'/config', true).'); $events = [];';
         $script .= '$stop = function($user) use ($store, &$events) { $events[] = $store->get($user)["movedUntil"]; return 0; };';
         $script .= '$refresh = function() use (&$events) { $events[] = "refresh"; return 0; }; $out = [];';

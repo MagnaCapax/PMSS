@@ -13,12 +13,12 @@ class StorageHealthNvmePathSafetyTest extends TextContainerTestCase
     {
         // Objects are outside the inventory contract, even when they could supply a path.
         $this->assertSame(array_fill(0, 56, null), $this->pmssRunTextContainerRowsFixture(
-            'namespace NvmePathValueFixture; require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/processFixtureCapture.php', true).';'.<<<'PHP'
+            $this->pmssObservationLibraryFixture('NvmePathValueFixture', 'scripts/lib/storageHealth/deviceProbe.php',
+            'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
+            .<<<'PHP'
 function pmssCommandPath($command) { throw new \RuntimeException('Unexpected command lookup'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageHealth/deviceProbe.php',
-            'NvmePathValueFixture'), '/dev/nvme0n1', <<<'PHP'
+            ), '/dev/nvme0n1', <<<'PHP'
     \PMSS\Testing\ProcessFixture\warningsThrow();
     try {
         foreach (array_merge([null], $containers) as $value) {

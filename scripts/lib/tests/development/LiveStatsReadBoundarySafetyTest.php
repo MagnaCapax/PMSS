@@ -9,12 +9,12 @@ class LiveStatsReadBoundarySafetyTest extends InputObservationTestCase
 {
     public function testMalformedPathsStopBeforeFilesystemAccess(): void
     {
-        $this->assertSame(array_fill(0, 5, [null, []]), $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace LiveStatsReadPathFixture;
+        $this->assertSame(array_fill(0, 5, [null, []]), $this->pmssRunInlinePhpJson(
+            $this->pmssObservationLibraryFixture('LiveStatsReadPathFixture', 'scripts/lib/liveStats.php', <<<'PHP'
 function is_link($path) { throw new \RuntimeException('unexpected link probe'); }
 function is_file($path) { throw new \RuntimeException('unexpected file probe'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/liveStats.php', 'LiveStatsReadPathFixture').FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', "\0", "\0/fixture/log", "/fixture/log\0", "/fixture/\0log"] as $path) {
     $rows[] = [pmssLiveStatsLastLine($path), pmssLiveStatsRingRead($path)];
 }

@@ -144,12 +144,11 @@ class NginxConfigWriteGuardTest extends InputObservationTestCase
 
     public function testOrphanPruneReportsFailedGlobScan(): void
     {
-        $script = <<<'PHP'
-namespace NginxPruneGlobFixture;
+        $script = $this->pmssObservationLibraryFixture('NginxPruneGlobFixture', 'scripts/lib/nginxConfig/userConfigsReconcile.php', <<<'PHP'
 function glob($pattern) { return false; }
 function pmssValidateUsername($user) { return preg_match('/^[a-z][a-z0-9]{0,7}$/D', $user) === 1; }
-PHP;
-        $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/nginxConfig/userConfigsReconcile.php', 'NginxPruneGlobFixture');
+PHP
+        );
         $script .= 'echo json_encode(["ok" => pmssCreateNginxConfigPruneOrphans([], ["subdomainEnabled" => true])]);';
 
         $this->assertSame(['ok' => false], $this->pmssRunInlinePhpJson($script));

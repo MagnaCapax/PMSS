@@ -47,9 +47,9 @@ class StorageBenchmarkFileSafetyTest extends InputObservationTestCase
             if ($index >= 7) $expectedCleanups[$index === 7 ? 5 : 6] = [true, 1];
             $expected[] = [$reserved, 1, false, $expectedCleanups];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson("namespace BenchmarkFileSnapshotFixture;\nrequire_once ".
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture(
+            'BenchmarkFileSnapshotFixture', 'scripts/lib/storageBenchmark/file.php', 'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).";\n"
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/processFixtureCapture.php', true).';'
             .<<<'PHP'
 function fopen($path, $mode) { return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate(); }
 function fstat($handle) { return $GLOBALS['snapshot']; }
@@ -60,7 +60,7 @@ function unlink($path) { ++$GLOBALS['unlinks']; return true; }
 // A partial fstat result must not emit an undefined-key warning either.
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark/file.php', 'BenchmarkFileSnapshotFixture')
+            )
             .'$snapshots = '.var_export($snapshots, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($snapshots as $snapshot) {
     $GLOBALS['snapshot'] = $snapshot;

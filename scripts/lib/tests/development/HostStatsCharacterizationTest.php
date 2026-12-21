@@ -210,15 +210,15 @@ PHP;
             'iopingHomeMs' => 0.2, 'diskQuantity' => 2, 'time' => 123,
             'cpuIowaitPct' => null, 'cpuBusyPct' => null, 'cpuStealPct' => null, 'cpuIdlePct' => null,
             'psiSomeAvg300' => null, 'procsBlocked' => null, 'dirtyKb' => null, 'writebackKb' => null, 'mdSyncActive' => null,
-        ], $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace HostStatsAssemblyFixture;
+        ], $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture(
+            'HostStatsAssemblyFixture', 'scripts/lib/diskIostat/observe.php', <<<'PHP'
 function is_readable($path) { return true; }
 function file_get_contents($path) { return "full avg300=1.25\n"; }
 function pmssReadRegularFileContents($path) { return null; }
 function pmssProcMeminfoFieldsRead($path) { return []; }
 function pmssSystemStatsIopingMs($path) { return '0.2ms'; }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/diskIostat/observe.php', 'HostStatsAssemblyFixture')
+            )
             .'echo json_encode(pmssDiskIostatParseLatestSample("Device r/s w/s rMB/s wMB/s r_await w_await %util aqu-sz\ngrp1 1 2 3 4 5 6 7 8\n", 2, 123), JSON_PRESERVE_ZERO_FRACTION);'));
     }
 }

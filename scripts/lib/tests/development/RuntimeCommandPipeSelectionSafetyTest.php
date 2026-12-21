@@ -80,7 +80,8 @@ PHP));
     public function testAliasedInputChannelsRetainTheirReadAndOwnershipContract(): void
     {
         $this->assertSame(array_fill(0, 2, [['stdout' => "shared\0bytes", 'stderr' => '', 'timed_out' => false], 2, 1, true, 0]),
-            $this->pmssRunInlinePhpJson('namespace CommandPipeAliasFixture;'.<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture(
+            'CommandPipeAliasFixture', 'scripts/lib/runtime/commandPipes.php', <<<'PHP'
 function microtime($asFloat = false) { return 100.0; }
 function feof($stream) { return $GLOBALS['reads'] >= 2; }
 function stream_select(&$read, &$write, &$except, $seconds, $microseconds) {
@@ -89,7 +90,7 @@ function stream_select(&$read, &$write, &$except, $seconds, $microseconds) {
 }
 function fread($stream, $length) { return ++$GLOBALS['reads'] === 1 ? "shared\0bytes" : ''; }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', 'CommandPipeAliasFixture').FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([1, 2] as $ready) {
     $reads = $polls = 0;
     $stream = \fopen('php://memory', 'w+');

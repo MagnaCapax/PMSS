@@ -3475,6 +3475,10 @@ through `LibraryFixtureTestCase::pmssLibraryFixture()`. Setup runs before every
 library; sibling modules follow their facade in the caller's existing order.
 Scenario tables, warning policy, shims and assertions stay with each suite.
 
+Thirteen more benchmark, quota, statistics, NVMe, nginx, moved-account and pipe-alias
+assemblies use `InputObservationTestCase::pmssObservationLibraryFixture()`. Shared
+imports precede caller setup; library/module order, warning policy and assertions stay local.
+
 Child top-level loop variables already share their same-named `$GLOBALS` entries;
 this does not apply inside callbacks or fixture functions. Scheduler-drift,
 bandwidth-read and systemd-state text-container callbacks must publish observations

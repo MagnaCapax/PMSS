@@ -9,12 +9,11 @@ class StorageBenchmarkCommandInputTest extends InputObservationTestCase
     public function testMdSyncRejectsNulRootsBeforeFilesystemDiscovery(): void
     {
         // No filesystem operation may receive a NUL-containing probe root.
-        $this->assertSame(array_fill(0, 6, null), $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace BenchmarkMdSyncInputFixture;
+        $this->assertSame(array_fill(0, 6, null), $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture(
+            'BenchmarkMdSyncInputFixture', 'scripts/lib/storageBenchmark.php', <<<'PHP'
 function glob($pattern) { throw new \RuntimeException('unexpected discovery'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkMdSyncInputFixture').FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (["\0", "\0/fixture/sys/block", "/fixture/sys/block\0", "/fixture/sys/\0block",
     "/fixture/sys/block\0suffix", "/fixture/sys/block/\0/"] as $root) {
     $rows[] = storageBenchmarkMdSyncBusy($root);
@@ -27,12 +26,11 @@ PHP)));
         $pattern = '/fixture/sys/block/md*/md/sync_action';
         $this->assertSame([array_fill(0, 6, null), [$pattern, $pattern, $pattern,
             'relative/block/md*/md/sync_action', '/md*/md/sync_action', '/md*/md/sync_action']],
-            $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace BenchmarkMdSyncScanFixture;
+            $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture(
+            'BenchmarkMdSyncScanFixture', 'scripts/lib/storageBenchmark.php', <<<'PHP'
 function glob($pattern) { $GLOBALS['patterns'][] = $pattern; return false; }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkMdSyncScanFixture').<<<'PHP'
+            ).<<<'PHP'
 $cases = [];
 $GLOBALS['patterns'] = [];
 foreach (['/fixture/sys/block', '/fixture/sys/block/', '/fixture/sys/block///', 'relative/block', '', '/'] as $root) {
@@ -69,14 +67,13 @@ PHP)));
     public function testFioRejectsMalformedIntegerOptionsBeforeSideEffects(): void
     {
         $this->assertSame(array_fill(0, 45, ['ok' => false, 'error' => 'fio failed']),
-            $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace BenchmarkIntegerInputFixture;
+            $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture(
+            'BenchmarkIntegerInputFixture', 'scripts/lib/storageBenchmark.php', <<<'PHP'
 function pmssCreatePrivateTempFile($prefix) { throw new \RuntimeException('unexpected allocation'); }
 function runCommand($command, $verbose) { throw new \RuntimeException('unexpected execution'); }
 PHP
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkIntegerInputFixture', ['storageBenchmark/fio.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            , ['observe', 'operationObserve'], ['storageBenchmark/fio.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $job = ['name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
 $stream = fopen('php://memory', 'r+');
 try {
@@ -94,14 +91,13 @@ PHP)));
     public function testFioRejectsNonFiniteIntegerOptionsBeforeSideEffects(): void
     {
         $this->assertSame(array_fill(0, 65, ['ok' => false, 'error' => 'fio failed']),
-            $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace BenchmarkNonFiniteIntegerFixture;
+            $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture(
+            'BenchmarkNonFiniteIntegerFixture', 'scripts/lib/storageBenchmark.php', <<<'PHP'
 function pmssCreatePrivateTempFile($prefix) { throw new \RuntimeException('unexpected allocation'); }
 function runCommand($command, $verbose) { throw new \RuntimeException('unexpected execution'); }
 PHP
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/storageBenchmark.php',
-            'BenchmarkNonFiniteIntegerFixture', ['storageBenchmark/fio.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            , ['observe', 'operationObserve'], ['storageBenchmark/fio.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $job = ['name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
 // Refuse both native non-finite numbers and numeric strings that overflow a float.
 foreach (\pmssTestingFieldMutations($job, ['runtime', 'iodepth', 'numjobs', 'direct', 'rwmixread'],

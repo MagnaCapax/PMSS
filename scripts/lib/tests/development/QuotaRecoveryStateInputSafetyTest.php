@@ -97,15 +97,15 @@ PHP)));
             }
             $expected[] = [$checks, $queried ? ['quotaon -p /home'] : [], $headers];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace QuotaRecoveryStateFixture;
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture(
+            'QuotaRecoveryStateFixture', 'scripts/lib/quota/commands.php', <<<'PHP'
 function pmssQuotaHomeDeclaredTypes($log, $path, $context) { return $GLOBALS['types']; }
 function is_file($path) {
     $GLOBALS['headers'][] = $path;
     return false;
 }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/quota/commands.php', 'QuotaRecoveryStateFixture', ['recovery.php'])
+            , ['observe', 'operationObserve'], ['recovery.php'])
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$quotaOffOk, $types, $rc, $stdout, $stderr] = $case;
     $GLOBALS['headers'] = [];
