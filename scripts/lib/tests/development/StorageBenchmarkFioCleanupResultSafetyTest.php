@@ -7,6 +7,47 @@ require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
 
 class StorageBenchmarkFioCleanupResultSafetyTest extends StorageBenchmarkFioTestCase
 {
+    public function testAllocationFailureStopsBeforeQuotingExecutionAndCleanup(): void
+    {
+        $this->assertSame([
+            [['ok' => false, 'error' => 'unable to allocate fio JSON temp file'], null, ['allocate']],
+            [null, true, ['allocate']], [null, true, ['allocate']],
+        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$GLOBALS['allocated'] = null;
+$GLOBALS['quoteCount'] = 0;
+$rows = [fioObserve(true, 0, $valid)];
+foreach (caseKinds(['allocate' => 'allocation fault']) as $type) {
+    $rows[] = fioObserve(true, 0, $valid, $GLOBALS['faults']['allocate']);
+}
+echo json_encode($rows);
+PHP));
+    }
+
+    public function testEveryQuotingFaultReleasesOutputWithFinallyPrecedence(): void
+    {
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$validCases = true;
+// Name, target, mode, both optional block sizes, then output are quoted after acquisition.
+$values = ['fixture', '/fixture/data', 'read', '4k', '4k/100', '/fixture/fio.json'];
+foreach (range(1, 6) as $position) foreach (caseKinds(['quote:'.$position => 'quoting fault']) as $type) {
+    $original = $GLOBALS['faults']['quote:'.$position];
+    foreach ([false, true, new \RuntimeException('cleanup fault'), new \Error('cleanup fault')] as $removed) {
+        $GLOBALS['quoteCount'] = 0;
+        $GLOBALS['faults'] = ['quote:'.$position => $original];
+        $cleanupThrows = $removed instanceof \Throwable;
+        if ($cleanupThrows) $GLOBALS['faults']['unlink'] = $removed;
+        $expected = ['allocate'];
+        foreach (array_slice($values, 0, $position) as $value) $expected[] = ['quote', $value];
+        $expected[] = 'unlink';
+        $validCases = fioObserve($cleanupThrows ? false : $removed, 0, $valid,
+            $cleanupThrows ? $removed : $original, ['bs' => '4k', 'bssplit' => '4k/100'])
+            === [null, true, $expected] && $validCases;
+    }
+}
+echo json_encode([$validCases]);
+PHP));
+    }
+
     public function testFailedOrMalformedRemovalResultsCannotPublishMeasurements(): void
     {
         $this->assertSame(array_fill(0, 81, [
@@ -77,18 +118,24 @@ PHP)));
     private function fixture(): string
     {
         return $this->pmssObservationLibraryFixture('BenchmarkFioCleanupResultFixture', 'scripts/lib/storageBenchmark.php', <<<'PHP'
-function pmssCreatePrivateTempFile($prefix) { return observe('allocate', '/fixture/fio.json'); }
+function pmssCreatePrivateTempFile($prefix) { return observe('allocate', $GLOBALS['allocated'], 'allocate'); }
+function escapeshellarg($value) {
+    // Ordinary cleanup cases keep their original trace; fault cases observe every quoting boundary.
+    if (isset($GLOBALS['quoteCount'])) observe(['quote', $value], null, 'quote:'.++$GLOBALS['quoteCount']);
+    return \escapeshellarg($value);
+}
 function runCommand($command, $verbose) { return observe('execute', $GLOBALS['rc'], 'execute'); }
 function file_get_contents($path) { return observe('read', $GLOBALS['payload'], 'read'); }
 function unlink($path) { return observe('unlink', $GLOBALS['removed'], 'unlink'); }
-function fioObserve($removed, $rc, $payload, $expectedFault = null) {
+function fioObserve($removed, $rc, $payload, $expectedFault = null, array $options = []) {
     $GLOBALS['removed'] = $removed; $GLOBALS['rc'] = $rc; $GLOBALS['payload'] = $payload;
-    $job = ['name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
+    $job = $options + ['name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
     [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
         [__NAMESPACE__.'\\fioRun', ['/fixture/data', 4096, 1, $job]]);
     return [$result, $caught === null ? null : $caught === $expectedFault, $events];
 }
 $valid = '{"jobs":[{"read":{"iops":2}}]}';
+$GLOBALS['allocated'] = '/fixture/fio.json';
 PHP
         , ['observe', 'operationObserve', 'caseKinds'], ['storageBenchmark/fio.php']);
     }

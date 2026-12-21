@@ -189,6 +189,11 @@ Storage benchmark `fioRun()` releases its private JSON output file in `finally`,
 including when command construction, execution, or output reading throws. The
 original throwable propagates; normal metrics and failure results are unchanged.
 `StorageBenchSecurityTest` injects these failures without executing storage probes.
+`StorageBenchmarkFioCleanupResultSafetyTest` also covers allocation refusal and
+both throwable families at all six quoting boundaries, including optional block
+sizes and the output path. Allocation failures perform no cleanup; quoting faults
+release the acquired output exactly once before propagation. Cleanup throwables
+retain PHP's finally precedence. These intercepted cases run on the testing VM/CI.
 
 The file-backed benchmark controller also rejects empty, leading-dash and
 CR/LF/NUL-containing targets before free-space probing, reservation or
