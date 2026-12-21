@@ -1402,6 +1402,10 @@ Sub-handlers:
     ownership metadata.
   - Unsafe, missing, empty, or unchanged files are ignored; failed replacement
     leaves the previous file in place.
+  - Only changed string results are published, including an empty replacement;
+    non-string transformer results are ignored without conversion. Boundary
+    throwables propagate unchanged. `UserWritablePatchBoundarySafetyTest` covers
+    read refusal, transformation and publication failures with intercepted I/O.
 
 ---
 
