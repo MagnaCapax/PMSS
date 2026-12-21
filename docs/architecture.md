@@ -1033,6 +1033,12 @@ Keep the canonical installer/update details under `docs/install.md` and
   Template normalization dispatches directly from the legacy catalog and shares
   one duplicate gate (ADR 0247).
 - **scripts/lib/blockDeviceLeaves.php** – One bounded sysfs topology walk supplies backing leaf disks to BFQ policy and `/home` iostat selection, and visits backing nodes for cgroup storage-class detection. Callers retain their own response to incomplete topology.
+  `BlockDeviceLeavesTraversalLimitSafetyTest` exercises the existing depth-eight
+  boundary and cycles through both slave and partition-parent discovery. It also
+  checks valid siblings around a cycle, independent branch budgets and repeated
+  subgraph visits with ordered leaf deduplication. Filesystem probes are intercepted;
+  a fixture-only visit cap bounds failures when the runtime guard is broken.
+  Runtime behavior is unchanged; execution stays on the testing VM/CI.
   BFQ scheduler reads in `cgroup/readIopsStorage.php` require NUL-free text before
   matching the active elevator. Malformed reads use the existing unknown-topology
   path; a valid BFQ sibling still establishes activity. Valid scheduler text,
