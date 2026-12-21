@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FileModeTestCase.php';
 require_once dirname(__DIR__, 2).'/update/services/mountHardening.php';
 
-class TempTmpfsMountTest extends TestCase
+class TempTmpfsMountTest extends FileModeTestCase
 {
     private function runTmpfsHardening(string $fstab, string $mounts, ?string $flag = '1', ?string $size = null): array
     {
@@ -69,13 +69,6 @@ class TempTmpfsMountTest extends TestCase
         $this->pmssAssertMessagesContain($messages, 'Updated /tmp tmpfs options', 'expected update log');
     }
 
-    /** File modes only bind accounts other than uid 0: as root these fixtures are neither unreadable nor unwritable. */
-    private function pmssRequireModesToBind(): void
-    {
-        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
-            throw new SkipTest('file modes do not restrict uid 0; run as an unprivileged user');
-        }
-    }
     public function testUnreadableMountsWarns(): void
     {
         $this->pmssRequireModesToBind();
@@ -84,14 +77,11 @@ class TempTmpfsMountTest extends TestCase
             "tmpfs /tmp tmpfs defaults 0 0\n",
             "tmpfs /tmp tmpfs rw 0 0\n"
         );
-        chmod($mounts, 0000);
-        try {
+        $this->pmssWithFileMode($mounts, 0000, 0600, function () use ($fstab, $mounts): void {
             $messages = $this->runTmpfsHardening($fstab, $mounts);
 
             $this->pmssAssertMessagesContain($messages, 'not readable', 'expected not readable log');
-        } finally {
-            chmod($mounts, 0600);
-        }
+        });
     }
 
     public function testUnavailableMountStateSkipsLiveMount(): void
@@ -156,17 +146,14 @@ class TempTmpfsMountTest extends TestCase
             "tmpfs /tmp tmpfs defaults,exec,suid,dev,size=1G 0 0\n",
             "tmpfs /tmp tmpfs rw,exec,suid,dev 0 0\n"
         );
-        chmod($dir, 0500);
-        try {
+        $this->pmssWithFileMode($dir, 0500, 0700, function () use ($fstab, $mounts): void {
             $this->pmssResetRuntimeProfile();
             $messages = $this->runTmpfsHardening($fstab, $mounts);
 
             $this->assertEquals([], $this->pmssProfileCommands());
             $this->pmssAssertMessagesContain($messages, 'Failed writing updated '.$fstab, 'expected write failure log');
             $this->pmssAssertMessagesContain($messages, 'Skipping live mount hardening because '.$fstab.' could not be updated', 'expected remount skip log');
-        } finally {
-            chmod($dir, 0700);
-        }
+        });
     }
 
     public function testDryRunProfilesTmpfsRemountCommand(): void

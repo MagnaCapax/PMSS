@@ -1,7 +1,9 @@
 <?php
 namespace PMSS\Tests;
 
-class NginxDefaultServerTest extends TestCase
+require_once __DIR__.'/../../testing/FileModeTestCase.php';
+
+class NginxDefaultServerTest extends FileModeTestCase
 {
     public function testSelfSignedCertCommandKeepsValidSubjectAndRejectsShellInput(): void
     {
@@ -96,8 +98,7 @@ class NginxDefaultServerTest extends TestCase
         symlink($root.'/missing', $root.'/dangling.conf');
         symlink($root, $root.'/redirected');
         $this->pmssWriteFile($root.'/locked/default.conf', 'retry later');
-        chmod($root.'/locked', 0500);
-        try {
+        $this->pmssWithFileMode($root.'/locked', 0500, 0700, function () use ($root): void {
             // Root can unlink despite mode 0500; exercise this failure only without that privilege.
             $denied = !is_writable($root.'/locked');
             $paths = [$root.'/remove.conf', $root.'/missing', $root.'/directory',
@@ -116,9 +117,7 @@ class NginxDefaultServerTest extends TestCase
             $this->assertSame('retry later', file_get_contents($root.'/locked/default.conf'));
             $this->assertTrue(is_dir($root.'/directory'));
             $this->assertTrue(is_link($root.'/linked.conf') && is_link($root.'/dangling.conf'));
-        } finally {
-            chmod($root.'/locked', 0700);
-        }
+        });
     }
 
     public function testNormalRenderingPreservesExactConfigContract(): void

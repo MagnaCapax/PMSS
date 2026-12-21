@@ -1,9 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FileModeTestCase.php';
 require_once dirname(__DIR__, 2).'/update/services/quota.php';
 
-class QuotaFstabOptionsTest extends TestCase
+class QuotaFstabOptionsTest extends FileModeTestCase
 {
     public function testMountPoliciesPreserveMessagesDefaultsAndReruns(): void
     {
@@ -107,25 +108,15 @@ class QuotaFstabOptionsTest extends TestCase
         $this->pmssAssertMessagesContain($messages, 'not found', 'expected not-found log');
     }
 
-    /** File modes only bind accounts other than uid 0: as root these fixtures are neither unreadable nor unwritable. */
-    private function pmssRequireModesToBind(): void
-    {
-        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
-            throw new SkipTest('file modes do not restrict uid 0; run as an unprivileged user');
-        }
-    }
     public function testUnreadableFstabSkipsConfiguration(): void
     {
         $this->pmssRequireModesToBind();
         ['fstab' => $fstab] = $this->pmssMountFixtureCreate('pmss-quota-', "UUID=abc /home ext4 defaults 0 0\n");
-        chmod($fstab, 0000);
-        try {
+        $this->pmssWithFileMode($fstab, 0000, 0600, function () use ($fstab): void {
             $messages = $this->ensureQuotaOptions($fstab);
 
             $this->pmssAssertMessagesContain($messages, 'not readable', 'expected not-readable log');
-        } finally {
-            chmod($fstab, 0600);
-        }
+        });
     }
 
     public function testWarnUnexpectedQuotaFilesNoUnexpectedEntries(): void

@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FileModeTestCase.php';
 require_once dirname(__DIR__, 2).'/update/users/filesystem.php';
 
-final class UserLegacyOpenClawInstallerCleanupTest extends TestCase
+final class UserLegacyOpenClawInstallerCleanupTest extends FileModeTestCase
 {
     private $user = 'fixtur01';
     private $home;
@@ -50,16 +50,13 @@ final class UserLegacyOpenClawInstallerCleanupTest extends TestCase
     public function testUnreadableRegularSpoolKeepsInstaller(): void
     {
         $path = $this->pmssWriteFile($this->spoolDir.'/'.$this->user, "@reboot php install-openclaw.php\n");
-        chmod($path, 0000);
-        try {
+        $this->pmssWithFileMode($path, 0000, 0600, function () use ($path): void {
             if (is_readable($path)) {
                 throw new SkipTest('current user can read mode-0000 files');
             }
             \pmssUserRemoveLegacyOpenClawInstaller($this->user, $this->home, $this->spoolDir);
             $this->assertSame("legacy installer\n", file_get_contents($this->legacy));
-        } finally {
-            chmod($path, 0600);
-        }
+        });
     }
 
     public function testNonregularSpoolSymlinkKeepsInstaller(): void

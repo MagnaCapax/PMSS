@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FileModeTestCase.php';
 require_once dirname(__DIR__, 2).'/update/users.php';
 
 /** Hermetic coverage for scripts/lib/update/users/webRootReconcileCopy.php and web-root recovery. */
-class UserWebRootReconcileTest extends TestCase
+class UserWebRootReconcileTest extends FileModeTestCase
 {
     private $homeRoot;
     private $home;
@@ -204,8 +204,7 @@ class UserWebRootReconcileTest extends TestCase
     {
         $blocked = $this->skeleton.'/blocked';
         $this->pmssWriteFile($blocked.'/managed.php', 'managed');
-        chmod($blocked, 0000);
-        try {
+        $this->pmssWithFileMode($blocked, 0000, 0755, function () use ($blocked): void {
             // Root may still scan a mode-0000 directory; the fixture needs a real scan failure, so say so instead of passing.
             if (pmssDirectoryEntriesRead($blocked) !== false) {
                 throw new SkipTest('this account can read a mode-0000 directory (root or a DAC capability); run as an unprivileged user');
@@ -222,9 +221,7 @@ class UserWebRootReconcileTest extends TestCase
             $this->assertSame('customer', file_get_contents($this->home.'/www/customer.php'));
             $this->assertFalse(file_exists($this->home.'/www/blocked/managed.php'));
             $this->assertStringContainsString('reason=restore-failed', $this->pmssReconcileSummary($messages));
-        } finally {
-            chmod($blocked, 0755);
-        }
+        });
     }
     public function testPerUserLockSkipsWithoutChangingRoot(): void
     {
