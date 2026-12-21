@@ -17,9 +17,9 @@ class AptRepositoryCharacterizationTest extends LibraryFixtureTestCase
         $this->assertSame([['read', '/sources.list'], ['read', '/config/template.sources.jessie'],
             ['read', '/config/template.sources.buster'], ['read', '/config/template.sources.bullseye'],
             ['read', '/config/template.sources.bookworm'], ['read', '/config/template.sources.trixie']], $reads);
-        $result = $this->fixture(['action' => 'plan', 'version' => 0]);
         $this->pmssAssertArraySubsetSame(['result' => ['mode' => 'reuse', 'current_hash' => '', 'templates' => []],
-            'events' => [['read', '/sources.list'], ['log', 'Repository version unresolved for debian; reusing existing sources']]], $result);
+            'events' => [['read', '/sources.list'], ['log', 'Repository version unresolved for debian; reusing existing sources']]],
+            $this->fixture(['action' => 'plan', 'version' => 0]));
     }
 
     public function testSourceApplyRetainsEarlyReturnsAndDiagnostics(): void
@@ -32,8 +32,8 @@ class AptRepositoryCharacterizationTest extends LibraryFixtureTestCase
             ['debian', 12, [], '', 'Bookworm template missing, leaving sources.list untouched'],
             ['debian', 12, ['bookworm' => 'current'], sha1('current'), 'Debian Bookworm repositories already correct'],
         ] as [$distro, $version, $repos, $hash, $message]) {
-            $result = $this->fixture(compact('distro', 'version', 'repos', 'hash') + ['action' => 'apply']);
-            $this->pmssAssertArraySubsetSame(['events' => [['log', $message]], 'result' => null], $result);
+            $this->pmssAssertArraySubsetSame(['events' => [['log', $message]], 'result' => null],
+                $this->fixture(compact('distro', 'version', 'repos', 'hash') + ['action' => 'apply']));
         }
     }
 
@@ -52,12 +52,11 @@ class AptRepositoryCharacterizationTest extends LibraryFixtureTestCase
 
     public function testEolHousekeepingKeepsOverrideCleanAndAppliedOrder(): void
     {
-        $result = $this->fixture(['action' => 'apply', 'version' => 8, 'repos' => ['jessie' => 'replacement']]);
         $this->assertSame([
             ['directory', '/etc/apt/apt.conf.d'],
             ['managed', '/etc/apt/apt.conf.d/90ignore-release-date', "Acquire::Check-Valid-Until \"false\";\n", 0644],
             ['exec', 'fixture-env apt-get clean 2>&1'], ['log', 'Applied Debian Jessie repository config'],
-        ], array_slice($result['events'], -4));
+        ], array_slice($this->fixture(['action' => 'apply', 'version' => 8, 'repos' => ['jessie' => 'replacement']])['events'], -4));
     }
 
     public function testDefaultCleanRetainsExitOutputAndThrowableHandling(): void
@@ -65,10 +64,10 @@ class AptRepositoryCharacterizationTest extends LibraryFixtureTestCase
         foreach ([[0, [], true, null], [100, [' first ', 'second '], false, '[WARN] apt-get clean failed with rc 100 (first '."\n".'second)'],
             [1, [], false, '[WARN] apt-get clean failed with rc 1'], [0, ['ignored'], true, null],
             [0, [], false, '[WARN] apt-get clean runner failed: injected']] as $index => [$rc, $output, $expected, $message]) {
-            $result = $this->fixture(['action' => 'clean', 'rc' => $rc, 'output' => $output, 'throw' => $index === 4]);
             $this->pmssAssertArraySubsetSame(['result' => $expected,
                 'events' => $message === null ? [['exec', 'fixture-env apt-get clean 2>&1']]
-                    : [['exec', 'fixture-env apt-get clean 2>&1'], ['log', $message]]], $result);
+                    : [['exec', 'fixture-env apt-get clean 2>&1'], ['log', $message]]],
+                $this->fixture(['action' => 'clean', 'rc' => $rc, 'output' => $output, 'throw' => $index === 4]));
         }
     }
 

@@ -25,11 +25,10 @@ class AgentDiagnosticsCharacterizationTest extends FunctionObservationTestCase
                     $spec = ['type' => 'command', 'command' => 'probe', 'format' => $format, 'fallback' => 'fallback'];
                     if ($wrap) $spec['wrap'] = 'raw';
                     $wrapped = $wrap && !in_array($format, ['int', 'lines', 'json'], true);
-                    $actual = $this->collect($spec, ['rc' => $rc, 'stdout' => $stdout, 'stderr' => " error\n"]);
                     $this->pmssAssertArraySubsetSame([
                         'value' => $wrapped ? ['raw' => $expected] : $expected,
                         'trace' => [['command', 'probe', 60, false, 'Failed to launch command']],
-                    ], $actual);
+                    ], $this->collect($spec, ['rc' => $rc, 'stdout' => $stdout, 'stderr' => " error\n"]));
                 }
             }
         }
@@ -51,12 +50,11 @@ class AgentDiagnosticsCharacterizationTest extends FunctionObservationTestCase
             'php' => ['type' => 'php', 'path' => 'util/probe.php', 'args' => ['--json'], 'format' => 'json', 'timeout' => '2'],
             'shell' => ['type' => 'command', 'command' => 'probe', 'timeout' => 99],
         ]];
-        $actual = $this->collect($spec, ['rc' => 0, 'stdout' => '{"ok":true}'], " file\n");
         $this->pmssAssertArraySubsetSame(['value' => ['file' => " file\n", 'nested' => ['php' => ['ok' => true], 'shell' => '{"ok":true}']], 'trace' => [
             ['file', '/fixture'],
             ['php', 'util/probe.php', ['--json'], 2],
             ['command', 'probe', 60, false, 'Failed to launch command'],
-        ]], $actual);
+        ]], $this->collect($spec, ['rc' => 0, 'stdout' => '{"ok":true}'], " file\n"));
     }
 
     /** Text sections retain exact framing, field order and trailing newline handling. */

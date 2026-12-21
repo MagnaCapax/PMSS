@@ -10,8 +10,8 @@ final class ArchiveListingPathSafetyTest extends LibraryFixtureTestCase
     {
         $paths = ['', "\0", "\0/fixture/archive", "/fixture/archive\0",
             "/fixture/archive\0suffix", "/fixture\0/archive"];
-        $result = $this->fixture($paths);
-        $this->pmssAssertArraySubsetSame(['results' => array_fill(0, count($paths), [false, [], false]), 'calls' => []], $result);
+        $this->pmssAssertArraySubsetSame(['results' => array_fill(0, count($paths), [false, [], false]), 'calls' => []],
+            $this->fixture($paths));
     }
 
     public function testValidFilenameBytesAndListingCommandsArePreserved(): void

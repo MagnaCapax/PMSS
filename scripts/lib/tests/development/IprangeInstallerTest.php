@@ -10,24 +10,21 @@ class IprangeInstallerTest extends LibraryFixtureTestCase
     {
         foreach ([['/usr/bin/iprange'], ['/usr/local/bin/iprange'],
             ['/usr/bin/iprange', '/usr/local/bin/iprange']] as $paths) {
-            $result = $this->fixture($paths);
-            $this->pmssAssertArraySubsetSame(['builds' => [], 'packages' => [], 'logs' => []], $result);
+            $this->pmssAssertArraySubsetSame(['builds' => [], 'packages' => [], 'logs' => []], $this->fixture($paths));
         }
     }
 
     public function testPackagePhaseGateStillPrecedesAllProbes(): void
     {
-        $result = $this->fixture(['/usr/bin/iprange'], false);
         $this->pmssAssertArraySubsetSame(['paths' => [], 'packages' => [], 'builds' => [],
-            'logs' => ['[WARN] Skipping iprange build: package phase not complete']], $result);
+            'logs' => ['[WARN] Skipping iprange build: package phase not complete']], $this->fixture(['/usr/bin/iprange'], false));
     }
 
     public function testMissingToolchainStillPreventsSourceBuilds(): void
     {
         foreach (['build-essential', 'gcc', 'make', 'gawk'] as $missing) {
-            $result = $this->fixture([], true, $missing);
             $this->pmssAssertArraySubsetSame(['builds' => [],
-                'logs' => ['[WARN] Skipping iprange build: missing toolchain packages '.$missing]], $result);
+                'logs' => ['[WARN] Skipping iprange build: missing toolchain packages '.$missing]], $this->fixture([], true, $missing));
         }
     }
 

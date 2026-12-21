@@ -11,8 +11,7 @@ final class ArchiveListingCommandSafetyTest extends LibraryFixtureTestCase
         foreach (['', "\0", "\0tar -tf fixture", "tar\0 -tf fixture",
             "tar -tf fixture\0", "tar -tf fixture\0ignored", " \0 "] as $command) {
             foreach ([[$command, 'details'], ['paths', $command], [$command, $command]] as $commands) {
-                $result = $this->fixture($commands);
-                $this->assertSame(['members' => [], 'calls' => []], $result);
+                $this->assertSame(['members' => [], 'calls' => []], $this->fixture($commands));
             }
         }
     }
@@ -22,14 +21,13 @@ final class ArchiveListingCommandSafetyTest extends LibraryFixtureTestCase
         // Shell syntax and whitespace are caller-owned; only unusable argv is rejected.
         foreach ([['paths', 'details'], [" \tpaths 'fixture' 2>/dev/null ", "details\n"],
             ['LC_ALL=C tar -tf fixture', 'tar -tvf fixture; :']] as $commands) {
-            $result = $this->fixture($commands, [
-                [['dir/', 'dir/file', 'dir/link'], 0],
-                [['drwx fixture', '-rwx fixture', 'lrwx fixture'], 0],
-            ]);
             $this->assertSame(['members' => [
                 ['path' => 'dir/', 'type' => 'd'], ['path' => 'dir/file', 'type' => '-'],
                 ['path' => 'dir/link', 'type' => 'l'],
-            ], 'calls' => $commands], $result);
+            ], 'calls' => $commands], $this->fixture($commands, [
+                [['dir/', 'dir/file', 'dir/link'], 0],
+                [['drwx fixture', '-rwx fixture', 'lrwx fixture'], 0],
+            ]));
         }
     }
 

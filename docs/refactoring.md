@@ -1,5 +1,12 @@
 # Refactoring Guidelines
 
+Diagnostics, repository, archive-listing, iprange and kernel-pin fixtures consume
+single-use observations at their assertions. Six suites drop sixteen local
+result bindings; multi-use observations and fixture/assertion tokens remain.
+Runtime LOC delta: 0; test LOC delta: -11; staging concepts delta: -16.
+Changed-file PHP syntax and static inline-expansion checks pass; test execution
+stays on the testing VM/CI.
+
 Cleanup, package-phase, web-recovery and logrotate observations now reach their
 assertions directly across five suites; logrotate reuses the existing JSON runner.
 Scenarios, child source and test method names stay unchanged. Runtime LOC delta: 0;

@@ -34,32 +34,29 @@ PHP
         foreach (['requires Debian 12', 'already installed', 'kernel-pin-hold: stop', 'DKMS module registered: zfs',
             '/boot free space 2 MiB; required 250 MiB', '/ free space 3 MiB; required 1300 MiB',
             'refusal: #1303 BPF LSM planner is absent'] as $reason) {
-            $result = $this->apply(['skip' => $reason]);
-            $this->assertSame([[], ['[SKIP] Pinned kernel: '.$reason], []], $result);
+            $this->assertSame([[], ['[SKIP] Pinned kernel: '.$reason], []], $this->apply(['skip' => $reason]));
         }
     }
 
     public function testVerifiedPinIsPassedToInstallerAndArtifactsAreChecked(): void
     {
-        $result = $this->apply([]);
         $this->assertSame([[
             ['default', '/fixture/default/grub'],
             ['install', ['kernel '.PMSS_KERNEL_PIN_RELEASE, PMSS_KERNEL_PIN_URL, PMSS_KERNEL_PIN_SHA256]],
             ['prepare', '/fixture/boot', '/fixture/default/grub'],
         ], [], ['/fixture/boot/vmlinuz-'.PMSS_KERNEL_PIN_RELEASE,
-            '/fixture/boot/initrd.img-'.PMSS_KERNEL_PIN_RELEASE, '/fixture/boot/grub/grub.cfg']], $result);
+            '/fixture/boot/initrd.img-'.PMSS_KERNEL_PIN_RELEASE, '/fixture/boot/grub/grub.cfg']], $this->apply([]));
     }
 
     public function testEachMissingBootArtifactWarns(): void
     {
         foreach (['vmlinuz-', 'initrd.img-'] as $prefix) {
             $path = '/fixture/boot/'.$prefix.PMSS_KERNEL_PIN_RELEASE;
-            $result = $this->apply(['missing' => [$path]]);
-            $this->assertSame(['[WARN] Pinned kernel missing '.$path], $result[1]);
+            $this->assertSame(['[WARN] Pinned kernel missing '.$path], $this->apply(['missing' => [$path]])[1]);
         }
         foreach (['old-kernel-only', '', false] as $menu) {
-            $result = $this->apply(['menu' => $menu]);
-            $this->assertSame(['[WARN] Pinned kernel '.PMSS_KERNEL_PIN_RELEASE.' absent from /fixture/boot/grub/grub.cfg'], $result[1]);
+            $this->assertSame(['[WARN] Pinned kernel '.PMSS_KERNEL_PIN_RELEASE.' absent from /fixture/boot/grub/grub.cfg'],
+                $this->apply(['menu' => $menu])[1]);
         }
     }
 
