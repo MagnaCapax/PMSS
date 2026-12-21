@@ -1,0 +1,93 @@
+<?php
+/** Verify regular-file acquisition boundary results and early faults in both filesystem copies. */
+namespace PMSS\Tests;
+
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
+
+class RegularFileOpenBoundarySafetyTest extends InputObservationTestCase
+{
+    public function testUnusableResultsCannotTransferOwnershipOrConsumeInputs(): void
+    {
+        foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
+            $this->assertSame([[], true, 'stream-context', 0, true, 0],
+                $this->pmssRunInlinePhpJson($this->fixture($prefix).<<<'PHP'
+$values = \pmssTestingInvalidStreamValues($context, [null, false, true, 0, 1, -1,
+    PHP_INT_MIN, PHP_INT_MAX, 0.0, 1.0, INF, -INF, NAN, '', '0', 'stream', [1]]);
+$values[] = $text = \pmssTestingStringableValue('stream', new \Error('unexpected conversion'));
+$values[] = $stream = \pmssTestingMemoryStreamCreate('unread');
+$failures = [];
+try {
+    // Stat lookup accepts no stream; only the opener can transfer the final live-stream control.
+    foreach ([['lstat', false], ['open', false], ['open', true]] as [$boundary, $supplied]) {
+        foreach ($values as $index => $candidate) {
+            $snapshot = ['mode' => 0100600, 'dev' => 7, 'ino' => 19];
+            $GLOBALS['snapshot'] = $boundary === 'lstat' ? $candidate : $snapshot;
+            $GLOBALS['openResult'] = $boundary === 'open' ? $candidate : $stream;
+            $metadata = ['stale' => true];
+            [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
+                [$opener, ['/fixture/state', $supplied ? $snapshot : null, &$metadata]]);
+            $accepted = $boundary === 'open' && $candidate === $stream;
+            $expectedEvents = $supplied ? [] : [['cache', true, '/fixture/state'], ['lstat', '/fixture/state']];
+            if ($boundary === 'open') $expectedEvents[] = ['open', '/fixture/state', 'rbn'];
+            if ($accepted) $expectedEvents[] = 'fstat';
+            if ($result !== ($accepted ? $stream : false) || $metadata !== ($accepted ? $snapshot : null)
+                || $caught !== null || $events !== $expectedEvents) $failures[] = [$boundary, $supplied, $index];
+        }
+    }
+    // Neither malformed observations nor successful transfers consume or close caller-owned inputs.
+    $live = is_resource($stream);
+    $position = $live ? \ftell($stream) : null;
+} finally {
+    \pmssTestingStreamLeaksClose([$stream]);
+}
+echo json_encode([$failures, is_resource($context), get_resource_type($context), $text->calls, $live, $position]);
+PHP), $prefix.' acquisition results');
+        }
+    }
+
+    public function testEarlyProbeFaultsClearMetadataAndPreserveThrowableIdentity(): void
+    {
+        $cases = $expected = [];
+        $steps = [['cache', true, '/fixture/state'], ['lstat', '/fixture/state'], ['open', '/fixture/state', 'rbn']];
+        foreach (['cache', 'lstat', 'open'] as $index => $phase) {
+            foreach ([false, true] as $supplied) {
+                // Supplied snapshots bypass cache/stat lookup but still require a nonblocking open.
+                if ($supplied && $phase !== 'open') continue;
+                foreach (['RuntimeException', 'Error'] as $kind) {
+                    $cases[] = [$phase, $supplied, $kind];
+                    $expected[] = [null, null, true, $supplied ? [$steps[2]] : array_slice($steps, 0, $index + 1)];
+                }
+            }
+        }
+        foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
+            $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture($prefix)
+                .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$phase, $supplied, $kind] = $case;
+    $GLOBALS['snapshot'] = ['mode' => 0100600, 'dev' => 7, 'ino' => 19];
+    $fault = new $kind('acquisition fault');
+    $GLOBALS['faults'] = [$phase => $fault];
+    $metadata = ['stale' => true];
+    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
+        [$opener, ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$metadata]]);
+    // No failed acquisition may publish old metadata, verify an inode, close input resources or retry.
+    $rows[] = [$result, $metadata, $caught === $fault, $events];
+PHP)), $prefix.' acquisition faults');
+        }
+    }
+
+    /** Intercept all filesystem boundaries; the real inode matcher runs on private memory streams. */
+    private function fixture(string $prefix): string
+    {
+        return $this->pmssInputObservationFixture('RegularFileOpenBoundaryFixture', $prefix === 'pmss'
+            ? 'scripts/lib/runtime/filesystem.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', <<<'PHP'
+$GLOBALS['openResult'] = false;
+function clearstatcache($clear, $path) { observe(['cache', $clear, $path], null, 'cache'); }
+function lstat($path) { return observe(['lstat', $path], $GLOBALS['snapshot'], 'lstat'); }
+function fopen($path, $mode) { return observe(['open', $path, $mode], $GLOBALS['openResult'], 'open'); }
+function fstat($handle) { return observe('fstat', $GLOBALS['snapshot']); }
+function fclose($handle) { return releaseThenObserve('close', $handle, true); }
+PHP, ['observe', 'operationObserve', 'releaseThenObserve'], $prefix === 'pmss' ? ['filesystemStream.php'] : [])
+            .'$opener = '.var_export('RegularFileOpenBoundaryFixture\\'.$prefix.'RegularFileOpenVerified', true).';';
+    }
+}
