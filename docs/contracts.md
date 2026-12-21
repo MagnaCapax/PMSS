@@ -1047,6 +1047,15 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   - Ensures `/etc/modules-load.d/pmss-bbr.conf` contains `tcp_bbr` (override path).
   - Respects operator-owned keys from `/etc/sysctl.d/90-pmss-overrides.conf` and records the applied profile under the `sysctl` section in `/etc/seedbox/config/hardware.json`.
   - When `$reload=true`, runs `sysctl --system` to apply the baseline.
+  - `pmssSysctlManagedContentRefresh()` compares existing and requested content
+    after `trim()`. A safe target with only surrounding whitespace differences
+    returns `[true, true]`, retains its bytes and mode, and logs the skip message.
+    Unsafe matching targets return `[false, false]` without reporting convergence.
+    Changed content returns `[false, writeSucceeded]`.
+  - This differs from `pmssRefreshManagedPathFile()`, which compares exact bytes
+    and returns a changed flag separately from its success output parameter.
+    Consolidation must preserve both equality and outcome contracts; replacing
+    the sysctl helper with the generic helper directly changes behavior.
 
 - pmssEnsureSystemdDbusDisclosureHardening(?callable $logger=null): void
   - Converges four ordered PMSS-owned artifacts from one registry: systemd1 and login1 D-Bus restrictions plus tmpfiles policies for `/run/systemd/users` and `/run/systemd/sessions`.
