@@ -57,14 +57,13 @@ PHP)));
         $events = $this->scanEvents(['md0', 'md1']);
         array_splice($events, 2, 1);
         $expected[] = ['md1 reshape', $events];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $rows = $scan([false, '', " \t\r\n", "idle\n", "frozen\n", "unknown\n", "\0resync\0\n"]);
 // An unreadable file must never reach the reader, even if its fixture value is busy.
 $GLOBALS['values'] = [$first => 'resync', $second => 'reshape'];
 $GLOBALS['unreadable'] = $first;
 $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkMdSyncBusy', ['/fixture/sys/block']);
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Pin discovery and observation order independently of the scan implementation. */

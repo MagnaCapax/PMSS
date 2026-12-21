@@ -12,15 +12,14 @@ class StorageBenchmarkFioCleanupResultSafetyTest extends StorageBenchmarkFioTest
         $this->assertSame([
             [['ok' => false, 'error' => 'unable to allocate fio JSON temp file'], null, ['allocate']],
             [null, true, ['allocate']], [null, true, ['allocate']],
-        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        ], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['allocated'] = null;
 $GLOBALS['quoteCount'] = 0;
 $rows = [fioObserve(true, 0, $valid)];
 foreach (caseKinds(['allocate' => 'allocation fault']) as $type) {
     $rows[] = fioObserve(true, 0, $valid, $GLOBALS['faults']['allocate']);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testEveryQuotingFaultReleasesOutputWithFinallyPrecedence(): void

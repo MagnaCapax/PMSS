@@ -83,14 +83,13 @@ PHP)
     public function testValidPathsKeepCommandQuotingAndTopologyArguments(): void
     {
         $this->assertSame(array_merge([['/dev/sda', [['runner', "findmnt -no SOURCE '/mnt/fixture disk' 2>/dev/null"]]]],
-            array_fill(0, 3, [false, [['topology', 'sda', '/fixture/sys']]])), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            array_fill(0, 3, [false, [['topology', 'sda', '/fixture/sys']]])), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['raw'] = " /dev/sda\n";
 $rows = [operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountSourceResolve', [" \t/mnt/fixture disk\r\n", __NAMESPACE__.'\\runner'])];
 foreach (['/dev/sda', " \t/dev/sda\r\n", 'sda'] as $source) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountBfqActive', ['/home', $source, '/fixture/sys']);
 }
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 

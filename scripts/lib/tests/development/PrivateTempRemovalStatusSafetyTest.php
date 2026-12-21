@@ -47,7 +47,7 @@ PHP)
         $validate = $this->events('custom')[0];
         $this->assertSame([[1, [$validate]], [1, [$validate]], [1, [$validate,
             ['log', '[WARN] Unable to remove private temporary directory; runStep unavailable']]],
-            [0, $this->events('custom')]], $this->fixture(<<<'PHP'
+            [0, $this->events('custom')]], $this->fixture($this->pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['canonical'] = null;
 $rows = [removalObserve(0), removalObserve(0, 'default')];
 $GLOBALS['canonical'] = '/fixture/pmss-temp-token';
@@ -55,8 +55,7 @@ $GLOBALS['available'] = false;
 $rows[] = removalObserve(0, 'default');
 // An explicit runner does not depend on the default executor being loaded.
 $rows[] = removalObserve(0);
-echo json_encode($rows);
-PHP
+PHP)
         ));
     }
 

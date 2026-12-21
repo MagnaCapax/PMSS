@@ -61,14 +61,13 @@ PHP)));
         // Failed path evidence skips acquisition; failed acquisition retains its null fallback.
         $this->assertSame([[null, ['match', 'probe']], [null, ['match', 'probe',
             ['read', '/fixture/records', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES]]]],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['readable'] = false;
 $rows = [lookupObserve()];
 $GLOBALS['readable'] = true;
 $GLOBALS['records'] = false;
 $rows[] = lookupObserve();
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     public function testObservationThrowablesKeepTheirIdentityAndStopLaterReads(): void
