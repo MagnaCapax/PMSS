@@ -32,11 +32,11 @@ abstract class TextContainerTestCase extends InputObservationTestCase
         return $this->pmssRunInlinePhpJson($setup.$this->pmssTextContainerSource($text, $scenario, $captures, $message));
     }
 
-    /** Collect callback-local rows without changing captures, warning timing or container cleanup. */
+    /** Collect callback-local rows and the caller's report without changing captures or container cleanup. */
     protected function pmssRunTextContainerRowsFixture(string $setup, string $text, string $scenario,
-        array $captures = [], string $message = 'conversion fault'): array
+        array $captures = [], string $message = 'conversion fault', string $result = '$rows'): array
     {
-        return $this->pmssRunInlinePhpJson($setup.self::pmssTextContainerRowsSource($text, $scenario, $captures, $message));
+        return $this->pmssRunInlinePhpJson($setup.self::pmssTextContainerRowsSource($text, $scenario, $captures, $message, $result));
     }
 
     /** Stateless assembly also serves other fixture bases; loaders, warning timing and fault messages stay local. */
@@ -46,11 +46,11 @@ abstract class TextContainerTestCase extends InputObservationTestCase
         return 'echo json_encode('.self::pmssTextContainerCaptureSource(var_export($text, true), $scenario, $captures, $message).');';
     }
 
-    /** Share row collection and JSON output with fixture bases that assemble their own setup. */
+    /** Share row collection and JSON output while keeping report expressions in their callback scope. */
     public static function pmssTextContainerRowsSource(string $text, string $scenario,
-        array $captures = [], string $message = 'conversion fault'): string
+        array $captures = [], string $message = 'conversion fault', string $result = '$rows'): string
     {
-        return 'echo json_encode('.self::pmssTextContainerRowsCaptureSource(var_export($text, true), $scenario, $captures, $message).');';
+        return 'echo json_encode('.self::pmssTextContainerRowsCaptureSource(var_export($text, true), $scenario, $captures, $message, $result).');';
     }
 
     /** Return capture source for a caller-owned child expression, leaving assignment and JSON projection local. */
@@ -62,11 +62,11 @@ abstract class TextContainerTestCase extends InputObservationTestCase
             .' {'."\n".$scenario."\n}, ".var_export($message, true).')';
     }
 
-    /** Keep row collection callback-local while callers retain capture expressions and outer result assembly. */
+    /** Keep rows and report evaluation callback-local, before conversion/ownership checks and cleanup. */
     public static function pmssTextContainerRowsCaptureSource(string $textExpression, string $scenario,
-        array $captures = [], string $message = 'conversion fault'): string
+        array $captures = [], string $message = 'conversion fault', string $result = '$rows'): string
     {
         return self::pmssTextContainerCaptureSource($textExpression,
-            '    $rows = [];'."\n".$scenario."\n    return \$rows;", $captures, $message);
+            '    $rows = [];'."\n".$scenario."\n    return ".$result.';', $captures, $message);
     }
 }

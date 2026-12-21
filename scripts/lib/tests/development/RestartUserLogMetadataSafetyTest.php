@@ -75,15 +75,13 @@ PHP)));
     public function testMetadataContainersAreNotConvertedOrConsumed(): void
     {
         $this->assertSame([[array_fill(0, 27, self::REFUSED), 0], true, false, 0, 0, 0],
-            $this->pmssRunTextContainerFixture($this->fixture(), '1', <<<'PHP'
+            $this->pmssRunTextContainerRowsFixture($this->fixture(), '1', <<<'PHP'
     \fwrite($stream, 'metadata'); \rewind($stream);
-    $rows = [];
     foreach ($containers as $value) {
         foreach (\pmssTestingFieldMutations(['mode' => 0100640, 'dev' => 1, 'ino' => 2],
             ['dev', 'ino', 'mode'], [$value]) as [, $bad]) $rows[] = auditObserve($bad, $bad, true);
     }
-    return [$rows, \ftell($stream)];
-PHP));
+PHP, [], 'conversion fault', '[$rows, \\ftell($stream)]'));
     }
 
     private const METADATA = ['mode' => 0100640, 'dev' => 1, 'ino' => 2];

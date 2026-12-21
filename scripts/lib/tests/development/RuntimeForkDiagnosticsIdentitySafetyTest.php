@@ -9,14 +9,13 @@ class RuntimeForkDiagnosticsIdentitySafetyTest extends TextContainerTestCase
 {
     public function testMalformedIdentitiesKeepValidSiblingsWithoutConversion(): void
     {
-        $result = $this->observe($this->pmssTextContainerSource('17', <<<'PHP'
+        $result = $this->observe($this->pmssTextContainerRowsSource('17', <<<'PHP'
     $cases = ['null' => [null, null], 'false' => [false, null], 'true' => [true, null],
         'negative' => [-1, null], 'float' => [17.0, null], 'fraction' => [1.5, null],
         'inf' => [INF, null], 'negative-inf' => [-INF, null], 'nan' => [NAN, null],
         'empty' => ['', null], 'digits' => ['17', null], 'nul' => ["17\0", null],
         'zero' => [0, '0'], 'positive' => [17, '17'], 'maximum' => [PHP_INT_MAX, (string) PHP_INT_MAX]];
     foreach ($containers as $case => $value) $cases['container-'.$case] = [$value, null];
-    $rows = [];
     foreach (['getmypid', 'posix_geteuid', 'posix_getuid'] as $probe) foreach ($cases as $case => [$value, $expected]) {
         $values = ['getmypid' => 17, 'posix_geteuid' => 0, 'posix_getuid' => 23];
         $values[$probe] = $value;
@@ -25,8 +24,7 @@ class RuntimeForkDiagnosticsIdentitySafetyTest extends TextContainerTestCase
         $ids[$probe] = $probe === 'getmypid' && $case === 'zero' ? null : $expected;
         $rows[] = [$probe, $case, collect($values), $ids];
     }
-    return [$rows, ftell($stream)];
-PHP));
+PHP, [], 'conversion fault', '[$rows, ftell($stream)]'));
         $this->assertSame([true, false, 0, 0, 0], array_slice($result, 1));
         [$rows, $position] = $result[0];
         $this->assertSame(0, $position);

@@ -8,7 +8,7 @@ class RuntimeForkDiagnosticsAvailabilitySafetyTest extends TextContainerTestCase
 {
     public function testOnlyNativeTrueAuthorizesKernelReadsAndCgroupSelection(): void
     {
-        $results = $this->pmssRunTextContainerFixture($this->pmssObservationFixture('ForkAvailabilityFixture', 'scripts/lib/runtime/commandDiagnostics.php',
+        $results = $this->pmssRunTextContainerRowsFixture($this->pmssObservationFixture('ForkAvailabilityFixture', 'scripts/lib/runtime/commandDiagnostics.php',
             'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'.<<<'PHP'
 function opendir($path) { return false; }
 function pmssCgroupSelfPath() { return $GLOBALS['stage'] === 'kernel' ? '' : '/'; }
@@ -37,15 +37,13 @@ PHP
     $cases = ['true' => true, 'false' => false, 'null' => null, 'zero' => 0, 'one' => 1,
         'negative' => -1, 'float' => 1.0, 'nan' => NAN, 'inf' => INF,
         'empty-text' => '', 'zero-text' => '0', 'text' => 'yes', 'digits' => '1'] + $containers;
-    $rows = [];
     foreach (['kernel', 'directory', 'selection', 'metric'] as $stage) foreach ($cases as $case => $evidence) {
         $GLOBALS['stage'] = $stage; $GLOBALS['evidence'] = $evidence;
         $GLOBALS['events'] = $GLOBALS['reads'] = [];
         $logs = \pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', 'availability-fixture');
         $rows[$stage][$case] = [$logs, $GLOBALS['reads'], $GLOBALS['events']];
     }
-    return [$rows, ftell($stream)];
-PHP
+PHP, [], 'conversion fault', '[$rows, ftell($stream)]'
         );
         // Refused evidence must not convert objects or consume/close borrowed streams.
         $this->assertSame([true, false, 0, 0, 0], array_slice($results, 1));

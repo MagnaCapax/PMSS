@@ -24,7 +24,7 @@ function pmssTextLines($raw) { return preg_split('/\r?\n/', $raw); }
 function pmssLogWhitespaceCollapse($raw) { return preg_replace('/\s+/', ' ', $raw); }
 PHP
             .'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';', ['values.php']).
-            TextContainerTestCase::pmssTextContainerSource('1048576', <<<'PHP'
+            TextContainerTestCase::pmssTextContainerRowsSource('1048576', <<<'PHP'
 $valid = [
     '/proc/sys/kernel/pid_max' => " 32768\n",
     '/proc/sys/kernel/threads-max' => " 65536\n",
@@ -39,7 +39,6 @@ $valid = [
     '/sys/fs/cgroup//memory.max' => "2097152\n",
     '/sys/fs/cgroup//memory.events' => "oom 1\noom_kill 2\n",
 ];
-$results = [];
 $malformed = ['nontext-null' => null, 'nontext-false' => false, 'nontext-true' => true,
     'nontext-zero' => 0, 'nontext-positive' => 1, 'nontext-negative' => -1,
     'nontext-float' => 1.5, 'nontext-inf' => INF, 'nontext-negative-inf' => -INF, 'nontext-nan' => NAN];
@@ -78,10 +77,9 @@ foreach ($cases as $case) {
     if (strpos($case, 'procs-') === 0) $GLOBALS['reads']['/sys/fs/cgroup//cgroup.procs'] = $malformed[substr($case, 6)];
     $GLOBALS['limits'] = [];
     $logs = \pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', $case);
-    $results[$case] = ['logs' => $logs, 'limits' => $GLOBALS['limits']];
+    $rows[$case] = ['logs' => $logs, 'limits' => $GLOBALS['limits']];
 }
-return [$results, ftell($stream)];
-PHP)
+PHP, [], 'conversion fault', '[$rows, ftell($stream)]')
         );
         // No object conversion or consumption/closure of caller-owned streams may certify diagnostic text.
         $this->assertSame([true, false, 0, 0, 0], array_slice($results, 1));

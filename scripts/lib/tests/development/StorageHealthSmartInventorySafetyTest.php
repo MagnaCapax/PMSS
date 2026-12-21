@@ -35,7 +35,7 @@ PHP));
 
     public function testMalformedInventoryUsesUnreadableEntryBeforeAcquisition(): void
     {
-        $this->assertSame([array_fill(0, 65, [true, true]), true], $this->pmssRunTextContainerFixture($this->fixtureScript(), '/fixture/device', <<<'PHP'
+        $this->assertSame([array_fill(0, 65, [true, true]), true], $this->pmssRunTextContainerRowsFixture($this->fixtureScript(), '/fixture/device', <<<'PHP'
     $base = ['path' => '/fixture/device', 'kname' => 'fixture0', 'model' => 'Fixture',
         'serial' => 'fixture-serial', 'rota' => 0, 'size' => '1T'];
     $cases = [];
@@ -52,7 +52,6 @@ PHP));
     unset($safe['path']);
     $cases[] = [$safe, $safe];
     $cases[] = [array_replace($base, ['path' => null]), $safe];
-    $rows = [];
     set_error_handler(static function ($severity, $message): void { throw new \RuntimeException($message); });
     try {
         foreach ($cases as [$disk, $safe]) {
@@ -67,8 +66,7 @@ PHP));
     } finally {
         restore_error_handler();
     }
-    return [$rows, $untouched];
-PHP, [], 'Unexpected conversion')[0]);
+PHP, [], 'Unexpected conversion', '[$rows, $untouched]')[0]);
     }
 
     public function testScalarConversionsAndNullDefaultsKeepCommandsAndPayloads(): void

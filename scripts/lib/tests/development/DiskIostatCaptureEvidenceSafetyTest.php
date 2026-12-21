@@ -44,17 +44,15 @@ PHP
     {
         $rows = $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 warningsThrow();
-PHP.$this->pmssTextContainerSource('Device r/s\ngrp1 1\n', <<<'PHP'
+PHP.$this->pmssTextContainerRowsSource('Device r/s\ngrp1 1\n', <<<'PHP'
     $valid = ['rc' => 0, 'stdout' => "Device r/s\ngrp1 1\n"];
     $cases = [[], ['rc' => 0], ['stdout' => $valid['stdout']]];
     $values = array_merge([null, false, true, 0.0, 0.5, '0', '', 'success'], array_values($containers));
     foreach (\pmssTestingFieldMutations($valid, ['rc'], $values) as [, $response]) $cases[] = $response;
     foreach (\pmssTestingFieldMutations($valid, ['stdout'],
         array_merge([null, false, true, 0, 1, 0.0], array_values($containers))) as [, $response]) $cases[] = $response;
-    $rows = [];
     foreach ($cases as $response) $rows[] = collect($response);
-    return [$rows, ftell($stream)];
-PHP).<<<'PHP'
+PHP, [], 'conversion fault', '[$rows, ftell($stream)]').<<<'PHP'
 restore_error_handler();
 PHP);
         $this->assertSame([[array_fill(0, 35,
@@ -65,7 +63,7 @@ PHP);
     {
         $rows = $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
 warningsThrow();
-PHP.$this->pmssTextContainerSource('capture', <<<'PHP'
+PHP.$this->pmssTextContainerRowsSource('capture', <<<'PHP'
     $arrayLike = new class(['rc' => 0, 'stdout' => "Device r/s\ngrp1 1\n"]) extends \ArrayObject {
         public $calls = 0;
         public function offsetExists($key): bool {
@@ -74,10 +72,8 @@ PHP.$this->pmssTextContainerSource('capture', <<<'PHP'
         }
     };
     $cases = array_merge([null, false, true, 0, 1, -1, 0.0, 'capture'], array_values($containers), [$arrayLike]);
-    $rows = [];
     foreach ($cases as $response) $rows[] = collect($response);
-    return [$rows, ftell($stream), $arrayLike->calls];
-PHP).<<<'PHP'
+PHP, [], 'conversion fault', '[$rows, ftell($stream), $arrayLike->calls]').<<<'PHP'
 restore_error_handler();
 PHP);
         $this->assertSame([[array_fill(0, 18,

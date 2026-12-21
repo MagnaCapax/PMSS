@@ -20,9 +20,8 @@ PHP));
 
     public function testCorruptRowsInvalidateTheWholeTableWithoutConversionOrConsumption(): void
     {
-        $this->assertSame([[true, true, 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '/dev/md1 /home ext4 rw 0 0', <<<'PHP'
+        $this->assertSame([[true, true, 0], true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), '/dev/md1 /home ext4 rw 0 0', <<<'PHP'
     $row = '/dev/md1 /home ext4 rw 0 0';
-    $rows = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers,
         iterator_to_array(\pmssTestingNulInsertions($row))) as $bad) {
         foreach ([[$bad, $row], [$row, $bad]] as $mounts) {
@@ -31,22 +30,19 @@ PHP));
                 === [null, [['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES]]];
         }
     }
-    return [count($rows) > 0, !in_array(false, $rows, true), ftell($stream)];
-PHP));
+PHP, [], 'conversion fault', '[count($rows) > 0, !in_array(false, $rows, true), ftell($stream)]'));
     }
 
     public function testMalformedCanonicalObservationsCannotSelectAnArray(): void
     {
-        $this->assertSame([[true, true, 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '/dev/md7', <<<'PHP'
-    $rows = [];
+        $this->assertSame([[true, true, 0], true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), '/dev/md7', <<<'PHP'
     foreach (array_merge([null, true, 0, 1, -1, 1.5, INF, NAN], $containers,
         iterator_to_array(\pmssTestingNulInsertions('/dev/md7'))) as $canonical) {
         $GLOBALS['canonical'] = $canonical;
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', ['/fixture/mounts'])
             === [null, [['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES], ['canonical', '/dev/md1']]];
     }
-    return [count($rows) > 0, !in_array(false, $rows, true), ftell($stream)];
-PHP));
+PHP, [], 'conversion fault', '[count($rows) > 0, !in_array(false, $rows, true), ftell($stream)]'));
     }
 
     public function testValidObservationsRetainFallbacksPathsAndFirstHomeSelection(): void

@@ -14,23 +14,20 @@ class StorageHealthHomeActivityInputSafetyTest extends TextContainerTestCase
     {
         foreach (self::SOURCES as $path) {
             $this->assertSame([[126, 0, 0], true, false, 0, 0, 0],
-                $this->pmssRunTextContainerFixture($this->fixture($path), 'md1', <<<'PHP'
-    $results = [];
+                $this->pmssRunTextContainerRowsFixture($this->fixture($path), 'md1', <<<'PHP'
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $bad) {
         foreach ([$bad, ['array' => $bad, 'resync' => 'recovery = 7.5%'],
             ['array' => 'md1', 'resync' => $bad]] as $entry) {
-            $results[] = pmssStorageHealthHomeRaidActivity('/fixture/mounts', [$entry]);
+            $rows[] = pmssStorageHealthHomeRaidActivity('/fixture/mounts', [$entry]);
             // A rejected row must not hide a later independently valid notice.
-            $results[] = pmssStorageHealthHomeRaidActivity('/fixture/mounts', [$entry,
+            $rows[] = pmssStorageHealthHomeRaidActivity('/fixture/mounts', [$entry,
                 ['array' => 'md1', 'flags' => ['degraded']]]) === ['array' => 'md1', 'flags' => ['degraded']];
         }
-        $results[] = pmssStorageHealthHomeRaidActivity('/fixture/mounts', [
+        $rows[] = pmssStorageHealthHomeRaidActivity('/fixture/mounts', [
             ['array' => 'md1', 'resync' => $bad, 'flags' => ['degraded']],
         ]) === ['array' => 'md1', 'flags' => ['degraded']];
     }
-    return [count($results), count(array_filter($results, static function ($value) { return $value !== null && $value !== true; })),
-        ftell($stream)];
-PHP), $path);
+PHP, [], 'conversion fault', '[count($rows), count(array_filter($rows, static function ($value) { return $value !== null && $value !== true; })), ftell($stream)]'), $path);
         }
     }
 

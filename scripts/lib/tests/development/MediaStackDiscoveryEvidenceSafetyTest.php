@@ -12,8 +12,7 @@ final class MediaStackDiscoveryEvidenceSafetyTest extends TextContainerTestCase
     public function testMalformedProbesCannotCertifyInstallationOrConsumeInputs(): void
     {
         $this->assertSame([[array_fill(0, 48, [[], $this->events(false)]), 0], true, false, 0, 0, 0],
-            $this->pmssRunTextContainerFixture($this->fixture(), 'true', <<<'PHP'
-    $rows = [];
+            $this->pmssRunTextContainerRowsFixture($this->fixture(), 'true', <<<'PHP'
     // Isolate each boundary so a valid result from the other cannot hide a coercion.
     foreach (['directory', 'file'] as $phase) {
         foreach (array_merge([null, 0, 1, -1, 0.0, 1.0, 1.5, INF, -INF, NAN, '', '0', '1', 'true', 'false'], $containers) as $value) {
@@ -21,8 +20,7 @@ final class MediaStackDiscoveryEvidenceSafetyTest extends TextContainerTestCase
                 $phase === 'file' ? $value : false);
         }
     }
-    return [$rows, ftell($stream)];
-PHP
+PHP, [], 'conversion fault', '[$rows, ftell($stream)]'
             ));
     }
 

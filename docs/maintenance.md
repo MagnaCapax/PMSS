@@ -2,6 +2,16 @@
 
 This short checklist makes it easy to rehearse and diagnose an update.
 
+The whole-tree DRY inventory compared 2,575 source paths outside selected bundled
+trees. Eleven suites now share `TextContainerTestCase` row collection for thirteen
+callback reports. Its optional result expression retains stream-position, lookup
+and conversion checks inside the callback, before container observations and
+cleanup; existing callers still report rows by default. Scenario tokens and test
+method names are preserved after local accumulator normalization and moving the
+empty initializer ahead of independent setup. Runtime LOC delta: 0; test/support
+LOC delta: -27; behavior concepts delta: 0; duplicated row collectors: -13.
+Changed-file PHP syntax is checked here; test execution stays on the testing VM/CI.
+
 The shared unsigned-decimal parser and raw environment-digit reader require
 native `true` from digit validation before casting. Malformed validator evidence
 retains the unavailable `null` result without conversion hooks or stream use.

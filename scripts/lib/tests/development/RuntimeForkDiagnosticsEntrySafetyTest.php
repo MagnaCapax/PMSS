@@ -28,16 +28,14 @@ PHP));
 
     public function testMalformedEntriesDiscardPartialCountsWithoutConversionOrRetry(): void
     {
-        $result = $this->observe($this->pmssTextContainerSource('17', <<<'PHP'
-    $rows = [];
+        $result = $this->observe($this->pmssTextContainerRowsSource('17', <<<'PHP'
     foreach (array_merge([null, true, 0, 1, -1, 48, 57, 1.0, 1.5, INF, -INF, NAN, "\0"],
         iterator_to_array(\pmssTestingNulInsertions('17')), $containers) as $value) {
         // Refuse the first entry and corruption after an already counted process.
         $rows[] = scan([$value, '99']);
         $rows[] = scan(['17', $value, '99']);
     }
-    return [$rows, ftell($stream)];
-PHP));
+PHP, [], 'conversion fault', '[$rows, ftell($stream)]'));
         $pair = [$this->expected('n/a', ['open', 'read', 'close', 'cgroup'], ['99']),
             $this->expected('n/a', ['open', 'read', 'read', 'close', 'cgroup'], ['99'])];
         $this->assertSame([[array_merge(...array_fill(0, 25, $pair)), 0], true, false, 0, 0, 0], $result);
