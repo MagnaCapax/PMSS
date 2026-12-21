@@ -91,11 +91,11 @@ class LighttpdConfigRefreshResultTest extends EntrypointFixtureTestCase
     /** The update step asks userConfigLighttpd for strict results, so a failed refresh comes back as a non-zero step and is retried. */
     public function testOnlyUpdateHttpCallerRequestsStrictRefreshResults(): void
     {
-        $script = $this->pmssLibraryFixture('StrictRefreshFixture', 'scripts/lib/update/users/http.php',
+        $this->assertSame(['fixtur01', 'Configuring lighttpd vhost', "/scripts/util/userConfigLighttpd.php --strict 'fixtur01'"],
+            $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('StrictRefreshFixture', 'scripts/lib/update/users/http.php',
             ' function pmssUserContextIdentity($ctx) { return [$ctx["user"], $ctx["home"]]; } '
             .'function runUserStep($user, $description, $command) { echo json_encode([$user, $description, $command]); exit(0); } ')
-            .'pmssUserConfigureHttp(["user" => "fixtur01", "home" => "/fixture/fixtur01", "user_esc" => escapeshellarg("fixtur01")]);';
-        $this->assertSame(['fixtur01', 'Configuring lighttpd vhost', "/scripts/util/userConfigLighttpd.php --strict 'fixtur01'"], $this->pmssRunInlinePhpJson($script));
+            .'pmssUserConfigureHttp(["user" => "fixtur01", "home" => "/fixture/fixtur01", "user_esc" => escapeshellarg("fixtur01")]);'));
     }
     public function testRootRouteConvergesReadTheHomeConfigThroughTheVerifiedReader(): void
     {

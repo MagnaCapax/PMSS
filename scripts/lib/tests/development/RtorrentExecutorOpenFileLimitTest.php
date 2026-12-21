@@ -45,12 +45,12 @@ final class RtorrentExecutorOpenFileLimitTest extends EntrypointFixtureTestCase
 
     public function testMissingSetterLeavesNativeLimitsUnchanged(): void
     {
-        $command = $this->pmssBuildArgvCommand([PHP_BINARY, '-d', 'disable_functions=posix_setrlimit', '-r', 'namespace PMSS\\ExecutorLimitFixture; '
+        $run = $this->pmssExecShellCommand('sh -c '.escapeshellarg('ulimit -Sn 1024 && exec '
+            .$this->pmssBuildArgvCommand([PHP_BINARY, '-d', 'disable_functions=posix_setrlimit', '-r', 'namespace PMSS\\ExecutorLimitFixture; '
             .'function writeLog($message) { $GLOBALS["logs"][] = $message; }'
             .$this->limitFunction()."\n"
             .'$before = posix_getrlimit(); pmssRtorrentExecutorOpenFileLimit();'
-            .'echo json_encode([$before, posix_getrlimit(), $GLOBALS["logs"]]);']);
-        $run = $this->pmssExecShellCommand('sh -c '.escapeshellarg('ulimit -Sn 1024 && exec '.$command));
+            .'echo json_encode([$before, posix_getrlimit(), $GLOBALS["logs"]]);'])));
         $this->assertSame(0, $run['rc']);
         [$before, $after, $logs] = $this->pmssDecodeJsonArray($run['output']);
         $this->assertSame($before, $after);

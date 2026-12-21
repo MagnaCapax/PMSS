@@ -152,12 +152,12 @@ function is_file($path) { return $GLOBALS['mode'] !== 'missing'; }
 function is_executable($path) { return $GLOBALS['mode'] !== 'second' || strpos($path, '/usr/local/') === 0; }
 function exec($command, &$out, &$rc) { $GLOBALS['calls'][] = $command; $rc = $GLOBALS['mode'] === 'failed' ? 1 : 0; }
 PHP);
-        $observe = '$GLOBALS["calls"] = []; echo json_encode([pmssUserDockerFuseOverlayfsState(), pmssUserDockerFuseOverlayfsState(), $GLOBALS["calls"]]);';
         foreach (['missing' => [false, null], 'failed' => [false, '/usr/bin/fuse-overlayfs'], 'second' => [true, '/usr/local/bin/fuse-overlayfs']] as $mode => $case) {
             $state = ['available' => $case[0], 'path' => $case[1]];
             $calls = $case[1] === null ? [] : [escapeshellarg($case[1]).' --version >/dev/null 2>&1'];
             $this->assertSame([$state, $state, $calls],
-                $this->pmssRunInlinePhpJson($script.'$GLOBALS["mode"] = '.var_export($mode, true).';'.$observe), $mode);
+                $this->pmssRunInlinePhpJson($script.'$GLOBALS["mode"] = '.var_export($mode, true).';'
+                    .'$GLOBALS["calls"] = []; echo json_encode([pmssUserDockerFuseOverlayfsState(), pmssUserDockerFuseOverlayfsState(), $GLOBALS["calls"]]);'), $mode);
         }
     }
 }

@@ -115,7 +115,7 @@ final class QuotaFixEnforcementRestoreTest extends EntrypointFixtureTestCase
     {
         $source = $this->pmssEntrypointFileSource('scripts/util/quotaFix.php');
         $stamp = $this->pmssMakeTempDir('pmss-quotafix-order-').'/quota-recalculation.complete';
-        $script = <<<'RECORDERS'
+        $result = $this->pmssExecInlinePhp(<<<'RECORDERS'
 namespace QuotaFixOrderFixture;
 function requireRoot() {}
 function usleep($microseconds) {}
@@ -126,11 +126,10 @@ function pmssRemoveStaleQuotaCheckFiles($home) {}
 function pmssQuotaFixCheckCommands($quotaOffOk) { return ['quotacheck -avugmn']; }
 function pmssQuotaHomeEnforcementWarn() { return ['declared' => 1, 'enabled' => 1]; }
 function pmssQuotaFixRunCommand($label, $command, $critical, &$exitCode, $query = false) { $GLOBALS['events'][] = $command; return ['ok' => true, 'rc' => 0, 'output' => '']; }
-RECORDERS;
-        $script .= '$GLOBALS["events"] = []; $GLOBALS["stamp"] = '.var_export($stamp, true).';'
+RECORDERS
+            .'$GLOBALS["events"] = []; $GLOBALS["stamp"] = '.var_export($stamp, true).';'
             .'register_shutdown_function(function () { echo "\n".json_encode($GLOBALS["events"]); });'
-            .'eval('.var_export('namespace QuotaFixOrderFixture;'.$source, true).');';
-        $result = $this->pmssExecInlinePhp($script);
+            .'eval('.var_export('namespace QuotaFixOrderFixture;'.$source, true).');');
         $lines = $result['lines'];
         $events = $this->pmssDecodeJsonArray((string) end($lines), $result['output']);
         $this->assertSame(0, $result['rc'], $result['output']);
