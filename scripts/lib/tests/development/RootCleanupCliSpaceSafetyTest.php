@@ -10,84 +10,72 @@ class RootCleanupCliSpaceSafetyTest extends InputObservationTestCase
     /** Unavailable initial observations retain the unknown-capacity no-op before discovery. */
     public function testMalformedInitialReadingsCannotCertifySpacePressure(): void
     {
-        $rows = $this->fixture(<<<'PHP'
+        $expected = array_fill(0, 36, [[0, [['free', '/'], ['total', '/']]],
+            "Root use 0% < --min-pct 90%: nothing to do (use --force to override).\n"]);
+        $expected[] = 0;
+        $this->assertSame($expected, $this->fixture(<<<'PHP'
 foreach ($invalid as $value) {
     $rows[] = cleanup($value, 10000, ['--apply']);
     $rows[] = cleanup(500, $value, ['--apply']);
 }
 $rows[] = $object->calls;
-PHP
-        );
-        $expected = array_fill(0, 36, [[0, [['free', '/'], ['total', '/']]],
-            "Root use 0% < --min-pct 90%: nothing to do (use --force to override).\n"]);
-        $expected[] = 0;
-        $this->assertSame($expected, $rows);
+PHP));
     }
 
     /** Quiet, unknown capacity and explicit overrides keep the existing option policy. */
     public function testQuietAndExplicitOverridesRetainTheirContracts(): void
     {
-        $rows = $this->fixture(<<<'PHP'
+        $noop = [[0, [['free', '/'], ['total', '/']]], ''];
+        $this->assertSame([$noop, $noop, $this->applied(0, 80), $this->applied(0, 80),
+            $this->applied(0, 0, 0)], $this->fixture(<<<'PHP'
 $rows[] = cleanup(false, 10000);
 $rows[] = cleanup(500, 0);
 $rows[] = cleanup(false, 10000, ['--apply', '--force', '--quiet']);
 $rows[] = cleanup(false, 10000, ['--apply', '--min-pct=0', '--quiet']);
 $rows[] = cleanup(500, false, ['--apply', '--force', '--quiet']);
-PHP
-        );
-        $noop = [[0, [['free', '/'], ['total', '/']]], ''];
-        $this->assertSame([$noop, $noop, $this->applied(0, 80), $this->applied(0, 80),
-            $this->applied(0, 0, 0)], $rows);
+PHP));
     }
 
     /** Native zero, fractional bytes and percentage rounding retain their threshold decisions. */
     public function testUsableReadingsRetainRoundingAndThresholds(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-foreach ([0, 0.0, 500, 500.9, 1000.0, 1049.0, 1051.0, 10000.0] as $free) {
-    $rows[] = cleanup($free, 10000.9);
-}
-PHP
-        );
         $noop = [[0, [['free', '/'], ['total', '/']]], ''];
         $this->assertSame([$this->applied(100, 80), $this->applied(100, 80),
             $this->applied(95, 80), $this->applied(95, 80), $this->applied(90, 80),
-            $this->applied(90, 80), $noop, $noop], $rows);
+            $this->applied(90, 80), $noop, $noop], $this->fixture(<<<'PHP'
+foreach ([0, 0.0, 500, 500.9, 1000.0, 1049.0, 1051.0, 10000.0] as $free) {
+    $rows[] = cleanup($free, 10000.9);
+}
+PHP));
     }
 
     /** Invalid final reads cannot report a full root filesystem after cleanup. */
     public function testMalformedAuditReadingsUseTheUnknownFallback(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-foreach ($invalid as $value) $rows[] = cleanup(500, 10000, ['--apply', '--quiet'], $value);
-$rows[] = $object->calls;
-PHP
-        );
         $expected = array_fill(0, 18, $this->applied(95, 0));
         $expected[] = 0;
-        $this->assertSame($expected, $rows);
+        $this->assertSame($expected, $this->fixture(<<<'PHP'
+foreach ($invalid as $value) $rows[] = cleanup(500, 10000, ['--apply', '--quiet'], $value);
+$rows[] = $object->calls;
+PHP));
     }
 
     /** Final native values retain zero handling and truncation without affecting cleanup order. */
     public function testUsableAuditReadingsRetainTheirPercentages(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-foreach ([0, 0.0, 500.9, 10000.0] as $free) $rows[] = cleanup(500, 10000, ['--apply', '--quiet'], $free);
-PHP
-        );
         $this->assertSame([$this->applied(95, 100), $this->applied(95, 100),
-            $this->applied(95, 95), $this->applied(95, 0)], $rows);
+            $this->applied(95, 95), $this->applied(95, 0)], $this->fixture(<<<'PHP'
+foreach ([0, 0.0, 500.9, 10000.0] as $free) $rows[] = cleanup(500, 10000, ['--apply', '--quiet'], $free);
+PHP));
     }
 
     /** Observation exceptions and errors still propagate as the original object. */
     public function testObservationThrowablesRetainTheirIdentity(): void
     {
-        $rows = $this->fixture(<<<'PHP'
+        $this->assertSame(array_fill(0, 6, true), $this->fixture(<<<'PHP'
 array_push($rows, ...array_column(operationFaultRows(['free' => 'probe', 'total' => 'probe', 'after' => 'probe'],
     __NAMESPACE__.'\\cleanup', [500, 10000]), 1));
-PHP
-        );
-        $this->assertSame(array_fill(0, 6, true), $rows);
+PHP));
     }
 
     /** Expected effects derive from the CLI contract, including the audit's before/after fields. */

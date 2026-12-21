@@ -1,5 +1,13 @@
 # Testing Orchestration
 
+Five cleanup, nginx-reader, storage-parser and systemd suites consume fixture
+results directly, removing fifteen single-use result bindings. Static inlining
+reproduces the edited PHP tokens; child sources, assertions, test names and
+comments remain intact. Runtime LOC delta: 0; test PHP delta: -26; staging
+concepts delta: -15; behavior concepts delta: 0. Changed-file PHP syntax passes;
+execution stays on the testing VM/CI. Shared helpers, cooling-period files and
+the protected harness remain unchanged.
+
 Nine activation, shaping, statistics, diagnostics and traffic suites pass fixture
 results directly to assertions or loops, removing ten single-use result bindings.
 Static comparison preserves all twelve fixture-call token sequences and test

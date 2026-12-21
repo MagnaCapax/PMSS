@@ -10,7 +10,7 @@ class RootCleanupRemovalEvidenceSafetyTest extends InputObservationTestCase
     /** Truthy substitutes cannot certify an unlink or generate a security-log warning. */
     public function testUnlinksRequireNativeSuccess(): void
     {
-        $rows = $this->fixture(<<<'PHP'
+        $this->assertSame(array_fill(0, 20, true), $this->fixture(<<<'PHP'
 foreach ([false, null, 0, 1, 1.5, '', 'true', [], [true], new \stdClass()] as $value) {
     [$freed, $events] = removal('logs', $value);
     $rows[] = $freed['rotated_logs'] === 0 && $freed['atop_logs'] === 0
@@ -18,46 +18,42 @@ foreach ([false, null, 0, 1, 1.5, '', 'true', [], [true], new \stdClass()] as $v
     $rows[] = removal('security', $value) === [[], [['space', '/'], ['mtime', '/var/log/auth.log.1'],
         ['guard', '/var/log/auth.log.1'], ['unlink', '/var/log/auth.log.1']]];
 }
-PHP
-        );
-        $this->assertSame(array_fill(0, 20, true), $rows);
+PHP));
     }
 
     /** Unknown existence observations do not earn scratch-removal bytes. */
     public function testScratchAccountingRequiresNativeAbsence(): void
     {
-        $rows = $this->fixture(<<<'PHP'
+        $this->assertSame(array_fill(0, 10, true), $this->fixture(<<<'PHP'
 foreach ([null, true, 0, 1, 1.5, '', 'false', [], [false], new \stdClass()] as $value) {
     [$freed, $events] = removal('scratch', $value);
     $rows[] = $freed['distupgrade_tmp'] === 0 && array_slice($events, 2) === [
         ['guard', '/var/tmp/mkinitramfs_fixture'],
         ['command', "rm -rf '/var/tmp/mkinitramfs_fixture' 2>/dev/null"], ['exists', '/var/tmp/mkinitramfs_fixture']];
 }
-PHP
-        );
-        $this->assertSame(array_fill(0, 10, true), $rows);
+PHP));
     }
 
     /** A failed timestamp remains unknown; objects cannot supply it through conversion. */
     public function testMissingSecurityTimestampsStopBeforeTheDeletionGate(): void
     {
-        $rows = $this->fixture(<<<'PHP'
+        $expected = array_fill(0, 11, [[], [['space', '/'], ['mtime', '/var/log/auth.log.1']]]);
+        $expected[] = 0;
+        $this->assertSame($expected, $this->fixture(<<<'PHP'
 $object = \pmssTestingStringableValue('10', new \Error('conversion'));
 foreach ([false, null, true, 0.0, 10.5, '', '10', [], [10], new \stdClass(), $object] as $mtime) {
     $rows[] = removal('security', true, $mtime);
 }
 $rows[] = $object->calls;
-PHP
-        );
-        $expected = array_fill(0, 11, [[], [['space', '/'], ['mtime', '/var/log/auth.log.1']]]);
-        $expected[] = 0;
-        $this->assertSame($expected, $rows);
+PHP));
     }
 
     /** Sorting cannot coerce corrupt metadata or hide the next valid security log. */
     public function testFailedTimestampDoesNotHideTheNextSecurityLog(): void
     {
-        $rows = $this->fixture(<<<'PHP'
+        $expected = array_fill(0, 26, [['/var/log/wtmp.1' => [19, 20]], [['unlink', '/var/log/wtmp.1']]]);
+        $expected[] = 0;
+        $this->assertSame($expected, $this->fixture(<<<'PHP'
 $GLOBALS['value'] = true; $GLOBALS['allowed'] = true;
 $object = \pmssTestingStringableValue('10', new \Error('conversion'));
 $security = ['/var/log/auth.log.1' => 17, '/var/log/wtmp.1' => 19];
@@ -70,17 +66,14 @@ foreach ([false, null, true, 0.0, 10.5, INF, NAN, '', '10', [], [10], new \stdCl
     }
 }
 $rows[] = $object->calls;
-PHP
-        );
-        $expected = array_fill(0, 26, [['/var/log/wtmp.1' => [19, 20]], [['unlink', '/var/log/wtmp.1']]]);
-        $expected[] = 0;
-        $this->assertSame($expected, $rows);
+PHP));
     }
 
     /** Native successes keep byte totals, timestamp boundaries and path-gate short-circuiting. */
     public function testValidResultsAndPathRefusalsKeepTheirBehavior(): void
     {
-        $rows = $this->fixture(<<<'PHP'
+        $this->assertSame([['apt_cache' => 0, 'journald' => 0, 'rotated_logs' => 9, 'atop_logs' => 11,
+            'distupgrade_tmp' => 0], 13, true, true, true, true, true, true, true, true], $this->fixture(<<<'PHP'
 $rows[] = removal('logs', true)[0];
 $rows[] = removal('scratch', false)[0]['distupgrade_tmp'];
 foreach ([PHP_INT_MIN, -1, 0, 10, PHP_INT_MAX] as $mtime) {
@@ -93,23 +86,18 @@ foreach (['logs', 'scratch', 'security'] as $kind) {
     $rows[] = !in_array('unlink', array_column($events, 0), true)
         && !in_array('exists', array_column($events, 0), true) && !in_array('warning', array_column($events, 0), true);
 }
-PHP
-        );
-        $this->assertSame([['apt_cache' => 0, 'journald' => 0, 'rotated_logs' => 9, 'atop_logs' => 11,
-            'distupgrade_tmp' => 0], 13, true, true, true, true, true, true, true, true], $rows);
+PHP));
     }
 
     /** Observation failures still propagate as the original exception or error. */
     public function testObservationThrowablesKeepTheirIdentity(): void
     {
-        $rows = $this->fixture(<<<'PHP'
+        $this->assertSame(array_fill(0, 8, true), $this->fixture(<<<'PHP'
 foreach (['logs' => ['unlink'], 'scratch' => ['exists'], 'security' => ['mtime', 'unlink']] as $kind => $phases) {
     array_push($rows, ...array_column(operationFaultRows(array_fill_keys($phases, 'probe'),
         __NAMESPACE__.'\\removal', [$kind, $kind !== 'scratch']), 1));
 }
-PHP
-        );
-        $this->assertSame(array_fill(0, 8, true), $rows);
+PHP));
     }
 
     /** Intercept every external effect while executing both functions in scripts/lib/rootCleanup/apply.php. */

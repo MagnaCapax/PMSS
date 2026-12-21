@@ -83,14 +83,6 @@ final class StorageHealthFacadeCharacterizationTest extends TestCase
 
     public function testPureDeviceParsingKeepsCompleteRecordsWithoutLoadingProbes(): void
     {
-        $output = $this->pmssRunRepoInlinePhpRequire('scripts/lib/storageHealth/deviceParse.php', <<<'PHP'
-$disk = ['path' => '/fixture/device', 'kname' => 'fixture'];
-echo json_encode([
-    pmssStorageHealthParseSmartctlOutput('Device is in STANDBY', $disk, null, 'fixture'),
-    pmssStorageHealthParseNvmeOutput('unknown output', $disk, null, 'fixture'),
-]);
-PHP
-        );
         $base = ['timestamp' => 'fixture', 'kind' => 'smart', 'device' => '/fixture/device',
             'kname' => 'fixture', 'model' => '', 'serial' => '', 'rota' => 1, 'size' => ''];
         $this->assertSame([
@@ -101,7 +93,13 @@ PHP
                 'critical_warnings' => null, 'temperature' => null, 'media_errors' => null,
                 'num_err_log_entries' => null, 'percentage_used' => null],
                 'flags' => [], 'severity' => 'ok', 'ok' => true],
-        ], json_decode($output, true));
+        ], json_decode($this->pmssRunRepoInlinePhpRequire('scripts/lib/storageHealth/deviceParse.php', <<<'PHP'
+$disk = ['path' => '/fixture/device', 'kname' => 'fixture'];
+echo json_encode([
+    pmssStorageHealthParseSmartctlOutput('Device is in STANDBY', $disk, null, 'fixture'),
+    pmssStorageHealthParseNvmeOutput('unknown output', $disk, null, 'fixture'),
+]);
+PHP), true));
     }
 
     public function testReportKeepsMixedKindEncounterOrder(): void

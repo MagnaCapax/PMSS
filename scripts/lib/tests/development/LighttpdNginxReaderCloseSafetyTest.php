@@ -58,8 +58,9 @@ class LighttpdNginxReaderCloseSafetyTest extends InputObservationTestCase
     /** Valid completion retains restart/escalation decisions, healthy resets and partial-line cursors. */
     public function testSuccessfulClosureKeepsActionsAndPersistedFieldOrder(): void
     {
-        $rows = $this->observe(array_map(static function ($mode) { return [$mode, true, [], null]; }, self::MODES));
-        foreach (array_combine(self::MODES, $rows) as $mode => [$result, $identity, $live, $events, $published, $lineLength]) {
+        foreach (array_combine(self::MODES, $this->observe(array_map(static function ($mode) {
+            return [$mode, true, [], null];
+        }, self::MODES))) as $mode => [$result, $identity, $live, $events, $published, $lineLength]) {
             $action = $mode === 'escalation' ? 'reconfigure'
                 : (in_array($mode, ['failure', 'partial', 'rotation'], true) ? 'restart' : null);
             $stage = $action === 'reconfigure' ? 2 : ($action === 'restart' ? 1 : 0);
