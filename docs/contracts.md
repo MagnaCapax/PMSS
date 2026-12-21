@@ -284,7 +284,14 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   return its result or pass it to `exit()`; it never adds a newline, writes to
   stdout, or terminates execution itself.
 
-- `pmssFileWriteComplete()` returns `false` for NUL-containing paths before invoking a writer; valid paths retain complete-byte write semantics.
+- `pmssFileWriteComplete()` returns `false` for empty or NUL-containing paths
+  before invoking a writer. Success requires a native integer count equal to the
+  payload's byte length, including zero for an empty payload. Malformed counts
+  return `false` without conversion or consuming resources; writer exceptions
+  and errors propagate unchanged without retries or fallback to another writer.
+  Native flags and the callback's two arguments retain their contracts.
+  `RuntimeFileWriteInputSafetyTest` intercepts both writers with memory-only
+  malformed-result and fault scenarios; execution stays on the testing VM/CI.
 - `pmssInodeSafeRewriteRegularFile()` returns `false` for NUL-containing roots
   or destination paths before filesystem access or the rewrite callback. Valid
   paths retain their containment, inode, metadata and in-place write semantics.

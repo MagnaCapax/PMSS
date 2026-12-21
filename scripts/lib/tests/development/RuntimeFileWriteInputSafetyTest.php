@@ -44,6 +44,59 @@ PHP)
 PHP)));
     }
 
+    public function testMalformedWriteCountsNeverCertifyCompletionOrConvertValues(): void
+    {
+        $this->assertSame([[], 0, true, 'stream-context'], $this->pmssRunInlinePhpJson($this->writeFixture()
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+\PMSS\Testing\ProcessFixture\warningsThrow();
+$values = \pmssTestingInvalidStreamValues($context, [null, false, true, -1, PHP_INT_MIN, PHP_INT_MAX,
+    0.0, 1.0, 9.0, INF, NAN, '', '0', '1', '9', [9]]);
+$values[] = $text = \pmssTestingStringableValue('9', new \Error('unexpected conversion'));
+$values[] = $stream = \pmssTestingMemoryStreamCreate();
+$failures = [];
+try {
+    // Neither empty nor binary payloads authorize coercion, retries or fallback to another writer.
+    foreach ($values as $index => $result) {
+        foreach (['', '0', "raw\0bytes"] as $bytes) {
+            foreach ([false, true] as $custom) {
+                $expected = $custom ? ['callback', '/fixture/output', $bytes, 2]
+                    : ['native', '/fixture/output', $bytes, FILE_APPEND | LOCK_EX];
+                [$value, $events] = operationObserve(__NAMESPACE__.'\\pmssFileWriteComplete',
+                    ['/fixture/output', $bytes, FILE_APPEND | LOCK_EX, $custom ? $writer : null]);
+                if ($value !== false || $events !== [$expected]) $failures[] = [$index, $bytes, $custom];
+            }
+        }
+    }
+    // Observed resources belong to the fixture even when returned as bogus byte counts.
+    $live = is_resource($stream);
+} finally {
+    \fclose($stream);
+}
+echo json_encode([$failures, $text->calls, $live, get_resource_type($context)]);
+PHP));
+    }
+
+    public function testWriterThrowablesKeepTheirIdentityWithoutRetryOrFallback(): void
+    {
+        $expected = [];
+        foreach (['', 'payload', "raw\0bytes"] as $bytes) {
+            $expected[] = [null, true, [['native', '/fixture/output', $bytes, FILE_APPEND | LOCK_EX]]];
+            $expected[] = [null, true, [['callback', '/fixture/output', $bytes, 2]]];
+        }
+        // The shared fault matrix runs both RuntimeException and Error with exact object identity.
+        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($this->writeFixture().<<<'PHP'
+$argumentSets = [];
+foreach (['', 'payload', "raw\0bytes"] as $bytes) {
+    foreach ([null, $writer] as $callback) {
+        $argumentSets[] = ['/fixture/output', $bytes, FILE_APPEND | LOCK_EX, $callback];
+    }
+}
+$result = 0;
+echo json_encode(\PMSS\Testing\ProcessFixture\operationFaultArgumentRows(['write' => 'write fault'],
+    __NAMESPACE__.'\\pmssFileWriteComplete', $argumentSets));
+PHP));
+    }
+
     /** Intercept the native writer and callback so no target path is ever written. */
     private function writeFixture(): string
     {
