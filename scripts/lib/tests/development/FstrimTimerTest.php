@@ -16,11 +16,10 @@ require_once %s;
 putenv('PMSS_DRY_RUN=1');
 PHP
             .\pmssTestingCaseRowsSource(['enabled', 'disabled', 'masked', '', 'not-found', null], <<<'PHP'
-    $state = $case;
     $GLOBALS['trimLogs'] = [];
     $GLOBALS['PMSS_PROFILE'] = [];
-    pmssTestingStdoutCapture('pmssEnsureFstrimTimerForState', [$state, 'test']);
-    $rows[$state === null ? 'null' : $state] = [
+    pmssTestingStdoutCapture('pmssEnsureFstrimTimerForState', [$case, 'test']);
+    $rows[$case === null ? 'null' : $case] = [
         'commands' => array_column($GLOBALS['PMSS_PROFILE'], 'command'),
         'descriptions' => array_column($GLOBALS['PMSS_PROFILE'], 'description'),
         'logs' => $GLOBALS['trimLogs'],

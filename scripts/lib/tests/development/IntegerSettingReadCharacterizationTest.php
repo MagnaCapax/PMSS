@@ -78,9 +78,8 @@ PHP, []).<<<'PHP'
 $parser = static function () { throw new \RuntimeException('unexpected parser call'); };
 PHP
             .\pmssTestingCaseRowsSource($paths, <<<'PHP'
-    $path = $case;
     foreach ([0, 17, -2] as $default) {
-        $rows[] = pmssIntegerSettingFileReadOrNull($path, $parser, $default);
+        $rows[] = pmssIntegerSettingFileReadOrNull($case, $parser, $default);
     }
 PHP)));
     }

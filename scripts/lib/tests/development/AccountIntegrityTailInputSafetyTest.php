@@ -39,10 +39,9 @@ PHP, ['caseStart', 'observe', 'releaseThenObserve']);
 $GLOBALS['content'] = "discard\nkeep\n";
 PHP
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
-    $arguments = $case;
     caseStart([], null);
     [$result, $caught, $live] = \pmssTestingStreamOperationCapture(
-        __NAMESPACE__.'\\pmssAccountIntegrityTailRead', $GLOBALS['handles'], $arguments);
+        __NAMESPACE__.'\\pmssAccountIntegrityTailRead', $GLOBALS['handles'], $case);
     $rows[] = [$result, $caught, $live, $GLOBALS['events']];
 PHP)));
     }

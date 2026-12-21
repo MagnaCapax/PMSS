@@ -35,8 +35,7 @@ PHP));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
             $this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
-    $arguments = $case;
-    $rows[] = readObserve(...$arguments);
+    $rows[] = readObserve(...$case);
 PHP)));
     }
 

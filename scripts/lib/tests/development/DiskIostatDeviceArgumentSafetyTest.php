@@ -37,13 +37,12 @@ function pmssCommandPath($name) { return observe(['lookup', $name], '/fixture/io
 function escapeshellarg($value) { observe(['quote', $value], null, 'quote'); return \escapeshellarg($value); }
 PHP
             ).\pmssTestingCaseRowsSource(['-', '--', '--help', '-V', '-x', '-123', '-disk.name', '--disk_name'], <<<'PHP'
-    $device = $case;
     foreach (['', '/fixture/iostat'] as $binary) {
         // A valid prefix must not cause any command preparation before the bad entry is checked.
-        foreach ([[$device], ['sda', $device], [$device, 'sda']] as $devices) {
+        foreach ([[$case], ['sda', $case], [$case, 'sda']] as $devices) {
             [[$result, $error], $events] = operationObserve('pmssTestingOperationMessageCapture',
                 [__NAMESPACE__.'\\pmssDiskIostatBuildCommand', [$devices, $binary], \RuntimeException::class]);
-            $rows[] = [pmssDiskIostatDeviceNameIsSafe($device), $error ?? $result, $events];
+            $rows[] = [pmssDiskIostatDeviceNameIsSafe($case), $error ?? $result, $events];
         }
     }
 PHP)));

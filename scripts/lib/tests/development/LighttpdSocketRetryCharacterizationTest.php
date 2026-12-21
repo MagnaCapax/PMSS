@@ -100,8 +100,7 @@ function fsockopen($path, $port, &$errno, &$errstr, $timeout) {
 }
 PHP
         ).\pmssTestingCaseRowsSource(['', "\0", "\0/socket", "/soc\0ket", "/socket\0", "/socket\0ignored"], <<<'PHP'
-    $path = $case;
-    $rows[] = pmssLighttpdWatchdogSocketConnect($path, 7);
+    $rows[] = pmssLighttpdWatchdogSocketConnect($case, 7);
 PHP));
         $this->assertSame(['ok' => false, 'errno' => 0, 'errstr' => 'socket path missing'], $results[0]);
         foreach (array_slice($results, 1) as $result) {
