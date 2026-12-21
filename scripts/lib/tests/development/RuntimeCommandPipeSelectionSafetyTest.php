@@ -62,8 +62,7 @@ PHP
             $expected = ['stdout' => $limit > 0 ? substr($text[1], -$limit) : $text[1],
                 'stderr' => $limit > 0 ? substr($text[2], -$limit) : $text[2], 'timed_out' => false];
             if ($accepted === null && $diagnostic !== '') $expected['stderr'] .= "\n".$diagnostic;
-            [$actual, $mirrored] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssCommandOutputPipesDrain',
-                [$pipes, 10, 100.0, $limit, $mirror, $diagnostic]);
+            [$actual, $mirrored] = pipesDrainCapture([$pipes, 10, 100.0, $limit, $mirror, $diagnostic]);
             if ($actual !== $expected || $GLOBALS['reads'] !== $reads || $GLOBALS['phase'] !== 3
                 || $mirrored !== ($mirror ? $text[1] : '') || $GLOBALS['mirroredError'] !== ($mirror ? $text[2] : '')
                 || !is_resource($pipes[1]) || !is_resource($pipes[2]) || ftell($foreign) !== 0 || ftell($stream) !== 0) {

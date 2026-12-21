@@ -45,8 +45,8 @@ PHP
                     if ($diagnostic !== '') $stderr .= "\n".$diagnostic;
                     $events = ['select', ['read', 1, 8192], 'select', ['read', 2, 8192], 'select'];
                     if ($field === 'chunk') $events[] = ['read', $slot, 8192];
-                    [$actual, $mirrored] = \pmssTestingStdoutCapture('PMSS\\Testing\\ProcessFixture\\operationObserve',
-                        [__NAMESPACE__.'\\pmssCommandOutputPipesDrain', [$pipes, 10, 100.0, $limit, $mirror, $diagnostic]]);
+                    [$actual, $mirrored] = pipesDrainCapture([$pipes, 10, 100.0, $limit, $mirror, $diagnostic],
+                        'PMSS\\Testing\\ProcessFixture\\operationObserve');
                     $expected = [['stdout' => $stdout, 'stderr' => $stderr, 'timed_out' => false], $events];
                     if ($actual !== $expected || $mirrored !== ($mirror ? $GLOBALS['text'][1] : '')
                         || $GLOBALS['mirroredError'] !== ($mirror ? $GLOBALS['text'][2] : '')
@@ -86,8 +86,7 @@ foreach ([0, 3] as $limit) foreach ([false, true] as $mirror) {
     $chunk = substr(str_repeat("x\0", 4096), 0, $size);
     $pipes = pipesStart();
     try {
-        [$actual, $mirrored] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssCommandOutputPipesDrain',
-            [$pipes, 0, 100.0, $limit, $mirror, 'stream failed']);
+        [$actual, $mirrored] = pipesDrainCapture([$pipes, 0, 100.0, $limit, $mirror, 'stream failed']);
         $tail = $limit > 0 ? substr($chunk, -$limit) : $chunk;
         $expected = ['stdout' => $slot === 1 ? $tail : '', 'stderr' => $slot === 2 ? $tail : '', 'timed_out' => false];
         if ($actual !== $expected || $GLOBALS['reads'] !== [[$slot, 8192]] || $GLOBALS['polls'] !== 1

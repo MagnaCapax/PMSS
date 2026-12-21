@@ -48,8 +48,7 @@ PHP
                     $stdout = $limit > 0 ? substr($full[1], -$limit) : $full[1];
                     $stderr = $limit > 0 ? substr($full[2], -$limit) : $full[2];
                     if ($malformed && $diagnostic !== '') $stderr .= ($stderr !== '' ? "\n" : '').$diagnostic;
-                    [$result, $mirrored] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssCommandOutputPipesDrain',
-                        [$pipes, 10, 100.0, $limit, $mirror, $diagnostic]);
+                    [$result, $mirrored] = pipesDrainCapture([$pipes, 10, 100.0, $limit, $mirror, $diagnostic]);
                     if ($result !== ['stdout' => $stdout, 'stderr' => $stderr, 'timed_out' => false]
                         || $GLOBALS['polls'] !== $polls || $GLOBALS['reads'] !== $reads
                         || $mirrored !== ($mirror ? $full[1] : '')

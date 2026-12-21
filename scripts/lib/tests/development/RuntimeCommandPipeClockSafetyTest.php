@@ -96,8 +96,7 @@ function clockObserve($start, $now, $timeout = 10, $limit = 0, $mirror = false, 
     $GLOBALS['events'] = $GLOBALS['faults'] = []; $GLOBALS['done'] = false;
     $GLOBALS['now'] = $now; $GLOBALS['clockFault'] = $fault;
     $pipes = pipesStart();
-    [[$result, $caught], $mirrored] = \pmssTestingStdoutCapture('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\pmssCommandOutputPipesDrain', [$pipes, $timeout, $start, $limit, $mirror, $diagnostic]]);
+    [[$result, $caught], $mirrored] = pipesDrainCapture([$pipes, $timeout, $start, $limit, $mirror, $diagnostic], 'pmssTestingOperationCapture');
     $live = \pmssTestingStreamLeaksClose($pipes);
     return [$result, $caught === $fault, $live, $GLOBALS['events'], $mirrored, $GLOBALS['mirroredError']];
 }

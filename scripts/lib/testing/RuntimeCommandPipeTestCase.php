@@ -19,6 +19,11 @@ function pipesStart(): array {
     $GLOBALS['polls'] = 0; $GLOBALS['reads'] = []; $GLOBALS['mirroredError'] = '';
     return $GLOBALS['pipes'] = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
 }
+/** Capture stdout around the drainer, retaining the caller's optional result/fault/event wrapper. */
+function pipesDrainCapture(array $arguments, ?callable $capture = null): array {
+    $operation = __NAMESPACE__.'\\pmssCommandOutputPipesDrain';
+    return \pmssTestingStdoutCapture($capture ?? $operation, $capture === null ? $arguments : [$operation, $arguments]);
+}
 PHP
             .$shims.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', $namespace);
     }

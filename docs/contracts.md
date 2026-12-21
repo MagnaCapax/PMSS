@@ -3475,6 +3475,11 @@ through `LibraryFixtureTestCase::pmssLibraryFixture()`. Setup runs before every
 library; sibling modules follow their facade in the caller's existing order.
 Scenario tables, warning policy, shims and assertions stay with each suite.
 
+Command-pipe EOF, read, selection, lifetime, observation and clock suites share
+`pipesDrainCapture()` from `RuntimeCommandPipeTestCase` for stdout capture around
+the namespaced drainer. Optional message, throwable and event wrappers remain
+inside that capture; arguments, assertions and borrowed-stream cleanup stay local.
+
 Thirteen more benchmark, quota, statistics, NVMe, nginx, moved-account and pipe-alias
 assemblies use `InputObservationTestCase::pmssObservationLibraryFixture()`. Shared
 imports precede caller setup; library/module order, warning policy and assertions stay local.

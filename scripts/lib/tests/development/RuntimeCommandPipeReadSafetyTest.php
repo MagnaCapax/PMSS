@@ -58,9 +58,8 @@ PHP
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $pipes = pipesStart();
     $GLOBALS['steps'] = $case['steps']; $GLOBALS['eof'] = [1 => false, 2 => false]; $GLOBALS['selects'] = 0;
-    [$observation, $mirroredOutput] = \pmssTestingStdoutCapture('pmssTestingOperationMessageCapture',
-        [__NAMESPACE__.'\\pmssCommandOutputPipesDrain',
-            [$pipes, $case['timeout'], 100.0, $case['limit'], $case['mirror'], $case['diagnostic']]]);
+    [$observation, $mirroredOutput] = pipesDrainCapture(
+        [$pipes, $case['timeout'], 100.0, $case['limit'], $case['mirror'], $case['diagnostic']], 'pmssTestingOperationMessageCapture');
     // Draining borrows the streams; observe ownership before shared fixture cleanup.
     $live = \pmssTestingStreamLeaksClose($pipes);
     $rows[] = [$observation, $GLOBALS['selects'], $GLOBALS['reads'], $live,
