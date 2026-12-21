@@ -46,15 +46,15 @@ class RootCleanupApplyFaultSafetyTest extends InputObservationTestCase
     /** Ordinary command return values retain measured accounting and the full removal sequence. */
     public function testNonThrowingCommandsKeepExistingReturnSemantics(): void
     {
-        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 4, [['apt_cache' => 0, 'journald' => 0,
+            'rotated_logs' => 9, 'atop_logs' => 11, 'distupgrade_tmp' => 13], self::EVENTS]),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, false, '', 'fixture command output'] as $output) {
     $GLOBALS['commandOutput'] = $output;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApply', [$candidates, 200]);
 }
 PHP
-        ));
-        $this->assertSame(array_fill(0, 4, [['apt_cache' => 0, 'journald' => 0,
-            'rotated_logs' => 9, 'atop_logs' => 11, 'distupgrade_tmp' => 13], self::EVENTS]), $rows);
+        )));
     }
 
     /** Exercise each boundary with both throwable families, comparing exact execution prefixes. */
@@ -66,15 +66,14 @@ PHP
                 $expected[] = [null, true, array_slice(self::EVENTS, 0, $position)];
             }
         }
-        $rows = $this->fixture('$positions = '.var_export($positions, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->fixture('$positions = '.var_export($positions, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($positions as $position) foreach (caseKinds([$position]) as $kind) {
     [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
         [__NAMESPACE__.'\\pmssSafeRootCleanupApply', [$candidates, 200]]);
     $rows[] = [$result, $caught === $GLOBALS['faults'][$position], $events];
 }
 PHP
-        ));
-        $this->assertSame($expected, $rows);
+        )));
     }
 
     /** Execute scripts/lib/rootCleanup/apply.php with every reachable system boundary intercepted. */

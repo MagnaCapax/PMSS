@@ -147,12 +147,6 @@ class PmssLogrotatePolicyTest extends LibraryFixtureTestCase
     public function testUpdateStep2RefreshesAndVerifiesRsyslogLogrotatePolicy(): void
     {
         // Every PMSS-owned policy is installed to its logrotate.d target, each right before its own verification.
-        $script = $this->pmssLibraryFixture('LogrotatePoliciesFixture', 'scripts/lib/update/services/logrotate.php',
-            ' require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
-            .'function pmssLogStatus($status, $message) {} function is_file($path) { return true; } '
-            .'function runStep($label, $command) { $GLOBALS["commands"][] = $command; return 0; } ')
-            .'$GLOBALS["commands"] = []; pmssLogrotatePoliciesInstall(); echo json_encode($GLOBALS["commands"]);';
-        $commands = $this->pmssDecodeJsonArray($this->pmssRunInlinePhp($script));
         $pairs = ['/etc/seedbox/config/template.logrotate.pmss' => '/etc/logrotate.d/pmss-update',
             '/etc/seedbox/config/template.logrotate.rsyslog' => '/etc/logrotate.d/rsyslog',
             '/etc/seedbox/config/template.logrotate.wtmp' => '/etc/logrotate.d/wtmp',
@@ -162,6 +156,10 @@ class PmssLogrotatePolicyTest extends LibraryFixtureTestCase
             $expected[] = "install -m 0644 -T '".$template."' '".$target."'";
             $expected[] = "cmp -s '".$template."' '".$target."'";
         }
-        $this->assertSame($expected, $commands);
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('LogrotatePoliciesFixture', 'scripts/lib/update/services/logrotate.php',
+            ' require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
+            .'function pmssLogStatus($status, $message) {} function is_file($path) { return true; } '
+            .'function runStep($label, $command) { $GLOBALS["commands"][] = $command; return 0; } ')
+            .'$GLOBALS["commands"] = []; pmssLogrotatePoliciesInstall(); echo json_encode($GLOBALS["commands"]);'));
     }
 }

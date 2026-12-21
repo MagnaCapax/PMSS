@@ -32,8 +32,7 @@ class UpdatePackagePhaseCharacterizationTest extends InputObservationTestCase
 
     public function testHealthyPhaseTraceAndCompletionState(): void
     {
-        $result = $this->phaseRun([]);
-        $this->assertSame(['trace' => self::HEALTHY_TRACE, 'ready' => true, 'converged' => true, 'sameFailure' => false], $result);
+        $this->assertSame(['trace' => self::HEALTHY_TRACE, 'ready' => true, 'converged' => true, 'sameFailure' => false], $this->phaseRun([]));
     }
 
     public function testBaselineRecoveryRetainsRetryGatesWarningsAndLaterSteps(): void
@@ -53,8 +52,8 @@ class UpdatePackagePhaseCharacterizationTest extends InputObservationTestCase
             array_splice($expected, 8, 0, $insert);
             $converged = $recover && $retry;
             if (!$converged) $expected[count($expected) - 1] = ['json', ['event' => 'package_phase', 'status' => 'error', 'reason' => 'dpkg_baseline']];
-            $result = $this->phaseRun(['baseline' => [false, $retry], 'recover' => [$recover, false], 'message' => 'deferred repository diagnostic']);
-            $this->assertSame(['trace' => $expected, 'ready' => true, 'converged' => $converged, 'sameFailure' => false], $result);
+            $this->assertSame(['trace' => $expected, 'ready' => true, 'converged' => $converged, 'sameFailure' => false],
+                $this->phaseRun(['baseline' => [false, $retry], 'recover' => [$recover, false], 'message' => 'deferred repository diagnostic']));
         }
     }
 

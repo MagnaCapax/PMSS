@@ -1,5 +1,10 @@
 # Refactoring Guidelines
 
+Cleanup, package-phase, web-recovery and logrotate observations now reach their
+assertions directly across five suites; logrotate reuses the existing JSON runner.
+Scenarios, child source and test method names stay unchanged. Runtime LOC delta: 0;
+test LOC delta: -7; staging concepts delta: -10. Test execution stays on the VM/CI.
+
 The whole-tree DRY inventory compared 2,577 source files across 5,657 tracked paths
 outside selected bundled trees. Six cleanup, recovery, Docker, trust-bundle and
 watchdog suites now reuse the existing observation-row assembler for twelve

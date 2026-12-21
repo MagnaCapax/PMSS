@@ -87,8 +87,7 @@ class UserWebRootReconcileTest extends FileModeTestCase
         $messages = [];
         $this->assertTrue(pmssUserReconcileWebRoot($this->context(), $this->pmssMakeArrayLogger($messages)));
 
-        $after = array_map('file_get_contents', $paths);
-        $this->assertSame($before, $after);
+        $this->assertSame($before, array_map('file_get_contents', $paths));
         $this->assertTrue(is_link($this->home.'/www/public'));
         $this->assertTrue(is_link($this->home.'/www/rutorrent/share'));
     }
@@ -99,8 +98,7 @@ class UserWebRootReconcileTest extends FileModeTestCase
         $before = $this->pmssTreeSnapshot($this->home);
         $messages = [];
         $this->assertTrue(pmssUserReconcileWebRoot($this->context(), $this->pmssMakeArrayLogger($messages)));
-        $after = $this->pmssTreeSnapshot($this->home);
-        $this->assertSame($before, $after);
+        $this->assertSame($before, $this->pmssTreeSnapshot($this->home));
         $this->assertFalse($this->pmssMessagesContain($messages, 'Restored complete web root'));
         $this->assertMatches(
             '/web_root_reconcile reason=managed-entry-check mode=partial-merge files_restored=0 duration_ms=[0-9]+ preserved_conflict=[0-9]+/',
