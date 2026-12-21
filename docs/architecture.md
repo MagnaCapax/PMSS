@@ -888,6 +888,10 @@ Keep the canonical installer/update details under `docs/install.md` and
   is cleared, acquired streams close, and close throwables retain their identity.
   Malformed closure results cannot authorize publication after these refusals;
   execution stays on testing machines, with changed-file syntax checks on the devbox.
+  `RuntimeFileReadAcquisitionSafetyTest` runs the reader, verified opener and inode
+  matcher together with intercepted native I/O. It covers early probe faults,
+  acquisition/read cleanup precedence, native refusals and successful empty/binary
+  reads without changing runtime behavior or the shared test harness.
 - Verified regular-file acquisition and its customer-local support copy clear
   opened-inode metadata before closing a rejected stream, including when inode
   matching or closure throws. Successful acquisition still transfers the live
