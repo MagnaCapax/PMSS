@@ -79,6 +79,23 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   were deleted, and tests remain on the testing VM/CI. Protected and cooling-period
   files remain untouched; retain the [testing boundaries](testing.md).
 - [ ] Preserve configuration policy boundaries before another generator split.
+  The 2026-12-21 mode-3 review compared operator-library sizes across the tree
+  and inspected configuration, cgroup allocation, statistics, reporting,
+  installers and customer backup/restore helpers beyond the recent candidates.
+  `userConfigStore.php` reads normalized configuration through the JSON reader;
+  `billingIds.php` instead requires bounded, owner-verified reads and preserves
+  the recorded positive integer's spelling. Sharing those reads must retain
+  both trust policies. `ResourceStatsAccumulator` omits its first observed day,
+  while `TrafficStatsProcessor` selects daily samples by the month threshold.
+  Installer replacement also differs: Syncthing removes a stale binary before
+  acquisition; rclone preserves its current binary until the verified install.
+  These observations do not establish a safe common lifecycle. No substantial
+  net-negative arc was established within 20 files/2,000 changed lines; the
+  uncertainty stop applies. Runtime LOC delta 0; concepts delta 0; no behavior
+  lock added; the requested simplification remains unmet. Only this assessment
+  changed. Diff/whitespace review applies; no PHP/shell files or deleted symbols
+  need static checks. Test execution stays on the testing VM/CI; cooling-period
+  and protected harness files remain untouched.
   The 2026-12-20 recheck inspected the cgroup input/profile/IO/finalization
   modules, user-config normalization/resource projections and diagnostic
   acquisition alongside resource/traffic processors. Cgroup planning already
