@@ -8,8 +8,8 @@ final class QbittorrentTmpdirLegacyTest extends TestCase
 {
     public function testBareWatchdogLaunchExportsTmpdirAndRefusesFilesAndLinks(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/cron/checkQbittorrentInstances.php');
-        $this->assertSame(1, preg_match("/return pmssBuildUserServiceShellCommand\(\\\$thisUser, '([^']+)'\);/", $source, $match));
+        $this->assertSame(1, preg_match("/return pmssBuildUserServiceShellCommand\(\\\$thisUser, '([^']+)'\);/",
+            $this->pmssReadRepoFile('scripts/cron/checkQbittorrentInstances.php'), $match));
         foreach (['/bin/dash', '/bin/bash'] as $shell) {
             foreach (['missing', 'directory', 'file', 'link', 'dangling'] as $layout) {
                 $home = $this->scratchHome($layout);

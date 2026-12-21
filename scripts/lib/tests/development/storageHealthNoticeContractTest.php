@@ -68,9 +68,9 @@ HTML;
     public function testOperatorBridgeRefusesMissingOrSymlinkedSkeletonHelper(): void
     {
         $directory = $this->pmssMakeTempDir('pmss-storage-bridge-');
-        $source = str_replace("__DIR__.'/common.php'", var_export($this->pmssRepoPath('scripts/lib/storageHealth/common.php'), true),
-            $this->pmssReadRepoFile('scripts/lib/storageHealth/raid.php'));
-        $script = $this->pmssWriteRelativeFile($directory, 'scripts/lib/storageHealth/raid.php', $source);
+        $script = $this->pmssWriteRelativeFile($directory, 'scripts/lib/storageHealth/raid.php',
+            str_replace("__DIR__.'/common.php'", var_export($this->pmssRepoPath('scripts/lib/storageHealth/common.php'), true),
+                $this->pmssReadRepoFile('scripts/lib/storageHealth/raid.php')));
         $helper = $directory.'/etc/skel/www/storageHealthRaidDisplay.php';
         foreach ([false, true] as $symlink) {
             if ($symlink) {

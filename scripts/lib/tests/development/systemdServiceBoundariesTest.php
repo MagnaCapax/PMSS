@@ -57,7 +57,7 @@ class SystemdServiceBoundariesTest extends TestCase
     public function testTimerUnrecognizedStatesStillEnableBeforeFirstTrim(): void
     {
         // Child-local log spies keep this matrix independent of runner include order.
-        $source = <<<'PHP'
+        $result = $this->pmssExecInlinePhp('require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.sprintf(<<<'PHP'
 function logmsg(string $message): void { $GLOBALS['logs'][] = $message; }
 require_once %s;
 putenv('PMSS_DRY_RUN=1');
@@ -68,8 +68,7 @@ foreach (['static', 'enabled-runtime', 'masked-runtime', '0', 'Enabled', ' maske
     pmssTestingStdoutCapture('pmssEnsureFstrimTimerForState', [$state, 'boundary']);
     $rows[] = [array_column($GLOBALS['PMSS_PROFILE'], 'command'), array_column($GLOBALS['PMSS_PROFILE'], 'description'), $GLOBALS['logs']];
 }
-PHP);
-        $result = $this->pmssExecInlinePhp('require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.sprintf($source, var_export(dirname(__DIR__, 2).'/update/services/systemd.php', true)));
+PHP), var_export(dirname(__DIR__, 2).'/update/services/systemd.php', true)));
         $this->assertSame(0, $result['rc'], $result['output']);
         $rows = $this->pmssDecodeJsonArray($result['output'], $result['output']);
         $this->assertSame(array_fill(0, 6, [

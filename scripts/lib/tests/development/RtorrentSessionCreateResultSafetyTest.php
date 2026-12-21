@@ -58,9 +58,7 @@ class RtorrentSessionCreateResultSafetyTest extends TestCase
     /** Run scripts/lib/rtorrent/startPreflight.php with isolated probes and no real commands. */
     private function observe(array $case): array
     {
-        $source = substr($this->pmssReadRepoFile('scripts/lib/rtorrent/startPreflight.php'), 6);
         // Shutdown observes the phase's real early-exit paths, as in RtorrentStartFixture.
-        $source = preg_replace('/\bexit\(/', 'fixtureExit(', $source);
         return $this->pmssRunInlinePhpJson(
             'namespace RtorrentSessionCreateFixture;$GLOBALS["case"] = '.var_export($case, true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixtureCapture.php'), true).';'.<<<'PHP'
@@ -89,7 +87,8 @@ register_shutdown_function(static function () { echo json_encode($GLOBALS['resul
 $user = 'fixtur01';
 $home = '/home/fixtur01';
 PHP
-            .'try { eval('.var_export('namespace RtorrentSessionCreateFixture;'.$source, true).');'
+            .'try { eval('.var_export('namespace RtorrentSessionCreateFixture;'.preg_replace('/\bexit\(/', 'fixtureExit(',
+                substr($this->pmssReadRepoFile('scripts/lib/rtorrent/startPreflight.php'), 6)), true).');'
             .'$GLOBALS["result"]["continued"] = true; } catch (\Throwable $error) {'
             .'$GLOBALS["result"]["fault"] = $error === $GLOBALS["fault"]; }');
     }

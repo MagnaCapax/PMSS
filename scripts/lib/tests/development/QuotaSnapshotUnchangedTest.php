@@ -80,7 +80,6 @@ PHP
     {
         // Only the pure age helper joins the child namespace; no panel modules or real paths are loaded.
         $source = $this->pmssReadRepoFile('etc/skel/www/statsHelpers.php');
-        $source = substr($source, strpos($source, 'function pmssStatsQuotaRefreshTime('));
         $this->assertSame([100, 100, 100, 200, 100, 100, 100, 100, 100,
             100, 100, 100, 100, 100, 100, 100, 100, 100], $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace QuotaAgeFixture;
@@ -89,7 +88,7 @@ function realpath($path) { return '/home/fixtur01'; }
 function lstat($path) { return $GLOBALS['metadata']; }
 function pmssCustomerFileRead($path) { return $GLOBALS['digest']; }
 PHP
-            .$source.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            .substr($source, strpos($source, 'function pmssStatsQuotaRefreshTime(')).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, ['mode' => 0100640, 'uid' => 0, 'mtime' => 200],
     ['mode' => 0100640, 'uid' => 0, 'mtime' => 50], ['mode' => 0100640, 'uid' => 1000, 'mtime' => 200],
     ['mode' => 0120640, 'uid' => 0, 'mtime' => 200], ['mode' => 0100666, 'uid' => 0, 'mtime' => 200]] as $metadata) {
