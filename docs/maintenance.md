@@ -526,6 +526,21 @@ with an older loader. The three-way argv-quoting match includes the frozen
 cannot supply an eligible consolidation arc either. No runtime extraction was
 made; runtime LOC and concepts deltas remained zero.
 
+The 2026-12-21 mode-4 recheck inventoried 5,664 tracked paths and compared
+2,594 source files after selected bundled-directory exclusions. Exact
+eight-significant-line windows of at least 280 characters had no three-file
+matches; normalized function comparisons covered 2,490 PHP files, and a
+65-token runtime comparison covered 1,050 PHP files. These thresholds do not
+exclude other duplication. Runtime matches again included the legacy facade
+loaders, recursive-iterator construction and argv quoting across deployment or
+frozen-harness boundaries. Fixture review found shared namespace, observation,
+case-row and capture assemblers already in use; remaining JSON options and
+cleanup placement must retain their caller-specific behavior. No safe,
+substantial consolidation was established, so the uncertainty stop applies.
+Runtime LOC delta: 0; concepts delta: 0; consolidation remains unmet. Only this
+record changed; whitespace review applies, with test execution left to the
+testing VM/CI. Cooling-period and protected harness files remain untouched.
+
 The 2026-12-20 mode-4 recheck inventoried 5,642 tracked paths and compared
 2,564 source paths, excluding bundled directories rather than matching vendor
 names anywhere in a path. Four-line comparisons normalized variable names and
