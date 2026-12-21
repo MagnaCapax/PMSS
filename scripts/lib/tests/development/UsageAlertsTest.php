@@ -246,7 +246,7 @@ class UsageAlertsTest extends EntrypointFixtureTestCase
     private function observeUsageCron(array $accounts): array
     {
         $source = preg_replace('/\bexit\(/', 'fixtureExit(', $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/usageAlertsNotify.php'), '/^(require_once|pmssRequireRelativeFiles)[^\n]+;\n/m'));
-        $run = $this->pmssExecInlinePhp('namespace UsageCronFixture;use Throwable;$GLOBALS["accounts"] = '.var_export($accounts, true).';'.<<<'PHP'
+        $run = $this->pmssExecInlinePhp('namespace UsageCronFixture;use Throwable;require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';$GLOBALS["accounts"] = '.var_export($accounts, true).';'.<<<'PHP'
 function fixtureExit($code) { $GLOBALS['result']['exit'] = $code; exit($code); }
 function fwrite($handle, $text) { if ($handle === STDERR) { $GLOBALS['result']['stderr'][] = preg_replace('/^\S+/', '', rtrim($text)); return strlen($text); } return \fwrite($handle, $text); }
 function requireRoot() {}
@@ -259,11 +259,10 @@ function pmssUsageAlertsNotifyUser($user, $store, $transport, $mail, &$condition
     return $account['status'];
 }
 $GLOBALS['result'] = ['exit' => null, 'stderr' => [], 'lines' => []];
-ob_start();
-register_shutdown_function(static function () {
-    $GLOBALS['result']['stdout'] = ob_get_clean();
+\pmssTestingStdoutShutdownCapture(static function ($output) {
+    $GLOBALS['result']['stdout'] = $output;
     $GLOBALS['result']['lines'] = array_map(static function ($line) { return preg_replace('/^\S+/', '', $line); }, array_filter(explode("\n", $GLOBALS['result']['stdout'])));
-    echo json_encode($GLOBALS['result']);
+    return json_encode($GLOBALS['result']);
 });
 PHP
             .'eval('.var_export('namespace UsageCronFixture;use Throwable;'.$source, true).');');

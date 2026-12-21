@@ -90,9 +90,9 @@ PHP
         );
         $conf = $this->pmssWriteFile($home.'/.config/qBittorrent/qBittorrent.conf', "[Preferences]\nGeneral\\Locale=en\n".$configLines);
         chmod($conf, 0600);
-        $run = $this->pmssExecArgvCommand([PHP_BINARY, '-r', '$_SERVER["REQUEST_METHOD"] = "POST"; $_POST = '
+        $run = $this->pmssExecArgvCommand([PHP_BINARY, '-r', 'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';$_SERVER["REQUEST_METHOD"] = "POST"; $_POST = '
             .($postedPassword === null ? '[]' : var_export(['qbittorrentPassword' => $postedPassword], true)).';'
-            .' ob_start(); register_shutdown_function(function () { echo json_encode([http_response_code(), ob_get_clean()]); }); require '.var_export($home.'/www/qbittorrent.php', true).';'],
+            .' \pmssTestingStdoutShutdownCapture(static function ($output) { return json_encode([http_response_code(), $output]); }); require '.var_export($home.'/www/qbittorrent.php', true).';'],
             ['HOME' => $home, 'PMSS_HOME_DIR' => dirname($home)], '2>/dev/null'); // the page trusts only paths below the home root
         return [$this->pmssDecodeJsonArray($run['output'], $run['output']), (string) file_get_contents($conf)];
     }

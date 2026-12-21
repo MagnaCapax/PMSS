@@ -37,9 +37,9 @@ class MediaStackPanelTest extends TestCase
     /** Run the media stack endpoint from a copy of the customer tree; returns its status code and body. */
     private function requestMediaStack(string $home, string $method, array $get, array $post, string $requestedWith): array
     {
-        $run = $this->pmssExecInlinePhp('$_SERVER["REQUEST_METHOD"] = '.var_export($method, true).'; $_SERVER["HTTP_X_REQUESTED_WITH"] = '.var_export($requestedWith, true).';'
-            .'$_GET = '.var_export($get, true).'; $_POST = '.var_export($post, true).'; ob_start();'
-            .'register_shutdown_function(function () { echo json_encode([http_response_code(), ob_get_clean()]); });'
+        $run = $this->pmssExecInlinePhp('require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';$_SERVER["REQUEST_METHOD"] = '.var_export($method, true).'; $_SERVER["HTTP_X_REQUESTED_WITH"] = '.var_export($requestedWith, true).';'
+            .'$_GET = '.var_export($get, true).'; $_POST = '.var_export($post, true).';'
+            .'\pmssTestingStdoutShutdownCapture(static function ($output) { return json_encode([http_response_code(), $output]); });'
             .'require '.var_export($home.'/www/mediaStack.php', true).';', ['HOME' => $home], '2>/dev/null');
         $lines = $run['lines'];
         return $this->pmssDecodeJsonArray((string) end($lines), $run['output']);

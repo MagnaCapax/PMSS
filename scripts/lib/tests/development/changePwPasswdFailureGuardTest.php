@@ -217,7 +217,7 @@ SH;
         $source = $this->pmssReadRepoFile('scripts/changePw.php');
         $source = substr($source, strpos($source, '<?php') + 5);
         $source = preg_replace('/\bexit\(/', 'fixtureExit(', preg_replace('/^\h*require_once [^\n]+;\n/m', '', $source));
-        $script = 'namespace ChangePwFixture;$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
+        $script = 'namespace ChangePwFixture;require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 class userFilesystem { public static function requireCliUserHome($username, ...$rest) { return ['username' => $username]; } }
 function record(...$event) { $GLOBALS['result']['events'][] = $event; }
 function fixtureExit($code) { $GLOBALS['result']['exit'] = $code; exit($code); }
@@ -246,8 +246,7 @@ function pmssQbittorrentConfigPath($user) { return '/nonexistent/qbittorrent.con
 function pmssQbittorrentPasswordSyncWarning($updated, $configured) {}
 function pmssJsonEmitPayload($payload, $message, $flags = 0) { $GLOBALS['result']['jsonl'] = $payload; return 0; }
 $GLOBALS['result'] = ['exit' => null, 'events' => [], 'stderr' => [], 'stdout' => '', 'jsonl' => null];
-ob_start();
-register_shutdown_function(static function () { $GLOBALS['result']['stdout'] = ob_get_clean(); echo json_encode($GLOBALS['result']); });
+\pmssTestingStdoutShutdownCapture(static function ($output) { $GLOBALS['result']['stdout'] = $output; return json_encode($GLOBALS['result']); });
 $argv = array_merge(['changePw.php'], $GLOBALS['case']['args']);
 PHP;
         $script .= 'eval('.var_export('namespace ChangePwFixture;'.$source, true).');';

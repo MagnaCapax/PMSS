@@ -426,7 +426,7 @@ class UserTrafficStateHelpersTest extends EntrypointFixtureTestCase
         if ($limit === 'directory') mkdir($runtime.'/trafficLimits/fixtur01');
         elseif ($limit !== 'absent') $this->pmssWriteFile($runtime.'/trafficLimits/fixtur01', $limit."\n");
         $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/cron/trafficLimits.php'), '/^require_once [^\n]+;\n/m');
-        $script = 'namespace { require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
+        $script = 'namespace { require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/trafficLimit.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/user/userConfigStore.php'), true).';'
             .'} namespace TrafficCronFixture { use UserConfigStore;'.<<<'PHP'
@@ -442,8 +442,7 @@ function pmssTrafficLimitThrottleClearUnlimited($user, $marker) { $GLOBALS['even
 function pmssTrafficLimitThrottleReconcileWithoutUsage($user, $marker, $period) { $GLOBALS['events'][] = ['reconcile', $user]; }
 function networkFireqosReconcile($config, $users) {}
 $GLOBALS['events'] = [];
-ob_start();
-register_shutdown_function(static function () { echo json_encode(['events' => $GLOBALS['events'], 'stdout' => ob_get_clean()]); });
+\pmssTestingStdoutShutdownCapture(static function ($output) { return json_encode(['events' => $GLOBALS['events'], 'stdout' => $output]); });
 PHP;
         $script .= 'eval('.var_export('namespace TrafficCronFixture; use UserConfigStore;'.$source, true).'); }';
         $run = $this->pmssExecInlinePhp($script, ['PMSS_RUNTIME_DIR' => $runtime]);

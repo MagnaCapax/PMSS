@@ -16,7 +16,7 @@ trait RecreateUserFixture
         $source = substr($source, strpos($source, '<?php') + 5);
         $source = preg_replace(['/^declare\(strict_types=1\);\n/m', '/^\h*require_once [^\n]+;\n/m'], '', $source);
         $source = preg_replace('/\bexit\(/', 'fixtureExit(', $source);
-        $script = 'namespace RecreateFixture;$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
+        $script = 'namespace RecreateFixture;require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 const SWAPPED = 'swapped';
 class RuntimeException extends \RuntimeException {}
 function record(...$event) { $GLOBALS['result']['events'][] = $event; }
@@ -63,8 +63,7 @@ function pmssUpdateUserEnvironment($user, $path, &$reason) {
 }
 function pmssUserLog($user, $message) { record('userLog', $message); }
 $GLOBALS['result'] = ['exit' => null, 'events' => [], 'stderr' => [], 'stdout' => ''];
-ob_start();
-register_shutdown_function(static function () { $GLOBALS['result']['stdout'] = ob_get_clean(); echo json_encode($GLOBALS['result']); });
+\pmssTestingStdoutShutdownCapture(static function ($output) { $GLOBALS['result']['stdout'] = $output; return json_encode($GLOBALS['result']); });
 $argc = 4;
 $argv = ['recreateUser.php', 'fixtur01', '2048', '100'];
 PHP;

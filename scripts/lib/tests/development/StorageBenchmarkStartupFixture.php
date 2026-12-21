@@ -10,7 +10,8 @@ trait StorageBenchmarkStartupFixture
     private function startupObserve(array $cases): array
     {
         $script = 'namespace BenchmarkStartupFixture; require_once '
-            .var_export(dirname(__DIR__, 2).'/storageBenchmark.php', true).';'.<<<'PHP'
+            .var_export(dirname(__DIR__, 2).'/storageBenchmark.php', true).';require_once '
+            .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function record(array $event, $result = null) {
     $GLOBALS['trace'][] = $event;
     if (($GLOBALS['case']['fail'] ?? null) === $event[0].':'.($event[1] ?? '')) {
@@ -69,15 +70,12 @@ set_error_handler(static function ($severity, $message) { throw new \ErrorExcept
 foreach ($cases as $case) {
     $GLOBALS['case'] = $case;
     $GLOBALS['trace'] = [];
-    $rc = $error = null;
-    ob_start();
-    try {
+    [[$rc, $error], $output] = \pmssTestingStdoutCapture('pmssTestingOperationMessageCapture', [static function () use ($case, &$argv) {
         $argv = array_merge(['storageBenchmark.php'], $case['args'] ?? []);
-        $rc = isset($case['direct']) ? storageBenchmarkHomeDeviceMain(\pmssParseCliTokens($argv), ...$case['direct'])
+        return isset($case['direct']) ? storageBenchmarkHomeDeviceMain(\pmssParseCliTokens($argv), ...$case['direct'])
             : storageBenchmarkMain($argv);
-    }
-    catch (\RuntimeException $exception) { $error = $exception->getMessage(); }
-    $rows[] = [$rc, ob_get_clean(), $error, $GLOBALS['trace']];
+    }, [], \RuntimeException::class]);
+    $rows[] = [$rc, $output, $error, $GLOBALS['trace']];
 }
 restore_error_handler();
 PHP);
