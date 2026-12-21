@@ -2,6 +2,7 @@
 /** Verify root-cleanup apply limits before destructive work, using intercepted system boundaries. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../rootCleanup/collect.php';
 
@@ -10,22 +11,19 @@ class RootCleanupApplyInputSafetyTest extends InputObservationTestCase
     /** Refuse undersized vacuum targets while retaining all unrelated cleanup classes. */
     public function testUndersizedJournalTargetsSkipOnlyJournalWork(): void
     {
-        $this->assertSame(array_fill(0, 6, true), $this->fixture(<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 6, true), $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([PHP_INT_MIN, -1, 0, 1, 25, 49] as $target) {
     [$freed, $events] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApply', [$candidates, $target]);
     $rows[] = $freed === ['apt_cache' => 40, 'journald' => 0, 'rotated_logs' => 9,
         'atop_logs' => 11, 'distupgrade_tmp' => 13] && $events === array_merge($aptEvents, $removalEvents);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** The minimum and larger targets keep exact command bytes, measurement order and results. */
     public function testValidJournalTargetsKeepCanonicalWork(): void
     {
-        $this->assertSame(array_fill(0, 6, true), $this->fixture(<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 6, true), $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([50, 51, 200, 500, 1024, PHP_INT_MAX] as $target) {
     [$freed, $events] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApply', [$candidates, $target]);
     $rows[] = $freed === ['apt_cache' => 40, 'journald' => 40, 'rotated_logs' => 9,
@@ -33,41 +31,35 @@ foreach ([50, 51, 200, 500, 1024, PHP_INT_MAX] as $target) {
         [['bytes', '/var/log/journal'], ['command', "journalctl --vacuum-size='".$target."M' 2>/dev/null"],
             ['bytes', '/var/log/journal']], $removalEvents);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Floors below the established last-resort limit cannot trigger sorting or filesystem probes. */
     public function testUnsafeSecurityFloorsStopBeforeProbes(): void
     {
-        $this->assertSame(array_fill(0, 7, [[], []]), $this->fixture(<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 7, [[], []]), $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([PHP_INT_MIN, -1, 0, 1, 50, 88, 89] as $floor) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs',
         [['/var/log/auth.log.1' => 9, '/var/log/wtmp.1' => 11], $floor, 1000]);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Unknown capacity cannot certify pressure, even with a valid zero free-space reading. */
     public function testUnknownCapacityCannotAuthorizeSecurityRemoval(): void
     {
-        $this->assertSame(array_fill(0, 9, [[], [['space', '/']]]), $this->fixture(<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 9, [[], [['space', '/']]]), $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([PHP_INT_MIN, -1, 0] as $total) foreach ([90, 95, 100] as $floor) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs',
         [['/var/log/auth.log.1' => 9], $floor, $total]);
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Valid capacity and inclusive floors retain the path gate, unlink and exact warning. */
     public function testValidSecurityBoundariesKeepRemovalResults(): void
     {
-        $this->assertSame(array_fill(0, 6, true), $this->fixture(<<<'PHP'
-$rows = [];
+        $this->assertSame(array_fill(0, 6, true), $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([1, 1000, PHP_INT_MAX] as $total) foreach ([90, 100] as $floor) {
     [$removed, $events] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs',
         [['/var/log/auth.log.1' => 9], $floor, $total]);
@@ -75,8 +67,7 @@ foreach ([1, 1000, PHP_INT_MAX] as $total) foreach ([90, 100] as $floor) {
         ['mtime', '/var/log/auth.log.1'], ['guard', '/var/log/auth.log.1'], ['unlink', '/var/log/auth.log.1'],
         ['warning', "WARNING: root use 100% >= {$floor}% after all other cleanup: removed security log /var/log/auth.log.1 (9 bytes, last written fixture-time)\n", 0]];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Run scripts/lib/rootCleanup/apply.php with the real percentage calculation and no host I/O. */

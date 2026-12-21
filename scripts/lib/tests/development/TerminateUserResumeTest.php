@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Exercise refusal boundaries with deterministic stat/NSS snapshots, never real accounts. */
@@ -53,10 +54,10 @@ function posix_getpwuid($uid) {
 function posix_get_last_error() { return $GLOBALS['case'] === 'lookup_errno' ? 5 : ($GLOBALS['case'] === 'enoent' ? 2 : 0); }
 PHP
         ).'$paths = ["home" => "/home/user1234", "user_backup" => "/home/backup-user1234",'
-            .'"user_backup_superseded" => "/home/backup-user1234.superseded"]; $results = [];'
-            .'foreach ('.var_export(array_keys($cases), true).' as $case) $results[] = pmssTerminateUserResumeUid("user1234", $paths);'
-            .'$case = "all"; $results[] = pmssTerminateUserResumeUid("../root", $paths);'
-            .'$paths["home"] = "/home/user12345"; $results[] = pmssTerminateUserResumeUid("user1234", $paths); echo json_encode($results);'));
+            .'"user_backup_superseded" => "/home/backup-user1234.superseded"]; '.FunctionObservationTestCase::pmssObservationRowsSource(
+            'foreach ('.var_export(array_keys($cases), true).' as $case) $rows[] = pmssTerminateUserResumeUid("user1234", $paths);'
+            .'$case = "all"; $rows[] = pmssTerminateUserResumeUid("../root", $paths);'
+            .'$paths["home"] = "/home/user12345"; $rows[] = pmssTerminateUserResumeUid("user1234", $paths);')));
     }
 
     public function testRunningTerminateUsesExactArgvAndExcludesSelf(): void
@@ -79,8 +80,8 @@ function getmypid() { return 42; }
 function file_get_contents($path) { return $GLOBALS['raw']; }
 function is_dir($path) { return $GLOBALS['exists']; }
 PHP
-        ).'$results = []; foreach ('.var_export($cases, true).' as [$paths, $raw, $exists])'
-            .' $results[] = pmssTerminateUserResumeRunning("user1234"); echo json_encode($results);'));
+        ).FunctionObservationTestCase::pmssObservationRowsSource(' foreach ('.var_export($cases, true).' as [$paths, $raw, $exists])'
+            .' $rows[] = pmssTerminateUserResumeRunning("user1234");')));
     }
 
     /** Exercise the real libc/PHP absent-record errno, with only filesystem metadata stubbed. */

@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogCustomConfig.php';
 
@@ -99,24 +100,23 @@ class LighttpdWatchdogCustomConfigTest extends LibraryFixtureTestCase
         $this->assertTrue($end !== false);
         $loop = substr($source, $start, $end - $start);
         // Exercise the actual cron block with fixed results, without launching services.
-        $script = <<<'PHP'
-namespace CustomConfigCronFixture;
+        $script = 'namespace CustomConfigCronFixture;'.<<<'PHP'
 function pmssUserWatchdogServiceSpec(...$args) { return []; }
 function pmssUserWatchdogEnsureServices(...$args) { $GLOBALS['trace'][] = 'ensure'; }
 function pmssLighttpdWatchdogCustomConfigRecover(...$args) {
     $GLOBALS['trace'][] = 'recover';
     return $GLOBALS['recovered'];
 }
-$results = [];
+PHP;
+        $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $thisUser = 'fixtur01';
 $homeDir = '/home/fixtur01';
 $configPath = $homeDir.'/.lighttpd.conf';
 $lighttpdRunning = false;
 foreach ([false, true] as $recovered) {
     $trace = [];
-PHP;
-        $script .= $loop;
-        $script .= '$results[] = $trace; } echo json_encode($results);';
+PHP
+            .$loop.'$rows[] = $trace; }');
         $this->assertSame([['ensure', 'recover'], ['ensure', 'recover', 'ensure']], $this->pmssRunInlinePhpJson($script));
     }
 

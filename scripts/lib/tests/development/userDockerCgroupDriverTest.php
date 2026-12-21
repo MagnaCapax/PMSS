@@ -15,12 +15,11 @@ class UserDockerCgroupDriverTest extends LibraryFixtureTestCase
         $marker = $this->pmssMakeTempDir('pmss-userdocker-guard-', 0700).'/executed';
         $stderr = $this->pmssMakeTempPath('pmss-userdocker-stderr-');
         $self = (string) $this->pmssCurrentOwner();
-        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/user/docker/cli.php', true).'; $results = [];'
-            .'foreach (["unknown1", "../x", "root"] as $user) {'
+        $script = 'require_once '.var_export(dirname(__DIR__, 2).'/user/docker/cli.php', true).'; '.FunctionObservationTestCase::pmssObservationRowsSource(
+            'foreach (["unknown1", "../x", "root"] as $user) {'
             .'$rc = null; $output = userDockerRunAs($user, "touch ".escapeshellarg('.var_export($marker, true).'), null, $rc);'
-            .'$results[$user] = [userDockerMain(["userDocker.php", $user, "status"]), $rc, $output]; }'
-            .'$rc = null; $results["self"] = [userDockerRunAs('.var_export($self, true).', "echo pmss-ok", null, $rc), $rc];'
-            .'echo json_encode($results);';
+            .'$rows[$user] = [userDockerMain(["userDocker.php", $user, "status"]), $rc, $output]; }'
+            .'$rc = null; $rows["self"] = [userDockerRunAs('.var_export($self, true).', "echo pmss-ok", null, $rc), $rc];');
         $results = $this->pmssRunInlinePhpJson($script, [], '2>'.escapeshellarg($stderr));
 
         foreach (['unknown1', '../x', 'root'] as $user) {

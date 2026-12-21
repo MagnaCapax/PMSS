@@ -1,5 +1,14 @@
 # Refactoring Guidelines
 
+The whole-tree DRY inventory compared 2,577 source files across 5,657 tracked paths
+outside selected bundled trees. Six cleanup, recovery, Docker, trust-bundle and
+watchdog suites now reuse the existing observation-row assembler for twelve
+envelopes. Static expansion preserves source tokens after accumulator renaming
+and concatenation normalization; scenarios, assertions and shim scope stay local.
+Runtime LOC delta: 0; test LOC delta: -13; behavior concepts delta: 0; duplicated
+envelope builders: -12. Shared helpers, protected harness and cooling files stay
+unchanged. Changed-file PHP syntax passes; execution stays on the testing VM/CI.
+
 Network, Arr, rTorrent, file-manager and scratch fixtures compose child source at
 its consumer, removing eight source buffers and one case-table alias. Runtime LOC
 delta: 0; test LOC delta: -4; assembly concepts delta: -9. Tests stay on CI/the VM.

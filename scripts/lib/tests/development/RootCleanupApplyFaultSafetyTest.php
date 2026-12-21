@@ -2,6 +2,7 @@
 /** Verify root-cleanup apply faults stop subsequent destructive work without host I/O. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class RootCleanupApplyFaultSafetyTest extends InputObservationTestCase
@@ -45,15 +46,13 @@ class RootCleanupApplyFaultSafetyTest extends InputObservationTestCase
     /** Ordinary command return values retain measured accounting and the full removal sequence. */
     public function testNonThrowingCommandsKeepExistingReturnSemantics(): void
     {
-        $rows = $this->fixture(<<<'PHP'
-$rows = [];
+        $rows = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, false, '', 'fixture command output'] as $output) {
     $GLOBALS['commandOutput'] = $output;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApply', [$candidates, 200]);
 }
-echo json_encode($rows);
 PHP
-        );
+        ));
         $this->assertSame(array_fill(0, 4, [['apt_cache' => 0, 'journald' => 0,
             'rotated_logs' => 9, 'atop_logs' => 11, 'distupgrade_tmp' => 13], self::EVENTS]), $rows);
     }
@@ -67,16 +66,14 @@ PHP
                 $expected[] = [null, true, array_slice(self::EVENTS, 0, $position)];
             }
         }
-        $rows = $this->fixture('$positions = '.var_export($positions, true).';'.<<<'PHP'
-$rows = [];
+        $rows = $this->fixture('$positions = '.var_export($positions, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($positions as $position) foreach (caseKinds([$position]) as $kind) {
     [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
         [__NAMESPACE__.'\\pmssSafeRootCleanupApply', [$candidates, 200]]);
     $rows[] = [$result, $caught === $GLOBALS['faults'][$position], $events];
 }
-echo json_encode($rows);
 PHP
-        );
+        ));
         $this->assertSame($expected, $rows);
     }
 

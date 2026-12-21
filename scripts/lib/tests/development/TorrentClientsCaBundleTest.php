@@ -2,6 +2,7 @@
 /** Exercise create-only CA bundle setup without accessing the host trust store. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 final class TorrentClientsCaBundleTest extends LibraryFixtureTestCase
@@ -53,8 +54,7 @@ function symlink($target, $link) {
     return true;
 }
 PHP
-            ).'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+            ).'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$stats, $dry, $failure]) {
     $GLOBALS['messages'] = $GLOBALS['calls'] = [];
     $GLOBALS['target'] = $stats['/etc/ssl/cert.pem']['target'] ?? null;
@@ -63,9 +63,8 @@ foreach ($cases as [$stats, $dry, $failure]) {
         count($messages) === 0 ? '' : (count($messages) !== 1 ? 'multiple'
             : (strpos($messages[0], '[DRY RUN]') === 0 ? '[DRY RUN]' : explode(' ', $messages[0])[0]))];
 }
-echo json_encode($rows);
 PHP
-        );
+        ));
         $this->assertSame($expected, $result);
     }
 
