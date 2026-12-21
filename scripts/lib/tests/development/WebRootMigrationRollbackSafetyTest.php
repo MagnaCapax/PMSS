@@ -31,7 +31,6 @@ class WebRootMigrationRollbackSafetyTest extends FunctionObservationTestCase
             ['link-false', ['rollback'], ['before', 'move', 'after', 'link-check', 'link', 'rollback-check', 'rollback'], false, false, 'rollback'],
             ['link-false', ['log'], ['before', 'move', 'after', 'link-check', 'link', 'rollback-check', 'rollback', 'log'], false, true, 'log'],
         ];
-        $input = array_map(static function (array $case): array { return [$case[0], $case[1]]; }, $cases);
         $expected = [];
         foreach ($cases as [$case, $phases, $trace, $linked, $restored, $caught]) {
             array_push($expected, ...array_fill(0, 2, [$trace, $linked, $restored, $caught, true]));
@@ -75,7 +74,7 @@ function pmssUserWebRootMigrationRun($user, $home, $paths, $command) {
 }
 function pmssUserWebRootMigrationLog(...$args) { observe('log'); }
 PHP, \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
-            .\pmssTestingCaseRowsSource($input, <<<'PHP'
+            .\pmssTestingCaseRowsSource(array_map(static function (array $case): array { return [$case[0], $case[1]]; }, $cases), <<<'PHP'
     [$case, $phases] = $case;
     foreach (caseKinds($phases) as $kind) {
         $GLOBALS['sourceChecks'] = 0;

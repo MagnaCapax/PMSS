@@ -8,7 +8,10 @@ class CgroupApplyAuditCronTest extends EntrypointFixtureTestCase
 {
     private function cycle(string $cron, string $mode, array $args = []): array
     {
-        $script = ' require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
+        // The real writer lives in the library; run it in this namespace so its I/O stays in the fixture.
+        $library = $this->pmssReadRepoFile('scripts/lib/cgroup/directApply.php');
+        $script = $this->pmssLibraryFixture('CgroupAuditCronFixture', 'scripts/lib/cgroup/directThrottleApply.php',
+            ' require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
             .'$GLOBALS["mode"] = '.var_export($mode, true).';$argv = '.var_export($args, true).';'.<<<'PHP'
 function pmssCgroupDirectRequireRuntime($message) {}
 function pmssCgroupPolicyLoad() { return ['cgroup' => ['dynamicIops' => ['mode' => 'off']]]; }
@@ -54,11 +57,8 @@ function syslog(...$args) {}
 function closelog() {}
 $GLOBALS['writes'] = $GLOBALS['audits'] = []; $GLOBALS['summary'] = null;
 \pmssTestingStdoutShutdownCapture(static function () { return json_encode([$GLOBALS['audits'], $GLOBALS['writes'], $GLOBALS['summary']]); });
-PHP;
-        // The real writer lives in the library; run it in this namespace so its I/O stays in the fixture.
-        $library = $this->pmssReadRepoFile('scripts/lib/cgroup/directApply.php');
-        $script = $this->pmssLibraryFixture('CgroupAuditCronFixture', 'scripts/lib/cgroup/directThrottleApply.php',
-            $script.substr($library, (int) strpos($library, 'function pmssIopsWriteThrottle')));
+PHP
+            .substr($library, (int) strpos($library, 'function pmssIopsWriteThrottle')));
         if ($cron === 'cgroupIopsLimitApply') {
             $script .= $this->pmssEntrypointFileSource('scripts/lib/cgroup/directIopsCycle.php',
                 ['declare(strict_types=1);' => '', '__DIR__' => var_export($this->pmssRepoPath('scripts/lib/cgroup'), true)]);

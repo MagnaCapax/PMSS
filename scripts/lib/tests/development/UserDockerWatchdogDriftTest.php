@@ -79,7 +79,10 @@ PHP));
     public function testCronKeepsPolicyGatesBeforeProbeAndUsesExistingLifecycleHelper(): void
     {
         $path = $this->pmssRepoPath('scripts/cron/checkRootlessDocker.php');
-        $stubs = <<<'STUBS'
+        $stop = "run:php '".dirname($path, 2)."/util/userDocker.php' 'fixtur01' 'stop'";
+        $start = "run:php /scripts/util/userDocker.php 'fixtur03' 'start'";
+        $this->assertSame(['lock:checkRootlessDocker', $stop, 'probe:fixtur03', 'observe:fixtur03', $start, 'probe:fixtur04'],
+            $this->pmssRunInlinePhpJson('$GLOBALS["events"] = []; eval('.var_export(<<<'STUBS'
 namespace RootlessDockerCronFixture;
 class Logger { public function __construct($file) {} public function msg($message) {} }
 class UserConfigStore {}
@@ -94,11 +97,8 @@ function pmssUserDockerEnabled($user, $store) { return $user !== 'fixtur02'; }
 function userDockerWatchdogAction($user, $log) { note('probe', $user); return $user === 'fixtur03' ? 'start' : null; }
 function userDockerWatchdogLaunchObserve($user, $log) { note('observe', $user); }
 function runCommand($command, $critical, $log) { note('run', $command); return 0; }
-STUBS;
-        $stop = "run:php '".dirname($path, 2)."/util/userDocker.php' 'fixtur01' 'stop'";
-        $start = "run:php /scripts/util/userDocker.php 'fixtur03' 'start'";
-        $this->assertSame(['lock:checkRootlessDocker', $stop, 'probe:fixtur03', 'observe:fixtur03', $start, 'probe:fixtur04'],
-            $this->pmssRunInlinePhpJson('$GLOBALS["events"] = []; eval('.var_export($stubs, true).');'
+STUBS
+            , true).');'
             .'eval('.var_export('namespace RootlessDockerCronFixture;'.$this->pmssEntrypointFileSource(
                 'scripts/cron/checkRootlessDocker.php', ["'/scripts/" => "'".dirname($path, 2)."/"]), true).'); echo json_encode($GLOBALS["events"]);', [], '2>&1'));
     }

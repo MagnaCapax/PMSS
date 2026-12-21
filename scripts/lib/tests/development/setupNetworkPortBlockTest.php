@@ -9,7 +9,8 @@ class SetupNetworkPortBlockTest extends EntrypointFixtureTestCase
     private function setupNetworkEvents(bool $ownerMatch, bool $atomicApplies): array
     {
         $path = $this->pmssRepoPath('scripts/util/setupNetwork.php');
-        $stubs = <<<'STUBS'
+        $result = $this->pmssExecInlinePhp('$GLOBALS["events"] = []; $GLOBALS["ownerMatch"] = '.var_export($ownerMatch, true).'; $GLOBALS["atomicApplies"] = '.var_export($atomicApplies, true).';'
+            .'register_shutdown_function(function () { echo "\n@@".json_encode($GLOBALS["events"]); }); eval('.var_export(<<<'STUBS'
 namespace SetupNetworkFixture;
 function note(...$event) { $GLOBALS['events'][] = $event; }
 function pmssListManagedUsers($script) { return ['fixtur01']; }
@@ -27,9 +28,8 @@ function networkApplyIptablesAtomically($filter, $nat) { note('apply'); return $
 function networkApplyIptablesFallback($filter, $nat, $replacements) { note('fallback'); }
 function networkBuildFireqosConfig($config, $users, $localnets) { note('fireqos-config', $config['interface'], $config['speed'], $users, $localnets); return 'fireqos'; }
 function networkApplyFireqos($config) { note('fireqos-apply', $config); return true; }
-STUBS;
-        $result = $this->pmssExecInlinePhp('$GLOBALS["events"] = []; $GLOBALS["ownerMatch"] = '.var_export($ownerMatch, true).'; $GLOBALS["atomicApplies"] = '.var_export($atomicApplies, true).';'
-            .'register_shutdown_function(function () { echo "\n@@".json_encode($GLOBALS["events"]); }); eval('.var_export($stubs, true).');'
+STUBS
+            , true).');'
             .'eval('.var_export('namespace SetupNetworkFixture;'.$this->pmssEntrypointFileSource(
                 'scripts/util/setupNetwork.php', ["'/scripts/" => "'".dirname($path, 2)."/"]), true).');');
         $this->assertSame(0, $result['rc'], $result['output']);

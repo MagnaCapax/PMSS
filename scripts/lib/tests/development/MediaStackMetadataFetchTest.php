@@ -52,9 +52,9 @@ class MediaStackMetadataFetchTest extends TestCase
 
     public function testSabnzbdDistinguishesTransportFailureFromMissingSourceAsset(): void
     {
-        $source = $this->pmssReadRepoFile('etc/skel/install-media-stack.sh');
         // Exercise the installer's actual resolution block without running install steps.
-        $this->assertSame(1, preg_match('/^\t# SABnzbd \(GitHub API\)\n(.*?)^\t# Autobrr /ms', $source, $matches));
+        $this->assertSame(1, preg_match('/^\t# SABnzbd \(GitHub API\)\n(.*?)^\t# Autobrr /ms',
+            $this->pmssReadRepoFile('etc/skel/install-media-stack.sh'), $matches));
         $url = 'https://example.invalid/SABnzbd-fixture-src.tar.gz';
         $json = "{\n  \"tag_name\": \"fixture\",\n  \"browser_download_url\": \"".$url."\"\n}";
         foreach ([[$json, 0, true], [str_replace('-src', '-binary', $json), 0, false],
