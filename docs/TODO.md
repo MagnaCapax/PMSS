@@ -352,6 +352,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   selection stopped under the uncertainty rule. Runtime LOC delta 0; concepts
   delta 0; no new behavior lock; simplification remains unmet. Only this record
   changed; documentation diff review applies, with tests left to the testing VM/CI.
+- [ ] Preserve health-warning history policies before sharing MOTD and storage
+  report acquisition. `scripts/lib/motd/health.php` retains the last non-OK RAID
+  warning, the last rebuild observation and every critical NVMe device, while
+  only SMART findings use the latest record per device. In contrast,
+  `scripts/lib/storageHealth/common.php::pmssStorageHealthReadLastEntries()`
+  replaces every `(kind, device/array)` history key before report selection.
+  `MotdHealthWarningsTest::testHealthProjectionRetainsOrderingDefaultsAndLatestSmartState()`
+  locks the MOTD projection through real JSONL input and expected warning text.
+  A shared latest-record reader would change that policy. The 2026-12-21 mode-3
+  survey stopped at this architectural/uncertainty boundary: runtime LOC delta 0;
+  concepts delta 0; no new behavior lock; simplification remains unmet. Only this
+  backlog record changed; runtime, cooling-period and protected harness files
+  are untouched. Documentation whitespace review applies; tests stay with CI.
 - [ ] Establish a complete benchmark presentation simplification arc before
   sharing saved-report and live-summary metric projections. In
   `scripts/lib/storageBenchmark/report.php`, saved metrics normalize malformed
