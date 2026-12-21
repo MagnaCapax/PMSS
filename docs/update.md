@@ -571,6 +571,13 @@ waiter is shared with dist-upgrade, whose default wait remains 1800 seconds;
 missing fuser retains its warning-only fallback. ADR 0035's process-group kill
 and the 1200-second command deadline remain unchanged.
 
+When that identical retry also fails and its stderr carries an apt `E:` line for
+a `mediaarea.net` URL, the install runs once more with a private copy of
+`sources.list` that leaves the MediaArea lines out (ADR 0386, #1429). Debian
+upgrades then land, MediaArea packages stay at their installed versions, and the
+package step is still reported as not converged (ADR 0383), with
+`excluded_source` in the closing `package_phase` row.
+
 Legacy MediaArea cleanup queries dpkg once per cleanup pass. Package removal,
 purge, and hold run only when dpkg reports a state other than `not-installed`;
 repository and cache cleanup still run when the package is absent.

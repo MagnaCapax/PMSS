@@ -191,6 +191,62 @@ class DpkgBaselineRecoveryTest extends LibraryFixtureTestCase
             'logs' => ['[WARN] dist-upgrade: fuser not available; skipping dpkg lock checks']], $result);
     }
 
+    /** ADR 0386: the identical retry fails on a MediaArea fetch, so one install runs without that source. */
+    public function testRetryFailingOnMediaareaFetchRunsOnceWithoutThatSource(): void
+    {
+        $fetchError = "W: Some index files failed\nE: Failed to fetch https://mediaarea.net/repo/deb/debian/pool/x.deb  File has unexpected size (1 != 2). Mirror sync in progress?\n";
+        $result = $this->fixture(['install' => [100, 100, 0], 'installStderr' => [$fetchError, $fetchError]]);
+        $this->pmssAssertArraySubsetSame(['ok' => true, 'excluded' => 'mediaarea.net'], $result);
+        $this->assertSame(3, count(array_keys($result['actions'], 'install', true)));
+        $this->assertTrue(in_array(['Retrying package selection install without the mediaarea.net source',
+            "apt-get -o Dir::Etc::sourcelist='/fixture/sources' dselect-upgrade -y"], $result['trace'], true));
+        $this->assertTrue(in_array(['unlink', '/fixture/sources'], $result['trace'], true));
+        $this->assertSame(1, count(preg_grep('/^\[WARN\] mediaarea\.net source excluded for this run/', $result['logs'])));
+        $this->assertSame([], preg_grep('/still failing after retry/', $result['logs']));
+    }
+
+    /** A transient fault the identical retry clears keeps today's converged result; no filtered attempt. */
+    public function testIdenticalRetryStillRescuesATransientMediaareaFault(): void
+    {
+        $result = $this->fixture(['install' => [100, 0], 'installStderr' => ["E: Failed to fetch https://mediaarea.net/x.deb  503\n"]]);
+        $this->pmssAssertArraySubsetSame(['ok' => true, 'excluded' => ''], $result);
+        $this->assertSame([], array_values(array_filter($result['trace'], static function (array $row): bool { return $row[0] === 'stage-sources'; })));
+    }
+
+    /** No `E:` line naming the host (other source, host only on a Get or W line, no staged copy): today's failure. */
+    public function testOtherFailuresKeepTodaysFailedRetry(): void
+    {
+        foreach ([
+            [["E: Failed to fetch http://deb.debian.org/x.deb\n", "E: Failed to fetch http://deb.debian.org/x.deb\n"], '/fixture/sources'],
+            [['', "Get:22 https://mediaarea.net/repo libzen0v5\nW: Failed to fetch https://mediaarea.net/x.deb\n"], '/fixture/sources'],
+            [['', "E: Failed to fetch https://mediaarea.net/x.deb\n"], null],
+        ] as $i => [$stderr, $sources]) {
+            $result = $this->fixture(['install' => [100, 100, 0], 'installStderr' => $stderr, 'sources' => $sources]);
+            $this->pmssAssertArraySubsetSame(['ok' => false, 'excluded' => ''], $result, "case $i: ");
+            $this->assertSame(2, count(array_keys($result['actions'], 'install', true)), "case $i: ");
+            $this->assertSame(1, count(preg_grep('/still failing after retry/', $result['logs'])), "case $i: ");
+        }
+    }
+
+    /** A filtered attempt that also fails keeps the failed result and still removes the staged copy. */
+    public function testFailedFilteredAttemptKeepsFailureAndRemovesStagedSources(): void
+    {
+        $fetchError = "E: Failed to fetch https://mediaarea.net/x.deb\n";
+        $result = $this->fixture(['install' => [100, 100, 100], 'installStderr' => [$fetchError, $fetchError, '']]);
+        $this->pmssAssertArraySubsetSame(['ok' => false, 'excluded' => ''], $result);
+        $this->assertSame(3, count(array_keys($result['actions'], 'install', true)));
+        $this->assertTrue(in_array(['unlink', '/fixture/sources'], $result['trace'], true));
+    }
+
+    /** Recovery refused (lock never cleared): no identical retry and no filtered attempt. */
+    public function testRefusedRecoveryStartsNoFilteredAttempt(): void
+    {
+        $result = $this->fixture(['install' => [100], 'installStderr' => ["E: Failed to fetch https://mediaarea.net/x.deb\n"],
+            'fix' => [124], 'fixRelease' => 1000]);
+        $this->pmssAssertArraySubsetSame(['ok' => false, 'actions' => ['install', 'configure', 'fix']], $result);
+        $this->assertSame([], array_values(array_filter($result['trace'], static function (array $row): bool { return $row[0] === 'stage-sources'; })));
+    }
+
     private function fixture(array $options): array
     {
         $script = ' require_once '
@@ -227,6 +283,7 @@ function pmssDpkgSelectionsSanitise($lines, $version) {
     $GLOBALS['trace'][] = ['sanitize', $lines, $version];
     return ['sanitised' => $GLOBALS['options']['sanitised'] ?? $lines, 'warnings' => $GLOBALS['options']['warnings'] ?? false];
 }
+function pmssStageAptSourcesWithoutHost($host) { $GLOBALS['trace'][] = ['stage-sources', $host]; return $GLOBALS['options']['sources']; }
 function pmssWriteSanitisedDpkgSelectionsTempFile($lines) { $GLOBALS['trace'][] = ['stage', $lines]; return $GLOBALS['options']['stage']; }
 function pmssDpkgSelectionsLogSummary($plan) {
     $GLOBALS['trace'][] = ['summary'];
@@ -251,13 +308,17 @@ function runStep($description, $command) {
     if (time() < $GLOBALS['busy']) throw new \RuntimeException('Package writer raced a dying lock owner');
     $GLOBALS['actions'][] = $action;
     $rc = empty($GLOBALS['options'][$action]) ? 0 : array_shift($GLOBALS['options'][$action]);
+    if ($action === 'install') {
+        $stderr = empty($GLOBALS['options']['installStderr']) ? '' : array_shift($GLOBALS['options']['installStderr']);
+        $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = ['stdout' => '', 'stderr' => $stderr];
+    }
     if ($rc !== 0) $GLOBALS['busy'] = time() + ($GLOBALS['options'][$action.'Release'] ?? $GLOBALS['options']['release']);
     return $rc;
 }
 PHP;
         $script .= '$GLOBALS["options"] = '.var_export($options + ['entry' => 'baseline', 'install' => [124, 0],
             'release' => 2, 'busy' => 0, 'budget' => 7, 'lock' => '/var/lib/dpkg/lock', 'fuser' => true,
-            'baseline' => '/fixture/selections', 'stage' => '/fixture/staged', 'lines' => ['alpha install']], true).';';
+            'baseline' => '/fixture/selections', 'stage' => '/fixture/staged', 'sources' => '/fixture/sources', 'lines' => ['alpha install']], true).';';
         $script = $this->pmssLibraryFixture('DpkgRecoveryFixture', 'scripts/lib/update/dpkgLocks.php', $script,
             ['dpkgRecovery.php', 'dpkgBaselineApply.php', 'environment.php']);
         $script .= '$GLOBALS["clock"] = 0; $GLOBALS["busy"] = $GLOBALS["options"]["busy"];'
@@ -276,7 +337,7 @@ PHP;
         }
         $script .= '}); if ($caught !== null && $caught !== $GLOBALS["failure"]) throw $caught;'
             .'echo json_encode(["ok" => $ok, "sameFailure" => $caught === null ? null : true, "actions" => $GLOBALS["actions"], "logs" => $GLOBALS["logs"],'
-            .'"json" => $GLOBALS["json"], "time" => $GLOBALS["clock"], "sleeps" => $GLOBALS["sleeps"], "cleaned" => $GLOBALS["cleaned"], "trace" => $GLOBALS["trace"]]);';
+            .'"json" => $GLOBALS["json"], "time" => $GLOBALS["clock"], "sleeps" => $GLOBALS["sleeps"], "cleaned" => $GLOBALS["cleaned"], "trace" => $GLOBALS["trace"], "excluded" => $GLOBALS["PMSS_PACKAGES_EXCLUDED_SOURCE"] ?? null]);';
         return $this->pmssRunInlinePhpJson($script);
     }
 }

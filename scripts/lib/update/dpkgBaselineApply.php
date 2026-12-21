@@ -2,6 +2,48 @@
 /** Dpkg baseline application controller; environment.php retains the legacy include. */
 require_once __DIR__.'/dpkgSelections.php';
 require_once __DIR__.'/dpkgRecovery.php';
+require_once __DIR__.'/aptSources.php';
+
+/** The one third-party source an install may be retried without (ADR 0386). */
+const PMSS_APT_EXCLUDABLE_SOURCE_HOST = 'mediaarea.net';
+
+/** True when apt's stderr carries an error line (`E: `) for a URL on $host. */
+function pmssAptStderrHasErrorForHost(string $stderr, string $host): bool
+{
+    foreach (preg_split('/\R/', $stderr) ?: [] as $line) {
+        if (strncmp($line, 'E: ', 3) === 0 && strpos($line, '://'.$host.'/') !== false) return true;
+    }
+    return false;
+}
+
+/**
+ * ADR 0386: after the identical retry failed on a fetch from the excludable source, run the install
+ * once with a private sources.list copy that leaves that source out. Returns $failedRc when the
+ * failure was not that fetch or no copy could be staged, else the filtered attempt's exit code.
+ */
+function pmssRetryDpkgBaselineWithoutFailedSource(int $failedRc): int
+{
+    $host = PMSS_APT_EXCLUDABLE_SOURCE_HOST;
+    // Read straight after the failed retry: recovery commands overwrite the captured output.
+    $stderr = (string) ($GLOBALS['PMSS_LAST_COMMAND_OUTPUT']['stderr'] ?? '');
+    // As in recovery, no new apt run while the failed one's package locks are still held; a lock that stays busy skips it.
+    if (!pmssAptStderrHasErrorForHost($stderr, $host) || !pmssWaitForDpkgLocks(60, 1, 'package recovery')
+        || ($sources = pmssStageAptSourcesWithoutHost($host)) === null) {
+        return $failedRc;
+    }
+    try {
+        $rc = runStep('Retrying package selection install without the '.$host.' source',
+            aptCmd('-o Dir::Etc::sourcelist='.escapeshellarg($sources).' dselect-upgrade -y'));
+    } finally {
+        @unlink($sources);
+    }
+    if ($rc === 0) {
+        $GLOBALS['PMSS_PACKAGES_EXCLUDED_SOURCE'] = $host;
+        logmsg('[WARN] '.$host.' source excluded for this run after a fetch failure; Debian upgrades applied, '
+            .$host.' packages left at their installed versions; the package step stays not converged');
+    }
+    return $rc;
+}
 
 /**
  * Apply the baseline dpkg selection snapshot so required packages stay present.
@@ -10,6 +52,7 @@ require_once __DIR__.'/dpkgRecovery.php';
  */
 function pmssApplyDpkgSelections(?int $distroVersion = null, bool $skipUpdate = false): bool
 {
+    $GLOBALS['PMSS_PACKAGES_EXCLUDED_SOURCE'] = '';
     $selectionPath = pmssSelectDpkgSelectionsBaseline($distroVersion);
     if ($selectionPath === null) {
         return true;
@@ -50,8 +93,12 @@ function pmssApplyDpkgSelections(?int $distroVersion = null, bool $skipUpdate = 
         $installCmd = aptCmd('dselect-upgrade -y');
         $rc = runStep('Installing packages from selection baseline', $installCmd);
         if ($rc !== 0) {
-            $retryRc = pmssRecoverDpkgBaseline('Attempting apt fix-broken install (dpkg baseline)')
-                ? runStep('Retrying package selection install', $installCmd) : 1;
+            $recovered = pmssRecoverDpkgBaseline('Attempting apt fix-broken install (dpkg baseline)');
+            $retryRc = $recovered ? runStep('Retrying package selection install', $installCmd) : 1;
+            if ($retryRc !== 0 && $recovered) {
+                // ADR 0386: only after the identical retry failed on a fetch from the one third-party source.
+                $retryRc = pmssRetryDpkgBaselineWithoutFailedSource($retryRc);
+            }
             if ($retryRc !== 0) {
                 logmsg('[ERROR] Package baseline installation still failing after retry');
             }

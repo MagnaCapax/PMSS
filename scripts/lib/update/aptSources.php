@@ -106,3 +106,38 @@ function pmssRepositoryUpdatePlan(string $distroName, int $distroVersion, ?calla
 
     return ['mode' => 'update', 'current_hash' => $currentHash, 'templates' => $templates];
 }
+
+/**
+ * Drop the non-comment lines of a sources.list that name a URL on $host; keep every other line byte for byte.
+ * Null when no line was dropped or no `deb` line is left, so a caller never runs apt on an unchanged or empty list.
+ */
+function pmssAptSourcesWithoutHost(string $contents, string $host): ?string
+{
+    $kept = '';
+    $dropped = $debLeft = false;
+    foreach (preg_split('/(?<=\n)/', $contents, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $line) {
+        $body = ltrim($line);
+        if ($body !== '' && $body[0] !== '#' && strpos($body, '://'.$host.'/') !== false) {
+            $dropped = true;
+            continue;
+        }
+        $debLeft = $debLeft || preg_match('/\Adeb\s/', $body) === 1;
+        $kept .= $line;
+    }
+    return $dropped && $debLeft ? $kept : null;
+}
+
+/** Stage a private copy of the live sources.list without $host's lines (ADR 0386); the caller removes it. */
+function pmssStageAptSourcesWithoutHost(string $host): ?string
+{
+    $contents = @file_get_contents(pmssResolvePathFromEnv('PMSS_APT_SOURCES_PATH', '/etc/apt/sources.list'));
+    if (!is_string($contents) || ($filtered = pmssAptSourcesWithoutHost($contents, $host)) === null
+        || ($tmp = pmssCreatePrivateTempFile('pmss-apt-sources-')) === null) {
+        return null;
+    }
+    if (!pmssFileWriteComplete($tmp, $filtered)) {
+        @unlink($tmp);
+        return null;
+    }
+    return $tmp;
+}

@@ -58,6 +58,14 @@ class UpdatePackagePhaseCharacterizationTest extends InputObservationTestCase
         }
     }
 
+    /** ADR 0386: a baseline applied with one source left out stays not converged and names the source. */
+    public function testExcludedSourceKeepsPhaseNotConvergedAndNamesTheSource(): void
+    {
+        $expected = self::HEALTHY_TRACE;
+        $expected[count($expected) - 1] = ['json', ['event' => 'package_phase', 'status' => 'error', 'reason' => 'dpkg_baseline', 'excluded_source' => 'mediaarea.net']];
+        $this->assertSame(['trace' => $expected, 'ready' => true, 'converged' => false, 'sameFailure' => false], $this->phaseRun(['excluded' => 'mediaarea.net']));
+    }
+
     public function testDockerSignalKeepsJsonFieldOrderAndChangeDiagnostic(): void
     {
         $expected = self::HEALTHY_TRACE;
@@ -99,7 +107,9 @@ function aptCmd($args) { return 'APT '.$args; }
 function runStep($label, $command) { record(['run', $label, $command]); return 9; }
 function pmssRunProfiledCallable($label, $callback, $args = []) {
     record(['call', $label, $callback, $args]);
-    return $callback === 'pmssApplyDpkgSelections' ? array_shift($GLOBALS['options']['baseline']) : null;
+    if ($callback !== 'pmssApplyDpkgSelections') return null;
+    $GLOBALS['PMSS_PACKAGES_EXCLUDED_SOURCE'] = $GLOBALS['options']['excluded'] ?? '';
+    return array_shift($GLOBALS['options']['baseline']);
 }
 function pmssRunProfiledCallableBatch($steps) {
     foreach ($steps as $step) pmssRunProfiledCallable(...$step);
