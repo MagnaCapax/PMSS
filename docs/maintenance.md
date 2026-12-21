@@ -673,3 +673,16 @@ output survive; no safe, substantial net-negative arc was established here.
 The uncertainty stop applies: runtime LOC delta 0; concepts delta 0; no behavior
 lock added; simplification remains unmet. This continuation changes documentation
 only. Verify its diff/whitespace; test execution stays on the testing VM/CI.
+
+The 2026-12-21 mode-4 inventory selected 3,855 source paths from 5,660 tracked
+paths, including extensionless commands and bundled sources. Outside selected
+bundled and protected harness trees, seven-significant-line comparisons across
+2,506 paths found five overlapping groups, all in the three panel facades.
+Variable/literal-normalized PHP bodies across 2,451 files also selected fixture
+factories; their embedded shims and load order differ. Remaining row envelopes
+already have an assembler in `scripts/lib/testing/FunctionObservationTestCase.php`, but the
+review did not establish a safe, substantial net-negative migration. The
+uncertainty stop applies: consolidation remains unmet, runtime LOC delta 0 and
+concepts delta 0. Only this record changed; cooling-period and protected harness
+files remain untouched. Verify the documentation diff/whitespace; test execution
+stays on the testing VM/CI.
