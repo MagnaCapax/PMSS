@@ -2,7 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** Memory-only transport traces for pmssSupport/smtp.php and pmssSupport/sendmail.php. */
 class SupportMailTransportCharacterizationTest extends LibraryFixtureTestCase
@@ -39,31 +39,29 @@ function fclose($stream) {
     ++$GLOBALS['closes'];
     if ($GLOBALS['case'] === 'close-throw') throw $GLOBALS['fault'];
 }
-PHP, ['smtp.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['ok', 'forwarded', 'multiline', 'host', 'connect', 'invalid', 'greeting', 'recipient', 'body', 'quit',
-    'eof', 'timeout', 'command-write', 'body-write', 'quit-write', 'read-throw', 'close-throw'] as $case) {
-    $GLOBALS['stream'] = null;
-    $GLOBALS['open'] = $GLOBALS['timeout'] = null;
-    $GLOBALS['writes'] = [];
-    $GLOBALS['reads'] = $GLOBALS['closes'] = 0;
-    $GLOBALS['fault'] = new \Error('injected failure');
-    $GLOBALS['replies'] = ["220 ready\r\n", "250 hello\r\n", "250 sender\r\n", "250 recipient\r\n",
-        "354 send\r\n", "250 queued\r\n", "221 bye\r\n"];
-    foreach (['greeting' => 0, 'recipient' => 3, 'body' => 5, 'quit' => 6] as $bad => $offset) {
-        if ($case === $bad) $GLOBALS['replies'][$offset] = "550 refused\r\n";
-    }
-    if ($case === 'forwarded') $GLOBALS['replies'][3] = "251 forwarding\r\n";
-    if ($case === 'multiline') array_splice($GLOBALS['replies'], 1, 0, ["250-features\r\n"]);
-    if ($case === 'eof' || $case === 'timeout') $GLOBALS['replies'] = [false];
-    [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssSupportMailSendViaSmtp',
-        [$case === 'host' ? '' : 'relay.example.invalid', 2525, 7,
-            ['from' => $case === 'invalid' ? "bad\nsender" : 'sender@example.invalid',
-                'to' => 'support@example.invalid', 'data' => "Header: value\r\n\r\n.first\r\n..second\n.\r\nend"]]);
-    $rows[$case] = [$caught === null ? null : $caught->getMessage(),
-        $caught === null || $caught->getMessage() !== 'injected failure' || $caught === $GLOBALS['fault'],
-        is_resource($GLOBALS['stream']), $GLOBALS['open'], $GLOBALS['timeout'],
-        $GLOBALS['writes'], $GLOBALS['reads'], $GLOBALS['closes']];
+PHP, ['smtp.php']).\pmssTestingCaseRowsSource(['ok', 'forwarded', 'multiline', 'host', 'connect', 'invalid', 'greeting', 'recipient', 'body', 'quit',
+    'eof', 'timeout', 'command-write', 'body-write', 'quit-write', 'read-throw', 'close-throw'], <<<'PHP'
+$GLOBALS['stream'] = null;
+$GLOBALS['open'] = $GLOBALS['timeout'] = null;
+$GLOBALS['writes'] = [];
+$GLOBALS['reads'] = $GLOBALS['closes'] = 0;
+$GLOBALS['fault'] = new \Error('injected failure');
+$GLOBALS['replies'] = ["220 ready\r\n", "250 hello\r\n", "250 sender\r\n", "250 recipient\r\n",
+    "354 send\r\n", "250 queued\r\n", "221 bye\r\n"];
+foreach (['greeting' => 0, 'recipient' => 3, 'body' => 5, 'quit' => 6] as $bad => $offset) {
+    if ($case === $bad) $GLOBALS['replies'][$offset] = "550 refused\r\n";
 }
+if ($case === 'forwarded') $GLOBALS['replies'][3] = "251 forwarding\r\n";
+if ($case === 'multiline') array_splice($GLOBALS['replies'], 1, 0, ["250-features\r\n"]);
+if ($case === 'eof' || $case === 'timeout') $GLOBALS['replies'] = [false];
+[, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssSupportMailSendViaSmtp',
+    [$case === 'host' ? '' : 'relay.example.invalid', 2525, 7,
+        ['from' => $case === 'invalid' ? "bad\nsender" : 'sender@example.invalid',
+            'to' => 'support@example.invalid', 'data' => "Header: value\r\n\r\n.first\r\n..second\n.\r\nend"]]);
+$rows[$case] = [$caught === null ? null : $caught->getMessage(),
+    $caught === null || $caught->getMessage() !== 'injected failure' || $caught === $GLOBALS['fault'],
+    is_resource($GLOBALS['stream']), $GLOBALS['open'], $GLOBALS['timeout'],
+    $GLOBALS['writes'], $GLOBALS['reads'], $GLOBALS['closes']];
 PHP));
         $wire = [["EHLO fixture.invalid\r\n", 'support SMTP command'],
             ["MAIL FROM:<sender@example.invalid>\r\n", 'support SMTP command'],
@@ -120,17 +118,15 @@ function stream_get_contents($stream) {
     if ($GLOBALS['case'] === 'read') throw $GLOBALS['fault'];
     return $GLOBALS['case'] === 'read-false' ? false : " diagnostic \n";
 }
-PHP, ['sendmail.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['ok', 'open', 'exit', 'write', 'read', 'read-false'] as $case) {
-    $GLOBALS['events'] = $GLOBALS['handles'] = [];
-    $GLOBALS['process'] = null;
-    $GLOBALS['fault'] = new \Error('injected failure');
-    [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssSupportMailSendViaSendmail',
-        ['/fixture/send mail', ['from' => 'sender@example.invalid', 'to' => 'support@example.invalid', 'data' => "message\n"]]);
-    $rows[$case] = [$caught === null ? null : $caught->getMessage(),
-        $caught === null || $caught->getMessage() !== 'injected failure' || $caught === $GLOBALS['fault'],
-        is_resource($GLOBALS['process']), $GLOBALS['command'], $GLOBALS['events']];
-}
+PHP, ['sendmail.php']).\pmssTestingCaseRowsSource(['ok', 'open', 'exit', 'write', 'read', 'read-false'], <<<'PHP'
+$GLOBALS['events'] = $GLOBALS['handles'] = [];
+$GLOBALS['process'] = null;
+$GLOBALS['fault'] = new \Error('injected failure');
+[, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssSupportMailSendViaSendmail',
+    ['/fixture/send mail', ['from' => 'sender@example.invalid', 'to' => 'support@example.invalid', 'data' => "message\n"]]);
+$rows[$case] = [$caught === null ? null : $caught->getMessage(),
+    $caught === null || $caught->getMessage() !== 'injected failure' || $caught === $GLOBALS['fault'],
+    is_resource($GLOBALS['process']), $GLOBALS['command'], $GLOBALS['events']];
 PHP));
         $command = ["'/fixture/send mail' -t -i", ['fixture', 'w']];
         $write = ['write', "message\n", 'support mail message to sendmail'];

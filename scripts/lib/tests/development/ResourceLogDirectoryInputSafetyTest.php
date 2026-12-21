@@ -2,7 +2,7 @@
 /** Verify resource log directory refusal and path forwarding before file or command access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime/commandShell.php';
 
@@ -10,12 +10,10 @@ class ResourceLogDirectoryInputSafetyTest extends InputObservationTestCase
 {
     public function testUnusableDirectoriesNeverReachPathChecksOrCommands(): void
     {
-        $this->assertSame(array_fill(0, 16, [[null, ''], []]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['', "\0", "\0/fixture/resources", "/fixture/resources\0", "/fixture/re\0sources",
-    "/fixture/resources\0suffix", " \0 ", "\0\0"] as $directory) {
-    foreach (['fixtur01', 'www-data'] as $user) {
-        $rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$directory, $user, 1]);
-    }
+        $this->assertSame(array_fill(0, 16, [[null, ''], []]), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource(['', "\0", "\0/fixture/resources", "/fixture/resources\0", "/fixture/re\0sources",
+    "/fixture/resources\0suffix", " \0 ", "\0\0"], <<<'PHP'
+foreach (['fixtur01', 'www-data'] as $user) {
+    $rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$case, $user, 1]);
 }
 PHP)));
     }
@@ -35,11 +33,9 @@ PHP)));
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().'$directories = '.var_export($directories, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($directories as $directory) {
-    foreach (['fixtur01', 'www-data'] as $user) {
-        $rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$directory, $user, 2]);
-    }
+            $this->fixture().\pmssTestingCaseRowsSource($directories, <<<'PHP'
+foreach (['fixtur01', 'www-data'] as $user) {
+    $rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$case, $user, 2]);
 }
 PHP)));
     }
@@ -53,13 +49,11 @@ PHP)));
             $expected[] = [[null, ''], [['safe', $path, false, true], ['safe', $path, false, true]]];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().'$directories = '.var_export($directories, true).';'.<<<'PHP'
+            $this->fixture().<<<'PHP'
 $GLOBALS['safe'] = false;
 PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($directories as $directory) {
-    $rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$directory, 'fixtur01', 1]);
-}
+            ."\n".\pmssTestingCaseRowsSource($directories, <<<'PHP'
+$rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$case, 'fixtur01', 1]);
 PHP)));
     }
 

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
@@ -73,8 +74,9 @@ PHP)
                 }
             }
         }
-        $this->assertSame($expected, $this->fixture('$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as [$kind, $days, $now, $mtime]) $rows[] = collect($kind, $days, $now, $mtime);
+        $this->assertSame($expected, $this->fixture(\pmssTestingCaseRowsSource($cases, <<<'PHP'
+[$kind, $days, $now, $mtime] = $case;
+$rows[] = collect($kind, $days, $now, $mtime);
 PHP)
         ));
     }

@@ -2,7 +2,7 @@
 /** Verify cgroup-v1 root refusals and valid-root probes without reading host counters. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 class ResourceV1RootInputSafetyTest extends LibraryFixtureTestCase
@@ -14,17 +14,15 @@ class ResourceV1RootInputSafetyTest extends LibraryFixtureTestCase
         for ($i = 0; $i < 5; ++$i) {
             foreach ([[], [], [], null, []] as $sample) $expected[] = [$sample, []];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->rootFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['', "\0", "\0/fixture/cgroup", "/fixture/cg\0roup", "/fixture/cgroup\0"] as $root) {
-    foreach ([null, [], ['cpu_usage_nsec']] as $wanted) {
-        $GLOBALS['calls'] = [];
-        $rows[] = [pmssResourceV1ReadMetrics(1234, $root, $wanted), $GLOBALS['calls']];
-    }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->rootFixture().\pmssTestingCaseRowsSource(['', "\0", "\0/fixture/cgroup", "/fixture/cg\0roup", "/fixture/cgroup\0"], <<<'PHP'
+foreach ([null, [], ['cpu_usage_nsec']] as $wanted) {
     $GLOBALS['calls'] = [];
-    $rows[] = [pmssResourceLogReadCountersV1(1234, $root), $GLOBALS['calls']];
-    $GLOBALS['calls'] = [];
-    $rows[] = [pmssUserMetricsCollect(1234, $root), $GLOBALS['calls']];
+    $rows[] = [pmssResourceV1ReadMetrics(1234, $case, $wanted), $GLOBALS['calls']];
 }
+$GLOBALS['calls'] = [];
+$rows[] = [pmssResourceLogReadCountersV1(1234, $case), $GLOBALS['calls']];
+$GLOBALS['calls'] = [];
+$rows[] = [pmssUserMetricsCollect(1234, $case), $GLOBALS['calls']];
 PHP)));
     }
 
@@ -46,15 +44,13 @@ PHP)));
                     ['pressure', $root.'/unified'.$slice.'memory.pressure']],
             ];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->rootFixture().'$roots = '.var_export($roots, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($roots as $root) {
-    $GLOBALS['calls'] = [];
-    $selected = pmssResourceV1ReadMetrics(1234, $root, ['cpu_usage_nsec', 'mem_rss']);
-    $selectedCalls = $GLOBALS['calls'];
-    $GLOBALS['calls'] = [];
-    $telemetry = pmssUserMetricsCollect(1234, $root);
-    $rows[] = [$selected, $selectedCalls, $telemetry, count($GLOBALS['calls']), array_slice($GLOBALS['calls'], -3)];
-}
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->rootFixture().\pmssTestingCaseRowsSource($roots, <<<'PHP'
+$GLOBALS['calls'] = [];
+$selected = pmssResourceV1ReadMetrics(1234, $case, ['cpu_usage_nsec', 'mem_rss']);
+$selectedCalls = $GLOBALS['calls'];
+$GLOBALS['calls'] = [];
+$telemetry = pmssUserMetricsCollect(1234, $case);
+$rows[] = [$selected, $selectedCalls, $telemetry, count($GLOBALS['calls']), array_slice($GLOBALS['calls'], -3)];
 PHP)));
     }
 

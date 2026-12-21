@@ -1,5 +1,16 @@
 # Testing Orchestration
 
+The whole-tree DRY pass inventoried 5,660 tracked paths and compared 2,582
+first-party sources, including extensionless shebang/PHP commands. Ten resource,
+logging, journal, cleanup and support suites reuse `pmssTestingCaseRowsSource()`
+for 23 more case loops. Catalogs remain local; child bindings follow the helper's
+top-level `$case` contract. Static reconstruction preserves catalog and scenario
+tokens under binding normalization, plus the remaining source apart from imports.
+Runtime LOC delta: 0; test PHP delta: -31; duplicated loop assemblers: -23;
+behavior concepts delta: 0. Devbox checks changed-file PHP syntax; test execution
+stays on the testing VM/CI. Shared helpers, cooling files and the protected
+harness remain unchanged.
+
 Fourteen entrypoint builders across twelve suites share
 `EntrypointFixtureTestCase`: `pmssEntrypointEvalSource()` retains child-side
 reads at the evaluation point, both original reads, namespace selection and

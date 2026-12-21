@@ -1,7 +1,6 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
 
@@ -23,14 +22,12 @@ function pmssSupportLocalPathTargetIsSafe($path, $directory) {
     return observe(['safe', $path, $directory],
         $GLOBALS['case'] !== 'unsafe-all' && ($GLOBALS['case'] !== 'unsafe-home' || $path === '/passwd/home'), 'safe');
 }
-PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['environment', 'unsafe-home', 'mismatched-home', 'unsafe-user', 'invalid-passwd', 'invalid-root', 'unsafe-all'] as $case) {
-    $GLOBALS['root'] = $case === 'invalid-root' ? 'relative' : '/fixture/';
-    $GLOBALS['env'] = ['USER' => 'fixtur01', 'HOME' => '/fixture/fixtur01/'];
-    if ($case === 'mismatched-home') $GLOBALS['env']['HOME'] = '/elsewhere';
-    if ($case === 'unsafe-user' || $case === 'invalid-passwd') $GLOBALS['env']['USER'] = '../invalid';
-    $rows[$case] = operationObserve(__NAMESPACE__.'\\pmssSupportIdentityRead');
-}
+PHP).\pmssTestingCaseRowsSource(['environment', 'unsafe-home', 'mismatched-home', 'unsafe-user', 'invalid-passwd', 'invalid-root', 'unsafe-all'], <<<'PHP'
+$GLOBALS['root'] = $case === 'invalid-root' ? 'relative' : '/fixture/';
+$GLOBALS['env'] = ['USER' => 'fixtur01', 'HOME' => '/fixture/fixtur01/'];
+if ($case === 'mismatched-home') $GLOBALS['env']['HOME'] = '/elsewhere';
+if ($case === 'unsafe-user' || $case === 'invalid-passwd') $GLOBALS['env']['USER'] = '../invalid';
+$rows[$case] = operationObserve(__NAMESPACE__.'\\pmssSupportIdentityRead');
 PHP));
         $this->assertSame([['username' => 'fixtur01', 'home' => '/fixture/fixtur01'],
             [['safe', '/fixture/fixtur01', true]]], $rows['environment']);
@@ -66,17 +63,15 @@ function pmssSupportOwnBillingMarkerRead($home, $names) {
 function is_file($path) { return $GLOBALS['case'] !== 'absent'; }
 function file_get_contents($path) { return observe(['read', $path], "  git/main@fixture\n", 'read'); }
 function gmdate($format) { return '2001-02-03T04:05:06+00:00'; }
-PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['stored', 'markers', 'absent'] as $case) {
-    $index = 0;
-    $rows[] = operationObserve(__NAMESPACE__.'\\pmssSupportDiagnosticsBuild', [" \r\nNeed help\rDetails\n ", function ($argv) use (&$index) {
-        $GLOBALS['events'][] = ['command', $argv];
-        ++$index;
-        if ($index === 1) return ['rc' => 0, 'output' => "  up\n now  "];
-        if ($index === 2) return ['rc' => 3, 'output' => '  '];
-        return [];
-    }]);
-}
+PHP).\pmssTestingCaseRowsSource(['stored', 'markers', 'absent'], <<<'PHP'
+$index = 0;
+$rows[] = operationObserve(__NAMESPACE__.'\\pmssSupportDiagnosticsBuild', [" \r\nNeed help\rDetails\n ", function ($argv) use (&$index) {
+    $GLOBALS['events'][] = ['command', $argv];
+    ++$index;
+    if ($index === 1) return ['rc' => 0, 'output' => "  up\n now  "];
+    if ($index === 2) return ['rc' => 3, 'output' => '  '];
+    return [];
+}]);
 PHP));
         foreach (['stored', 'markers', 'absent'] as $index => $case) {
             $service = $case === 'stored' ? 42 : ($case === 'markers' ? 7 : 0);

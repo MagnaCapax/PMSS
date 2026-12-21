@@ -2,7 +2,7 @@
 /** Verify resource report directory guards and path forwarding without filesystem probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/resources/show.php';
 
@@ -13,14 +13,12 @@ class ResourceReportDirectoryInputSafetyTest extends LibraryFixtureTestCase
         $this->assertEquals(array_fill(0, 8, [[
             'rows' => [], 'missing' => ['fixtur01', 'www-data', 'fixtur01', 'fixtur02'],
             'totals' => \pmssResourceReportTemplate(),
-        ], []]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['', "\0", "\0/fixture/stats", "/fixture/stats\0", "/fixture/sta\0ts",
-    "/fixture/stats\0suffix", " \0 ", "\0\0"] as $directory) {
-    $GLOBALS['reads'] = [];
-    $report = pmssResourceBuildReport($directory,
-        [[], 'fixtur01', null, 'Fixtur01', 'www-data', new \stdClass(), '../etc', 'fixtur01', 'fixtur02']);
-    $rows[] = [$report, $GLOBALS['reads']];
-}
+        ], []]), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource(['', "\0", "\0/fixture/stats", "/fixture/stats\0", "/fixture/sta\0ts",
+    "/fixture/stats\0suffix", " \0 ", "\0\0"], <<<'PHP'
+$GLOBALS['reads'] = [];
+$report = pmssResourceBuildReport($case,
+    [[], 'fixtur01', null, 'Fixtur01', 'www-data', new \stdClass(), '../etc', 'fixtur01', 'fixtur02']);
+$rows[] = [$report, $GLOBALS['reads']];
 PHP)));
     }
 
@@ -38,11 +36,9 @@ PHP)));
                 [$directory.'/fixtur01', $directory.'/fixtur02']];
         }
         $this->assertEquals($expected,
-            $this->pmssRunInlinePhpJson($this->fixture().'$directories = '.var_export($directories, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($directories as $directory) {
-    $GLOBALS['reads'] = [];
-    $rows[] = [pmssResourceBuildReport($directory, ['fixtur01', 'fixtur02']), $GLOBALS['reads']];
-}
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($directories, <<<'PHP'
+$GLOBALS['reads'] = [];
+$rows[] = [pmssResourceBuildReport($case, ['fixtur01', 'fixtur02']), $GLOBALS['reads']];
 PHP)));
     }
 
@@ -50,11 +46,9 @@ PHP)));
     {
         $this->assertEquals(array_fill(0, 5, [[
             'rows' => [], 'missing' => [], 'totals' => \pmssResourceReportTemplate(),
-        ], []]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['', "\0", '/fixture/stats', '.', '/'] as $directory) {
-    $GLOBALS['reads'] = [];
-    $rows[] = [pmssResourceBuildReport($directory, []), $GLOBALS['reads']];
-}
+        ], []]), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource(['', "\0", '/fixture/stats', '.', '/'], <<<'PHP'
+$GLOBALS['reads'] = [];
+$rows[] = [pmssResourceBuildReport($case, []), $GLOBALS['reads']];
 PHP)));
     }
 

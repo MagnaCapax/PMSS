@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** A cron job whose output is appended to its own log file must not get each Logger line twice. */
 class LogStdoutDuplicateTest extends InputObservationTestCase
@@ -14,10 +15,8 @@ class LogStdoutDuplicateTest extends InputObservationTestCase
             'require_once '.var_export(dirname(__DIR__, 2).'/testing/processFixture.php', true).';'.<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['', 'PMSS_TEST_UNDEFINED_LOG_STREAM', 'PHP_INT_MAX', 'PHP_VERSION'] as $stream) {
-    $rows[] = pmssLogStreamIsFile($stream, '/dev/null');
-}
+            .\pmssTestingCaseRowsSource(['', 'PMSS_TEST_UNDEFINED_LOG_STREAM', 'PHP_INT_MAX', 'PHP_VERSION'], <<<'PHP'
+$rows[] = pmssLogStreamIsFile($case, '/dev/null');
 PHP), [], '2>&1'));
     }
 
@@ -41,10 +40,8 @@ function fstat($handle) { throw new \RuntimeException('unexpected stream probe')
 function stat($path) { throw new \RuntimeException('unexpected path probe'); }
 PHP
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php',
-            'LogStreamPathFixture', ['log/append.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['', "\0", "\0/unused/log", "/unused/log\0", "/unused/lo\0g", "/unused/log\0suffix"] as $path) {
-    $rows[] = pmssLogStreamIsFile('STDOUT', $path);
-}
+            'LogStreamPathFixture', ['log/append.php']).\pmssTestingCaseRowsSource(['', "\0", "\0/unused/log", "/unused/log\0", "/unused/lo\0g", "/unused/log\0suffix"], <<<'PHP'
+$rows[] = pmssLogStreamIsFile('STDOUT', $case);
 PHP)));
     }
 

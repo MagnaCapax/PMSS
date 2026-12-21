@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class ManagedPathVersionInputSafetyTest extends InputObservationTestCase
@@ -43,8 +44,8 @@ PHP
             $cases[] = ['/fixture/version', $contents];
             $expected[] = [false, [['read', '/fixture/version']], [$warning.'/fixture/version'], true];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as $case) $rows[] = collect(...$case);
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+$rows[] = collect(...$case);
 PHP)));
     }
 
