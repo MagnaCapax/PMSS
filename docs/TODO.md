@@ -48,6 +48,20 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   runtime LOC delta 0; concepts delta 0; no behavior lock added; simplification
   remains unmet. Only this audit changed; diff/whitespace review applies, and
   test execution remains on the testing VM/CI.
+  The 2026-12-21 follow-up ranked operator-library, utility/cron and customer
+  PHP sizes beyond the supplied candidates, then inspected older reporting,
+  diagnostics, CLI, cgroup, network and provisioning owners. Diagnostic spec
+  collection already shares recursion but preserves raw file bytes, command
+  text fallback, line filtering and JSON error records. Provisioning already
+  shares step accounting; its stdin path separately runs the credential process,
+  excludes stdout from persistent diagnostics and redacts stdin in failure
+  excerpts. These distinct result policies must survive any common execution
+  path. No safe, substantial net-negative arc was established within 20 files/
+  2,000 changed lines; the uncertainty stop applies. Runtime LOC delta 0;
+  concepts delta 0; no behavior lock added; the objective remains unmet.
+  Only this audit changed; documentation diff/whitespace review applies.
+  Runtime, tests, cooling-period and protected harness files are untouched;
+  execution remains on the testing VM/CI.
 - [ ] Preserve terminal snapshot failure boundaries in a future decomposition.
   The 2026-12-20 devbox size survey reached older runtime and customer commands
   beyond recent commits. `userShowLimits` catches failures per section and
