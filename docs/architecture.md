@@ -883,7 +883,10 @@ Keep the canonical installer/update details under `docs/install.md` and
   closure; a failed close retains the null read-failure result and null metadata.
   Read and close throwables retain PHP's `finally` precedence. Valid bytes,
   bounded owner/size checks and unbounded pseudo-file support stay unchanged.
-  `RuntimeFileReadCompletionSafetyTest` covers closure faults with memory streams;
+  `RuntimeFileReadCompletionSafetyTest` covers closure faults with memory streams,
+  including early opened-metadata refusals: no read occurs, stale output metadata
+  is cleared, acquired streams close, and close throwables retain their identity.
+  Malformed closure results cannot authorize publication after these refusals;
   execution stays on testing machines, with changed-file syntax checks on the devbox.
 - Verified regular-file acquisition and its customer-local support copy clear
   opened-inode metadata before closing a rejected stream, including when inode
