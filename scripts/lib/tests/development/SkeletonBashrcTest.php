@@ -31,7 +31,9 @@ class SkeletonBashrcTest extends TestCase
             foreach ($case[0] as $directory) {
                 $expected .= ':'.$home.'/'.$directory;
             }
-            $script = <<<'BASH'
+            $result = $this->pmssExecShellCommand(
+                '/usr/bin/env -i HOME='.escapeshellarg($home).' PATH='.escapeshellarg($path)
+                .' /bin/bash --noprofile --norc -c '.escapeshellarg(<<<'BASH'
 unset PS1
 umask 022
 . "$1"
@@ -41,10 +43,8 @@ umask
 if declare -F pmss_normalize_path passwordChange docker-help; then exit 1; fi
 if alias ls 2>/dev/null; then exit 1; fi
 [ -z "${DOCKER_HOST+x}" ]
-BASH;
-            $result = $this->pmssExecShellCommand(
-                '/usr/bin/env -i HOME='.escapeshellarg($home).' PATH='.escapeshellarg($path)
-                .' /bin/bash --noprofile --norc -c '.escapeshellarg($script).' bash '
+BASH
+                ).' bash '
                 .escapeshellarg($this->pmssRepoPath('etc/skel/.bashrc'))
             );
             $this->pmssAssertArraySubsetSame(['rc' => 0, 'output' => $expected."\n0077"], $result);

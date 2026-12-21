@@ -33,17 +33,16 @@ class KernelPinBootTest extends LibraryFixtureTestCase
             'config-'.PMSS_KERNEL_PIN_RELEASE => 'CONFIG_BPF_LSM=y'."\nCONFIG_LSM=\"".self::DEFAULTS."\"\n",
             'grub' => "GRUB_DEFAULT='1>2'\nGRUB_CMDLINE_LINUX_DEFAULT=\"quiet\"\n",
         ]);
-        $script = <<<'PHP'
+        foreach ([true, false] as $writeOk) {
+            $result = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('KernelPinBootFixture', 'scripts/lib/update/systemPrep/kernelPinBoot.php', <<<'PHP'
 function pmssWriteManagedPathFileWithBackup($path, $lines, $kind, $log) {
     $GLOBALS['events'][] = ['write', $path, $lines, $kind]; return $GLOBALS['writeOk'];
 }
 function pmssBootDefaultsApplyGrubChanges($changed, $path, $option, $log) {
     if ($changed) $GLOBALS['events'][] = ['update-grub', $path, $option];
 }
-PHP;
-        foreach ([true, false] as $writeOk) {
-            $result = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('KernelPinBootFixture', 'scripts/lib/update/systemPrep/kernelPinBoot.php',
-                $script.'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep.php'), true).';')
+PHP
+                .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep.php'), true).';')
                 .'$GLOBALS["events"] = []; $GLOBALS["writeOk"] = '.var_export($writeOk, true).';'
                 .'pmssPinnedKernelBootPrepare('.var_export($dir, true).', '.var_export($dir.'/grub', true).', static function ($message) {});'
                 .'echo json_encode($GLOBALS["events"]);');

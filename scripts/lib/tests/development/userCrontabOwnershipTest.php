@@ -12,8 +12,8 @@ class UserCrontabOwnershipTest extends LibraryFixtureTestCase
         $log = $this->pmssMakeTempFile('pmss-crontab-calls');
         $customer = $this->pmssWriteFile($this->pmssMakeTempDir('pmss-crontab-customer-', 0700).'/crontab', "0 5 * * * /home/fixtur01/own-job\n");
         $bin = $this->pmssMakeExecutableStub('crontab', "#!/bin/sh\nprintf '%s\\n' \"\$*\" >> ".escapeshellarg($log)."\nprintf 'replaced\\n' > ".escapeshellarg($customer)."\nexit 0\n", 'pmss-crontab-stub-');
-        $script = $this->pmssLibraryFixture($namespace, $library, $setup, $modules).$call.'echo json_encode($GLOBALS["events"]);';
-        $events = $this->pmssRunInlinePhpJson($script, $this->pmssPathPrefixedEnvironment($bin));
+        $events = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture($namespace, $library, $setup, $modules)
+            .$call.'echo json_encode($GLOBALS["events"]);', $this->pmssPathPrefixedEnvironment($bin));
         $this->assertSame("0 5 * * * /home/fixtur01/own-job\n", (string) file_get_contents($customer));
 
         return [$events, (string) file_get_contents($log)];

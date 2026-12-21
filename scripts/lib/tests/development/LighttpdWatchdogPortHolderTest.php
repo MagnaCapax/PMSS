@@ -102,7 +102,8 @@ final class LighttpdWatchdogPortHolderTest extends TestCase
         $setup = substr($source, $start, strpos($source, "if (\$argUserRaw === '') {", $start) - $start);
         $start = strpos($source, '    if ($socketError || !$lighttpdRunningBeforeRestart || $nginxRecoveryRequired) {');
         $block = substr($source, $start, strpos($source, '    $restartRequired =', $start) - $start);
-        $script = <<<'PHP'
+        $this->assertSame(['fixtur01', '/fixture/ports', false, 'config', '/fixture/web'],
+            $this->pmssRunInlinePhpJson(<<<'PHP'
 namespace PortHolderCronFixture;
 function pmssResolvePathFromEnv($key, $default) { return '/fixture/ports'; }
 function pmssLighttpdWatchdogDetectReason(...$args) { return 'config'; }
@@ -111,8 +112,7 @@ $argUserRaw = $thisUser = 'fixtur01';
 $homeDir = '/fixture/fixtur01'; $configPath = $homeDir.'/.lighttpd.conf';
 $socketError = true; $lighttpdRunningBeforeRestart = $nginxRecoveryRequired = false;
 $watchdogWebRoot = '/fixture/web';
-PHP;
-        $this->assertSame(['fixtur01', '/fixture/ports', false, 'config', '/fixture/web'],
-            $this->pmssRunInlinePhpJson($script.$setup.$block.'echo json_encode($GLOBALS["report"]);'));
+PHP
+            .$setup.$block.'echo json_encode($GLOBALS["report"]);'));
     }
 }
