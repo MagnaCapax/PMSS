@@ -13,19 +13,17 @@ final class SystemStatusLocalnetPermissionSafetyTest extends TextContainerTestCa
 
     public function testMalformedMetadataUsesUnreadableReportsWithoutConversion(): void
     {
-        $this->pmssAssertNoPhpWarnings(function (): void {
-            $this->pmssAssertTextContainersUntouched('511', function ($containers): void {
-                // Integral floats and numeric strings must not certify permission bits.
-                foreach (array_merge([null, false, true, 0.0, 511.0, INF, NAN, '', '0', '511', "511\0"], $containers) as $value) {
-                    foreach (array_keys(self::MODES) as $path) {
-                        [$row, $reads] = $this->observe(array_replace(self::MODES, [$path => $value]));
-                        $detail = $path === '/etc/seedbox/config/localnet' ? 'unable to read localnet file permissions'
-                            : 'unable to read permissions for '.$path;
-                        $this->assertSame(\pmssStatus('Seedbox localnet (config)', 'ERR', $detail), $row);
-                        $this->assertSame(array_keys(self::MODES), $reads);
-                    }
+        $this->pmssAssertTextContainersWithoutWarnings('511', function ($containers): void {
+            // Integral floats and numeric strings must not certify permission bits.
+            foreach (array_merge([null, false, true, 0.0, 511.0, INF, NAN, '', '0', '511', "511\0"], $containers) as $value) {
+                foreach (array_keys(self::MODES) as $path) {
+                    [$row, $reads] = $this->observe(array_replace(self::MODES, [$path => $value]));
+                    $detail = $path === '/etc/seedbox/config/localnet' ? 'unable to read localnet file permissions'
+                        : 'unable to read permissions for '.$path;
+                    $this->assertSame(\pmssStatus('Seedbox localnet (config)', 'ERR', $detail), $row);
+                    $this->assertSame(array_keys(self::MODES), $reads);
                 }
-            });
+            }
         });
     }
 

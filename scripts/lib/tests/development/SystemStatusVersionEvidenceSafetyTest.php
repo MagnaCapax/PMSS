@@ -10,12 +10,10 @@ final class SystemStatusVersionEvidenceSafetyTest extends TextContainerTestCase
 {
     public function testMalformedCapturesNeverConvertOrConsumeStreams(): void
     {
-        $this->pmssAssertNoPhpWarnings(function (): void {
-            $this->pmssAssertTextContainersUntouched('tool 1.0', function ($containers): void {
-                foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $capture) {
-                    $this->assertSame([$this->expected('present'), self::EVENTS], $this->observe($capture));
-                }
-            });
+        $this->pmssAssertTextContainersWithoutWarnings('tool 1.0', function ($containers): void {
+            foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $capture) {
+                $this->assertSame([$this->expected('present'), self::EVENTS], $this->observe($capture));
+            }
         });
     }
 

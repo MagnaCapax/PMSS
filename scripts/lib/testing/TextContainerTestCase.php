@@ -6,6 +6,14 @@ require_once __DIR__.'/InputObservationTestCase.php';
 
 abstract class TextContainerTestCase extends InputObservationTestCase
 {
+    /** Keep warning capture outside container creation, assertions, ownership checks and cleanup. */
+    protected function pmssAssertTextContainersWithoutWarnings(string $text, callable $assertions): void
+    {
+        $this->pmssAssertNoPhpWarnings(function () use ($text, $assertions): void {
+            $this->pmssAssertTextContainersUntouched($text, $assertions);
+        });
+    }
+
     /** Run caller assertions before checking conversion hooks, stream ownership and non-consumption. */
     protected function pmssAssertTextContainersUntouched(string $text, callable $assertions): void
     {

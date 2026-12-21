@@ -86,12 +86,10 @@ class SystemStatusOpenvpnServiceTest extends TextContainerTestCase
 
     public function testNonTextAnswersNeverConvertOrConsumeStreams(): void
     {
-        $this->pmssAssertNoPhpWarnings(function (): void {
-            $this->pmssAssertTextContainersUntouched($this->showOutput('active', 'running'), function ($containers): void {
-                foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $value) {
-                    $this->assertSame(null, $this->check($value));
-                }
-            });
+        $this->pmssAssertTextContainersWithoutWarnings($this->showOutput('active', 'running'), function ($containers): void {
+            foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $value) {
+                $this->assertSame(null, $this->check($value));
+            }
         });
     }
 

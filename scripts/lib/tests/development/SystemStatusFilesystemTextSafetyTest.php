@@ -10,19 +10,17 @@ final class SystemStatusFilesystemTextSafetyTest extends TextContainerTestCase
 {
     public function testMalformedReadsNeverConvertOrConsumeStreams(): void
     {
-        $this->pmssAssertNoPhpWarnings(function (): void {
-            $this->pmssAssertTextContainersUntouched('bookworm', function ($containers): void {
-                foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $value) {
-                    foreach (['bookworm', ''] as $codename) {
-                        $rows = $this->observe($value, $value, $codename);
-                        $this->assertSources($rows, $codename, false);
-                        $this->assertUnreadableLinks($rows);
-                        $component = $this->observe($value, $value, $codename, false);
-                        $this->assertSame($rows['Component: apt.sources']['status'], $component['apt.sources']['status']);
-                        $this->assertSame($rows['Component: apt.sources']['detail'], $component['apt.sources']['detail']);
-                    }
+        $this->pmssAssertTextContainersWithoutWarnings('bookworm', function ($containers): void {
+            foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $value) {
+                foreach (['bookworm', ''] as $codename) {
+                    $rows = $this->observe($value, $value, $codename);
+                    $this->assertSources($rows, $codename, false);
+                    $this->assertUnreadableLinks($rows);
+                    $component = $this->observe($value, $value, $codename, false);
+                    $this->assertSame($rows['Component: apt.sources']['status'], $component['apt.sources']['status']);
+                    $this->assertSame($rows['Component: apt.sources']['detail'], $component['apt.sources']['detail']);
                 }
-            });
+            }
         });
     }
 

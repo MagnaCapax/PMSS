@@ -10,14 +10,12 @@ final class SystemStatusHostnameEvidenceSafetyTest extends TextContainerTestCase
 {
     public function testMalformedHostnameReadsNeverConvertOrConsumeStreams(): void
     {
-        $this->pmssAssertNoPhpWarnings(function (): void {
-            $this->pmssAssertTextContainersUntouched('fixture.invalid', function ($containers): void {
-                foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $value) {
-                    [$rows, $events] = $this->observe($value);
-                    $this->assertSame($this->warning('hostname unknown'), $rows['OpenVPN client artifacts']);
-                    $this->assertSame([['read', '/etc/hostname']], $events);
-                }
-            });
+        $this->pmssAssertTextContainersWithoutWarnings('fixture.invalid', function ($containers): void {
+            foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $value) {
+                [$rows, $events] = $this->observe($value);
+                $this->assertSame($this->warning('hostname unknown'), $rows['OpenVPN client artifacts']);
+                $this->assertSame([['read', '/etc/hostname']], $events);
+            }
         });
     }
 

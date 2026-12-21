@@ -10,13 +10,11 @@ final class SystemStatusPathEvidenceSafetyTest extends TextContainerTestCase
 {
     public function testMalformedSelectorsNeverConvertOrReachTheProbe(): void
     {
-        $this->pmssAssertNoPhpWarnings(function (): void {
-            $this->pmssAssertTextContainersUntouched('/fixture/config', function ($containers): void {
-                foreach (array_merge([null, false, true, 0, 1, 1.5, INF, NAN, ''], $containers,
-                    iterator_to_array(\pmssTestingNulInsertions('/fixture/config'))) as $path) {
-                    $this->assertSame([$this->expected('', false), []], $this->observe($path, true));
-                }
-            });
+        $this->pmssAssertTextContainersWithoutWarnings('/fixture/config', function ($containers): void {
+            foreach (array_merge([null, false, true, 0, 1, 1.5, INF, NAN, ''], $containers,
+                iterator_to_array(\pmssTestingNulInsertions('/fixture/config'))) as $path) {
+                $this->assertSame([$this->expected('', false), []], $this->observe($path, true));
+            }
         });
     }
 
