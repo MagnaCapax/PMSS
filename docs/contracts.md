@@ -308,6 +308,10 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   existing `null` result. Unbounded pseudo-file reads retain their size-independent
   behavior. `RuntimeFileReadMetadataSafetyTest` covers these boundaries with memory
   streams; execution stays on the testing machine.
+  If a metadata or read callback retires the acquired stream, both policies
+  reject its contents and metadata without closing it again. Boundary faults
+  retain their original identity. `RuntimeFileReadAcquisitionSafetyTest` covers
+  these lifetimes through the real opener and reader with memory-only I/O.
 - `pmssHostnameRead()` returns the caller's unmodified default for empty or
   NUL-containing paths before file I/O, failed reads, and NUL-containing contents.
   Ordinary contents retain trimming and caller-owned hostname validation.

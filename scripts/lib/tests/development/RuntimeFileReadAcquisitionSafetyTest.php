@@ -63,6 +63,23 @@ class RuntimeFileReadAcquisitionSafetyTest extends InputObservationTestCase
         $this->assertSame($expected, $this->runCases($cases));
     }
 
+    public function testRetiredAcquisitionsAndReadsSkipClosureWithoutMaskingBoundaryFaults(): void
+    {
+        $cases = $expected = [];
+        foreach ([null, 16] as $limit) foreach (['fstat', 'read'] as $phase) {
+            foreach ([null, 'RuntimeException', 'Error'] as $kind) {
+                foreach (['', "raw\0bytes\n"] as $bytes) {
+                    $cases[] = [$limit, $kind === null ? null : $phase, $kind, null, $phase.'-retired', $bytes];
+                    $events = ['cache', 'lstat', ['open', '/fixture/record', 'rbn'], 'fstat'];
+                    if ($phase === 'read') $events[] = 'read';
+                    // Closed acquisition cannot reach reading; neither path may close a retired stream.
+                    $expected[] = [null, null, true, $events, 0];
+                }
+            }
+        }
+        $this->assertSame($expected, $this->runCases($cases));
+    }
+
     /** Keep the real reader, opener and inode matcher; intercept only native I/O boundaries. */
     private function runCases(array $cases): array
     {
@@ -76,6 +93,7 @@ function fopen($path, $mode) {
     return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate($GLOBALS['bytes']);
 }
 function fstat($handle) {
+    if ($GLOBALS['observation'] === 'fstat-retired') \fclose($handle);
     observe('fstat');
     if ($GLOBALS['observation'] === 'stat-false') return false;
     $stat = $GLOBALS['stat'];
@@ -84,6 +102,13 @@ function fstat($handle) {
     return $stat;
 }
 function stream_get_contents($handle, $length = -1) {
+    if ($GLOBALS['observation'] === 'read-retired') {
+        $contents = \stream_get_contents($handle, $length);
+        // Retire before either returning bytes or throwing the injected boundary fault.
+        \fclose($handle);
+        observe('read');
+        return $contents;
+    }
     observe('read');
     return $GLOBALS['observation'] === 'read-false' ? false : \stream_get_contents($handle, $length);
 }
