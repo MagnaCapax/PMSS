@@ -65,6 +65,35 @@ PHP));
 PHP));
     }
 
+    public function testMalformedReadResultsReleaseStreamsAndPreserveCleanupFaults(): void
+    {
+        $pair = [];
+        foreach ([17, 33554433] as $length) foreach ([true, false, 'RuntimeException', 'Error'] as $close) {
+            $pair[] = [null, null, ['open', ['read', $length], 'close'], 0, true];
+        }
+        // Corrupt read evidence must not hide a cleanup fault or consume a borrowed resource.
+        $this->assertSame([array_merge(array_merge(...array_fill(0, 20, $pair)), [0]),
+            true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), 'data', <<<'PHP'
+    foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN], $containers) as $read) {
+        foreach ([16, null] as $limit) foreach ([true, false, 'RuntimeException', 'Error'] as $close) {
+            $GLOBALS['stat'] = ['mode' => 0100600, 'nlink' => 1, 'size' => 4];
+            $GLOBALS['bytes'] = 'data';
+            $GLOBALS['readResult'] = [$read];
+            $GLOBALS['close'] = $close;
+            $failure = is_string($close) ? new $close('cleanup fault') : null;
+            $GLOBALS['faults'] = ['close' => $failure];
+            $GLOBALS['events'] = $GLOBALS['handles'] = [];
+            $metadata = ['stale' => true];
+            [$value, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRegularFileRead',
+                $GLOBALS['handles'], ['/fixture/record', null, $limit, &$metadata]);
+            // Observe the actual fault and leak count before fixture cleanup can hide either.
+            $rows[] = [$value, $metadata, $GLOBALS['events'], $live, $caught === $failure];
+        }
+    }
+    $rows[] = ftell($stream);
+PHP));
+    }
+
     /** Intercept acquisition, reads and closure; the shared helper detects leaks before cleanup. */
     private function fixture(): string
     {
@@ -78,7 +107,7 @@ function pmssRegularFileOpenVerified($path, $entry, &$opened) {
     return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate($GLOBALS['bytes']);
 }
 function stream_get_contents($handle, $length = -1) {
-    observe(['read', $length]);
+    observe(['read', $length], null, 'read');
     return $GLOBALS['readResult'] === null ? \stream_get_contents($handle, $length) : $GLOBALS['readResult'][0];
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['close']); }

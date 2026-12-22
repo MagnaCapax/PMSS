@@ -1,5 +1,12 @@
 # Refactoring Guidelines
 
+`RuntimeFileReadMetadataSafetyTest` combines malformed read results with successful,
+failed and throwing closure for both read policies. It checks cleared metadata,
+exact cleanup throwable identity, released acquired streams, and untouched borrowed
+streams and conversion hooks. All filesystem boundaries remain intercepted.
+Runtime LOC delta: 0; runtime concepts delta: 0. Devbox verification checks
+changed-file PHP syntax; execution stays on the testing VM/CI.
+
 Five reader suites use the shared JSON runner and consume single-use expectation
 values directly. One duplicate decoder and five local bindings are removed;
 cases, test names and array-result validation remain. Runtime LOC delta: 0;
