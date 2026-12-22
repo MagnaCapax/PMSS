@@ -34,16 +34,15 @@ final class RtorrentExecutorExitStatusTest extends TestCase
     {
         foreach ([6, 9, 11, 15] as $signal) {
             // Only the private child signals itself; suppress core files for ABRT/SEGV.
-            $command = '/bin/sh -c '.escapeshellarg('ulimit -c 0; kill -'.$signal.' $$');
             $this->assertSame([128 + $signal, $signal, 'rtorrent exited (rc='.(128 + $signal)
-                .'; signal='.$signal.'); sleeping 5 seconds then restarting'], $this->pmssRunInlinePhpJson($this->script($command)));
+                .'; signal='.$signal.'); sleeping 5 seconds then restarting'], $this->pmssRunInlinePhpJson(
+                    $this->script('/bin/sh -c '.escapeshellarg('ulimit -c 0; kill -'.$signal.' $$'))));
         }
     }
 
     public function testQuotedExecutableAndArgumentsKeepTheirBytes(): void
     {
-        $root = $this->pmssMakeTempDir('pmss-executor-exit-');
-        $binary = $root."/fixture ' rtorrent";
+        $binary = $this->pmssMakeTempDir('pmss-executor-exit-')."/fixture ' rtorrent";
         $this->pmssWriteExecutableFile($binary, "#!/bin/sh\n[ \"\$1\" = '-O' ] && [ \"\$2\" = 'space ; literal' ]\n");
         $this->assertSame([0, 0, 'rtorrent exited (rc=0); sleeping 5 seconds then restarting'],
             $this->pmssRunInlinePhpJson($this->script(escapeshellarg($binary).' -O '.escapeshellarg('space ; literal'))));
@@ -51,9 +50,9 @@ final class RtorrentExecutorExitStatusTest extends TestCase
 
     public function testChildOutputRemainsOnInheritedDescriptors(): void
     {
-        $command = '/bin/sh -c '.escapeshellarg('printf "fixture-out\n"; printf "fixture-err\n" >&2; exit 7');
         $this->pmssAssertArraySubsetSame(['rc' => 0, 'lines' => ['fixture-out', 'fixture-err', json_encode([7, 0,
-            'rtorrent exited (rc=7; signal=0); sleeping 5 seconds then restarting'])]], $this->pmssExecInlinePhp($this->script($command)));
+            'rtorrent exited (rc=7; signal=0); sleeping 5 seconds then restarting'])]], $this->pmssExecInlinePhp(
+                $this->script('/bin/sh -c '.escapeshellarg('printf "fixture-out\n"; printf "fixture-err\n" >&2; exit 7'))));
     }
 
     public function testLaunchAndObservationFailuresRetainUnknownSignal(): void

@@ -64,8 +64,8 @@ foreach (['smart', 'nvme', 'fs'] as $kind) {
         $last = $first + $fields + ['extension' => ['kept' => []]];
         $later = ['kind' => 'raid', 'array' => 'md0'];
         $GLOBALS['entries'] = [$first, $later, $last];
-        $history = pmssStorageHealthReadLastEntries('/fixture/history.jsonl');
-        $rows[] = $history === [$kind.'::/fixture/device' => $last, 'raid::md0' => $later];
+        $rows[] = pmssStorageHealthReadLastEntries('/fixture/history.jsonl')
+            === [$kind.'::/fixture/device' => $last, 'raid::md0' => $later];
     }
 }
 // Non-consumed metric fields and RAID flags remain opaque extension data.
@@ -81,13 +81,12 @@ foreach (['smart', 'nvme', 'raid', 'unknown'] as $kind) {
 $entry = ['kind' => 'fs', 'device' => '/fixture/mount', 'flags' => ['kept', 0],
     'metrics' => ['free_bytes' => '1000000000', 'free_percent' => '10', 'inode_free_percent' => '90']];
 $GLOBALS['entries'] = [$entry];
-$history = pmssStorageHealthReadLastEntries('/fixture/history.jsonl');
-$cells = \pmssStorageHealthReportRow($history['fs::/fixture/mount'], 'fs', 12);
+$cells = \pmssStorageHealthReportRow(pmssStorageHealthReadLastEntries('/fixture/history.jsonl')['fs::/fixture/mount'], 'fs', 12);
 $entry = ['kind' => 'smart', 'device' => '/dev/fixture0', 'metrics' => ['health' => true],
     'flags' => [null, '', false, true, 0, 1.5, 'fixture']];
 $GLOBALS['entries'] = [$entry];
-$history = pmssStorageHealthReadLastEntries('/fixture/history.jsonl');
-echo json_encode([$rows, $cells, \pmssStorageHealthReportRow($history['smart::/dev/fixture0'], 'smart', 12)]);
+echo json_encode([$rows, $cells,
+    \pmssStorageHealthReportRow(pmssStorageHealthReadLastEntries('/fixture/history.jsonl')['smart::/dev/fixture0'], 'smart', 12)]);
 PHP));
     }
 

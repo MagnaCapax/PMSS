@@ -34,11 +34,11 @@ class RuntimeFileReadBoundsSafetyTest extends InputObservationTestCase
         ];
         $expected = [];
         foreach ($cases as [, $size, $limit, $contents, $consumed]) {
-            $stat = ['mode' => 0100600, 'nlink' => 1, 'size' => $size];
             $events = ['open'];
             if ($consumed !== null) $events[] = ['read', $limit + 1];
             $events[] = ['close', $consumed ?? 0];
-            $expected[] = [$contents, $contents === null ? null : $stat, $events, 0, true];
+            $expected[] = [$contents, $contents === null ? null : ['mode' => 0100600, 'nlink' => 1, 'size' => $size],
+                $events, 0, true];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
             $this->pmssObservationFixture('RuntimeReadBoundsFixture', 'scripts/lib/runtime/filesystemRead.php',

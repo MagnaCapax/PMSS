@@ -102,10 +102,10 @@ PHP
         $bitmap = ['array' => 'md0', 'severity' => 'warn', 'flags' => ['no_write_intent_bitmap', 'write_intent_bitmap_unknown']];
         $this->assertSame(null, \pmssStorageHealthPerformanceStatus([$bitmap]));
         foreach ([['degraded'], ['rebuild_in_progress'], ['other']] as $flags) {
-            $entry = ['array' => 'md1', 'severity' => 'warn', 'flags' => $flags];
             $this->assertSame(['status' => 'performance_limited',
                 'reason' => $flags === ['rebuild_in_progress'] ? 'RAID md1 resync in progress' : 'RAID md1 degraded',
-                'array' => 'md1'], \pmssStorageHealthPerformanceStatus([$bitmap, $entry]));
+                'array' => 'md1'], \pmssStorageHealthPerformanceStatus([
+                    $bitmap, ['array' => 'md1', 'severity' => 'warn', 'flags' => $flags]]));
         }
     }
 }

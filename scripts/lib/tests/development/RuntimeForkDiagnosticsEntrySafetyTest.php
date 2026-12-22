@@ -17,9 +17,8 @@ class RuntimeForkDiagnosticsEntrySafetyTest extends TextContainerTestCase
     foreach (array_merge([null, false, true, 0, 1, -1, 1.0, INF, NAN, '', 'directory-handle', $context],
         array_values($containers)) as $index => $value) {
         $GLOBALS['openResult'] = $value;
-        $expected = [['[FORK] diag: kernel procs=n/a pid_max=n/a threads_max=n/a loadavg=n/a'],
-            ['open', 'cgroup'], ['17', '99']];
-        if (scan(['17', '99']) !== $expected) $failures[] = $index;
+        if (scan(['17', '99']) !== [['[FORK] diag: kernel procs=n/a pid_max=n/a threads_max=n/a loadavg=n/a'],
+            ['open', 'cgroup'], ['17', '99']]) $failures[] = $index;
     }
     return [$failures, ftell($stream), is_resource($context)];
 PHP)));
@@ -27,9 +26,10 @@ PHP)));
 
     public function testMalformedEntriesDiscardPartialCountsWithoutConversionOrRetry(): void
     {
-        $pair = [$this->expected('n/a', ['open', 'read', 'close', 'cgroup'], ['99']),
-            $this->expected('n/a', ['open', 'read', 'read', 'close', 'cgroup'], ['99'])];
-        $this->assertSame([[array_merge(...array_fill(0, 25, $pair)), 0], true, false, 0, 0, 0],
+        $this->assertSame([[array_merge(...array_fill(0, 25, [
+            $this->expected('n/a', ['open', 'read', 'close', 'cgroup'], ['99']),
+            $this->expected('n/a', ['open', 'read', 'read', 'close', 'cgroup'], ['99']),
+        ])), 0], true, false, 0, 0, 0],
             $this->observe($this->pmssTextContainerRowsSource('17', <<<'PHP'
     foreach (array_merge([null, true, 0, 1, -1, 48, 57, 1.0, 1.5, INF, -INF, NAN, "\0"],
         iterator_to_array(\pmssTestingNulInsertions('17')), $containers) as $value) {
