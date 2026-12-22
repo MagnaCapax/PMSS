@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class StorageBenchmarkReservationLifetimeSafetyTest extends InputObservationTestCase
 {
@@ -97,9 +98,9 @@ PHP)));
             $expected[] = [$closed ? $identity : null, [self::OPEN, 'stat', 'close'], false];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .'$identities = '.var_export($identities, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($identities as $metadata) foreach ([true, false] as $closed) {
-    $GLOBALS['metadata'] = $metadata; $GLOBALS['closeResult'] = $closed;
+            .\pmssTestingCaseRowsSource($identities, <<<'PHP'
+foreach ([true, false] as $closed) {
+    $GLOBALS['metadata'] = $case; $GLOBALS['closeResult'] = $closed;
     [$result, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
     $rows[] = [$result, $events, is_resource($GLOBALS['handle'])];
 }

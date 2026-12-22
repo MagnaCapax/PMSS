@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class StorageBenchmarkHomeDeviceInputSafetyTest extends InputObservationTestCase
 {
@@ -107,11 +108,9 @@ PHP)));
         $expected = [];
         foreach ($targets as $target) $expected[] = [true, ['command',
             'df -P '.escapeshellarg($target)." | awk 'NR==2 {print $1}'"]];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().'$targets = '.var_export($targets, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($targets as $target) {
-    [$result, $events] = $resolve([$target, null, '/fixture/sys']);
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().\pmssTestingCaseRowsSource($targets, <<<'PHP'
+    [$result, $events] = $resolve([$case, null, '/fixture/sys']);
     $rows[] = [$result['ok'], $events[0]];
-}
 PHP)));
     }
 }

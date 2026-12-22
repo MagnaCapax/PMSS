@@ -3,7 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class QuotaHeaderShortReadSafetyTest extends InputObservationTestCase
@@ -77,8 +77,8 @@ function pmssQuotaCommandRun($command, $runner) {
 PHP
             .\pmssTestingMemoryStreamCloseSource('$GLOBALS["closeFailure"]', '$GLOBALS["closed"]', '["close", $handle === $GLOBALS["stream"]]')
             , ['observe'])
-            .'$cases = json_decode('.var_export(json_encode($cases, JSON_PRESERVE_ZERO_FRACTION), true).', true);'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as [$type, $header, $stat, $statFault, $closeFault, $closed]) {
+            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$type, $header, $stat, $statFault, $closeFault, $closed] = $case;
     $GLOBALS['events'] = $GLOBALS['handles'] = [];
     foreach (['stat' => $statFault, 'close' => $closeFault] as $stage => $fault) {
         $GLOBALS[$stage.'Failure'] = $fault === null ? null
@@ -90,7 +90,6 @@ foreach ($cases as [$type, $header, $stat, $statFault, $closeFault, $closed]) {
     $short = $header !== null && strlen($header) < 16;
     $failure = $GLOBALS['closeFailure'] ?? ($short ? $GLOBALS['statFailure'] : null);
     $rows[] = [$commands, $caught === $failure, (bool) $live, $GLOBALS['events']];
-}
 PHP)));
     }
 }

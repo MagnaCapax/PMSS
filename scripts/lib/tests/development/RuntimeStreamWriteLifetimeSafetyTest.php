@@ -2,7 +2,7 @@
 /** Verify scripts/lib/runtime/filesystemStream.php and pmssSupport/localFilesystem.php against write retirement. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 final class RuntimeStreamWriteLifetimeSafetyTest extends InputObservationTestCase
@@ -30,9 +30,9 @@ final class RuntimeStreamWriteLifetimeSafetyTest extends InputObservationTestCas
             for ($index = 0; $index < $failAt; ++$index) $events[] = ['write', substr($payload, $index * $chunk)];
             array_push($expected, ...array_fill(0, 2, [null, true, true, $events, $bytes]));
         }
-        $this->assertSame($expected, $this->observe('$cases = '.var_export($cases, true).';'
-            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as [$payload, $chunk, $failAt]) foreach (['RuntimeException', 'Error'] as $type) {
+        $this->assertSame($expected, $this->observe(\pmssTestingCaseRowsSource($cases, <<<'PHP'
+[$payload, $chunk, $failAt] = $case;
+foreach (['RuntimeException', 'Error'] as $type) {
     $handle = \pmssTestingMemoryStreamCreate();
     $GLOBALS['events'] = []; $GLOBALS['retireAt'] = 0;
     $GLOBALS['failure'] = new $type('live write fault');
@@ -88,8 +88,9 @@ PHP));
             }
         }
         $this->assertSame($expected, $this->observe(
-            '[$cases, $types] = '.var_export([$cases, $types], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($cases as [$payload, $chunk]) foreach ($types as $type) {
+            '$types = '.var_export($types, true).';'.\pmssTestingCaseRowsSource($cases, <<<'PHP'
+[$payload, $chunk] = $case;
+foreach ($types as $type) {
     // Include a later complete-write retirement after a successful partial prefix.
     foreach ([0, 1, (int) ceil(strlen($payload) / $chunk)] as $retireAt) {
         $handle = \pmssTestingMemoryStreamCreate();

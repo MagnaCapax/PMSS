@@ -2,7 +2,7 @@
 /** Cover sysfs root and rotational input guards in scripts/lib/cgroup/readIopsStorage.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../cgroup/readIopsStorage.php';
 
@@ -20,13 +20,11 @@ function file_get_contents($path) { throw new \RuntimeException('Unexpected cont
 function pmssBlockDeviceLeaves() { throw new \RuntimeException('Unexpected topology probe'); }
 PHP
             )
-            .'$roots = '.var_export($roots, true).'; $devices = '.var_export($devices, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($roots as $root) {
+            .'$devices = '.var_export($devices, true).';'.\pmssTestingCaseRowsSource($roots, <<<'PHP'
     foreach ($devices as $device) {
-        $rows[] = [pmssCgroupPolicyHomeDeviceIsMdBacked('/dev/'.$device, $root),
-            pmssCgroupPolicyHomeStorageClassResolve('/dev/'.$device, $root)];
+        $rows[] = [pmssCgroupPolicyHomeDeviceIsMdBacked('/dev/'.$device, $case),
+            pmssCgroupPolicyHomeStorageClassResolve('/dev/'.$device, $case)];
     }
-}
 PHP)));
     }
 
