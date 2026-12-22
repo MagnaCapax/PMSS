@@ -2922,3 +2922,16 @@ static reconstruction reproduces the original sources. Runtime LOC delta: 0;
 test PHP delta: -12; behavior concepts delta: 0; duplicated assembly sites: -7.
 Changed-file PHP syntax and whitespace checks pass; execution stays on the testing
 VM/CI. Cooling-period files and the protected harness remain unchanged.
+
+A further 2026-12-22 mode-3 survey inspected older operator and customer
+subsystems alongside the supplied candidates. Deluge's compatibility callbacks
+already share read, transformation, unchanged-input, dry-run and write handling
+through `deluge/patchFile.php`; its venv preflight separately distinguishes a
+required legacy repair from an unsupported newer layout. Tracker cleanup already
+separates in-memory selection, backup verification and guarded replacement.
+The LinuxServer catalog's generated-source and standalone-loading contracts are
+recorded in [the customer apps contracts](contracts.md#customer-apps-controls--etcskelwwwscriptsincappsstatusphp-and-related-parts).
+No safe, substantial net-negative arc was established within 20 files/2,000
+changed lines; the uncertainty stop applies. Runtime LOC delta: 0; concepts
+delta: 0; no behavior lock added; simplification remains unmet. This record changes
+documentation only; tests remain on the testing VM/CI.
