@@ -2940,3 +2940,16 @@ No safe, substantial net-negative arc was established within 20 files/2,000
 changed lines; the uncertainty stop applies. Runtime LOC delta: 0; concepts
 delta: 0; no behavior lock added; simplification remains unmet. This record changes
 documentation only; tests remain on the testing VM/CI.
+
+A further mode-3 devbox survey ranked tracked runtime PHP sizes beyond the
+recent candidates and inspected traffic reporting, host statistics, quota
+snapshots, storage benchmarks, AI-tool installation and customer statistics.
+Traffic already separates acquisition and projections; storage jobs share fio
+and dd execution; AI tools share publication while preserving tool-specific
+convergence gates (ADR 0241); customer charts share dataset normalization and
+rendering. No safe, substantial net-negative arc was established within
+20 files/2,000 changed lines, so the uncertainty stop applies. Runtime LOC
+delta: 0; concepts delta: 0; no behavior lock added; simplification remains unmet.
+Only this record changed. Diff/whitespace review applies; no PHP/shell files or
+symbols changed. Tests remain on the testing VM/CI; cooling files and the
+protected harness remain unchanged.
