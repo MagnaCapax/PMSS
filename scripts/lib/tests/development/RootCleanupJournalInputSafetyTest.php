@@ -39,10 +39,8 @@ PHP));
             '0123456789abcdef0123456789abcdef'];
         $inputs = []; $expected = [];
         foreach ($ids as $id) {
-            foreach ([$id, $id."\n", " \t".$id."\r\n", "\v".$id."\t "] as $raw) {
-                $inputs[] = $raw;
-                $expected[] = ['/var/log/journal/'.$id, [['read', '/etc/machine-id']]];
-            }
+            array_push($inputs, $id, $id."\n", " \t".$id."\r\n", "\v".$id."\t ");
+            array_push($expected, ...array_fill(0, 4, ['/var/log/journal/'.$id, [['read', '/etc/machine-id']]]));
         }
         $this->assertSame($expected, $this->fixture($inputs));
     }

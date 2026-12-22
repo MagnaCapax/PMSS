@@ -10,10 +10,8 @@ class RootCleanupCliSpaceSafetyTest extends InputObservationTestCase
     /** Unavailable initial observations retain the unknown-capacity no-op before discovery. */
     public function testMalformedInitialReadingsCannotCertifySpacePressure(): void
     {
-        $expected = array_fill(0, 36, [[0, [['free', '/'], ['total', '/']]],
-            "Root use 0% < --min-pct 90%: nothing to do (use --force to override).\n"]);
-        $expected[] = 0;
-        $this->assertSame($expected, $this->fixture(<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 36, [[0, [['free', '/'], ['total', '/']]],
+            "Root use 0% < --min-pct 90%: nothing to do (use --force to override).\n"]), [0]), $this->fixture(<<<'PHP'
 foreach ($invalid as $value) {
     $rows[] = cleanup($value, 10000, ['--apply']);
     $rows[] = cleanup(500, $value, ['--apply']);
@@ -52,9 +50,7 @@ PHP));
     /** Invalid final reads cannot report a full root filesystem after cleanup. */
     public function testMalformedAuditReadingsUseTheUnknownFallback(): void
     {
-        $expected = array_fill(0, 18, $this->applied(95, 0));
-        $expected[] = 0;
-        $this->assertSame($expected, $this->fixture(<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 18, $this->applied(95, 0)), [0]), $this->fixture(<<<'PHP'
 foreach ($invalid as $value) $rows[] = cleanup(500, 10000, ['--apply', '--quiet'], $value);
 $rows[] = $object->calls;
 PHP));

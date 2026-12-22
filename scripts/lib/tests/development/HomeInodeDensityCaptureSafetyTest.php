@@ -44,13 +44,12 @@ PHP)
     {
         $cases = ['4096 1024 128', " \t4096 1024 128\r\n", "\n4096 1024 128\nignored output",
             "4096 1024 128 extra\n1 1 1", "004096\t001024  000128\r\n"];
-        $expected = array_merge(self::PROBE_EVENTS, [
+        $this->assertSame(array_fill(0, count($cases), array_merge(self::PROBE_EVENTS, [
             ['json', ['event' => 'home_inode_density', 'status' => 'ok', 'path' => '/fixture/home',
                 'block_size' => 4096, 'blocks' => 1024, 'inodes' => 128,
                 'bytes_per_inode' => 32768, 'threshold_bytes' => 262144]],
             ['log', '[OK] Home inode density is 32.0 KiB per inode on /fixture/home (threshold 256.0 KiB per inode)'],
-        ]);
-        $this->assertSame(array_fill(0, count($cases), $expected), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        ])), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $value = $case;
     $rows[] = check(['stdout' => $value]);
 PHP)

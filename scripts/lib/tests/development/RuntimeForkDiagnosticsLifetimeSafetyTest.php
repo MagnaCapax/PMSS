@@ -29,9 +29,8 @@ PHP));
 
     public function testReadFaultsKeepTheirIdentityAndCloseOnlySurvivingHandles(): void
     {
-        $pair = [[true, ['open', 'read', 'close'], ['99'], false],
-            [true, ['open', 'read'], ['99'], false]];
-        $this->assertSame(array_merge($pair, $pair), $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge(...array_fill(0, 2, [[true, ['open', 'read', 'close'], ['99'], false],
+            [true, ['open', 'read'], ['99'], false]])), $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $kind) foreach ([null, 1] as $retireAt) {
     $GLOBALS['failure'] = new $kind('directory read fault');
     [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\scan', [['17', '99']]);

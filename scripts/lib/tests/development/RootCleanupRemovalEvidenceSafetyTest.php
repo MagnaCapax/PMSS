@@ -37,9 +37,8 @@ PHP));
     /** A failed timestamp remains unknown; objects cannot supply it through conversion. */
     public function testMissingSecurityTimestampsStopBeforeTheDeletionGate(): void
     {
-        $expected = array_fill(0, 11, [[], [['space', '/'], ['mtime', '/var/log/auth.log.1']]]);
-        $expected[] = 0;
-        $this->assertSame($expected, $this->fixture(<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 11, [[], [['space', '/'], ['mtime', '/var/log/auth.log.1']]]), [0]),
+            $this->fixture(<<<'PHP'
 $object = \pmssTestingStringableValue('10', new \Error('conversion'));
 foreach ([false, null, true, 0.0, 10.5, '', '10', [], [10], new \stdClass(), $object] as $mtime) {
     $rows[] = removal('security', true, $mtime);
@@ -51,9 +50,8 @@ PHP));
     /** Sorting cannot coerce corrupt metadata or hide the next valid security log. */
     public function testFailedTimestampDoesNotHideTheNextSecurityLog(): void
     {
-        $expected = array_fill(0, 26, [['/var/log/wtmp.1' => [19, 20]], [['unlink', '/var/log/wtmp.1']]]);
-        $expected[] = 0;
-        $this->assertSame($expected, $this->fixture(<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 26, [['/var/log/wtmp.1' => [19, 20]], [['unlink', '/var/log/wtmp.1']]]), [0]),
+            $this->fixture(<<<'PHP'
 $GLOBALS['value'] = true; $GLOBALS['allowed'] = true;
 $object = \pmssTestingStringableValue('10', new \Error('conversion'));
 $security = ['/var/log/auth.log.1' => 17, '/var/log/wtmp.1' => 19];
