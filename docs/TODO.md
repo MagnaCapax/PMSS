@@ -955,6 +955,17 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   cumulative runtime LOC delta 0; concepts delta 0. Only this record changed;
   documentation whitespace review applies, with tests left to the testing VM/CI.
 
+  The 2026-12-22 mode-4 devbox recheck compared 2,568 tracked PHP/shell/JavaScript
+  files outside selected bundled trees. Variable-normalized twelve-line windows
+  (280-byte minimum) found three overlapping three-file groups, all in these
+  facades. Shorter line windows, literal-normalized token windows and embedded
+  fixture-function comparisons also selected test scaffolding and local adapters;
+  these fingerprints do not prove equivalence or exclude other duplication.
+  Source, contract and legacy-loader fixture review retained ADR 0322's delivery
+  prerequisite, triggering the architectural stop. Consolidation remains unmet:
+  cumulative runtime LOC delta 0; concepts delta 0. Only this record changed;
+  documentation whitespace review applies, with tests left to the testing VM/CI.
+
 ## Recently Completed
 
 - Single-run locking for updates is implemented (lock + JSON events) in `ab31f8b`.
