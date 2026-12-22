@@ -2,6 +2,12 @@
 
 This short checklist makes it easy to rehearse and diagnose an update.
 
+`RuntimeLockCleanupSafetyTest` exercises acquisition and release with failed or
+malformed close results, exceptions and errors before or after stream retirement,
+and simultaneous operation/cleanup faults. It checks busy state, transfer ownership
+and exact throwable identity using intercepted memory streams. Runtime behavior
+is unchanged; devbox checks PHP syntax, with execution left to the testing VM/CI.
+
 The 2026-12-22 mode-3 recheck ranked tracked operator PHP sizes beyond the
 recent-file candidates and inspected network, MOTD, diagnostics, filesystem,
 web configuration, benchmark and statistics modules. Resource and traffic
