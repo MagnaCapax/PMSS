@@ -42,21 +42,23 @@ class StorageHealthSpaceResultSafetyTest extends TestCase
                 return count($calls) === 1 ? $result : ['rc' => 0, 'stdout' => self::STAT_OK];
             };
             // Neither mount needs device-ID lookup, keeping every case independent of the host.
-            $entries = \pmssStorageHealthSnapshotSpace('fixture-time', ['/fixture/mount', '/'], $capture);
             $this->assertSame([[[
                 'timestamp' => 'fixture-time', 'kind' => 'fs', 'device' => '/fixture/mount',
                 'severity' => 'warn', 'flags' => ['space_unreadable'], 'metrics' => [],
             ], self::ROOT_ENTRY], [
                 ["stat -f -c '%S %b %f %a %c %d' '/fixture/mount'", 15],
                 ["stat -f -c '%S %b %f %a %c %d' '/'", 15],
-            ]], [$entries, $calls], 'result '.$index);
+            ]], [\pmssStorageHealthSnapshotSpace('fixture-time', ['/fixture/mount', '/'], $capture), $calls], 'result '.$index);
         }
         $this->assertSame(0, $object->calls);
     }
 
     public function testDiagnosticContainersRemainUnconvertedAndStreamsStayOpen(): void
     {
-        $observed = \pmssTestingTextContainerCapture('diagnostic', static function (array $values): array {
+        $this->assertSame([array_fill(0, 9, [[
+            'timestamp' => 'fixture-time', 'kind' => 'fs', 'device' => '/',
+            'severity' => 'warn', 'flags' => ['space_unreadable'], 'metrics' => [],
+        ]]), true, false, 0, 0, 0], \pmssTestingTextContainerCapture('diagnostic', static function (array $values): array {
             $rows = [];
             foreach ($values as $stderr) {
                 // Injected captures keep both stream inputs and every mount independent of the host.
@@ -65,11 +67,7 @@ class StorageHealthSpaceResultSafetyTest extends TestCase
                 ])['capture']);
             }
             return $rows;
-        });
-        $this->assertSame([array_fill(0, 9, [[
-            'timestamp' => 'fixture-time', 'kind' => 'fs', 'device' => '/',
-            'severity' => 'warn', 'flags' => ['space_unreadable'], 'metrics' => [],
-        ]]), true, false, 0, 0, 0], $observed);
+        }));
     }
 
     public function testSuccessfulCaptureKeepsMetricsWithoutRequiringUnusedFields(): void
@@ -83,8 +81,8 @@ class StorageHealthSpaceResultSafetyTest extends TestCase
                 $calls[] = [$command, $timeout];
                 return $result;
             };
-            $entries = \pmssStorageHealthSnapshotSpace('fixture-time', ['/'], $capture);
-            $this->assertSame([[self::ROOT_ENTRY], [["stat -f -c '%S %b %f %a %c %d' '/'", 15]]], [$entries, $calls]);
+            $this->assertSame([[self::ROOT_ENTRY], [["stat -f -c '%S %b %f %a %c %d' '/'", 15]]],
+                [\pmssStorageHealthSnapshotSpace('fixture-time', ['/'], $capture), $calls]);
         }
     }
 }

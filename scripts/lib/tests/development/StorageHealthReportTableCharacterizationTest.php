@@ -50,10 +50,9 @@ final class StorageHealthReportTableCharacterizationTest extends TestCase
         $title = 'Storage health (latest snapshot fixture)';
         $this->assertSame($title."\n".str_repeat('=', strlen($title))
             ."\n\nSummary: 0 ok, 0 warn, 0 fail\n\nJSONL: /fixture/history.jsonl\n", $this->tableOutput([], []));
-        $output = $this->tableOutput([], [['severity' => 'future']],
-            [['metrics' => 'malformed', 'message' => 'must not print']]);
         $this->assertStringContainsAndOmitsStrings(['Summary: 0 ok, 2 warn, 0 fail', '?    FUTURE', '!!   WARN'],
-            ['must not print', 'Disks'], $output);
+            ['must not print', 'Disks'], $this->tableOutput([], [['severity' => 'future']],
+                [['metrics' => 'malformed', 'message' => 'must not print']]));
     }
 
     public function testWideModelsAndNonIntegerMetricsKeepLegacyProjection(): void

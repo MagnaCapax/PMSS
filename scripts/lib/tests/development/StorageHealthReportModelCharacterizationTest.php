@@ -11,15 +11,6 @@ final class StorageHealthReportModelCharacterizationTest extends TestCase
 {
     public function testRecordModelLoadsWithoutAcquisitionAndPreservesOrderedStatusFields(): void
     {
-        $output = $this->pmssRunRepoInlinePhpRequire('scripts/lib/storageHealth/reportModel.php', <<<'PHP'
-$rows = [];
-foreach ([[], ['standby', 'standby'], ['health_not_ok'], ['new_finding'], ['degraded', 'standby']] as $flags) {
-    $rows[] = pmssStorageHealthEntryFinalize(
-        pmssStorageHealthDeviceEntryBuild('smart', ['path' => '/fixture/device'], 'fixture', 1), $flags);
-}
-echo json_encode([$rows, function_exists('pmssCommandCapture'), function_exists('pmssStorageHealthSnapshotSmart')]);
-PHP
-        );
         $base = ['timestamp' => 'fixture', 'kind' => 'smart', 'device' => '/fixture/device',
             'kname' => '', 'model' => '', 'serial' => '', 'rota' => 1, 'size' => ''];
         $this->assertSame([[
@@ -28,7 +19,15 @@ PHP
             $base + ['flags' => ['health_not_ok'], 'severity' => 'fail', 'ok' => false],
             $base + ['flags' => ['new_finding'], 'severity' => 'warn', 'ok' => false],
             $base + ['flags' => ['degraded', 'standby'], 'severity' => 'fail', 'ok' => false],
-        ], false, false], json_decode($output, true));
+        ], false, false], json_decode($this->pmssRunRepoInlinePhpRequire('scripts/lib/storageHealth/reportModel.php', <<<'PHP'
+$rows = [];
+foreach ([[], ['standby', 'standby'], ['health_not_ok'], ['new_finding'], ['degraded', 'standby']] as $flags) {
+    $rows[] = pmssStorageHealthEntryFinalize(
+        pmssStorageHealthDeviceEntryBuild('smart', ['path' => '/fixture/device'], 'fixture', 1), $flags);
+}
+echo json_encode([$rows, function_exists('pmssCommandCapture'), function_exists('pmssStorageHealthSnapshotSmart')]);
+PHP
+        ), true));
     }
 
     public function testMetadataClassificationLeavesTheInputUntouched(): void

@@ -1,5 +1,10 @@
 # Testing Orchestration
 
+Six storage-health and iostat suites consume observations and expected projections
+at their assertions, removing eleven single-use bindings. Runtime LOC delta: 0;
+test LOC delta: -7; staging concepts delta: -11. Child sources and test IDs remain;
+changed-file PHP syntax passes; execution stays on the testing VM/CI.
+
 The next whole-tree DRY survey inventoried 5,664 tracked paths and compared
 2,583 first-party source files, including PHP-bearing and shebang commands.
 Exact-block and variable-normalized comparisons led to compound row reports in

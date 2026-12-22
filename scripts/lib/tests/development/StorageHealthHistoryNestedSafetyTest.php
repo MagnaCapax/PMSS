@@ -9,8 +9,8 @@ class StorageHealthHistoryNestedSafetyTest extends TextContainerTestCase
 {
     public function testMalformedNestedValuesRetainHistoryWithoutConversionOrConsumption(): void
     {
-        $expected = array_merge(...array_fill(0, 63, [[true, true], true]));
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), 'nested', <<<'PHP'
+        $this->assertSame([array_merge(...array_fill(0, 63, [[true, true], true])), true, false, 0, 0, 0],
+            $this->pmssRunTextContainerRowsFixture($this->fixture(), 'nested', <<<'PHP'
     foreach ($containers as $value) {
         foreach (['smart', 'nvme', 'fs'] as $kind) {
             $fields = $kind === 'smart' ? ['flags', 'health']

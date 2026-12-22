@@ -10,8 +10,7 @@ class StorageHealthHistoryFiniteBytesSafetyTest extends InputObservationTestCase
 {
     public function testNonfiniteBytesRetainHistoryAndAllowLaterRecovery(): void
     {
-        $expected = array_merge(...array_fill(0, 11, [[true, true], true]));
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_merge(...array_fill(0, 11, [[true, true], true])), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $values = [INF, -INF, NAN, '1e400', '-1e400', str_repeat('9', 400), '-'.str_repeat('9', 400)];
 // JSON accepts exponent notation whose decoded PHP value exceeds the float range.
 foreach (['1e400', '-1e400', '9'.str_repeat('0', 399), '-9'.str_repeat('0', 399)] as $raw) {
