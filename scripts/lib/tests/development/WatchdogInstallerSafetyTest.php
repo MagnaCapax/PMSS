@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** The hardware watchdog reboots a host that stops answering it: it is enabled only after every setup step worked. */
-class WatchdogInstallerSafetyTest extends TestCase
+class WatchdogInstallerSafetyTest extends LibraryFixtureTestCase
 {
     private const STEPS = ['Ensuring watchdog script directory exists', 'Installing watchdog configuration',
         'Installing watchdog network check', 'Installing watchdog home write check'];
@@ -41,10 +41,10 @@ function pmssFileWriteComplete($path, $data) {
 PHP;
         $scenario += ['devices' => ['/dev/watchdog'], 'types' => [], 'unit' => [], 'fail' => [], 'unreadable' => false,
             'writeFails' => false, 'regexError' => false];
-        return $this->pmssRunInlinePhpJson('$GLOBALS["s"] = '.var_export($scenario, true).'; $GLOBALS["fs"] = [];'
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('WatchdogFixture', 'scripts/lib/update/apps/watchdog.php',
+            '$GLOBALS["s"] = '.var_export($scenario, true).'; $GLOBALS["fs"] = [];'
             .'if ($GLOBALS["s"]["regexError"]) { ini_set("pcre.jit", "0"); ini_set("pcre.backtrack_limit", "1"); }'
-            .'eval('.var_export('namespace WatchdogFixture;'.$stubs, true).');'
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/watchdog.php', 'WatchdogFixture')
+            .$stubs)
             .'echo json_encode(["steps" => $GLOBALS["steps"] ?? [], "conf" => $GLOBALS["fs"]["/etc/watchdog.conf"] ?? null,'
             .' "log" => $GLOBALS["log"] ?? []]);');
     }

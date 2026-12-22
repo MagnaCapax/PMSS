@@ -113,13 +113,12 @@ PHP);
     }
     public function testResolvedMarkerPolicyKeepsRemovalOrderAndMissingKeyBehavior(): void
     {
-        $script = <<<'PHP'
-namespace RtorrentResolvedFixture;
+        $script = $this->pmssObservationLibraryFixture('RtorrentResolvedFixture', 'scripts/lib/rtorrent/watchdogState.php', <<<'PHP'
 function pmssPathTargetIsSafe(...$args) { return true; }
 function is_file($path) { return true; }
 function unlink($path) { $GLOBALS['removed'][] = $path; return true; }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/rtorrent/watchdogState.php', 'RtorrentResolvedFixture')
+            )
             .'$GLOBALS["removed"] = [];';
         $keys = ['missing', 'acceptQueueWedge', 'startMarker', 'startFailure', 'sessionReset', 'escalation'];
         foreach ([

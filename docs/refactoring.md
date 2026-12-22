@@ -1,5 +1,10 @@
 # Refactoring Guidelines
 
+Five logging, cgroup, rTorrent, watchdog and CA-hook fixture builders reuse the
+existing namespace/setup/library assemblers. Shims, module order, native Throwable
+imports and assertions remain local. Runtime LOC delta: 0; test LOC delta: -5;
+duplicated builders: -5; behavior concepts delta: 0. Tests stay on the testing VM/CI.
+
 `PrivateTempConversionCleanupSafetyTest` covers guarded file cleanup before
 temporary directory creation succeeds: failed cleanup returns, probe/unlink
 fault precedence, replacement paths and acquisition failures. All filesystem

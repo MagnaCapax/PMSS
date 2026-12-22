@@ -2,9 +2,9 @@
 /** Check CA bootstrap ordering, failure isolation and the store hook's test-mode guard. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
-final class TorrentClientsCaBundleHookTest extends TestCase
+final class TorrentClientsCaBundleHookTest extends LibraryFixtureTestCase
 {
     public function testBootstrapPrecedesCatalogAndContainsCaFailures(): void
     {
@@ -30,23 +30,22 @@ PHP
         foreach (['store', 'projection'] as $module) {
             $this->pmssWriteRelativeFile($root, 'torrentClients/'.$module.'.php', '<?php');
         }
-        // The global entrypoint's catch must keep referring to PHP's native Throwable.
-        $library = $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/torrentClientStore.php',
-            'CaHookFixture; use \\Throwable');
         foreach ([null, false, true] as $testMode) {
             foreach (['', 'RuntimeException', 'Error'] as $caError) {
                 foreach ([false, true] as $catalogError) {
                     // Each child includes the real entrypoint once, using inert dependency files.
-                    $setup = 'namespace CaHookFixture; $GLOBALS["root"] = '.var_export($root, true).';'
+                    $setup = '$GLOBALS["root"] = '.var_export($root, true).';'
                         .'$GLOBALS["events"] = []; $GLOBALS["warnings"] = [];'
                         .'$GLOBALS["caError"] = '.var_export($caError, true).';'
                         .'$GLOBALS["catalogError"] = '.var_export($catalogError, true).';';
                     if ($testMode !== null) $setup .= 'define("PMSS_TEST_MODE", '.var_export($testMode, true).');';
-                    $result = $this->pmssRunInlinePhpJson($setup.<<<'PHP'
+                    // The global entrypoint's catch must keep referring to PHP's native Throwable.
+                    $result = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('CaHookFixture; use \\Throwable',
+                        'scripts/lib/update/apps/torrentClientStore.php', $setup.<<<'PHP'
 function dirname($path, $levels = 1) { return $GLOBALS['root']; }
 function error_log($message) { $GLOBALS['warnings'][] = $message; }
 PHP
-                        .$library.'echo json_encode([$GLOBALS["events"], $GLOBALS["warnings"]]);');
+                        ).'echo json_encode([$GLOBALS["events"], $GLOBALS["warnings"]]);');
                     $this->assertSame($testMode === true ? [] : ['ca', 'catalog'], $result[0]);
                     $expected = $testMode === true ? [] : array_merge($caError === '' ? []
                         : ['[WARN] torrent client CA bundle setup skipped: CA fixture failure'],

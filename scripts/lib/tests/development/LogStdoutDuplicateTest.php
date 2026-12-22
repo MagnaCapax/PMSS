@@ -34,13 +34,11 @@ PHP), [], '2>&1'));
 
     public function testMalformedPathsReturnFalseBeforeMetadataProbes(): void
     {
-        $this->assertSame(array_fill(0, 6, false), $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace LogStreamPathFixture;
+        $this->assertSame(array_fill(0, 6, false), $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('LogStreamPathFixture', 'scripts/lib/log.php', <<<'PHP'
 function fstat($handle) { throw new \RuntimeException('unexpected stream probe'); }
 function stat($path) { throw new \RuntimeException('unexpected path probe'); }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/log.php',
-            'LogStreamPathFixture', ['log/append.php']).\pmssTestingCaseRowsSource(['', "\0", "\0/unused/log", "/unused/log\0", "/unused/lo\0g", "/unused/log\0suffix"], <<<'PHP'
+            , ['observe', 'operationObserve'], ['log/append.php']).\pmssTestingCaseRowsSource(['', "\0", "\0/unused/log", "/unused/log\0", "/unused/lo\0g", "/unused/log\0suffix"], <<<'PHP'
 $rows[] = pmssLogStreamIsFile('STDOUT', $case);
 PHP)));
     }

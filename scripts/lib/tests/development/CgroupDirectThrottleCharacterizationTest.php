@@ -105,12 +105,11 @@ PHP));
     public function testUidFailuresRetainTheirWarningAndErrorCount(): void
     {
         $this->assertSame([[null, 6, ['no passwd entry fixtur01']], [null, 6, ['unsafe passwd uid fixtur01']],
-            [null, 6, ['unsafe passwd uid fixtur01']], [1001, 5, []], [1002, 5, []]], $this->pmssRunInlinePhpJson(<<<'PHP'
-namespace CgroupDirectUidFixture;
+            [null, 6, ['unsafe passwd uid fixtur01']], [1001, 5, []], [1002, 5, []]], $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('CgroupDirectUidFixture', 'scripts/lib/cgroup/directApply.php', <<<'PHP'
 function posix_getpwnam($user) { return $GLOBALS['pwd']; }
 function syslog($level, $message) { $GLOBALS['messages'][] = $message; }
 PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/cgroup/directApply.php', 'CgroupDirectUidFixture').FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, ['uid' => 0], ['uid' => 'bad'], ['uid' => '1001'], ['uid' => 1002]] as $pwd) {
     $GLOBALS['pwd'] = $pwd; $GLOBALS['messages'] = []; $errors = 5;
     $uid = pmssCgroupDirectUserUidOrError('fixtur01', $errors);
