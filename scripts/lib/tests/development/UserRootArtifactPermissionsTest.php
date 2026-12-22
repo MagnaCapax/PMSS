@@ -2,9 +2,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
+require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 
 class UserRootArtifactPermissionsTest extends EntrypointFixtureTestCase
 {
+    use InlinePhpJsonTestTrait;
     /** Exercise the lstat decision and captured user log without system changes. */
     private function decide(string $path, $stat, string $writer = 'scripts/util/writeHomeMarker.php'): array
     {
@@ -113,9 +115,7 @@ PHP;
             .' \RootArtifactConvergeFixture\pmssUserPermissionsConverge("fixtur01", "/home/fixtur01", ["uid" => 1000, "gid" => 1000]);'
             .' echo json_encode($GLOBALS["calls"]);';
         $touched = function (array $owners) use ($script): array {
-            $run = $this->pmssExecInlinePhp($script, ['FIXTURE_OWNERS' => json_encode($owners)]);
-            $this->assertSame(0, $run['rc'], $run['output']);
-            $calls = $this->pmssDecodeJsonArray($run['output']);
+            $calls = $this->pmssExecInlinePhpJson($script, ['FIXTURE_OWNERS' => json_encode($owners)]);
             $calls = array_values(array_filter($calls, static function (array $call): bool { return in_array($call[1], ['.billingId', '.notifyEmail'], true); }));
             sort($calls);
             return $calls;

@@ -2,9 +2,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 
 class FilemanagerSkeletonContractTest extends TestCase
 {
+    use InlinePhpJsonTestTrait;
     /** The php-cgi that matches the PHP running the suite: the web server runs the panel through it. */
     private function phpCgi(): string
     {
@@ -105,12 +107,10 @@ else $_POST = ['del' => 'victim', 'action_token' => %s];
 pmssTestingStdoutShutdownCapture(static function () { return json_encode([http_response_code(), file_exists(%s)]); });
 require %s;
 PHP;
-            $run = $this->pmssExecInlinePhp(sprintf(
+            $result = $this->pmssExecInlinePhpJson(sprintf(
                 $script, var_export('../'.ltrim($home, '/'), true), var_export($method, true),
                 var_export($method, true), var_export($token, true), var_export($home.'/victim', true), var_export($source, true)
             ));
-            $this->assertSame(0, $run['rc'], $run['output']);
-            $result = $this->pmssDecodeJsonArray($run['output'], $run['output']);
             $this->assertSame($case === 'POST-valid', !$result[1], $case);
             if ($case !== 'POST-valid') $this->assertSame(403, $result[0]);
         }
@@ -180,12 +180,10 @@ PHP;
                 'ajax-json-number' => 1, 'ajax-json-array' => [], 'ajax-json-null' => null];
             $body = array_key_exists($name, $types)
                 ? json_encode(['ajax' => 1, 'type' => $types[$name], 'x' => 'save', 'content' => 'changed']) : '';
-            $run = $this->pmssExecInlinePhp(sprintf(
+            $result = $this->pmssExecInlinePhpJson(sprintf(
                 $script, var_export('../'.ltrim($home, '/'), true), var_export($post, true),
                 var_export($files, true), var_export($body, true), var_export($home.'/victim', true), var_export($source, true)
             ));
-            $this->assertSame(0, $run['rc'], $name.': '.$run['output']);
-            $result = $this->pmssDecodeJsonArray($run['output'], $run['output']);
             if (strpos($name, 'readonly-') === 0) {
                 $this->assertTrue($result[0] !== 403, $name);
                 $this->assertSame('keep', $result[1], $name);
@@ -269,9 +267,7 @@ PHP;
             var_export($source, true),
             var_export($local, true)
         );
-        $run = $this->pmssExecInlinePhp($script);
-        $this->assertSame(0, $run['rc'], 'Filemanager settings probe failed: '.$run['output']);
-        $result = $this->pmssDecodeJsonArray($run['output'], 'Filemanager settings probe did not return JSON: '.$run['output']);
+        $result = $this->pmssExecInlinePhpJson($script);
         $this->assertSame(['lang', 'error_reporting', 'show_hidden', 'hide_Cols', 'calc_folder'], array_keys($result['defaults']));
         $this->assertFalse($result['createdOnRead']);
         $this->assertTrue($result['saved']);
@@ -340,9 +336,7 @@ $result = array(
 echo json_encode($result);
 PHP;
         $script = sprintf($script, var_export($user, true), var_export($source, true));
-        $run = $this->pmssExecInlinePhp($script);
-        $this->assertSame(0, $run['rc'], 'Filemanager helper probe failed: '.$run['output']);
-        return $this->pmssDecodeJsonArray($run['output'], 'Filemanager helper probe did not return JSON: '.$run['output']);
+        return $this->pmssExecInlinePhpJson($script);
     }
 
     /** No page the browser gets asks the project's site for configuration, or runs what it would answer with. */
@@ -451,9 +445,7 @@ PHP;
             .' $temp = tempnam(sys_get_temp_dir(), "fm-hop-"); $info = new stdClass(); $err = false;'
             .' $ok = \FmHopFixture\fm_remote_url_download('.var_export($url, true).', $temp, $info, $err); @unlink($temp);'
             .' echo json_encode(["ok" => $ok, "error" => $err, "fetches" => $GLOBALS["fetches"], "public" => $public]);';
-        $run = $this->pmssExecInlinePhp($script);
-        $this->assertSame(0, $run['rc'], 'Filemanager hop probe failed: '.$run['output']);
-        return $this->pmssDecodeJsonArray($run['output'], 'Filemanager hop probe did not return JSON: '.$run['output']);
+        return $this->pmssExecInlinePhpJson($script);
     }
 
     /** A redirect is followed one validated hop at a time: each hop is resolved again, refused when it is not public, and fetched only at the address that was validated. */

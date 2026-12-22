@@ -2,14 +2,16 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
 class FstrimTimerTest extends TestCase
 {
+    use InlinePhpJsonTestTrait;
     public function testTimerStateMatrix(): void
     {
         // An isolated process supplies a logmsg spy before the runtime is loaded.
-        $result = $this->pmssExecInlinePhp(
+        $states = $this->pmssExecInlinePhpJson(
             'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.sprintf(<<<'PHP'
 function logmsg(string $message): void { $GLOBALS['trimLogs'][] = $message; }
 require_once %s;
@@ -25,8 +27,6 @@ PHP
         'logs' => $GLOBALS['trimLogs'],
     ];
 PHP), var_export(dirname(__DIR__, 2).'/update/services/systemd.php', true)), [], '2>&1');
-        $this->assertSame(0, $result['rc']);
-        $states = $this->pmssDecodeJsonArray($result['output'], $result['output']);
 
         $empty = ['commands' => [], 'descriptions' => [], 'logs' => []];
         $this->pmssAssertArraySubsetSame(['enabled' => $empty, 'null' => $empty, 'disabled' => [

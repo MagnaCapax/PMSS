@@ -2,9 +2,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 
 class UpdateBootstrapLockReleaseTest extends TestCase
 {
+    use InlinePhpJsonTestTrait;
     /** The bootstrap and phase two lock the same file, which lives in the state directory and not under the volatile /var/run. */
     public function testBootstrapAndPhase2ShareTheStateDirectoryLockPath(): void
     {
@@ -63,7 +65,7 @@ class UpdateBootstrapLockReleaseTest extends TestCase
     }
     public function testReleaseUpdateLockDoesNotDependOnRuntimeHelper(): void
     {
-        $result = $this->pmssExecInlinePhp(
+        $payload = $this->pmssExecInlinePhpJson(
             'require '.var_export(dirname(__DIR__).'/common/updateBootstrapShim.php', true).'; '
             .'$path = '.var_export($this->pmssMakeTempFile('pmss-lock-'), true).'; '
             .'$handle = fopen($path, "c+"); '
@@ -76,8 +78,6 @@ class UpdateBootstrapLockReleaseTest extends TestCase
             .'"handle_is_resource" => is_resource($handle)'
             .']);', $this->pmssTestModeEnv());
 
-        $this->assertEquals(0, $result['rc'], 'pmssReleaseUpdateLock should complete without fatal shutdown errors');
-        $payload = $this->pmssDecodeJsonArray($result['output']);
         $this->assertEquals(false, $payload['env'], 'pmssReleaseUpdateLock should clear the held-lock environment flag');
         $this->assertFalse($payload['handle_defined'], 'pmssReleaseUpdateLock should clear the global lock handle');
         $this->assertFalse($payload['handle_is_resource'], 'pmssReleaseUpdateLock should close the lock handle directly');
@@ -85,7 +85,7 @@ class UpdateBootstrapLockReleaseTest extends TestCase
 
     public function testBootstrapExportsHeldLockFdClosePrefix(): void
     {
-        $result = $this->pmssExecInlinePhp(
+        $payload = $this->pmssExecInlinePhpJson(
             'require '.var_export(dirname(__DIR__).'/common/updateBootstrapShim.php', true).'; '
             .'$path = '.var_export($this->pmssMakeTempFile('pmss-lock-'), true).'; '
             .'$handle = fopen($path, "c+"); '
@@ -98,8 +98,6 @@ class UpdateBootstrapLockReleaseTest extends TestCase
             .']); '
             .'fclose($handle);', $this->pmssTestModeEnv());
 
-        $this->assertEquals(0, $result['rc'], 'bootstrap lock fd export should complete');
-        $payload = $this->pmssDecodeJsonArray($result['output']);
         $this->assertTrue(is_string($payload['env']) && preg_match('/^\d+(,\d+)*$/', $payload['env']) === 1, 'Expected numeric lock fd env list');
         $this->assertStringContainsString('>&-; ', $payload['prefix']);
         $this->assertStringContainsString($payload['prefix'], $payload['command']);
@@ -121,7 +119,7 @@ class UpdateBootstrapLockReleaseTest extends TestCase
     public function testRuntimeLockFdListRejectsUnsafeFdRootFailSoft(): void
     {
         $runtime = dirname(__DIR__, 3).'/lib/runtime.php';
-        $result = $this->pmssExecInlinePhp(
+        $payload = $this->pmssExecInlinePhpJson(
             'require '.var_export($runtime, true).'; '
             .'$path = '.var_export($this->pmssMakeTempFile('pmss-lock-'), true).'; '
             .'$handle = fopen($path, "c+"); '
@@ -132,8 +130,6 @@ class UpdateBootstrapLockReleaseTest extends TestCase
             .'fclose($handle);',
             $this->pmssTestModeEnv());
 
-        $this->assertEquals(0, $result['rc'], 'runtime lock fd scan should reject unsafe roots without warnings');
-        $payload = $this->pmssDecodeJsonArray($result['output']);
         $this->pmssAssertArraySubsetSame(['empty' => [], 'nul' => []], $payload);
     }
 
@@ -166,7 +162,7 @@ class UpdateBootstrapLockReleaseTest extends TestCase
     }
     public function testReleaseUpdateLockIsSafeWhenHandleAlreadyMissing(): void
     {
-        $result = $this->pmssExecInlinePhp(
+        $payload = $this->pmssExecInlinePhpJson(
             'require '.var_export(dirname(__DIR__).'/common/updateBootstrapShim.php', true).'; '
             .'putenv("PMSS_UPDATE_LOCK_HELD=1"); '
             .'pmssReleaseUpdateLock(); '
@@ -175,8 +171,6 @@ class UpdateBootstrapLockReleaseTest extends TestCase
             .'"handle_defined" => isset($GLOBALS["PMSS_UPDATE_LOCK_HANDLE"])'
             .']);', $this->pmssTestModeEnv());
 
-        $this->assertEquals(0, $result['rc'], 'pmssReleaseUpdateLock should tolerate a missing handle');
-        $payload = $this->pmssDecodeJsonArray($result['output']);
         $this->assertEquals(false, $payload['env'], 'pmssReleaseUpdateLock should still clear the held-lock environment flag');
         $this->assertFalse($payload['handle_defined'], 'pmssReleaseUpdateLock should leave no global handle behind');
     }

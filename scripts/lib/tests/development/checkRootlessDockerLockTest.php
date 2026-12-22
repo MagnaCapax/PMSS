@@ -2,10 +2,12 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 
 /** Prevent Docker daemons from retaining their watchdog's cron lock (Refs #949). */
 class CheckRootlessDockerLockTest extends TestCase
 {
+    use InlinePhpJsonTestTrait;
     public function testCronSetupExportsTheHeldLockAndRunCommandClosesItInChildren(): void
     {
         $directory = $this->pmssMakeTempDir('pmss-rootless-lock-');
@@ -13,7 +15,7 @@ class CheckRootlessDockerLockTest extends TestCase
         $source = $this->pmssReadRepoFile('scripts/cron/checkRootlessDocker.php');
         // Execute only the real lock setup, without cron logging or account/daemon actions.
         $this->assertSame(1, preg_match('/\$checkRootlessDockerLock = .*?(?=\$logger =)/s', $source, $setup));
-        $result = $this->pmssExecInlinePhp('require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).'; '
+        [$fds, $exported, $rc, $busy, $held] = $this->pmssExecInlinePhpJson('require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).'; '
             .$setup[0]
             .'$fds = pmssLockHandleFdList($checkRootlessDockerLock); '
             .'$exported = getenv(PMSS_UPDATE_LOCK_FDS_ENV); '
@@ -28,8 +30,6 @@ class CheckRootlessDockerLockTest extends TestCase
             'PMSS_RUNCOMMAND_DEBUG' => null,
         ]);
 
-        $this->assertSame(0, $result['rc']);
-        [$fds, $exported, $rc, $busy, $held] = $this->pmssDecodeJsonArray($result['output']);
         $this->assertTrue($fds !== [], 'The fixture must expose an inheritable lock descriptor');
         $this->assertSame(implode(',', $fds), $exported, 'Cron setup must export the acquired lock');
         $this->assertSame(0, $rc);

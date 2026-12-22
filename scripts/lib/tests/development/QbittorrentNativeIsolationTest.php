@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 require_once dirname(__DIR__, 2).'/update.php';
 require_once dirname(__DIR__, 2).'/update/users.php';
 require_once dirname(__DIR__, 2).'/user/torrentPort.php';
@@ -11,6 +12,7 @@ require_once dirname(__DIR__, 4).'/etc/skel/www/scriptsIncAppProcess.php';
 /** Regressions for #984: rootless Docker shares the account UID and process name. */
 final class QbittorrentNativeIsolationTest extends LibraryFixtureTestCase
 {
+    use InlinePhpJsonTestTrait;
     /** Replace proc observations so neither process enumeration nor signals reach the host. */
     private function identityOps(array $executables, array $namespaces = []): array
     {
@@ -159,9 +161,7 @@ PHP;
         // The account's web root is switched off, which is how a suspended account looks.
         $homes = $this->pmssMakeTempDir('pmss-qbt-suspended-');
         $this->pmssEnsureDir($homes.'/fixtur01/www-disabled');
-        $run = $this->pmssExecInlinePhp($libraries.$run, ['FIXTURE_HOMES' => $homes]);
-        $this->assertSame(0, $run['rc'], $run['output']);
-        [$throttle, $repair, $suspended] = $this->pmssDecodeJsonArray($run['output']);
+        [$throttle, $repair, $suspended] = $this->pmssExecInlinePhpJson($libraries.$run, ['FIXTURE_HOMES' => $homes]);
         $this->assertSame([['scoped stop', 'fixtur01', 'qbittorrent', 15]], $throttle, 'a throttle change stops only the native client, gently');
         $this->assertSame([['liveness', 'qbittorrent'], ['scoped stop', 'fixtur01', 'qbittorrent', 15], ['liveness', 'qbittorrent']], array_slice($repair, 0, 3),
             'a port repair reads liveness by identity, stops the native client and reads it again');

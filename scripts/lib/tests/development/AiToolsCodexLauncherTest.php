@@ -2,9 +2,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/AiToolsLauncherTestCase.php';
+require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 
 class AiToolsCodexLauncherTest extends AiToolsLauncherTestCase
 {
+    use InlinePhpJsonTestTrait;
     protected const TOOL = 'codex';
 
     public function testPrecedenceTable(): void
@@ -139,9 +141,7 @@ PHP;
         $script = 'namespace CodexInstallFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/update/apps/aiToolsCodex.php'), true).'; require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/commandShell.php'), true).';'
             .$stubs.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/apps/aiTools/codexInstall.php', 'CodexInstallFixture')
             .'pmssAiToolsCodexInstall(true, false, true, function ($message) {}); echo json_encode($GLOBALS["steps"]);';
-        $run = $this->pmssExecInlinePhp($script);
-        $this->assertSame(0, $run['rc'], $run['output']);
-        $steps = $this->pmssDecodeJsonArray($run['output']);
+        $steps = $this->pmssExecInlinePhpJson($script);
         $this->assertSame(1, preg_match("/^'?install'? '-o' 'root' '-g' 'root' '-m' '0755' '[^']+' '[^']+'\$/", $steps['Installing Codex CLI binary'] ?? ''), implode("\n", $steps));
     }
 }
