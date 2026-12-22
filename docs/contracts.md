@@ -3657,6 +3657,23 @@ DRY objective remains unmet. Only this record changed. Diff/whitespace review
 applies; test execution stays on the testing VM/CI. Cooling-period and protected
 harness files remain unchanged.
 
+The 2026-12-22 DRY recheck inventoried 5,681 tracked paths, selecting 3,873
+sources by extension, PHP prefix or shebang. Variable-normalized body comparison,
+including embedded PHP fixtures, examined 22,167 bodies. Its three-file match
+of at least 85 bytes was argv quoting across customer-local, operator and protected
+common-harness code. Literal-normalized 45-token windows across 1,048 runtime
+PHP sources also selected process enumeration and the panel facade fallbacks.
+These fingerprints do not establish interchangeable behavior or exclude other
+duplication. Native qBittorrent and Transmission selection require the current
+mount namespace and approved executables; the qBittorrent account-write guard
+also counts other namespaces mounting its config and excludes version probes.
+Facade review and `PanelFacadeLoaderCompatibilityTest` retain ADR 0322's
+independent-delivery prerequisite and absent-batch-API contract. The architectural
+stop applies before extraction: runtime LOC delta 0; concepts delta 0; no behavior
+lock added; consolidation remains unmet. Only this record changed; diff/whitespace
+review applies, and tests stay on the testing VM/CI. Cooling-period and protected
+harness files remain unchanged.
+
 - Prefer high-level helpers (`runStep`, `pmssRefreshRepositories`, `pmssApplyDpkgSelections`, `pmssUpdateUserEnvironment`) to keep logs/profile consistent.
 - Honor environment overrides in tests (`PMSS_*` flags) to avoid mutating the real system.
 - Treat vendor/third-party code as read-only unless a narrower rule explicitly allows the change. First-party `etc/skel/www` files are editable normally.
