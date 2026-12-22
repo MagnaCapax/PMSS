@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class PrivateTempProbeEvidenceSafetyTest extends InputObservationTestCase
 {
@@ -19,6 +20,23 @@ class PrivateTempProbeEvidenceSafetyTest extends InputObservationTestCase
         'directory-link' => [1, 'file', ['base-real', 'base-dir', 'base-write', 'directory-link', 'log']],
         'directory-type' => [1, 'file', ['base-real', 'base-dir', 'base-write', 'directory-link', 'candidate-real', 'directory-type', 'log']],
     ];
+
+    /** Probe containers stay unconverted and borrowed; no later mutation or executor may be reached. */
+    public function testContainerProbesKeepRefusalsAndBorrowedStreams(): void
+    {
+        $expected = [];
+        foreach (self::REFUSALS as $row) $expected = array_merge($expected, array_fill(0, 9, $row));
+        $expected[] = 0;
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture()
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
+            .TextContainerTestCase::pmssTextContainerRowsSource('1', <<<'PHP'
+    \fwrite($stream, 'borrowed'); \rewind($stream);
+    foreach ($GLOBALS['phases'] as $phase) {
+        foreach ($containers as $value) $rows[] = probeObserve($phase, $value);
+    }
+    $rows[] = \ftell($stream);
+PHP)));
+    }
 
     /** Probe both truthy and falsy corruption; neither establishes filesystem evidence. */
     public function testMalformedProbesCannotAuthorizeAllocationOwnershipOrRemoval(): void

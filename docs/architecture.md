@@ -926,6 +926,11 @@ Keep the canonical installer/update details under `docs/install.md` and
   paths and cleanup throwable precedence. Refusal or cleanup faults cannot enter
   directory conversion or repeat cleanup; all filesystem mutations are intercepted.
   Runtime LOC delta: 0; runtime concepts delta: 0. Tests run on the testing VM/CI.
+- Private temporary workspace probe, mutation and removal-status suites also
+  exercise arrays, conversion-capable objects, incomplete objects, and live/closed
+  streams. They check refusal results, cleanup ownership and operation boundaries,
+  zero conversion-hook calls, and live borrowed streams retaining their position.
+  Runtime LOC delta: 0; runtime concepts delta: 0. Execution stays on the testing VM/CI.
 - Verified regular-file acquisition and its customer-local support copy clear
   opened-inode metadata before closing a rejected stream, including when inode
   matching or closure throws. Successful acquisition still transfers the live

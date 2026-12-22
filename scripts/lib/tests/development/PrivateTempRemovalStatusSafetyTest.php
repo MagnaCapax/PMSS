@@ -3,11 +3,25 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../runtime/filesystem.php';
 
 class PrivateTempRemovalStatusSafetyTest extends FunctionObservationTestCase
 {
+    /** A zero-looking object or resource cannot certify cleanup or invoke conversion/stream operations. */
+    public function testContainerStatusesKeepFailureWithoutConversionOrStreamConsumption(): void
+    {
+        $expected = array_merge(array_fill(0, 9, [1, $this->events('custom')]), [0]);
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->fixture(
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
+            .TextContainerTestCase::pmssTextContainerRowsSource('0', <<<'PHP'
+    \fwrite($stream, 'borrowed'); \rewind($stream);
+    foreach ($containers as $status) $rows[] = removalObserve($status);
+    $rows[] = \ftell($stream);
+PHP)));
+    }
+
     public function testMalformedStatusesCannotCertifySuccessfulCleanup(): void
     {
         $this->assertSame([array_fill(0, 15, [1, $this->events('custom')]), true, 0], $this->fixture(<<<'PHP'
