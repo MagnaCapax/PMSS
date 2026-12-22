@@ -123,8 +123,8 @@ PHP
             : ['/fixture/lock', true, 'c+', false, $scenario !== 'retained', &$busy]);
         // Expected precedence follows the scenario's contract, independently of observed events.
         $mustClose = !in_array($scenario, ['acquired', 'retained'], true) || $phase !== null;
-        $expectedFault = $mustClose && $closeFault !== null ? $closeFault : $operationFault;
-        $rows[] = [is_resource($result) ? 'stream' : $result, $busy, $caught === $expectedFault,
+        $rows[] = [is_resource($result) ? 'stream' : $result, $busy,
+            $caught === ($mustClose && $closeFault !== null ? $closeFault : $operationFault),
             $GLOBALS['events'], is_resource($handle)];
     } finally {
         // Observe unsuccessful closes and transferred handles before native fixture-owned release.

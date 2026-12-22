@@ -39,9 +39,8 @@ class RuntimeFileReadCompletionSafetyTest extends InputObservationTestCase
     $metadata = ['stale' => true];
     [$value, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRegularFileRead',
         $GLOBALS['handles'], ['/fixture/record', null, $limit, &$metadata]);
-    $expectedFailure = !$retired && $closeResult instanceof \Throwable ? $closeResult
-        : ($readResult instanceof \Throwable ? $readResult : null);
-    $rows[] = [$value, $metadata, $caught === $expectedFailure,
+    $rows[] = [$value, $metadata, $caught === (!$retired && $closeResult instanceof \Throwable ? $closeResult
+        : ($readResult instanceof \Throwable ? $readResult : null)),
         $GLOBALS['events'], (bool) $live];
 PHP)));
     }

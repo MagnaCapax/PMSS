@@ -90,8 +90,8 @@ function clockObserve($start, $now, $timeout = 10, $limit = 0, $mirror = false, 
     $GLOBALS['now'] = $now; $GLOBALS['clockFault'] = $fault;
     $pipes = pipesStart();
     [[$result, $caught], $mirrored] = pipesDrainCapture([$pipes, $timeout, $start, $limit, $mirror, $diagnostic], 'pmssTestingOperationCapture');
-    $live = \pmssTestingStreamLeaksClose($pipes);
-    return [$result, $caught === $fault, $live, $GLOBALS['events'], $mirrored, $GLOBALS['mirroredError']];
+    return [$result, $caught === $fault, \pmssTestingStreamLeaksClose($pipes),
+        $GLOBALS['events'], $mirrored, $GLOBALS['mirroredError']];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP

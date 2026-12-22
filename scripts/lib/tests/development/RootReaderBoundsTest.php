@@ -72,8 +72,7 @@ class RootReaderBoundsTest extends LibraryFixtureTestCase
 
     public function testScgiReplyOverTheCapIsRefused(): void
     {
-        $result = $this->scgiRun('flood');
-        $this->assertFalse($result[0], 'a 2 MiB reply is not returned');
+        $this->assertFalse($this->scgiRun('flood')[0], 'a 2 MiB reply is not returned');
     }
 
     public function testScgiReplyThatTricklesInIsCutOffAtTheTotalDeadline(): void
