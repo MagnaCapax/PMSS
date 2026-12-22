@@ -1033,3 +1033,16 @@ Characterization retains guard/log order and exact refusals; run on the testing 
 - Keep development tests hermetic. Seed variations via temp files and env vars (e.g., `PMSS_OS_RELEASE_PATH`).
 - Document any production probe or destructive change in an ADR and PR notes.
 - Track planned coverage gaps in `tests/TODO.md` and close them over time.
+
+The 2026-12-22 DRY survey inventoried 2,883 tracked PHP/shell paths and compared
+function bodies and repeated runtime blocks beyond the recent-file candidates.
+Variable-normalized function-body matches across three or more files appeared
+only in bundled ruTorrent code. These fingerprints do not establish equivalence or exclude other
+duplication. The remaining row envelopes in `RestartUserLogPathMatcherSafetyTest`
+call global `\json_encode()` deliberately: its namespace-local encoder requires
+two arguments, whereas `FunctionObservationTestCase::pmssObservationRowsSource()`
+emits an unqualified one-argument call. Substituting that assembler would change
+dispatch and fail argument validation. No safe, substantial consolidation was
+established; the uncertainty stop applies. Runtime LOC delta: 0; concepts delta:
+0; the consolidation objective remains unmet. Only this record changes;
+verification is whitespace review, with test execution left to the testing VM/CI.
