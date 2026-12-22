@@ -19,11 +19,10 @@ PHP)));
     /** Neither predicate may treat an unknown symlink result as non-link evidence. */
     public function testMalformedSymlinkProbesRefuseBothPredicates(): void
     {
-        $expected = [];
-        for ($i = 0; $i < 19; ++$i) array_push($expected,
+        $this->assertSame(array_merge(...array_fill(0, 19, [
             [false, [['file', '/fixture/target'], ['link', '/fixture/target']]],
-            [false, [['link', '/fixture/target']]]);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            [false, [['link', '/fixture/target']]]])),
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (invalidValues() as $value) foreach (['read', 'lock'] as $kind) {
     $rows[] = pathObserve($kind, ['link' => $value]);
 }
@@ -33,11 +32,10 @@ PHP)));
     /** Unknown occupancy and malformed existing-file types cannot authorize a write target. */
     public function testMalformedLockOccupancyAndFileTypesRefuse(): void
     {
-        $expected = [];
-        for ($i = 0; $i < 19; ++$i) array_push($expected,
+        $this->assertSame(array_merge(...array_fill(0, 19, [
             [false, [['link', '/fixture/target'], ['exists', '/fixture/target']]],
-            [false, [['link', '/fixture/target'], ['exists', '/fixture/target'], ['file', '/fixture/target']]]);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            [false, [['link', '/fixture/target'], ['exists', '/fixture/target'], ['file', '/fixture/target']]]])),
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (invalidValues() as $value) {
     $rows[] = pathObserve('lock', ['exists' => $value]);
     $rows[] = pathObserve('lock', ['exists' => true, 'file' => $value]);

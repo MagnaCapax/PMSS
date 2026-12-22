@@ -25,7 +25,7 @@ class RequiredServicesLockCleanupSafetyTest extends InputObservationTestCase
             if ($acquired) {
                 $body = ['read', 'export'];
                 if ($case === 'shutdown') $body[] = 'manager';
-                else for ($index = 0; $index < 4; $index++) $body = array_merge($body, ['manager', 'state', 'state', 'step']);
+                else $body = array_merge($body, ...array_fill(0, 4, ['manager', 'state', 'state', 'step']));
                 $stop = array_search($stages[0] ?? null, $body, true);
                 $events = array_merge($events, $stop === false ? $body : array_slice($body, 0, $stop + 1),
                     $restored ? ['restore', 'release'] : ['release']);

@@ -109,12 +109,10 @@ PHP)
     /** Unknown file kinds cannot certify sizes or fall through into a du command. */
     public function testMalformedClassificationsStopBeforeMeasurement(): void
     {
-        $expected = [];
-        for ($i = 0; $i < 9; ++$i) {
-            $expected[] = [0, [['file', '/var/tmp/fixture']]];
-            $expected[] = [0, [['file', '/var/tmp/fixture'], ['directory', '/var/tmp/fixture']]];
-        }
-        $this->assertSame($expected, $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge(...array_fill(0, 9, [
+            [0, [['file', '/var/tmp/fixture']]],
+            [0, [['file', '/var/tmp/fixture'], ['directory', '/var/tmp/fixture']]]])),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, 0, 1, 1.5, '', 'true', [], [true], new \stdClass()] as $value) {
     $rows[] = measure('/var/tmp/fixture', $value, true, 42, "42\tfixture\n");
     $rows[] = measure('/var/tmp/fixture', false, $value, 42, "42\tfixture\n");

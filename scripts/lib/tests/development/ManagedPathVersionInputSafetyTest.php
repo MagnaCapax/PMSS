@@ -65,10 +65,9 @@ PHP)));
             $cases[] = ['/fixture/version', $contents];
             $expected[] = [true, [['read', '/fixture/version'], $write($contents)], [], true];
         }
-        for ($kind = 0; $kind < 2; $kind++) {
-            $expected[] = [null, [['read', '/fixture/version']], [], true];
-            $expected[] = [null, [['read', '/fixture/version'], $write('git/main')], [], true];
-        }
+        $expected = array_merge($expected, ...array_fill(0, 2, [
+            [null, [['read', '/fixture/version']], [], true],
+            [null, [['read', '/fixture/version'], $write('git/main')], [], true]]));
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $case) $rows[] = collect(...$case);
 foreach ([new \RuntimeException('fixture'), new \Error('fixture')] as $failure) {

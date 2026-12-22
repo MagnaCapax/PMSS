@@ -9,12 +9,9 @@ class ResourceV1RootInputSafetyTest extends LibraryFixtureTestCase
 {
     public function testMalformedRootsCannotReachCounterOrPressureReaders(): void
     {
-        $expected = [];
         // Billing keeps its null sample; shared acquisition and telemetry keep empty arrays.
-        for ($i = 0; $i < 5; ++$i) {
-            foreach ([[], [], [], null, []] as $sample) $expected[] = [$sample, []];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->rootFixture().\pmssTestingCaseRowsSource(['', "\0", "\0/fixture/cgroup", "/fixture/cg\0roup", "/fixture/cgroup\0"], <<<'PHP'
+        $this->assertSame(array_merge(...array_fill(0, 5, [[[], []], [[], []], [[], []], [null, []], [[], []]])),
+            $this->pmssRunInlinePhpJson($this->rootFixture().\pmssTestingCaseRowsSource(['', "\0", "\0/fixture/cgroup", "/fixture/cg\0roup", "/fixture/cgroup\0"], <<<'PHP'
 foreach ([null, [], ['cpu_usage_nsec']] as $wanted) {
     $GLOBALS['calls'] = [];
     $rows[] = [pmssResourceV1ReadMetrics(1234, $case, $wanted), $GLOBALS['calls']];

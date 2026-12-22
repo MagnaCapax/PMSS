@@ -65,9 +65,10 @@ PHP).<<<'PHP'
 \fclose($GLOBALS['stream']);
 PHP;
         $expected = [];
-        for ($i = 0; $i < 25; ++$i) foreach ([true, false, false] as $match) {
+        foreach ([true, false, false] as $match) {
             foreach ([['safe', 'fstat', 'stat'], ['fstat']] as $events) $expected[] = [$match, true, $events, true, 0];
         }
+        $expected = array_merge(...array_fill(0, 25, $expected));
         $expected[] = [true, true, ['fstat'], true, 0];
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
             $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture($prefix).$script), $prefix);
