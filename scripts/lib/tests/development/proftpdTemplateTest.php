@@ -15,6 +15,18 @@ class ProftpdTemplateTest extends TestCase
         $this->assertMatches('/^DefaultAddress\s+0\.0\.0\.0$/m', $this->pmssReadRepoFile('etc/seedbox/config/template.proftpd'), 'DefaultAddress 0.0.0.0 should be present to avoid hostname/IP resolution failures');
     }
 
+    /** Only uncommented lines count as directives, so the template must carry exactly one and it must be off. */
+    public function testTemplateRefusesDataConnectionsFromAnotherAddress(): void
+    {
+        $values = [];
+        foreach (explode("\n", $this->pmssReadRepoFile('etc/seedbox/config/template.proftpd')) as $line) {
+            if (preg_match('/^\s*AllowForeignAddress\s+(\S+)\s*$/i', $line, $match) === 1) $values[] = strtolower($match[1]);
+        }
+        $this->assertSame(['off'], $values, 'exactly one uncommented AllowForeignAddress directive, set to off');
+        // The renderer only substitutes placeholders: it must not add a competing directive.
+        $this->pmssAssertRepoFileNotContainsString('scripts/util/ftpConfig.php', 'AllowForeignAddress', 'ftpConfig.php must not override the template value');
+    }
+
     public function testTemplateStillContainsServerNamePlaceholder(): void
     {
         $this->pmssAssertRepoFileContainsAllStrings('etc/seedbox/config/template.proftpd', [

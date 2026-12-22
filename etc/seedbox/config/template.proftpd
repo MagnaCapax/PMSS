@@ -77,4 +77,5 @@ SystemLog                       /var/log/proftpd/proftpd.log
 AllowStoreRestart on
 AllowRetrieveRestart on
 
-AllowForeignAddress on
+# A data connection must come from the address of its control connection.
+AllowForeignAddress off
