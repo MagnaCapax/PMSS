@@ -412,6 +412,14 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   survey stopped under the uncertainty rule without runtime or test edits.
   Runtime LOC delta 0; concepts delta 0; no new behavior lock. The requested
   net-negative outcome remains unmet; execution stays with the testing VM/CI.
+  The 2026-12-22 whole-tree runtime size survey also reviewed configuration,
+  installers, network rules and resource/customer statistics. Saved benchmark
+  reporting retains all rows for the latest timestamp's run, prints its first
+  preflight, and preserves device encounter order, including headings for
+  unknown test types. No safe, substantial net-negative arc was established;
+  the uncertainty stop applies. Runtime LOC delta 0; concepts delta 0; no
+  behavior lock added; simplification remains unmet. Only this backlog record
+  changed; whitespace review applies, with tests left to the testing VM/CI.
 - [ ] Before decomposing `scripts/util/update-step2.php`, account for its
   source-location locks: `updateCompressionCharacterizationTest` requires inline
   web-stack ownership; `UpdateStep2FinalPermissionsTest` pins command bytes,
