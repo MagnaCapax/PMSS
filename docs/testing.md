@@ -1,5 +1,12 @@
 # Testing Orchestration
 
+`RtorrentScgiCleanupSafetyTest` exercises socket closure after transport returns
+and I/O faults, including cleanup fault precedence and failures before socket
+acquisition. Every socket and clock boundary is intercepted; live memory streams
+are counted before fixture cleanup. Runtime LOC delta: 0; runtime concepts delta:
+0. Devbox verification checks changed-file PHP syntax; execution stays on the
+testing VM/CI.
+
 Twenty stream-cleanup suites share `testing/streamFixture.php` for twenty-one
 namespace-local close shims. Caller-owned setup, fault/result expressions and
 event shapes retain their child scope; scenarios and test names remain intact.
