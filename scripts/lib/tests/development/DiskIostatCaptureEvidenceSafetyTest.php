@@ -84,7 +84,7 @@ PHP));
     {
         $expected = [];
         foreach ([1, 124, 127, 137, -1] as $rc) {
-            foreach ([0, 1] as $_) $expected[] = [[0, 'Unable to collect iostat sample (rc='.$rc.")\n"], self::PREFIX];
+            array_push($expected, ...array_fill(0, 2, [[0, 'Unable to collect iostat sample (rc='.$rc.")\n"], self::PREFIX]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([1, 124, 127, 137, -1] as $rc) {

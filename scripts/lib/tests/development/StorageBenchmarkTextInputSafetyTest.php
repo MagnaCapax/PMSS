@@ -53,7 +53,7 @@ PHP)));
     {
         $expected = [];
         foreach ([1, 3, 4, 5] as $quotes) {
-            foreach ([0, 1] as $_) $expected[] = [true, array_merge(['allocate'], array_fill(0, $quotes, 'quote'), ['unlink'])];
+            array_push($expected, ...array_fill(0, 2, [true, array_merge(['allocate'], array_fill(0, $quotes, 'quote'), ['unlink'])]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $value = pmssTestingStringableValue('fixture');

@@ -12,11 +12,10 @@ final class RuntimeCommandInvocationMatcherSafetyTest extends InputObservationTe
     {
         $expected = [];
         foreach (['compound', 'assignment', 'path'] as $phase) {
-            foreach (range(1, 13) as $unused) {
-                $expected[] = $this->invocation($phase === 'path' ? 'exec apt-get update' : 'apt-get update');
-                $expected[] = $this->invocation($phase === 'path' ? 'A=1 B=2 exec dpkg --configure -a' : 'A=1 B=2 dpkg --configure -a');
-                if ($phase === 'path') $expected[] = $this->invocation('printf ok', '');
-            }
+            $rows = [$this->invocation($phase === 'path' ? 'exec apt-get update' : 'apt-get update'),
+                $this->invocation($phase === 'path' ? 'A=1 B=2 exec dpkg --configure -a' : 'A=1 B=2 dpkg --configure -a')];
+            if ($phase === 'path') $rows[] = $this->invocation('printf ok', '');
+            array_push($expected, ...array_merge(...array_fill(0, 13, $rows)));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['compound', 'assignment', 'path'] as $phase) {
@@ -73,7 +72,7 @@ PHP)));
         foreach (['apt', 'compound', 'assignment', 'path'] as $phase) {
             $events = array_slice(['apt', 'compound', 'assignment', 'getenv', 'path'], 0,
                 $phase === 'path' ? 5 : array_search($phase, ['apt', 'compound', 'assignment'], true) + 1);
-            foreach ([0, 1] as $unused) $expected[] = [null, true, $events];
+            array_push($expected, ...array_fill(0, 2, [null, true, $events]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $GLOBALS['path'] = '/fixture/bin';

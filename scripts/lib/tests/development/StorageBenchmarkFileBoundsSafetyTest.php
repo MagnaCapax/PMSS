@@ -41,12 +41,10 @@ PHP)));
 
     public function testNonpositiveWorkStopsBeforeProbingOrReservation(): void
     {
-        $expected = [];
-        foreach (range(1, 5) as $unused) {
-            array_push($expected, ...array_fill(0, 3, [null, "Insufficient free space.\n", []]),
-                ...array_fill(0, 3, [null, "Error: --runtime must be a positive integer.\n", []]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge(...array_fill(0, 5, array_merge(
+            array_fill(0, 3, [null, "Insufficient free space.\n", []]),
+            array_fill(0, 3, [null, "Error: --runtime must be a positive integer.\n", []])))),
+            $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach ([0, -1, -3, -PHP_INT_MAX, PHP_INT_MIN] as $invalid) {
     foreach ([1, 0, PHP_INT_MAX] as $runtime) $rows[] = fileObserve($invalid, $runtime);
     foreach ([1, 500, PHP_INT_MAX] as $size) $rows[] = fileObserve($size, $invalid);

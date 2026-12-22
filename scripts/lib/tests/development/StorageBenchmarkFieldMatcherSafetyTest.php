@@ -14,13 +14,11 @@ class StorageBenchmarkFieldMatcherSafetyTest extends FunctionObservationTestCase
     {
         $values = [false, null, true, 1, '0', '1', 0.0, 1.0, -1, 2, [], [0], '', INF, NAN];
         $expected = [];
-        foreach (array_merge($values, [null, null, null]) as $unused) {
-            foreach ([false, true] as $required) foreach ([false, true] as $positive) {
-                $expected[] = [null, $required ? "Error: failed to read fixture field.\n" : null,
-                    $this->events('001048576')];
-            }
+        foreach ([false, true] as $required) {
+            array_push($expected, ...array_fill(0, 2, [null, $required ? "Error: failed to read fixture field.\n" : null,
+                $this->events('001048576')]));
         }
-        $this->assertSame([$expected, true, 0, 0], $this->pmssRunInlinePhpJson($this->fixture()
+        $this->assertSame([array_merge(...array_fill(0, count($values) + 3, $expected)), true, 0, 0], $this->pmssRunInlinePhpJson($this->fixture()
             .'$values = '.var_export($values, true).';'.<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate('0');
 $text = \pmssTestingStringableValue('0');
