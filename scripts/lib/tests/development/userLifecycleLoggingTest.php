@@ -261,7 +261,9 @@ PHP;
                 $fixture = $this->lifecycleHome($script, $linked);
                 $before = scandir($fixture['outside']);
                 $result = $this->runLifecycleScript($script, $fixture);
-                $this->assertSame(array('log validate_web_root ERR'), $result['record'], $script.' with linked '.$linked.': '.$result['output']);
+                // Suspend locks, expires and kills first, then refuses; nothing moves in either script.
+                $steps = $script === 'suspend' ? array('step lock_account', 'step set_expiry', 'step list_processes', 'step kill_processes') : array();
+                $this->assertSame(array_merge($steps, array('log validate_web_root ERR')), $result['record'], $script.' with linked '.$linked.': '.$result['output']);
                 $this->assertStringContainsString('Refusing unsafe', $result['output']);
                 $this->assertSame($before, scandir($fixture['outside']));
                 $this->assertTrue(is_link($fixture['home'].'/'.$linked));

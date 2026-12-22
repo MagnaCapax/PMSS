@@ -1,6 +1,12 @@
 <?php
 /** Checked regular-file acquisition and record decoding. @license GPL-3.0-only */
 
+/**
+ * Most bytes the unbounded readers return (32 MiB). Their callers read configuration, state and /proc text; the largest
+ * file shipped under etc/ and scripts/ is 356 KB, so the cap leaves about 90 times that. A larger file reads as unreadable.
+ */
+if (!defined('PMSS_REGULAR_FILE_READ_CAP_BYTES')) define('PMSS_REGULAR_FILE_READ_CAP_BYTES', 33554432);
+
 /** Read a bounded regular file and optionally return the metadata from its opened inode. */
 function pmssReadRegularFileContentsVerified(string $path, ?int $requiredUid = null, int $maxBytes = 4096, ?array &$metadata = null): ?string { return pmssRegularFileRead($path, $requiredUid, $maxBytes, $metadata); }
 
@@ -24,9 +30,12 @@ function pmssRegularFileRead(string $path, ?int $requiredUid = null, ?int $maxBy
             || ($requiredUid !== null && ($opened['uid'] ?? null) !== $requiredUid)
             // Only native nonnegative sizes can establish a bounded read's length.
             || ($maxBytes !== null && (!is_int($opened['size'] ?? null)
-                || $opened['size'] < 0 || $opened['size'] > $maxBytes))) return null;
-        $contents = $maxBytes === null ? @stream_get_contents($handle) : @stream_get_contents($handle, $maxBytes + 1);
-        if (!is_string($contents) || ($maxBytes !== null && (strlen($contents) > $maxBytes || strlen($contents) !== $opened['size']))) return null;
+                || $opened['size'] < 0 || $opened['size'] > $maxBytes))
+            // An unbounded read is still capped: a pseudo-file reports size 0, so only a larger reported size refuses early.
+            || ($maxBytes === null && is_int($opened['size'] ?? null) && $opened['size'] > PMSS_REGULAR_FILE_READ_CAP_BYTES)) return null;
+        $limit = $maxBytes ?? PMSS_REGULAR_FILE_READ_CAP_BYTES;
+        $contents = @stream_get_contents($handle, $limit + 1);
+        if (!is_string($contents) || strlen($contents) > $limit || ($maxBytes !== null && strlen($contents) !== $opened['size'])) return null;
     } finally {
         // A read callback may retire the stream; do not close twice or mask its original fault.
         $closed = pmssStreamHandleIsOpen($handle) ? @fclose($handle) : false;

@@ -28,23 +28,25 @@ pmssRequireHomeMounted('suspend.php');
 ['username' => $username, 'homeDir' => $homeDir, 'activeRoot' => $activeRoot, 'disabledRoot' => $disabledRoot] = pmssUserLifecycleRequireUserRoots($argv, 'suspend.php', 'suspend');
 // usermod and killall -u take any passwd name; a uid-0 alias or system uid must not reach them (ADR 0358).
 pmssUserLifecycleRequireSignalSafe('suspend', $username);
-['activeRootExists' => $activeRootExists, 'disabledRootExists' => $disabledRootExists] = pmssUserLifecycleRequireWebRootState('suspend', $username, $homeDir, $activeRoot, $disabledRoot);
-
-// Canonical suspended detection: only the presence of www-disabled matters.
-if ($disabledRootExists) {
-    pmssUserLifecycleSetSuspendedState($username, true);
-    pmssUserLifecycleContextLogStatusMessage('suspend', 'already_suspended', $username, 'SKIP', 'User already suspended');
-    die("User already suspended\n");
-}
-
 pmssUserLifecycleContextLogHomeInfo('suspend', 'start', $username, $homeDir);
 
+// Lock, expire and kill first, on every run, so these steps never depend on the web-root state read below
+// and a refusal further down leaves the account already locked.
 pmssUserLifecycleRunSteps('suspend', $username, array(
     array('lock_account', 'usermod -L '.escapeshellarg($username)),
     array('set_expiry', 'usermod --expiredate 1 '.escapeshellarg($username)),
     array('list_processes', 'ps aux|grep '.escapeshellarg($username)),
     array('kill_processes', 'killall -9 -u '.escapeshellarg($username)),
 ), false);
+
+['activeRootExists' => $activeRootExists, 'disabledRootExists' => $disabledRootExists] = pmssUserLifecycleRequireWebRootState('suspend', $username, $homeDir, $activeRoot, $disabledRoot);
+
+// Canonical suspended detection: only the presence of www-disabled matters for the web-root swap.
+if ($disabledRootExists) {
+    pmssUserLifecycleSetSuspendedState($username, true);
+    pmssUserLifecycleContextLogStatusMessage('suspend', 'already_suspended', $username, 'SKIP', 'User already suspended');
+    die("User already suspended\n");
+}
 
 // Best-effort archive of the original web root. We only create a placeholder
 // landing page if the original content is safely moved aside.

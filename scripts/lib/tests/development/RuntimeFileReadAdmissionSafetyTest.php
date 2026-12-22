@@ -53,7 +53,7 @@ class RuntimeFileReadAdmissionSafetyTest extends InputObservationTestCase
         foreach (['/fixture/record', 'record', '0', './record', '../record', ' record '] as $path) {
             $cases[] = [$path, null];
             $expected[] = ['x', ['mode' => 0100600, 'nlink' => 1, 'size' => 1],
-                ['cache', 'lstat', 'open', ['read', -1], 'close'], 0, true];
+                ['cache', 'lstat', 'open', ['read', 33554433], 'close'], 0, true];
         }
         // Intercept the read length so the largest legal limit needs no huge allocation.
         foreach ([1, 4, PHP_INT_MAX - 1] as $limit) {

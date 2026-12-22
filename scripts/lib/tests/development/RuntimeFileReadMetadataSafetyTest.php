@@ -31,7 +31,7 @@ PHP));
         // Unbounded pseudo-files may have zero or unavailable sizes despite containing bytes.
         foreach ([0, 'missing'] as $size) {
             $cases[] = [$size, null];
-            $expected[] = ['data', $size === 'missing' ? null : $size, true, ['open', ['read', -1], 'close'], 0, true];
+            $expected[] = ['data', $size === 'missing' ? null : $size, true, ['open', ['read', 33554433], 'close'], 0, true];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
             $this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
@@ -42,7 +42,7 @@ PHP)));
     public function testMalformedClosureResultsCannotPublishEitherReadPolicy(): void
     {
         $pair = [];
-        foreach ([17, -1] as $length) $pair[] = [null, null, false, ['open', ['read', $length], 'close'], 0, true];
+        foreach ([17, 33554433] as $length) $pair[] = [null, null, false, ['open', ['read', $length], 'close'], 0, true];
         $this->assertSame([array_merge(...array_fill(0, 23, $pair)), true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture(
             $this->fixture(), 'true', <<<'PHP'
     foreach (array_merge([false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers) as $close) {
@@ -54,7 +54,7 @@ PHP));
     public function testNonStringReadResultsCloseWithoutPublishingMetadata(): void
     {
         $pair = [];
-        foreach ([17, -1] as $length) $pair[] = [null, null, false, ['open', ['read', $length], 'close'], 0, true];
+        foreach ([17, 33554433] as $length) $pair[] = [null, null, false, ['open', ['read', $length], 'close'], 0, true];
         // The envelope also checks that unrelated streams stay open and no text conversion runs.
         $this->assertSame([array_merge(array_merge(...array_fill(0, 20, $pair)), [0]),
             true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), 'data', <<<'PHP'

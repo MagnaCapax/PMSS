@@ -10,6 +10,13 @@ require_once __DIR__.'/../log.php';
 require_once __DIR__.'/../runtime/commandProcess.php';
 require_once __DIR__.'/../runtime/commandShell.php';
 
+/**
+ * Deadline in seconds for a run that names none. The commands here are file operations on one account
+ * (mkdir, mv, touch, rm -f, a skeleton copy, tar extraction) and the longest deadline a watchdog caller sets is 15 s,
+ * so 120 s is eight times that. A run that never finishes no longer holds the calling cron job, and its lock, indefinitely.
+ */
+if (!defined('PMSS_ACCOUNT_PATH_DEFAULT_TIMEOUT_SEC')) define('PMSS_ACCOUNT_PATH_DEFAULT_TIMEOUT_SEC', 120);
+
 /** Resolve a real account; development fixtures may run as their own non-root UID. */
 function pmssAccountPathIdentity(string $username, string $home)
 {
@@ -35,7 +42,7 @@ function pmssAccountPathIdentity(string $username, string $home)
  * Optional failure text distinguishes pre-launch rejection from child failure;
  * callers may log it, but must never parse account-influenced stderr as data.
  */
-function pmssAccountPathRun(string $username, string $home, array $paths, string $command, ?string $input = null, int $timeoutSec = 0, ?bool &$timedOut = null, ?string &$failure = null): bool
+function pmssAccountPathRun(string $username, string $home, array $paths, string $command, ?string $input = null, int $timeoutSec = PMSS_ACCOUNT_PATH_DEFAULT_TIMEOUT_SEC, ?bool &$timedOut = null, ?string &$failure = null): bool
 {
     $timedOut = false;
     $failure = 'stage=validation rc=not-started';

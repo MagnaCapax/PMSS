@@ -70,6 +70,32 @@ class AccountSuspendMachineTest extends TestCase
         $this->assertSame($other, $this->shadowLine($m, 'fixtur02'), 'the password entry of the other account');
     }
 
+    /** An existing www-disabled does not change the lock: it comes before the web-root decisions. */
+    public function testSuspendLocksTheAccountWhenWwwDisabledAlreadyExists(): void
+    {
+        $m = $this->machine();
+        $m->mkdir('/home/fixtur01/www-disabled');
+        $m->owner('/home/fixtur01/www-disabled', 1001, 1001);
+        $run = $m->run(['php', '/scripts/suspend.php', 'fixtur01'], self::ENV);
+        $this->assertSame(0, $run['rc'], 'exit code: '.$run['output']);
+        $this->assertStringContainsString('User already suspended', $run['output']);
+        $this->assertTrue(strpos($this->shadowLine($m, 'fixtur01'), 'fixtur01:!$6$') === 0, 'the account is not locked');
+        $this->assertStringContainsString(':1:', $this->shadowLine($m, 'fixtur01'), 'the account does not expire at once');
+    }
+
+    /** A refusal on an unsafe web root is a failure for the caller, and it leaves the account locked. */
+    public function testSuspendRefusalExitsNonZeroAndLeavesTheAccountLocked(): void
+    {
+        $m = $this->machine();
+        $m->symlink('/home/fixtur01/www-disabled', '/home/fixtur01/data');
+        $run = $m->run(['php', '/scripts/suspend.php', 'fixtur01'], self::ENV);
+        $this->assertTrue($run['rc'] !== 0, 'a refusal must not report success: '.$run['output']);
+        $this->assertStringContainsString('Refusing unsafe suspended web root', $run['output']);
+        $this->assertTrue(strpos($this->shadowLine($m, 'fixtur01'), 'fixtur01:!$6$') === 0, 'the account is not locked');
+        $this->assertStringContainsString(':1:', $this->shadowLine($m, 'fixtur01'), 'the account does not expire at once');
+        $this->assertSame('payload of fixtur01', $m->read('/home/fixtur01/data/movie.bin'), 'a data file of the account');
+    }
+
     public function testUnsuspendPutsTheOriginalPageBackUnlocksAndLeavesTheOtherAccountAlone(): void
     {
         $m = $this->machine();

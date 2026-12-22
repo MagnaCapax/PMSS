@@ -3,12 +3,19 @@
  * @license GPL-3.0-only
  */
 
+/** Print a lifecycle refusal as before, then leave non-zero so the caller sees that nothing was done. */
+function pmssUserLifecycleRefuse(string $message): void
+{
+    echo $message;
+    exit(1);
+}
+
 /** @return array<string,string> */
 function pmssUserLifecycleRequireUserRoots(array $argv, string $scriptName, string $action): array
 {
     $username = (string) ($argv[1] ?? '');
     if ($username === '') {
-        die($scriptName." USERNAME\n");
+        pmssUserLifecycleRefuse($scriptName." USERNAME\n");
     }
     ['username' => $username, 'homeDir' => $homeDir] = userFilesystem::requireCliUserHome(
         $username,
@@ -37,7 +44,7 @@ function pmssUserLifecycleRequireWebRootState(string $action, string $username, 
     foreach ($rootSpecs as $spec) {
         if (pmssUserLifecycleWebRootPathIsSafe($homeDir, $spec['path'], $spec['basename'], $spec['exists'])) continue;
         pmssUserLifecycleContextLogStatusMessage($action, 'validate_web_root', $username, 'ERR', $spec['message'], array('path' => $spec['path']));
-        die($spec['message']."\n");
+        pmssUserLifecycleRefuse($spec['message']."\n");
     }
 
     return array('activeRootExists' => $activeRootExists, 'disabledRootExists' => $disabledRootExists);

@@ -6,6 +6,12 @@
 require_once __DIR__.'/xmlrpc.php';
 
 /**
+ * Most bytes of reply the transport returns (1 MiB). Both root-side callers (watchdogScgi.php, watchdog.php) read one
+ * scalar, so a longer reply fails like a timeout.
+ */
+if (!defined('RTORRENT_SCGI_MAX_RESPONSE_BYTES')) define('RTORRENT_SCGI_MAX_RESPONSE_BYTES', 1048576);
+
+/**
  * Send an SCGI request to a Unix socket and return the raw response.
  *
  * @return string|false
@@ -36,12 +42,17 @@ function rtorrentScgiSend(string $socketPath, string $request, int $timeout = 5)
         }
 
         $response = '';
+        // The per-read timeout restarts with every byte, so the whole reply gets its own deadline.
+        $deadline = microtime(true) + 3 * $timeout;
         while (!feof($socket)) {
             $chunk = @fread($socket, 4096);
             if ($chunk === false) {
                 break;
             }
             $response .= $chunk;
+            if (strlen($response) > RTORRENT_SCGI_MAX_RESPONSE_BYTES || microtime(true) > $deadline) {
+                return false;
+            }
 
             $meta = stream_get_meta_data($socket);
             if (!empty($meta['timed_out'])) {

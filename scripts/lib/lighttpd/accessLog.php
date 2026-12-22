@@ -67,7 +67,8 @@ function pmssLighttpdAccessLogTrimFile(string $path, int $thresholdBytes, ?int $
         return ['status' => 'skip', 'reason' => 'not_regular_file'];
     }
 
-    $handle = @fopen($path, 'c+');
+    // Open an existing log only (no creating mode); the handle must be the inode checked above.
+    $handle = @fopen($path, 'r+');
     if (!is_resource($handle)) return ['status' => 'error', 'reason' => 'open_failed'];
     $result = null;
     $sizeBefore = null;
