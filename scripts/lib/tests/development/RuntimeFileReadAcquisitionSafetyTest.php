@@ -63,6 +63,20 @@ class RuntimeFileReadAcquisitionSafetyTest extends InputObservationTestCase
         $this->assertSame($expected, $this->runCases($cases));
     }
 
+    /** Native refusals in the opener and reader must preserve a later cleanup fault equally. */
+    public function testRejectedInodesPreserveCloseFaultsWithoutReadingOrPublishingMetadata(): void
+    {
+        $cases = $expected = [];
+        foreach ([null, 16] as $limit) foreach (['stat-false', 'inode', 'links'] as $observation) {
+            foreach (['RuntimeException', 'Error'] as $close) foreach (['', "raw\0bytes\n"] as $bytes) {
+                $cases[] = [$limit, null, null, $close, $observation, $bytes];
+                $expected[] = [null, null, true,
+                    ['cache', 'lstat', ['open', '/fixture/record', 'rbn'], 'fstat', 'close'], 0];
+            }
+        }
+        $this->assertSame($expected, $this->runCases($cases));
+    }
+
     public function testRetiredAcquisitionsAndReadsSkipClosureWithoutMaskingBoundaryFaults(): void
     {
         $cases = $expected = [];

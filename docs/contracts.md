@@ -312,6 +312,8 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   reject its contents and metadata without closing it again. Boundary faults
   retain their original identity. `RuntimeFileReadAcquisitionSafetyTest` covers
   these lifetimes through the real opener and reader with memory-only I/O.
+  It also covers close exceptions and errors after failed stat observations,
+  inode mismatches and link-count refusals: no read, metadata publication or retry.
 - `pmssHostnameRead()` returns the caller's unmodified default for empty or
   NUL-containing paths before file I/O, failed reads, and NUL-containing contents.
   Ordinary contents retain trimming and caller-owned hostname validation.
