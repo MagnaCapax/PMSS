@@ -46,6 +46,18 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- A further 2026-12-22 mode-3 survey ranked tracked runtime PHP sizes beyond
+  recent candidates and inspected critical-config backups, traffic reporting,
+  quota snapshots, MOTD, Docker lifecycle and system-status probes. Backup/prune
+  preparation already shares `pmssConfigBackupsPrepareContext()`; traffic text
+  layouts share row and summary projection; system/component status shares
+  `pmssStatusProbeViews()`. Quota aggregation replaces usage while preserving
+  primary limits and grace state, rather than duplicating display normalization.
+  No safe, substantial net-negative arc was established within 20 files/2,000
+  changed lines; the uncertainty stop applies. Runtime LOC delta: 0; concepts
+  delta: 0; no behavior lock added; the simplification objective remains unmet.
+  Only this record changed. Diff/whitespace review applies; test execution stays
+  on the testing VM/CI. Cooling files and the protected harness are unchanged.
 - The 2026-12-22 mode-3 devbox survey ranked runtime sizes beyond recent
   candidates and inspected provisioning, web configuration, installers, diagnostics,
   resource metering and service-port allocation. Port assignment and release already
