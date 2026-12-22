@@ -43,8 +43,7 @@ PHP)));
         $paths = ['/var/tmp/fixture', 'fixture', './-fixture', '../-fixture', '/var/tmp/-fixture'];
         $this->assertSame(array_map(function ($path) { return [42, $this->directoryEvents($path)]; }, $paths),
             $this->fixture(\pmssTestingCaseRowsSource($paths, <<<'PHP'
-    $path = $case;
-    $rows[] = measure($path, false, true, false, "42\tfixture\n");
+    $rows[] = measure($case, false, true, false, "42\tfixture\n");
 PHP)));
     }
 
@@ -93,8 +92,7 @@ PHP)));
         $this->assertSame(array_map(function ($case) {
             return [$case[1], $this->directoryEvents("/var/tmp/fixture'quoted")];
         }, $cases), $this->fixture(\pmssTestingCaseRowsSource($cases, <<<'PHP'
-    [$output, $expected] = $case;
-    $rows[] = measure("/var/tmp/fixture'quoted", false, true, false, $output);
+    $rows[] = measure("/var/tmp/fixture'quoted", false, true, false, $case[0]);
 PHP)
         ));
     }

@@ -10,23 +10,21 @@ class RootCleanupGlobEvidenceSafetyTest extends InputObservationTestCase
     /** A failed or malformed glob cannot trigger even a read-only path probe. */
     public function testMalformedDiscoveryContainersStopBeforeFilesystemProbes(): void
     {
-        $rows = $this->fixture(<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 8, [[], [['glob', '/var/log/atop/atop_*']]]),
+            array_fill(0, 8, [[], [['glob', '/var/tmp/mkinitramfs_*']]])), $this->fixture(<<<'PHP'
 foreach (['atop', 'scratch'] as $kind) {
     $path = $paths[$kind];
     foreach ([null, false, true, 0, 1.5, $path, new \stdClass(), new \ArrayIterator([$path])] as $value) {
         $rows[] = collect($kind, $value);
     }
 }
-PHP
-        );
-        $this->assertSame(array_merge(array_fill(0, 8, [[], [['glob', '/var/log/atop/atop_*']]]),
-            array_fill(0, 8, [[], [['glob', '/var/tmp/mkinitramfs_*']]])), $rows);
+PHP));
     }
 
     /** Skip only the corrupt entry, keeping the surrounding paths and probe sequence. */
     public function testMalformedRowsDoNotHideValidNeighboursOrInvokeConversionHooks(): void
     {
-        $rows = $this->fixture(<<<'PHP'
+        $this->assertSame(array_fill(0, 54, true), $this->fixture(<<<'PHP'
 foreach (['atop', 'scratch'] as $kind) {
     $first = $paths[$kind].'2'; $second = $paths[$kind].'1';
     $object = \pmssTestingStringableValue($first, new \Error('conversion'));
@@ -42,49 +40,44 @@ foreach (['atop', 'scratch'] as $kind) {
         }
     }
 }
-PHP
-        );
-        $this->assertSame(array_fill(0, 54, true), $rows);
+PHP));
     }
 
     /** No byte position may hide corruption from the selector gate. */
     public function testEmptyAndNulSelectorsStopBeforeFilesystemProbes(): void
     {
-        $rows = $this->fixture(<<<'PHP'
+        $this->assertSame(array_fill(0, strlen('/var/log/atop/atop_fixture') + strlen('/var/tmp/mkinitramfs_fixture') + 4, true),
+            $this->fixture(<<<'PHP'
 foreach (['atop', 'scratch'] as $kind) {
     foreach (array_merge([''], iterator_to_array(\pmssTestingNulInsertions($paths[$kind]))) as $path) {
         [$result, $events] = collect($kind, [$path]);
         $rows[] = $result === [] && count($events) === 1 && $events[0][0] === 'glob';
     }
 }
-PHP
-        );
-        $this->assertSame(array_fill(0, strlen('/var/log/atop/atop_fixture') + strlen('/var/tmp/mkinitramfs_fixture') + 4, true), $rows);
+PHP));
     }
 
     /** Stringable objects must not manufacture a whitelisted resolution. */
     public function testMalformedAtopResolutionCannotReachSizeLookup(): void
     {
-        $rows = $this->fixture(<<<'PHP'
+        $path = '/var/log/atop/atop_fixture';
+        $expected = array_fill(0, 12, [[], [['glob', '/var/log/atop/atop_*'], ['file', $path],
+            ['mtime', $path], ['realpath', $path]]]);
+        $expected[] = 0;
+        $this->assertSame($expected, $this->fixture(<<<'PHP'
 $path = $paths['atop'];
 $object = \pmssTestingStringableValue($path, new \Error('conversion'));
 foreach ([null, false, true, 0, 1.5, [], [$path], new \stdClass(), $object, '', $path."\0", "\0".$path] as $real) {
     $rows[] = collect('atop', [$path], ['real' => $real]);
 }
 $rows[] = $object->calls;
-PHP
-        );
-        $path = '/var/log/atop/atop_fixture';
-        $expected = array_fill(0, 12, [[], [['glob', '/var/log/atop/atop_*'], ['file', $path],
-            ['mtime', $path], ['realpath', $path]]]);
-        $expected[] = 0;
-        $this->assertSame($expected, $rows);
+PHP));
     }
 
     /** Native paths keep zero sizes, first-insertion order and existing refusals. */
     public function testValidDiscoveryRetainsOrderDuplicatesMetadataAndPathGuards(): void
     {
-        $rows = $this->fixture(<<<'PHP'
+        $this->assertSame(array_fill(0, 10, true), $this->fixture(<<<'PHP'
 foreach (['atop', 'scratch'] as $kind) {
     $first = $paths[$kind].'2'; $second = $paths[$kind].'1';
     $rows[] = collect($kind, [$first, $second, $first])[0] === [$first => 9, $second => 9];
@@ -95,15 +88,13 @@ foreach (['atop', 'scratch'] as $kind) {
 // The ordinary timestamp equals the inclusive cutoff; one second newer is refused.
 $rows[] = collect('atop', [$paths['atop']], ['mtime' => 13601])[0] === [];
 $rows[] = collect('atop', [$paths['atop']], ['file' => false])[0] === [];
-PHP
-        );
-        $this->assertSame(array_fill(0, 10, true), $rows);
+PHP));
     }
 
     /** Both throwable families still propagate from each reachable filesystem phase. */
     public function testProbeThrowablesKeepTheirIdentity(): void
     {
-        $rows = $this->fixture(<<<'PHP'
+        $this->assertSame(array_fill(0, 18, true), $this->fixture(<<<'PHP'
 foreach (['atop' => ['glob', 'file', 'mtime', 'realpath', 'size'], 'scratch' => ['glob', 'realpath', 'file', 'size']] as $kind => $phases) {
     foreach ($phases as $phase) {
         foreach ([new \RuntimeException('probe'), new \Error('probe')] as $fault) {
@@ -112,9 +103,7 @@ foreach (['atop' => ['glob', 'file', 'mtime', 'realpath', 'size'], 'scratch' => 
         }
     }
 }
-PHP
-        );
-        $this->assertSame(array_fill(0, 18, true), $rows);
+PHP));
     }
 
     /** Exercise both collectors and the existing scratch policy with all filesystem calls intercepted. */

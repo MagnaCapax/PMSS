@@ -23,17 +23,16 @@ foreach (invalidSnapshots() as $snapshot) {
 echo json_encode([array_unique(array_map('json_encode', $rows)), count($rows)]);
 \fclose($GLOBALS['stream']);
 PHP;
-        $expected = [false, true, ['safe', 'fstat', 'stat'], true, 0];
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
-            $this->assertSame([[json_encode($expected)], 3 * self::SNAPSHOT_COUNT],
+            $this->assertSame([[json_encode([false, true, ['safe', 'fstat', 'stat'], true, 0])], 3 * self::SNAPSHOT_COUNT],
                 $this->pmssRunInlinePhpJson($this->fixture($prefix).$script), $prefix);
         }
     }
 
     public function testMalformedAcquisitionClosesBeforeLockingAndKeepsBusyFalse(): void
     {
-        $expected = [false, false, ['safe', 'open', 'safe', 'fstat', 'stat', 'close'], false];
-        $this->assertSame([[json_encode($expected)], self::SNAPSHOT_COUNT], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([[json_encode([false, false, ['safe', 'open', 'safe', 'fstat', 'stat', 'close'], false])],
+            self::SNAPSHOT_COUNT], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $rows = [];
 foreach (invalidSnapshots() as $snapshot) {
     $GLOBALS['opened'] = $GLOBALS['named'] = $snapshot;

@@ -60,9 +60,8 @@ foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $
                     $seen[] = $row;
                 }]);
             $acquired = $stage !== 'open' && $stage !== 'open-false';
-            $expectedFailure = $acquired && $closeResult instanceof \Throwable ? $closeResult : $failure;
-            $rows[] = [$result, $caught === $expectedFailure, (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']]),
-                $GLOBALS['events'], $seen];
+            $rows[] = [$result, $caught === ($acquired && $closeResult instanceof \Throwable ? $closeResult : $failure),
+                (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']]), $GLOBALS['events'], $seen];
         }
     }
 }
