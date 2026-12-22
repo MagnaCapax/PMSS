@@ -11,7 +11,7 @@ class SkeletonManifestContractTest extends TestCase
     /** Every dependency and wrapper retains its position in the existing update sequence. */
     public function testUpdaterKeepsTheCompleteDeliveryOrder(): void
     {
-        $expected = preg_split('/\s+/', trim(<<<'FILES'
+        $this->assertSame(preg_split('/\s+/', trim(<<<'FILES'
 .rtorrentExecute.php .rtorrentRestart.php .rtorrentThrottleInit.php .bashrc install-media-stack.sh
 bin/mediaStackProwlarr.sh bin/mediaStackRadarr.sh install-ai-tools.sh bin/docker-install-lsio
 bin/dockerInstallLsio.php bin/dockerInstallLsioTorrent.php bin/dockerLsioSeed.php bin/dockerLsioSeedHttp.php
@@ -61,14 +61,13 @@ www/storageHealthRaid.php www/storageHealthPressure.php www/storageHealthDisplay
 www/readLimitNotice.php www/welcomeMessage.php www/userMediaStackPanel.php www/userOpenClaw.php
 www/userPasswords.php
 FILES
-        ));
-        $this->assertSame($expected, array_merge(\pmssUserSkeletonHomeFiles(), \pmssUserSkeletonPanelFiles()));
+        )), array_merge(\pmssUserSkeletonHomeFiles(), \pmssUserSkeletonPanelFiles()));
     }
 
     /** The same paths keep their historical root/bin/support ordering in rsync exclusions. */
     public function testTransferKeepsTheCompleteExclusionOrder(): void
     {
-        $expected = preg_split('/\s+/', trim(<<<'FILES'
+        $this->assertSame(preg_split('/\s+/', trim(<<<'FILES'
 .rtorrentExecute.php .rtorrentRestart.php .rtorrentThrottleInit.php .bashrc install-media-stack.sh
 install-ai-tools.sh .scriptsInc.php radarr-sonarr.txt bin/mediaStackProwlarr.sh bin/mediaStackRadarr.sh
 bin/docker-install-lsio bin/dockerInstallLsio.php bin/dockerInstallLsioTorrent.php bin/dockerLsioSeed.php
@@ -83,7 +82,6 @@ bin/pmssSupport/collect.php bin/pmssSupport/stream.php bin/pmssSupport/config.ph
 bin/pmssSupport/sendmail.php bin/pmssSupport/smtp.php bin/pmssSupport/diagnostics.php bin/pmssSupport/mail.php
 bin/pmssSupport/request.php bin/pmssSupport/supportCommand.php
 FILES
-        ));
-        $this->assertSame($expected, \pmssUserTransferTargetOwnedHomeFiles());
+        )), \pmssUserTransferTargetOwnedHomeFiles());
     }
 }

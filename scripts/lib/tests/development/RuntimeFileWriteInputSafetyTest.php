@@ -59,11 +59,10 @@ try {
     foreach ($values as $index => $result) {
         foreach (['', '0', "raw\0bytes"] as $bytes) {
             foreach ([false, true] as $custom) {
-                $expected = $custom ? ['callback', '/fixture/output', $bytes, 2]
-                    : ['native', '/fixture/output', $bytes, FILE_APPEND | LOCK_EX];
                 [$value, $events] = operationObserve(__NAMESPACE__.'\\pmssFileWriteComplete',
                     ['/fixture/output', $bytes, FILE_APPEND | LOCK_EX, $custom ? $writer : null]);
-                if ($value !== false || $events !== [$expected]) $failures[] = [$index, $bytes, $custom];
+                if ($value !== false || $events !== [$custom ? ['callback', '/fixture/output', $bytes, 2]
+                    : ['native', '/fixture/output', $bytes, FILE_APPEND | LOCK_EX]]) $failures[] = [$index, $bytes, $custom];
             }
         }
     }

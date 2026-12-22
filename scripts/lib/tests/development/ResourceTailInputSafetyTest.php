@@ -10,9 +10,8 @@ class ResourceTailInputSafetyTest extends InputObservationTestCase
 {
     public function testMalformedCountsUseMinimumWithoutConversionOrHandleChanges(): void
     {
-        $expected = array_fill(0, 8, $this->expectedRow(1));
-        $expected[] = [0, true, 0];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 8, $this->expectedRow(1)), [[0, true, 0]]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $stringable = pmssTestingStringableValue('42');
 $throwing = pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
 $stream = pmssTestingMemoryStreamCreate();
@@ -41,8 +40,7 @@ PHP)
             [PHP_INT_MAX, 10080], [INF, 1], [-INF, 1], [NAN, 1]];
         $expected = [];
         foreach ($cases as $case) $expected[] = $this->expectedRow($case[1]);
-        $expected[] = $this->expectedRow(10080);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge($expected, [$this->expectedRow(10080)]), $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$count, $expected]) {
     $rows[] = array_merge([pmssResourceTailLineCount($count)], operationObserve([$stats, 'getData'], ['fixtur01', $count]));
 }

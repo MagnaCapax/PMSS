@@ -48,9 +48,9 @@ PHP)));
     public function testInvalidNamesRetainTheirRejectionAndShortCircuitOrder(): void
     {
         // Lexically refused names never reach PCRE; control bytes reach it but never reach the root.
-        $expected = array_merge(array_fill(0, 9, [null, 'Unsafe runtime lock basename', []]),
-            array_fill(0, 6, [null, 'Unsafe runtime lock basename', ['match']]));
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource(['', '/', '////', '.', '..', '/..', '../job.lock', 'a/b', 'job.lock/',
+        $this->assertSame(array_merge(array_fill(0, 9, [null, 'Unsafe runtime lock basename', []]),
+            array_fill(0, 6, [null, 'Unsafe runtime lock basename', ['match']])),
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource(['', '/', '////', '.', '..', '/..', '../job.lock', 'a/b', 'job.lock/',
     "\njob.lock", "job.lock\n", "\rjob.lock", "job.lock\r", "\0job.lock", "job.lock\0"], <<<'PHP'
 $rows[] = lockPathObserve($case);
 PHP)));
@@ -58,9 +58,9 @@ PHP)));
 
     public function testObservationThrowablesRetainIdentityAndStopLaterProbes(): void
     {
-        $expected = [[null, true, ['match']], [null, true, ['match']],
-            [null, true, ['match', 'root']], [null, true, ['match', 'root']]];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([[null, true, ['match']], [null, true, ['match']],
+            [null, true, ['match', 'root']], [null, true, ['match', 'root']]],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(operationFaultRows(['match' => 'matcher fault', 'root' => 'root fault'],
     __NAMESPACE__.'\\pmssRuntimeLockPath', ['job.lock']));
 PHP));
