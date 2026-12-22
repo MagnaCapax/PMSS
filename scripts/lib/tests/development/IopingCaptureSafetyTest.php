@@ -68,10 +68,9 @@ PHP));
 
     public function testTimeoutAndUnusedStreamsNeverConvertObjectsOrConsumeResources(): void
     {
-        $expected = array_merge(...array_fill(0, 3, ['censored time=60000 ms',
-            'censored time=60000 ms', null, 'time=2 ms']));
-        $expected[] = 0;
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_merge(array_merge(...array_fill(0, 3, ['censored time=60000 ms',
+            'censored time=60000 ms', null, 'time=2 ms'])), [0]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate('time=1 ms');
 $text = \pmssTestingStringableValue('', new \RuntimeException('unexpected text conversion'));
 PHP

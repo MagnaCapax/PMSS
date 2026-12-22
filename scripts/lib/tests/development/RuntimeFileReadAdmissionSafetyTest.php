@@ -28,15 +28,16 @@ class RuntimeFileReadAdmissionSafetyTest extends InputObservationTestCase
         foreach ([null, false, true, 0, 2, -1, '1', 1.0, []] as $links) {
             $snapshots[] = ['mode' => 0100600, 'nlink' => $links];
         }
-        $cases = $expected = [];
+        $cases = [];
         foreach ($snapshots as $snapshot) foreach ([null, 4] as $limit) {
             // A rejected pathname snapshot owns no handle; rejected opened metadata does.
             $cases[] = ['/fixture/record', $limit, $snapshot];
-            $expected[] = [null, null, ['cache', 'lstat'], 0, true];
             $cases[] = ['/fixture/record', $limit, true, $snapshot];
-            $expected[] = [null, null, ['cache', 'lstat', 'open', 'close'], 0, true];
         }
-        $this->assertSame($expected, $this->runCases($cases));
+        $this->assertSame(array_merge(...array_fill(0, 2 * count($snapshots), [
+            [null, null, ['cache', 'lstat'], 0, true],
+            [null, null, ['cache', 'lstat', 'open', 'close'], 0, true],
+        ])), $this->runCases($cases));
     }
 
     public function testFailedAcquisitionClearsMetadataWithoutReadingOrClosing(): void

@@ -9,12 +9,9 @@ class LogStreamLifetimeSafetyTest extends InputObservationTestCase
 {
     public function testRetiredStreamsCannotCertifyMatchingOrMalformedMetadata(): void
     {
-        $expected = [];
-        foreach (['stream', 'path'] as $phase) {
-            array_push($expected, ...array_fill(0, 5,
-                [false, null, $phase === 'stream' ? ['stream'] : ['stream', 'path'], false]));
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 5, [false, null, ['stream'], false]),
+            array_fill(0, 5, [false, null, ['stream', 'path'], false])),
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['stream', 'path'] as $retireAt) {
     foreach ([$valid, false, [], ['dev' => 7], ['dev' => 7, 'ino' => '19']] as $metadata) {
         $open = $file = $metadata;

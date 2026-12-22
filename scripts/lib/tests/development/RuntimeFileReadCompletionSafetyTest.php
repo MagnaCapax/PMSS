@@ -12,13 +12,13 @@ class RuntimeFileReadCompletionSafetyTest extends InputObservationTestCase
         $cases = $expected = [];
         foreach ([[false, false], [false, true], [true, false], [true, true]] as [$bounded, $retired]) {
             foreach (['kept', '', "raw\0bytes\n"] as $bytes) {
+                $stat = ['mode' => 0100600, 'nlink' => 1, 'dev' => 7, 'ino' => 19,
+                    'uid' => 17, 'size' => strlen($bytes)];
                 foreach ([true, false, 'exception', 'error'] as $close) {
                     foreach ([true, false, 'ke', 'keptmore', 'exception', 'error'] as $read) {
                         $contents = $read === true ? $bytes : $read;
                         $valid = !$retired && $close === true && !in_array($read, [false, 'exception', 'error'], true)
                             && (!$bounded || strlen($contents) === strlen($bytes));
-                        $stat = ['mode' => 0100600, 'nlink' => 1, 'dev' => 7, 'ino' => 19,
-                            'uid' => 17, 'size' => strlen($bytes)];
                         $cases[] = [$bytes, $stat, $bounded ? 16 : null, $close, $read, $retired];
                         $expected[] = [$valid ? $contents : null, $valid ? $stat : null, true,
                             $retired ? ['open', 'read'] : ['open', 'read', 'close'], false];

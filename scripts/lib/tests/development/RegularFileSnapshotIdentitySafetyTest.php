@@ -41,13 +41,13 @@ class RegularFileSnapshotIdentitySafetyTest extends TextContainerTestCase
                     'extension' => ['ignored' => true]];
             }
         }
-        foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
-            $expected = [];
-            foreach ($snapshots as $snapshot) {
-                foreach ([['cache', 'lstat'], []] as $events) {
-                    $expected[] = [false, true, $snapshot, array_merge($events, [['open', '/fixture/state', 'rbn'], 'fstat'])];
-                }
+        $expected = [];
+        foreach ($snapshots as $snapshot) {
+            foreach ([['cache', 'lstat'], []] as $events) {
+                $expected[] = [false, true, $snapshot, array_merge($events, [['open', '/fixture/state', 'rbn'], 'fstat'])];
             }
+        }
+        foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
             $this->assertSame($expected, $this->observeSnapshots($prefix, $snapshots), $prefix.' native snapshots');
         }
     }
