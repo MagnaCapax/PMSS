@@ -32,15 +32,7 @@ class RuntimeFileReadBoundsSafetyTest extends InputObservationTestCase
             [str_repeat('x', 17), 16, 16, null, 17],
             [str_repeat('x', 64), 16, 16, null, 17],
         ];
-        $expected = [];
-        foreach ($cases as [, $size, $limit, $contents, $consumed]) {
-            $events = ['open'];
-            if ($consumed !== null) $events[] = ['read', $limit + 1];
-            $events[] = ['close', $consumed ?? 0];
-            $expected[] = [$contents, $contents === null ? null : ['mode' => 0100600, 'nlink' => 1, 'size' => $size],
-                $events, 0, true];
-        }
-        $this->assertSame($expected, $this->runCases($cases));
+        $this->runCases($cases);
     }
 
     public function testUnboundedGrowthStopsAtTheCapDespiteSmallReportedSizes(): void
@@ -61,20 +53,22 @@ class RuntimeFileReadBoundsSafetyTest extends InputObservationTestCase
             ['abcdefgh', 9, null, null, null],
             ['', PHP_INT_MAX, null, null, null],
         ];
+        $this->runCases($cases, true);
+    }
+
+    /** Assert caller-specified contents and consumption while intercepting every pathname operation. */
+    private function runCases(array $cases, bool $smallCap = false): void
+    {
         $expected = [];
-        foreach ($cases as [, $size, , $contents, $consumed]) {
-            $events = $consumed === null ? ['open'] : ['open', ['read', 9]];
+        foreach ($cases as [, $size, $limit, $contents, $consumed]) {
+            $events = ['open'];
+            // Null limits use the child-only eight-byte cap; both policies probe one byte beyond their bound.
+            if ($consumed !== null) $events[] = ['read', ($limit ?? 8) + 1];
             $events[] = ['close', $consumed ?? 0];
             $expected[] = [$contents, $contents === null ? null : ['mode' => 0100600, 'nlink' => 1, 'size' => $size],
                 $events, 0, true];
         }
-        $this->assertSame($expected, $this->runCases($cases, true));
-    }
-
-    /** Observe actual byte consumption and closure while intercepting every pathname operation. */
-    private function runCases(array $cases, bool $smallCap = false): array
-    {
-        return $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
             $this->pmssObservationFixture('RuntimeReadBoundsFixture', 'scripts/lib/runtime/filesystemRead.php',
             ($smallCap ? "define('PMSS_REGULAR_FILE_READ_CAP_BYTES', 8);" : '').
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).';'.<<<'PHP'
@@ -108,6 +102,6 @@ PHP
         __NAMESPACE__.'\\'.$reader, $GLOBALS['handles'],
         ['/fixture/record', null, $limit, &$metadata]);
     $rows[] = [$value, $metadata, $GLOBALS['events'], $live, $caught === null];
-PHP));
+PHP)));
     }
 }

@@ -42,12 +42,9 @@ PHP)));
     {
         $probe = ['probe', '/fixture/directory'];
         $mkdir = ['mkdir', '/fixture/directory', 0755, true];
-        $expected = [];
-        foreach (range(1, 9) as $index) {
-            array_push($expected, [false, [$probe]], [false, [$probe, $mkdir]],
-                [false, [$probe, $mkdir, $probe]]);
-        }
-        $this->assertSame([[$expected, true, 0], true, false, 0, 0, 0],
+        $this->assertSame([[array_merge(...array_fill(0, 9, [
+            [false, [$probe]], [false, [$probe, $mkdir]], [false, [$probe, $mkdir, $probe]],
+        ])), true, 0], true, false, 0, 0, 0],
             $this->pmssRunTextContainerRowsFixture($this->fixture(), '1', <<<'PHP'
     // Nonempty bytes expose accidental consumption before the shared fixture closes its stream.
     \fwrite($stream, 'directory evidence'); \rewind($stream);

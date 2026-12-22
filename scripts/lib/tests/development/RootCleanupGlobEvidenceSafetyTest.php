@@ -61,10 +61,8 @@ PHP));
     public function testMalformedAtopResolutionCannotReachSizeLookup(): void
     {
         $path = '/var/log/atop/atop_fixture';
-        $expected = array_fill(0, 12, [[], [['glob', '/var/log/atop/atop_*'], ['file', $path],
-            ['mtime', $path], ['realpath', $path]]]);
-        $expected[] = 0;
-        $this->assertSame($expected, $this->fixture(<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 12, [[], [['glob', '/var/log/atop/atop_*'], ['file', $path],
+            ['mtime', $path], ['realpath', $path]]]), [0]), $this->fixture(<<<'PHP'
 $path = $paths['atop'];
 $object = \pmssTestingStringableValue($path, new \Error('conversion'));
 foreach ([null, false, true, 0, 1.5, [], [$path], new \stdClass(), $object, '', $path."\0", "\0".$path] as $real) {

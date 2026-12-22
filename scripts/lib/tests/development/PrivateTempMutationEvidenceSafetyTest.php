@@ -11,11 +11,11 @@ class PrivateTempMutationEvidenceSafetyTest extends FunctionObservationTestCase
     /** Containers cannot grant mutation success, trigger conversion hooks, or transfer stream ownership. */
     public function testContainerMutationResultsKeepRefusalsAndBorrowedStreams(): void
     {
-        $expected = array_merge(
+        $this->assertSame([array_merge(
             array_fill(0, 9, [null, 'file', ['allocate', 'unlink', 'cleanup-check', 'unlink']]),
             array_fill(0, 9, [null, 'foreign-directory', ['allocate', 'unlink', ['mkdir', 0700], 'cleanup-check']]),
-            array_fill(0, 9, [null, null, ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'rmdir']]), [0]);
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture()
+            array_fill(0, 9, [null, null, ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'rmdir']]), [0]),
+            true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture()
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
             .TextContainerTestCase::pmssTextContainerRowsSource('true', <<<'PHP'
     \fwrite($stream, 'borrowed'); \rewind($stream);
