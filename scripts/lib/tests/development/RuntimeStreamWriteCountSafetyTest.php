@@ -68,13 +68,11 @@ PHP));
             ["a\0b", [1, 2], ["a\0b", "\0b"]],
             ['', [], []], ['0', [1], ['0']],
         ];
-        $expected = [];
-        foreach ($cases as [, , $requests]) {
-            $expected[] = [true, array_map(static function (string $bytes): array {
+        $this->assertWritersSame(array_map(static function (array $requests): array {
+            return [true, array_map(static function (string $bytes): array {
                 return ['write', $bytes];
             }, $requests), true, []];
-        }
-        $this->assertWritersSame($expected, '$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        }, array_column($cases, 2)), '$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $handle = \pmssTestingMemoryStreamCreate();
 try {
     foreach ($cases as [$payload, $counts]) {

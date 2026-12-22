@@ -38,13 +38,11 @@ PHP));
 
     public function testFiniteClocksRetainStrictDeadlineAndBackwardClockComparisons(): void
     {
-        $expected = [];
-        foreach ([99.0, 100.0, 110.0, 110.5] as $now) {
+        $this->assertSame(array_map(static function ($now): array {
             $timedOut = $now > 110.0;
-            $expected[] = [['stdout' => "out\0bytes\n", 'stderr' => "err\0bytes\n", 'timed_out' => $timedOut],
+            return [['stdout' => "out\0bytes\n", 'stderr' => "err\0bytes\n", 'timed_out' => $timedOut],
                 true, 2, array_merge(self::PREFIX, ['clock'], $timedOut ? [] : [['eof', 1], ['eof', 2]]), '', ''];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        }, [99.0, 100.0, 110.0, 110.5]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([99.0, 100.0, 110.0, 110.5] as $now) $rows[] = clockObserve(100.0, $now);
 PHP)));
     }

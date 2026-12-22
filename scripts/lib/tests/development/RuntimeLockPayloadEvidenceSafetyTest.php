@@ -29,10 +29,9 @@ PHP)));
     public function testNativeSuccessPreservesPayloadBytesAndCallerOwnership(): void
     {
         $payloads = ['', '0', "new\0payload", "line1\r\nline2\n", str_repeat('long', 64)];
-        $expected = [];
-        foreach ($payloads as $payload) $expected[] = [true, true, true,
-            ['rewind', ['truncate', 0], ['write', $payload], 'flush'], $payload];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame(array_map(static function (string $payload): array {
+            return [true, true, true, ['rewind', ['truncate', 0], ['write', $payload], 'flush'], $payload];
+        }, $payloads), $this->pmssRunInlinePhpJson(
             $this->fixture().\pmssTestingCaseRowsSource($payloads, <<<'PHP'
 $rows[] = payloadObserve([], $case);
 PHP)));
@@ -42,11 +41,10 @@ PHP)));
     public function testIncompleteWritesRetainTheirExistingFailureResult(): void
     {
         $counts = [false, null, true, 0, 1, 4, -1, 6, 5.0, '5', [], [5]];
-        $expected = [];
-        foreach ($counts as $count) $expected[] = [false, true, true,
-            ['rewind', ['truncate', 0], ['write', 'fresh']],
-            is_int($count) && $count >= 0 && $count <= 5 ? substr('fresh', 0, $count) : ''];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame(array_map(static function ($count): array {
+            return [false, true, true, ['rewind', ['truncate', 0], ['write', 'fresh']],
+                is_int($count) && $count >= 0 && $count <= 5 ? substr('fresh', 0, $count) : ''];
+        }, $counts), $this->pmssRunInlinePhpJson(
             $this->fixture().\pmssTestingCaseRowsSource($counts, <<<'PHP'
 $rows[] = payloadObserve(['write' => $case]);
 PHP)));

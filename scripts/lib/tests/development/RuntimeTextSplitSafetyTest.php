@@ -79,9 +79,9 @@ PHP)));
         $cases = [['', -1, ['']], ["a\r\nb\nc", -1, ['a', 'b', 'c']],
             ["a\n\n", -1, ['a', '', '']], [" \t#0\n0\na\rb\0", -1, [" \t#0", '0', "a\rb\0"]],
             ["a\r\nb\nc", 2, ['a', "b\nc"]], ["a\nb", 1, ["a\nb"]]];
-        $expected = [];
-        foreach ($cases as [$text, $limit, $lines]) $expected[] = [$lines, [['/\r?\n/', $text, $limit, 0]]];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame(array_map(static function (array $case): array {
+            return [$case[2], [['/\r?\n/', $case[0], $case[1], 0]]];
+        }, $cases), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$text, $limit] = $case;
     $calls = [];
     $rows[] = [pmssTextLines($text, $limit), $calls];
