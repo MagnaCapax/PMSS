@@ -547,20 +547,20 @@ with an older loader. The three-way argv-quoting match includes the frozen
 cannot supply an eligible consolidation arc either. No runtime extraction was
 made; runtime LOC and concepts deltas remained zero.
 
-The 2026-12-21 mode-4 recheck inventoried 5,664 tracked paths and compared
-2,594 source files after selected bundled-directory exclusions. Exact
-eight-significant-line windows of at least 280 characters had no three-file
-matches; normalized function comparisons covered 2,490 PHP files, and a
-65-token runtime comparison covered 1,050 PHP files. These thresholds do not
-exclude other duplication. Runtime matches again included the legacy facade
-loaders, recursive-iterator construction and argv quoting across deployment or
-frozen-harness boundaries. Fixture review found shared namespace, observation,
-case-row and capture assemblers already in use; remaining JSON options and
-cleanup placement must retain their caller-specific behavior. No safe,
-substantial consolidation was established, so the uncertainty stop applies.
+The 2026-12-22 mode-4 recheck inventoried 5,678 tracked paths and 3,948 sources
+by language suffix, PHP prefix or shebang. Variable-normalized three-line windows
+(90-character minimum) across 1,117 non-bundled, non-test sources found 13
+three-file groups. Eight-line windows (210-character minimum) across 2,581
+non-bundled PHP, shell, JavaScript and CSS sources found five overlapping groups,
+all in the three facade loaders above. Functions in 891 embedded fixture fragments
+also matched small observation adapters. These thresholds neither establish
+equivalence nor exclude other duplication. Source review reconfirmed ADR 0322's
+delivery prerequisite and the compatibility test's absent batch API. Fixture
+builders already share assembly; JSON options and cleanup retain local contracts.
+No safe, substantial consolidation was established; the architectural stop applies.
 Runtime LOC delta: 0; concepts delta: 0; consolidation remains unmet. Only this
-record changed; whitespace review applies, with test execution left to the
-testing VM/CI. Cooling-period and protected harness files remain untouched.
+record changed; whitespace review applies; tests stay on the testing VM/CI.
+Cooling-period and protected harness files remain untouched.
 
 The 2026-12-20 mode-4 recheck inventoried 5,642 tracked paths and compared
 2,564 source paths, excluding bundled directories rather than matching vendor
