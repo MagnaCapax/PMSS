@@ -4,7 +4,7 @@ Date: 2026-12-21
 Category: architecture
 
 ## Status
-Accepted
+Accepted. The outcome of a run that left a source out (not converged, no stamps, exit 1) is superseded by ADR 0388.
 
 ## Context
 The package phase installs the distro dpkg baseline with one `apt-get dselect-upgrade -y`. apt fetches every package of

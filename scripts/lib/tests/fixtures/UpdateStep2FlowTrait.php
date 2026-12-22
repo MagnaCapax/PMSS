@@ -21,7 +21,7 @@ trait UpdateStep2FlowTrait
     }
 
     /**
-     * Scenario: regenRc and refreshRc (exit status of the nginx regeneration and refresh steps), stopAt (a step label that ends the run), baselineOk (false: the dpkg baseline fails on its first run and again after recovery).
+     * Scenario: regenRc and refreshRc (exit status of the nginx regeneration and refresh steps), stopAt (a step label that ends the run), baselineOk (false: the dpkg baseline fails on its first run and again after recovery), excluded (a source host: the baseline install succeeded with that source left out, ADR 0386).
      *
      * @return array{events:array<int, array>, completed:mixed, pending:mixed, stopped:?string, rc:int}
      */
@@ -52,6 +52,7 @@ function register_shutdown_function($callback) { ev('shutdown-hook'); $GLOBALS['
 function pmssRunProfiledCallable($label, $callable, $args = [], $class = null) {
     ev('callable', $label, callableName($callable));
     stopAt($label);
+    if ($label === 'Applying distro dpkg baseline selections') $GLOBALS['PMSS_PACKAGES_EXCLUDED_SOURCE'] = $GLOBALS['scenario']['excluded'] ?? '';
     if ($callable === 'pmssConfigureWebStack') return pmssConfigureWebStack();
     return ['Detecting distribution metadata' => ['name' => 'Debian', 'version' => '12', 'codename' => 'bookworm'],
         'Applying distro dpkg baseline selections' => $GLOBALS['scenario']['baselineOk'] ?? true,

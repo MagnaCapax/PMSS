@@ -53,6 +53,11 @@ if ($pmssPackagesConverged) {
     pmssWriteManagedPathFile('/var/run/pmss/updated', date('Y-m-d H:i:s'), 'update completion marker', 'logmsg');
     // #1017: Persist the staged version that reached phase-2 completion.
     pmssWriteCompletedVersionMarker('/etc/seedbox/config/version', '/etc/seedbox/config/version.completed', 'logmsg');
+    // ADR 0388: completed with a failing source left out of the install (ADR 0386): say so where the run ends.
+    $pmssExcludedSource = (string) ($GLOBALS['PMSS_PACKAGES_EXCLUDED_SOURCE'] ?? '');
+    if ($pmssExcludedSource !== '') {
+        logmsg('[WARN] Completion recorded with the '.$pmssExcludedSource.' source left out of the package install; its packages keep their installed versions until a run can fetch them');
+    }
 } else {
     logmsg('[ERROR] The package step failed after recovery; update completion stamps are not written for this run');
 }

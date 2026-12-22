@@ -40,7 +40,7 @@ function pmssRetryDpkgBaselineWithoutFailedSource(int $failedRc): int
     if ($rc === 0) {
         $GLOBALS['PMSS_PACKAGES_EXCLUDED_SOURCE'] = $host;
         logmsg('[WARN] '.$host.' source excluded for this run after a fetch failure; Debian upgrades applied, '
-            .$host.' packages left at their installed versions; the package step stays not converged');
+            .$host.' packages left at their installed versions until a run can fetch them');
     }
     return $rc;
 }

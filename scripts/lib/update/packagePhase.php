@@ -64,11 +64,13 @@ function pmssUpdateStep2PackagePhase(array $distribution, array $dockerVersionsB
     $GLOBALS['PMSS_PACKAGES_READY'] = true;
     // A baseline that still failed after recovery means the package upgrades were not applied: the run is not converged.
     // The phase still counts as finished, so the remaining steps run (fail soft); step2Finalize reports the failure at the end.
-    // ADR 0386: a baseline applied only with one source left out is still not converged (ADR 0383 outcome unchanged).
+    // ADR 0388: a baseline that succeeded with one failing source left out (ADR 0386) applied every package the other sources
+    // offer, so it is converged; the closing row warns and names the source, and step2Finalize warns again where the run ends.
     $excludedSource = (string) ($GLOBALS['PMSS_PACKAGES_EXCLUDED_SOURCE'] ?? '');
-    $GLOBALS['PMSS_PACKAGES_CONVERGED'] = (bool) $dpkgBaselineOk && $excludedSource === '';
+    $converged = (bool) $dpkgBaselineOk;
+    $GLOBALS['PMSS_PACKAGES_CONVERGED'] = $converged;
     putenv('PMSS_PACKAGE_PHASE=complete');
-    pmssLogJson($GLOBALS['PMSS_PACKAGES_CONVERGED'] ? ['event' => 'package_phase', 'status' => 'ok']
-        : ['event' => 'package_phase', 'status' => 'error', 'reason' => 'dpkg_baseline']
-            + ($excludedSource !== '' ? ['excluded_source' => $excludedSource] : []));
+    $status = !$converged ? ['status' => 'error', 'reason' => 'dpkg_baseline']
+        : ($excludedSource === '' ? ['status' => 'ok'] : ['status' => 'warn', 'reason' => 'excluded_source']);
+    pmssLogJson(['event' => 'package_phase'] + $status + ($excludedSource !== '' ? ['excluded_source' => $excludedSource] : []));
 }

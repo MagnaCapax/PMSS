@@ -57,12 +57,20 @@ class UpdatePackagePhaseCharacterizationTest extends InputObservationTestCase
         }
     }
 
-    /** ADR 0386: a baseline applied with one source left out stays not converged and names the source. */
-    public function testExcludedSourceKeepsPhaseNotConvergedAndNamesTheSource(): void
+    /** ADR 0388: a baseline applied with one source left out (ADR 0386) is converged, and the closing row warns and names the source. */
+    public function testExcludedSourceKeepsPhaseConvergedWarnsAndNamesTheSource(): void
     {
         $expected = self::HEALTHY_TRACE;
-        $expected[count($expected) - 1] = ['json', ['event' => 'package_phase', 'status' => 'error', 'reason' => 'dpkg_baseline', 'excluded_source' => 'mediaarea.net']];
-        $this->assertSame(['trace' => $expected, 'ready' => true, 'converged' => false, 'sameFailure' => false], $this->phaseRun(['excluded' => 'mediaarea.net']));
+        $expected[count($expected) - 1] = ['json', ['event' => 'package_phase', 'status' => 'warn', 'reason' => 'excluded_source', 'excluded_source' => 'mediaarea.net']];
+        $this->assertSame(['trace' => $expected, 'ready' => true, 'converged' => true, 'sameFailure' => false], $this->phaseRun(['excluded' => 'mediaarea.net']));
+    }
+
+    /** A baseline that still failed is not converged, whether or not a source was left out: the exclusion never hides the failure. */
+    public function testFailedBaselineWithAnExcludedSourceStaysNotConverged(): void
+    {
+        $result = $this->phaseRun(['excluded' => 'mediaarea.net', 'baseline' => [false, false]]);
+        $this->assertSame(false, $result['converged']);
+        $this->assertSame(['event' => 'package_phase', 'status' => 'error', 'reason' => 'dpkg_baseline', 'excluded_source' => 'mediaarea.net'], end($result['trace'])[1]);
     }
 
     public function testDockerSignalKeepsJsonFieldOrderAndChangeDiagnostic(): void

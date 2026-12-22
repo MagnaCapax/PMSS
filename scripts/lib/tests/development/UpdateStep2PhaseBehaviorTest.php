@@ -60,6 +60,29 @@ class UpdateStep2PhaseBehaviorTest extends TestCase
         $this->assertTrue($this->updateStep2Position($failed, 'callable', 'Refreshing MOTD') > -1);
     }
 
+    /** ADR 0388: a package step that succeeded with one failing source left out (ADR 0386) is a completed run: stamps, exit 0, a closing warning. */
+    public function testExcludedSourceStillCompletesTheRunWithStampsAndAWarning(): void
+    {
+        $flow = $this->pmssRunUpdateStep2Flow(['excluded' => 'mediaarea.net']);
+        $statuses = [];
+        foreach ($flow['events'] as $event) {
+            if ($event[0] === 'phase' && $event[1] === 'update-step2') $statuses[] = $event[2];
+        }
+        $this->assertSame([0, ['start', 'end'], [true, null]], [$flow['rc'], $statuses, [$flow['completed'], $flow['stopped']]]);
+        $this->assertTrue($this->updateStep2Position($flow, 'marker', '/var/run/pmss/updated') > -1, 'The update completion stamp is written');
+        $this->assertTrue($this->updateStep2Position($flow, 'marker', '/etc/seedbox/config/version') > -1, 'The completed-version stamp is written');
+        $warnings = array_values(array_filter($flow['events'], static function (array $event): bool {
+            return $event[0] === 'log' && strpos($event[1], '[WARN] Completion recorded with the mediaarea.net source left out') === 0;
+        }));
+        $this->assertSame(1, count($warnings), 'The run names the excluded source once');
+        $healthy = $this->pmssRunUpdateStep2Flow([]);
+        $this->assertSame(0, count(array_filter($healthy['events'], static function (array $event): bool {
+            return $event[0] === 'log' && strpos($event[1], 'Completion recorded with') !== false;
+        })), 'A run with no excluded source carries no such warning');
+        $failed = $this->pmssRunUpdateStep2Flow(['excluded' => 'mediaarea.net', 'baselineOk' => false]);
+        $this->assertSame([1, -1], [$failed['rc'], $this->updateStep2Position($failed, 'marker', '/etc/seedbox/config/version')], 'An excluded source never hides a baseline that still failed');
+    }
+
     public function testInstallerSelectionStaysSortedAndSkipsOnlyHelperModules(): void
     {
         $flow = $this->pmssRunUpdateStep2Flow(['apps' => array_map(static function (string $file): string {
