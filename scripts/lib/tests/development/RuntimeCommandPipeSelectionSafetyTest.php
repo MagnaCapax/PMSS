@@ -59,9 +59,9 @@ PHP
             $GLOBALS['phase'] = 0; $GLOBALS['reads'] = []; $GLOBALS['mirroredError'] = '';
             $text = $GLOBALS['prefix']; $reads = [1, 2];
             foreach ($accepted ?? [] as $slot) { $text[$slot] .= $GLOBALS['suffix'][$slot]; $reads[] = $slot; }
-            $expected = pmssTestingCommandPipeExpected($text[1], $text[2], $limit, $accepted === null ? $diagnostic : '');
             [$actual, $mirrored] = pipesDrainCapture([$pipes, 10, 100.0, $limit, $mirror, $diagnostic]);
-            if ($actual !== $expected || $GLOBALS['reads'] !== $reads || $GLOBALS['phase'] !== 3
+            if ($actual !== pmssTestingCommandPipeExpected($text[1], $text[2], $limit, $accepted === null ? $diagnostic : '')
+                || $GLOBALS['reads'] !== $reads || $GLOBALS['phase'] !== 3
                 || $mirrored !== ($mirror ? $text[1] : '') || $GLOBALS['mirroredError'] !== ($mirror ? $text[2] : '')
                 || !is_resource($pipes[1]) || !is_resource($pipes[2]) || ftell($foreign) !== 0 || ftell($stream) !== 0) {
                 $rows[] = [$index, $limit, $diagnostic, $mirror];

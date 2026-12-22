@@ -61,8 +61,8 @@ PHP)));
 
     public function testClockThrowablesPropagateUnchangedWithoutClosingBorrowedStreams(): void
     {
-        $expected = [null, true, 2, array_merge(self::PREFIX, ['clock']), "out\0bytes\n", "err\0bytes\n"];
-        $this->assertSame([$expected, $expected], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 2, [null, true, 2, array_merge(self::PREFIX, ['clock']), "out\0bytes\n", "err\0bytes\n"]),
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([new \RuntimeException('clock fault'), new \Error('clock fault')] as $fault) {
     $rows[] = clockObserve(100.0, 100.0, 10, 0, true, 'stream failed', $fault);
 }

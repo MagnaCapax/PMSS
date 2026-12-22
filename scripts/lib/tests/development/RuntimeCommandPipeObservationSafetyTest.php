@@ -40,12 +40,11 @@ PHP
                 $GLOBALS['phase'] = 0; $pipes = pipesStart();
                 try {
                     // Expect complete prefix bytes independently of the polling implementation.
-                    $expected = pmssTestingCommandPipeExpected($GLOBALS['text'][1], $GLOBALS['text'][2], $limit, $diagnostic);
                     $events = ['select', ['read', 1, 8192], 'select', ['read', 2, 8192], 'select'];
                     if ($field === 'chunk') $events[] = ['read', $slot, 8192];
                     [$actual, $mirrored] = pipesDrainCapture([$pipes, 10, 100.0, $limit, $mirror, $diagnostic],
                         'PMSS\\Testing\\ProcessFixture\\operationObserve');
-                    if ($actual !== [$expected, $events]
+                    if ($actual !== [pmssTestingCommandPipeExpected($GLOBALS['text'][1], $GLOBALS['text'][2], $limit, $diagnostic), $events]
                         || $mirrored !== ($mirror ? $GLOBALS['text'][1] : '')
                         || $GLOBALS['mirroredError'] !== ($mirror ? $GLOBALS['text'][2] : '')
                         || !is_resource($pipes[1]) || !is_resource($pipes[2]) || ftell($stream) !== 0) {
