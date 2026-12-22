@@ -372,6 +372,10 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   Successful calls transfer ownership to the caller. Existing null results,
   prefixes, paths and modes remain unchanged. `PrivateTempAcquisitionSafetyTest`
   injects acquisition faults without filesystem writes on the testing machine.
+  `PrivateTempDirectoryCleanupSafetyTest` additionally covers failed empty-directory
+  cleanup, validation and cleanup throwable identity/precedence, and successful
+  ownership transfer bypassing cleanup. Refused directories receive one best-effort
+  `rmdir()` attempt, without retries or recursive fallback; runtime behavior is unchanged.
   Canonical base/file/directory observations must be nonempty NUL-free strings
   before further path probes, ownership transfer or recursive removal. Malformed
   observations retain null/failure results, existing diagnostics and guarded
