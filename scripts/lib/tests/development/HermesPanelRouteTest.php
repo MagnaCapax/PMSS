@@ -127,7 +127,7 @@ final class HermesPanelRouteTest extends LibraryFixtureTestCase
         $skeleton = $this->pmssMakeTempDir('pmss-hermes-handoff-skel-');
         $this->pmssWriteFile($skeleton.'/www/hermesLogin.php', $this->pmssReadRepoFile('etc/skel/www/hermesLogin.php'));
         $this->pmssEnsureDir($home.'/fixtur01');
-        $this->pmssRunInlinePhp('require '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).'; require '.var_export($this->pmssRepoPath('scripts/lib/update/users.php'), true)
+        $this->pmssRunRepoInlinePhpRequire('scripts/lib/update.php', 'require '.var_export($this->pmssRepoPath('scripts/lib/update/users.php'), true)
             .'; pmssUserApplySkeletonFiles(["user" => "fixtur01", "home" => getenv("PMSS_HOME_DIR")."/fixtur01"]);', ['PMSS_HOME_DIR' => $home, 'PMSS_SKEL_DIR' => $skeleton], '2>&1');
         $this->assertSame($this->pmssReadRepoFile('etc/skel/www/hermesLogin.php'), $this->pmssReadFileOrEmpty($home.'/fixtur01/www/hermesLogin.php'));
     }

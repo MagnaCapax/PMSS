@@ -45,8 +45,8 @@ class AptSourcesHostFilterTest extends TestCase
     /** @return array<int, ?string> */
     private function filter(array $inputs): array
     {
-        return $this->pmssRunInlinePhpJson('require_once '.var_export($this->pmssRepoPath('scripts/lib/update/aptSources.php'), true).';'
-            .'echo json_encode(array_map(static function ($in) { return pmssAptSourcesWithoutHost($in, "mediaarea.net"); }, '
-            .var_export($inputs, true).'));');
+        return $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/update/aptSources.php',
+            'echo json_encode(array_map(static function ($in) { return pmssAptSourcesWithoutHost($in, "mediaarea.net"); }, '
+            .var_export($inputs, true).'));', [], '2>/dev/null', true);
     }
 }

@@ -3493,6 +3493,7 @@ and port-allocation fixtures assemble their namespace, setup and ordered librari
 through `LibraryFixtureTestCase::pmssLibraryFixture()`. Setup runs before every
 library; sibling modules follow their facade in the caller's existing order.
 Scenario tables, warning policy, shims and assertions stay with each suite.
+Required-file fixtures use `TestCase::pmssRunRepoInlinePhpRequire()` or its JSON variant, retaining include-once policy, load order, environment and stderr routing.
 
 Command-pipe EOF, read, selection, lifetime, observation and clock suites share
 `pipesDrainCapture()` from `RuntimeCommandPipeTestCase` for stdout capture around

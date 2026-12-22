@@ -101,7 +101,7 @@ PHP
         $expected = array_map(static function (array $case): string { return $case['want']; }, $cases);
         $expected['logs'] = [];
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($script));
-        $this->assertSame(1000, $this->pmssRunInlinePhpJson('require_once '.var_export($this->pmssRepoPath('scripts/lib/user/identity.php'), true).'; echo json_encode([PMSS_ACCOUNT_UID_FLOOR]);')[0]);
+        $this->assertSame(1000, $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/user/identity.php', 'echo json_encode([PMSS_ACCOUNT_UID_FLOOR]);', [], '2>/dev/null', true)[0]);
     }
 
     public function testRefusalExitsOneWithLogAndStderrBeforeAnyCaller(): void

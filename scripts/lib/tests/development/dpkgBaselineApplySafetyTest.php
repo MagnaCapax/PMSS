@@ -261,8 +261,8 @@ class DpkgBaselineApplySafetyTest extends TestCase
     /** Run PHP code against the dpkg baseline helpers in a fresh process with TMPDIR set, in dry-run mode. */
     private function stagingRun(string $tmpdir, string $body): array
     {
-        return $this->pmssRunInlinePhpJson('require_once '.var_export(dirname(__DIR__, 2).'/update/environment.php', true).'; '.$body,
-            ['TMPDIR' => $tmpdir, 'PMSS_DRY_RUN' => '1']);
+        return $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/update/environment.php', $body,
+            ['TMPDIR' => $tmpdir, 'PMSS_DRY_RUN' => '1'], '2>/dev/null', true);
     }
 
     public function testApplyDpkgSelectionsDryRunProfilesCommandsAndCleansTempFile(): void

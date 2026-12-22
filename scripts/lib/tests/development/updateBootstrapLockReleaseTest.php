@@ -154,12 +154,12 @@ class UpdateBootstrapLockReleaseTest extends TestCase
     {
         // A rescue command started while the update lock is held must not inherit the lock: it outlives the update.
         $lock = $this->pmssMakeTempFile('pmss-update-lock-');
-        $result = $this->pmssRunInlinePhpJson('require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).'; require_once '.var_export(dirname(__DIR__, 2).'/update/logging.php', true)
+        $result = $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/runtime.php', 'require_once '.var_export(dirname(__DIR__, 2).'/update/logging.php', true)
             .'; require_once '.var_export(dirname(__DIR__, 2).'/update/runtime/shutdown.php', true).';'
             .' $held = fopen('.var_export($lock, true).', "c"); flock($held, LOCK_EX | LOCK_NB); pmssLockHandleExportChildCloseFds($held);'
             .' $rc = pmssUpdateStep2RunRescueCommand("fixture_rescue", "fixture", "sleep 3 >/dev/null 2>&1 &");'
             .' fclose($held); $other = fopen('.var_export($lock, true).', "c");'
-            .' echo json_encode(["rc" => $rc, "free" => flock($other, LOCK_EX | LOCK_NB)]);', $this->pmssTestModeEnv(), '2>/dev/null');
+            .' echo json_encode(["rc" => $rc, "free" => flock($other, LOCK_EX | LOCK_NB)]);', $this->pmssTestModeEnv(), '2>/dev/null', true);
 
         $this->assertSame(0, $result['rc']);
         $this->assertTrue($result['free'], 'the background rescue child does not keep the update lock open');
