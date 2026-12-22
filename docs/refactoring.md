@@ -1,5 +1,15 @@
 # Refactoring Guidelines
 
+The 2026-12-22 mode-3 survey ranked tracked runtime PHP sizes beyond the supplied
+candidates and inspected statistics, collectors, installers, configuration and
+customer-panel helpers. The panel action body must remain in its healed part:
+extracting required siblings needs external heal/sync-list changes and verified
+delivery first (`docs/contracts.md`, Customer Whole-Account Service Restart).
+The skeleton inventory cannot establish that prerequisite. The architectural
+stop applies; no runtime restructuring or behavior lock was added. Runtime LOC
+delta: 0; concepts delta: 0; the simplification objective remains unmet. Only this
+record changes; whitespace review applies, with tests left to the testing VM/CI.
+
 Five logging, cgroup, rTorrent, watchdog and CA-hook fixture builders reuse the
 existing namespace/setup/library assemblers. Shims, module order, native Throwable
 imports and assertions remain local. Runtime LOC delta: 0; test LOC delta: -5;
