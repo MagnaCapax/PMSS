@@ -726,6 +726,17 @@ consolidation remains unmet; cumulative runtime LOC delta 0; concepts delta 0.
 Only this audit record changed; no symbols were deleted or renamed, and no
 PHP/shell syntax checks apply. Tests remain on the testing VM/CI.
 
+The 2026-12-22 recheck inventoried 5,665 tracked paths, selecting 2,570
+PHP/shell/JavaScript/CSS sources outside selected bundled trees and finding
+13 additional PHP-bearing/shebang candidates. Six-significant-line comparisons
+found four overlapping three-file groups, all in these facade fallbacks.
+Function-shape comparisons also examined 901 heredocs containing declarations;
+matching fixture shapes do not establish equivalent scenarios. The legacy-loader
+test still requires complete groups to load without the batch API. No safe,
+substantial consolidation was established before the context stop. The goal
+remains unmet; runtime LOC delta 0; concepts delta 0. Only this record changes;
+documentation whitespace review applies, with tests left to the testing VM/CI.
+
 ## References
 
 - #1254
