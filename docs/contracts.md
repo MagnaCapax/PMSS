@@ -438,6 +438,10 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   Rejection returns `false` and clears the output metadata. Valid paths retain
   their exact bytes, nonblocking open, inode verification and stream ownership.
   `RegularFileAcquisitionSafetyTest` covers these boundaries on the testing machine.
+  `RegularFileSnapshotIdentitySafetyTest` also checks both independently delivered
+  openers against container-valued mode, device and inode fields. Rejected snapshots
+  clear stale metadata before opening, without converting objects, consuming streams
+  or taking ownership of caller resources; execution stays on the testing VM/CI.
 
 - `pmssStreamWriteAll($handle, string $payload): bool` checks for an open stream
   before each write, including partial-write retries. Invalid or closed handles

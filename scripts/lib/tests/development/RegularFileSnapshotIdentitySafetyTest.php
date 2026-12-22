@@ -3,10 +3,10 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-class RegularFileSnapshotIdentitySafetyTest extends InputObservationTestCase
+class RegularFileSnapshotIdentitySafetyTest extends TextContainerTestCase
 {
     public function testMalformedSnapshotsCannotAuthorizeAnOpenEvenWhenHandleMetadataWouldMatch(): void
     {
@@ -52,12 +52,41 @@ class RegularFileSnapshotIdentitySafetyTest extends InputObservationTestCase
         }
     }
 
-    /** Intercept only observation boundaries; the real inode matcher runs on memory streams. */
+    /** Objects and resources cannot supply inode evidence or be consumed during rejection. */
+    public function testSnapshotContainersStayUnconvertedUnconsumedAndCallerOwned(): void
+    {
+        $expected = array_merge(...array_fill(0, 27, [
+            [true, false, null, ['cache', 'lstat']], [true, false, null, []],
+        ]));
+        foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
+            $this->assertSame([[$expected, true, 0], true, false, 0, 0, 0],
+                $this->pmssRunTextContainerRowsFixture($this->fixture($prefix)
+                    .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';', '1', <<<'PHP'
+    // A nonempty stream exposes accidental reads through its final cursor position.
+    \fwrite($stream, 'snapshot bytes'); \rewind($stream);
+    $snapshots = [];
+    foreach (\pmssTestingFieldMutations(['mode' => 0100644, 'dev' => 1, 'ino' => 2],
+        ['mode', 'dev', 'ino'], array_values($containers)) as [, $snapshot]) $snapshots[] = $snapshot;
+PHP
+                    .$this->snapshotRowsSource($prefix), [], 'Unexpected snapshot conversion',
+                    '[$rows, is_resource($stream), \\ftell($stream)]'), $prefix.' snapshot containers');
+        }
+    }
+
+    /** Run the same acquisition observations for parent-built scalar snapshots. */
     private function observeSnapshots(string $prefix, array $snapshots): array
+    {
+        return $this->pmssRunInlinePhpJson($this->fixture($prefix)
+            .'$snapshots = '.var_export($snapshots, true).';'
+            .FunctionObservationTestCase::pmssObservationRowsSource($this->snapshotRowsSource($prefix)));
+    }
+
+    /** Intercept only observation boundaries; the real inode matcher runs on memory streams. */
+    private function fixture(string $prefix): string
     {
         $namespace = 'RegularFileSnapshotIdentityFixture';
         // Keep the real matcher so identical malformed observations expose the original gap.
-        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture($namespace,
+        return $this->pmssObservationLibraryFixture($namespace,
             $prefix === 'pmss' ? 'scripts/lib/runtime/filesystem.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function clearstatcache($clear, $path) { observe('cache'); }
@@ -68,9 +97,15 @@ function fopen($path, $mode) {
 }
 function fstat($handle) { return observe('fstat', $GLOBALS['snapshot']); }
 PHP
-            , ['observe', 'operationObserve'], $prefix === 'pmss' ? ['filesystemStream.php'] : [])
-            .'$snapshots = '.var_export($snapshots, true).';'.str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            , ['observe', 'operationObserve'], $prefix === 'pmss' ? ['filesystemStream.php'] : []);
+    }
+
+    /** Keep callback-local snapshot inputs visible to the namespaced observation shims. */
+    private function snapshotRowsSource(string $prefix): string
+    {
+        return str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
 foreach ($snapshots as $snapshot) {
+    $GLOBALS['snapshot'] = $snapshot;
     // Cover both observed and explicitly supplied snapshots with the same evidence.
     foreach ([false, true] as $supplied) {
         $GLOBALS['handle'] = null;
@@ -87,6 +122,6 @@ foreach ($snapshots as $snapshot) {
     }
 }
 PHP
-        )));
+        );
     }
 }
