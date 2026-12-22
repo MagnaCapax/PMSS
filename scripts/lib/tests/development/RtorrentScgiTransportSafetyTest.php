@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
@@ -37,14 +38,12 @@ function exec($command, &$output, &$rc) {
 }
 PHP
             ."require {$runtime};", ['observe'], ['queue.php'])
-            .'$paths = '.var_export($paths, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($paths as $path) {
-    $GLOBALS['path'] = $path;
+            .\pmssTestingCaseRowsSource($paths, <<<'PHP'
+    $GLOBALS['path'] = $path = $case;
     $GLOBALS['events'] = [];
     $sent = rtorrentScgiSend($path, "request\0bytes", 7);
     $snapshot = rtorrentScgiSocketQueueSnapshot($path);
     $rows[] = [$sent, $snapshot, $GLOBALS['events']];
-}
 PHP)));
     }
 

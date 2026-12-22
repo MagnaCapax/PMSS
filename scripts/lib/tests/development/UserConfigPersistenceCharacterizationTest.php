@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 /** Isolate userConfigPersistence.php publication; no host paths are read or written. */
@@ -41,14 +41,13 @@ function pmssDirEnsureExists(...$args) { $GLOBALS['calls'][] = ['directory', $ar
 function pmssJsonEncodePretty($payload) { $GLOBALS['calls'][] = ['encode', $payload]; return $GLOBALS['case'] === 'encode' ? null : '{"quota":5}'; }
 function pmssWriteManagedFile(...$args) { $GLOBALS['calls'][] = ['write', $args]; return $GLOBALS['case'] !== 'write'; }
 PHP
-            ).'$inputs = '.var_export($inputs, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($inputs as [$home, $case]) {
+            ).\pmssTestingCaseRowsSource($inputs, <<<'PHP'
+    [$home, $case] = $case;
     $GLOBALS['calls'] = [];
     $path = $home ? '/home/fixtur01/.config/pmss-user.json' : '/fixture/config/users/fixtur01.json';
     $group = $home ? 'fixtur01' : 'root';
     $result = pmssUserConfigJsonWrite($path, ['quota' => 5], 0640, 'root', $group);
     $rows[] = [$result, $GLOBALS['calls']];
-}
 PHP)));
     }
 }

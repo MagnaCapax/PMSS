@@ -3,12 +3,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 require_once __DIR__.'/../../testing/processFixture.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once __DIR__.'/../../cgroup/userSliceMemsw.php';
 
 class UserSliceMemswUsageInputSafetyTest extends TestCase
 {
+    use InlinePhpJsonTestTrait;
     public function testCorruptionAnywhereSaturatesBeforeCounterMatching(): void
     {
         $stat = "total_rss 5000\ntotal_shmem 2000\ntotal_swap 1000\ncache 0\n";
@@ -101,14 +103,13 @@ PHP
             "total_rss -5000\n", "total_shmem 5e3\n", "total_swap 5000bytes\n",
             "total_rss\n", "total_shmem\t5000\n", "total_swap 5000 \ntotal_swap 1\n"] as $raw) {
             foreach (['0', '1'] as $dryRun) {
-                $result = $this->pmssExecInlinePhp($script.'[$GLOBALS["usage"], $GLOBALS["target"], $dryRun] = '
+                $result = $this->pmssExecInlinePhpJson($script.'[$GLOBALS["usage"], $GLOBALS["target"], $dryRun] = '
                     .var_export([$raw, '4096', $dryRun], true).';'.$run);
-                $this->assertSame(0, $result['rc'], $result['output']);
                 $this->assertSame([
                     [['read', 'memory.limit_in_bytes'], ['read', 'memory.memsw.limit_in_bytes'], ['read', 'memory.stat']],
                     'fixture-time tenants hold '.PHP_INT_MAX
                         ." bytes of anonymous memory plus swap, above the bound 4096: memsw limit not written\n",
-                ], json_decode($result['output'], true));
+                ], $result);
             }
         }
         // Failed reads still permit raises, rollback and convergence; successful reads keep their plans.
@@ -123,10 +124,9 @@ PHP
                     if ($dryRun === '0') $events[] = ['write', $file, $value];
                     $output .= ($dryRun === '1' ? '[DRY-RUN]' : 'fixture-time')." user.slice $file: 8192 -> $value\n";
                 }
-                $result = $this->pmssExecInlinePhp($script.'[$GLOBALS["usage"], $GLOBALS["target"], $dryRun] = '
+                $result = $this->pmssExecInlinePhpJson($script.'[$GLOBALS["usage"], $GLOBALS["target"], $dryRun] = '
                     .var_export([$raw, $target, $dryRun], true).';'.$run);
-                $this->assertSame(0, $result['rc'], $result['output']);
-                $this->assertSame([$events, $output], json_decode($result['output'], true));
+                $this->assertSame([$events, $output], $result);
             }
         }
     }

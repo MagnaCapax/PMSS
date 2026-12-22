@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 require_once __DIR__.'/../../cgroup/userSliceMemsw.php';
 require_once __DIR__.'/../../cgroup/userSliceSwapHeadroom.php';
 require_once __DIR__.'/../../testing/processFixture.php';
@@ -17,6 +18,7 @@ require_once __DIR__.'/../../testing/processFixture.php';
  */
 class UserSliceSwapHeadroomTest extends TestCase
 {
+    use InlinePhpJsonTestTrait;
     private const L = 6715080704;                   // 6404 MiB, the ADR 0296 bound on a 7940 MiB guest
     private const A = 1073741824;                   // 1 GiB of headroom
     private const UNLIMITED = 9223372036854771712;  // what the kernel prints for "no limit"
@@ -286,9 +288,7 @@ $GLOBALS['events'] = [];
 PHP;
         $script .= '$GLOBALS["bound"] = '.self::L.'; $GLOBALS["limits"] = '.var_export(['memory.limit_in_bytes' => $memory, 'memory.memsw.limit_in_bytes' => $memsw], true).';'
             .'$argv = '.($dryRun === '1' ? '["--dry-run"]' : '[]').'; eval('.var_export('declare(strict_types=1); namespace MemswHeadroomFixture;'.$body, true).');';
-        $result = $this->pmssExecInlinePhp($script, ['PMSS_USER_SLICE_SWAP_PERCENT_PATH' => $percentFile, 'PMSS_USER_SLICE_SWAP_MEMINFO_PATH' => $meminfoFile]);
-        $this->assertSame(0, $result['rc'], $result['output']);
-        return json_decode($result['output'], true);
+        return $this->pmssExecInlinePhpJson($script, ['PMSS_USER_SLICE_SWAP_PERCENT_PATH' => $percentFile, 'PMSS_USER_SLICE_SWAP_MEMINFO_PATH' => $meminfoFile]);
     }
 
     public function testCronWritesTheBoundPlusAQuarterOfTheSwapWhenTheHostFileSaysSo(): void
