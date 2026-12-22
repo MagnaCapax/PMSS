@@ -8,26 +8,26 @@ require_once __DIR__.'/../../runtime/filesystem.php';
 
 class PrivateTempFileCleanupSafetyTest extends FunctionObservationTestCase
 {
-    /** A failed unlink leaves the candidate rejected, with no retry or recursive fallback. */
+    /** Both callers reject the candidate after failed or malformed cleanup, without conversion or retries. */
     public function testRejectedFilesKeepOneBestEffortCleanupAttempt(): void
     {
         $cases = $expected = [];
-        foreach (['link', 'canonical', 'type'] as $phase) foreach ([null, 'RuntimeException', 'Error'] as $primary) {
-            foreach ([false, true] as $cleanupResult) {
-                $cases[] = compact('phase', 'primary', 'cleanupResult');
-                $expected[] = [null, true, $cleanupResult ? null : 'file', $this->events($phase)];
+        foreach (['file', 'directory'] as $kind) foreach (['link', 'canonical', 'type'] as $phase) {
+            foreach ([null, 'RuntimeException', 'Error'] as $primary) foreach ([false, null, 0, 1, '', '1', [], [true], true] as $cleanupResult) {
+                $cases[] = compact('kind', 'phase', 'primary', 'cleanupResult');
+                $expected[] = [null, true, $cleanupResult === true ? null : 'file', $this->events($phase)];
             }
         }
         $this->assertSame($expected, $this->observe($cases));
     }
 
-    /** The real regular-file guard must preserve missing paths, directories and replacement links. */
+    /** Neither caller may convert or remove missing paths, directories or replacement links. */
     public function testNonFileReplacementsNeverReachCleanupUnlink(): void
     {
         $cases = $expected = [];
-        foreach (['link', 'canonical', 'type'] as $phase) foreach ([null, 'RuntimeException', 'Error'] as $primary) {
-            foreach ([null, 'directory', 'link'] as $replacement) {
-                $cases[] = compact('phase', 'primary', 'replacement');
+        foreach (['file', 'directory'] as $kind) foreach (['link', 'canonical', 'type'] as $phase) {
+            foreach ([null, 'RuntimeException', 'Error'] as $primary) foreach ([null, 'directory', 'link'] as $replacement) {
+                $cases[] = compact('kind', 'phase', 'primary', 'replacement');
                 $expected[] = [null, true, $replacement,
                     $this->events($phase, $replacement === 'link' ? 'cleanup-link' : 'cleanup-type')];
             }
@@ -35,14 +35,14 @@ class PrivateTempFileCleanupSafetyTest extends FunctionObservationTestCase
         $this->assertSame($expected, $this->observe($cases));
     }
 
-    /** Every reached cleanup fault supersedes the earlier refusal or fault as the same object. */
+    /** Cleanup faults retain identity through both callers and cannot enter directory conversion cleanup. */
     public function testCleanupProbeAndUnlinkFaultsKeepFinallyPrecedence(): void
     {
         $cases = $expected = [];
-        foreach (['link', 'canonical', 'type'] as $phase) foreach ([null, 'RuntimeException', 'Error'] as $primary) {
-            foreach (['cleanup-type', 'cleanup-link', 'unlink'] as $cleanupPhase) {
+        foreach (['file', 'directory'] as $kind) foreach (['link', 'canonical', 'type'] as $phase) {
+            foreach ([null, 'RuntimeException', 'Error'] as $primary) foreach (['cleanup-type', 'cleanup-link', 'unlink'] as $cleanupPhase) {
                 foreach (['RuntimeException', 'Error'] as $cleanup) {
-                    $cases[] = compact('phase', 'primary', 'cleanupPhase', 'cleanup');
+                    $cases[] = compact('kind', 'phase', 'primary', 'cleanupPhase', 'cleanup');
                     $expected[] = [null, true, 'file', $this->events($phase, $cleanupPhase)];
                 }
             }
@@ -79,7 +79,7 @@ class PrivateTempFileCleanupSafetyTest extends FunctionObservationTestCase
     private function observe(array $cases): array
     {
         return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('PrivateTempFileCleanupFixture',
-            ['pmssPrivateTempPrefixIsSafe', 'pmssCreatePrivateTempFile', 'pmssRegularFilePathIsReadable',
+            ['pmssPrivateTempPrefixIsSafe', 'pmssCreatePrivateTempFile', 'pmssCreatePrivateTempDir', 'pmssRegularFilePathIsReadable',
                 'pmssFilesystemPathHasNulByte'], <<<'PHP'
 function pmssPrivateTempBaseDirRealpath() { return '/fixture'; }
 function tempnam($base, $prefix) { return observe(['allocate', $base, $prefix], '/fixture/pmss-temp-token', 'allocate'); }
@@ -102,10 +102,16 @@ function is_file($path) {
         : probe('type', $path, true, false);
 }
 function unlink($path) {
-    $result = observe(['unlink', $path], $GLOBALS['case']['cleanupResult'] ?? true, 'unlink');
+    $result = observe(['unlink', $path], array_key_exists('cleanupResult', $GLOBALS['case'])
+        ? $GLOBALS['case']['cleanupResult'] : true, 'unlink');
     if ($result === true) $GLOBALS['node'] = null;
     return $result;
 }
+// Even unexpected conversion must remain memory-only and visible in the failing event assertion.
+function mkdir($path, $mode) { return observe(['mkdir', $path, $mode], false, 'mkdir'); }
+function chmod($path, $mode) { return observe(['chmod', $path, $mode], true, 'chmod'); }
+function rmdir($path) { return observe(['rmdir', $path], true, 'rmdir'); }
+function pmssPrivateTempDirRealpath($path, $prefix) { return observe(['verify', $path, $prefix], $path, 'verify'); }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP).\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $phase = $case['phase'];
@@ -119,7 +125,8 @@ PHP).\pmssTestingCaseRowsSource($cases, <<<'PHP'
         $GLOBALS['faults'][$case['cleanupPhase']] = new $kind('cleanup fault');
     }
     [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\pmssCreatePrivateTempFile', ['pmss-temp-']]);
+        [__NAMESPACE__.'\\'.(($case['kind'] ?? 'file') === 'file'
+            ? 'pmssCreatePrivateTempFile' : 'pmssCreatePrivateTempDir'), ['pmss-temp-']]);
     $expectedFault = $phase === 'success' ? null
         : ($GLOBALS['faults'][$case['cleanupPhase'] ?? 'unlink'] ?? $GLOBALS['faults'][$phase] ?? null);
     $rows[] = [$result, $caught === $expectedFault, $GLOBALS['node'], $events];

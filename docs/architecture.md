@@ -903,6 +903,11 @@ Keep the canonical installer/update details under `docs/install.md` and
   matcher together with intercepted native I/O. It covers early probe faults,
   acquisition/read cleanup precedence, native refusals and successful empty/binary
   reads without changing runtime behavior or the shared test harness.
+  `PrivateTempFileCleanupSafetyTest` exercises rejected-file cleanup through both
+  file and directory acquisition, including malformed unlink results, replacement
+  paths and cleanup throwable precedence. Refusal or cleanup faults cannot enter
+  directory conversion or repeat cleanup; all filesystem mutations are intercepted.
+  Runtime LOC delta: 0; runtime concepts delta: 0. Tests run on the testing VM/CI.
 - Verified regular-file acquisition and its customer-local support copy clear
   opened-inode metadata before closing a rejected stream, including when inode
   matching or closure throws. Successful acquisition still transfers the live
