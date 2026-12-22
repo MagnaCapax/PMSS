@@ -1,5 +1,10 @@
 # Refactoring Guidelines
 
+Five reader suites use the shared JSON runner and consume single-use expectation
+values directly. One duplicate decoder and five local bindings are removed;
+cases, test names and array-result validation remain. Runtime LOC delta: 0;
+test LOC delta: -12; concepts delta: -6. Execution stays on the testing VM/CI.
+
 The 2026-12-22 mode-3 survey ranked tracked runtime PHP sizes beyond the supplied
 candidates and inspected statistics, collectors, installers, configuration and
 customer-panel helpers. The panel action body must remain in its healed part:

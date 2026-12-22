@@ -52,8 +52,7 @@ class QuotaHeaderShortReadSafetyTest extends InputObservationTestCase
             $events = [['open', '/fixture/quota/aquota.'.$type, 'rb'], ['read', true, 8]];
             if ($short) $events[] = ['stat', true];
             $events[] = ['close', true];
-            $commands = $throws ? null : ['quotacheck -v'.$type[0].'mn'.($fresh ? 'cb' : '').' /home'];
-            $expected[] = [$commands, true, false, $events];
+            $expected[] = [$throws ? null : ['quotacheck -v'.$type[0].'mn'.($fresh ? 'cb' : '').' /home'], true, false, $events];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
             $this->pmssObservationLibraryFixture('QuotaHeaderShortReadFixture', 'scripts/lib/quota/recovery.php', <<<'PHP'

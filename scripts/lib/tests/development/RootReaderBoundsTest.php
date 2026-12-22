@@ -6,33 +6,24 @@ require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 class RootReaderBoundsTest extends LibraryFixtureTestCase
 {
-    /** Run PHP code against the real runtime filesystem readers; returns the decoded JSON it prints. */
-    private function readerRun(string $body): array
-    {
-        $out = $this->pmssRunRepoInlinePhpRequire('scripts/lib/runtime/filesystem.php', $body, [], '2>&1');
-        $rows = json_decode($out, true);
-        $this->assertTrue(is_array($rows), 'reader fixture output: '.substr($out, 0, 400));
-        return $rows;
-    }
-
     public function testUnboundedReadersRefuseAFileLargerThanTheCapAndKeepSmallerOnes(): void
     {
         $dir = $this->pmssMakeTempDir('pmss-read-cap-');
-        $small = $this->pmssWriteFile($dir.'/small', "line one\nline two\n");
+        $this->pmssWriteFile($dir.'/small', "line one\nline two\n");
         // Sparse files: only the size is large, so the refusal comes before any read.
         foreach (['atcap' => 33554432, 'overcap' => 33554432 + 1, 'huge' => 1024 * 1024 * 1024 * 1024] as $name => $size) {
             $handle = fopen($dir.'/'.$name, 'wb');
             ftruncate($handle, $size);
             fclose($handle);
         }
-        $rows = $this->readerRun('$dir = '.var_export($dir, true).';'
+        $rows = $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/runtime/filesystem.php', '$dir = '.var_export($dir, true).';'
             .'echo json_encode(['
             .'"small" => pmssReadRegularFileContents($dir."/small"), "trimmed" => pmssReadRegularFileTrimmed($dir."/small"),'
             .'"atcap" => strlen((string) pmssReadRegularFileContents($dir."/atcap")),'
             .'"overcap" => pmssReadRegularFileContents($dir."/overcap"), "huge" => pmssReadRegularFileContents($dir."/huge"),'
             .'"bounded" => pmssReadRegularFileContentsVerified($dir."/small", null, 4096),'
             .'"boundedTooSmall" => pmssReadRegularFileContentsVerified($dir."/small", null, 4),'
-            .'"proc" => is_string(pmssReadRegularFileContents("/proc/uptime"))]);');
+            .'"proc" => is_string(pmssReadRegularFileContents("/proc/uptime"))]);', [], '2>&1');
         $this->assertSame("line one\nline two\n", $rows['small']);
         $this->assertSame("line one\nline two", $rows['trimmed']);
         $this->assertSame(33554432, $rows['atcap'], 'a file exactly at the cap is still read');

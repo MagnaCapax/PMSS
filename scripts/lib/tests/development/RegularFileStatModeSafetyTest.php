@@ -45,8 +45,8 @@ PHP));
 
     public function testReadersRefuseBeforeAcquisitionOrCloseRejectedOpenedMetadata(): void
     {
-        $pair = [[null, null, ['stat'], 0, true], [null, null, ['stat', 'open', 'close'], 0, true]];
-        $this->assertCopiesSame([[array_merge(...array_fill(0, 23, $pair)), true, false, 0, 0, 0],
+        $this->assertCopiesSame([[array_merge(...array_fill(0, 23,
+            [[null, null, ['stat'], 0, true], [null, null, ['stat', 'open', 'close'], 0, true]])), true, false, 0, 0, 0],
             ['data', ['mode' => 0100600, 'nlink' => 1, 'size' => 4, 'uid' => 17],
                 ['stat', 'open', 'read', 'close'], 0, true]], '$refused = '
             .TextContainerTestCase::pmssTextContainerRowsCaptureSource("'33152'", <<<'PHP'

@@ -46,8 +46,7 @@ $GLOBALS['calls'] = [];
 $selected = pmssResourceV1ReadMetrics(1234, $case, ['cpu_usage_nsec', 'mem_rss']);
 $selectedCalls = $GLOBALS['calls'];
 $GLOBALS['calls'] = [];
-$telemetry = pmssUserMetricsCollect(1234, $case);
-$rows[] = [$selected, $selectedCalls, $telemetry, count($GLOBALS['calls']), array_slice($GLOBALS['calls'], -3)];
+$rows[] = [$selected, $selectedCalls, pmssUserMetricsCollect(1234, $case), count($GLOBALS['calls']), array_slice($GLOBALS['calls'], -3)];
 PHP)));
     }
 

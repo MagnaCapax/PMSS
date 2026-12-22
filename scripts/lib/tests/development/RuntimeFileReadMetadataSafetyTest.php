@@ -21,12 +21,11 @@ PHP));
 
     public function testNativeSizesRetainEmptyExactLimitAndBinaryReads(): void
     {
-        $events = ['open', ['read', 17], 'close'];
         $cases = $expected = [];
         foreach ([['', 0, true], ['data', 4, true], [str_repeat('x', 16), 16, true], ["raw\0bytes\n", 10, true],
             ['data', 0, false], ['data', 3, false], ['data', 5, false]] as [$bytes, $size, $accepted]) {
             $cases[] = [$size, 16, true, $bytes];
-            $expected[] = [$accepted ? $bytes : null, $accepted ? $size : null, $accepted, $events, 0, true];
+            $expected[] = [$accepted ? $bytes : null, $accepted ? $size : null, $accepted, ['open', ['read', 17], 'close'], 0, true];
         }
         // Unbounded pseudo-files may have zero or unavailable sizes despite containing bytes.
         foreach ([0, 'missing'] as $size) {
