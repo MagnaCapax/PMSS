@@ -1,5 +1,11 @@
 # Refactoring Guidelines
 
+`PrivateTempConversionCleanupSafetyTest` covers guarded file cleanup before
+temporary directory creation succeeds: failed cleanup returns, probe/unlink
+fault precedence, replacement paths and acquisition failures. All filesystem
+boundaries are intercepted. Runtime LOC delta: 0; runtime concepts delta: 0.
+Devbox verification checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
 Five command-pipe suites inline eight single-use bindings; cases, probes and cleanup remain.
 Runtime LOC delta: 0; test LOC delta: -3; staging concepts delta: -8. Tests stay on CI/the VM.
 
