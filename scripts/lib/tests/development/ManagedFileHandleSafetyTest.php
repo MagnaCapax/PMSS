@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
@@ -50,9 +51,9 @@ function fopen($path, $mode) {
     return $GLOBALS['handle'] = $GLOBALS['case'] === 'open-failed' ? false : \pmssTestingMemoryStreamCreate();
 }
 function pmssPathExistsOrLink($path) { return false; }
-function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
 function unlink($path) { $GLOBALS['unlinks'][] = $path; return true; }
-PHP, ['caseFailures', 'observe'], ['../lighttpd/userFileHandle.php']).'$checks = '.var_export($checks, true).';$cases = '.var_export(array_keys($cases), true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+PHP
+            .\pmssTestingMemoryStreamCloseSource('null', 'true', '"close"'), ['caseFailures', 'observe'], ['../lighttpd/userFileHandle.php']).'$checks = '.var_export($checks, true).';$cases = '.var_export(array_keys($cases), true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $oldUmask = umask(0022);
 try {
     foreach (['existing', 'temporary'] as $kind) {

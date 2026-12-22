@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/scriptsIncAppProcess.php';
@@ -44,12 +45,9 @@ function fgets($handle, $length) {
     return ['native' => "ELF\0", 'script' => "#!/usr/bin/python3\n", 'env' => "#!/usr/bin/env python3\n",
         'empty' => '', 'short' => '#!', 'read-false' => false][$GLOBALS['case']] ?? '';
 }
-function fclose($handle) {
-    return pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
-        in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['faults']['close'] : null);
-}
 function glob($pattern, $flags) { $GLOBALS['events'][] = ['scan', $pattern, $flags]; return []; }
 PHP
+            .\pmssTestingMemoryStreamCloseSource('in_array($GLOBALS["case"], ["close-throw", "read-close-throw"], true) ? $GLOBALS["faults"]["close"] : null')
             , ['caseKinds'])
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseKinds(['read' => 'read fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
@@ -108,11 +106,8 @@ function flock($handle, $operation) {
     if ($GLOBALS['case'] === 'lock-throw') throw $GLOBALS['faults']['operation'];
     return $GLOBALS['case'] !== 'busy';
 }
-function fclose($handle) {
-    return pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
-        strpos($GLOBALS['case'], 'close-throw') !== false ? $GLOBALS['faults']['close'] : null);
-}
 PHP
+            .\pmssTestingMemoryStreamCloseSource('strpos($GLOBALS["case"], "close-throw") !== false ? $GLOBALS["faults"]["close"] : null')
             , ['caseKinds'])
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseKinds(['operation' => 'operation fault', 'unlock' => 'unlock fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {

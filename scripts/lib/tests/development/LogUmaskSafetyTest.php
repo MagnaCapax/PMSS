@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -67,16 +68,13 @@ function fopen($path, $mode) {
     $GLOBALS['exists'] = true;
     return $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate();
 }
-function fclose($stream) {
-    return \pmssTestingMemoryStreamClose($stream, $GLOBALS['events'], $GLOBALS['faults']['close'] ?? null,
-        $GLOBALS['stage'] !== 'close-false', ['close', \umask(), []]);
-}
 function date($format) { return observe('format', [$format], 'stamp'); }
 function pmssFileWriteComplete($path, $bytes, $flags) {
     return observe('write', [$path, $bytes, $flags], $GLOBALS['stage'] !== 'write-false');
 }
 function chmod($path, $mode) { return observe('chmod', [$path, $mode], true); }
 PHP
+            .\pmssTestingMemoryStreamCloseSource('$GLOBALS["faults"]["close"] ?? null', '$GLOBALS["stage"] !== "close-false"', '["close", \\umask(), []]')
             , ['caseKinds'], ['../log.php', '../log/text.php', '../log/json.php', '../log/append.php', '../log/jsonFiles.php'])
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
 [$kind, $mode, $initial, $stage, $throws] = $case;

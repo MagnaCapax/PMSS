@@ -2,6 +2,7 @@
 /** Exercise JSON Lines completion and cleanup faults with isolated memory streams. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
@@ -45,11 +46,8 @@ function fgets($handle) {
 }
 function pmssJsonDecodeAssoc($line) { observe('decode'); return \json_decode($line, true); }
 function feof($handle) { observe('eof'); return \feof($handle); }
-function fclose($handle) {
-    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
-        $GLOBALS['closeResult'] instanceof \Throwable ? $GLOBALS['closeResult'] : null, $GLOBALS['closeResult'] === true, 'close');
-}
-PHP, ['observe', 'caseFailures']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+PHP
+            .\pmssTestingMemoryStreamCloseSource('$GLOBALS["closeResult"] instanceof \\Throwable ? $GLOBALS["closeResult"] : null', '$GLOBALS["closeResult"] === true', '"close"'), ['observe', 'caseFailures']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $closeResult) {
     foreach (['valid', 'read-false', 'open-false', 'open', 'read', 'decode', 'handler', 'eof'] as $stage) {
         $throwing = in_array($stage, ['open', 'read', 'decode', 'handler', 'eof'], true);

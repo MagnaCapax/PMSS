@@ -2,6 +2,7 @@
 /** Verify native stat modes in the operator and customer-local regular-file predicates and readers. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
@@ -84,7 +85,6 @@ function @prefix@RegularFileOpenVerified($path, $entry, &$opened) {
     return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate('data');
 }
 function stream_get_contents($handle, $length) { observe('read'); return \stream_get_contents($handle, $length); }
-function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
 function readObserve($reader, $mode, $atOpen) {
     $stat = ['mode' => 0100600, 'nlink' => 1, 'size' => 4, 'uid' => 17];
     $GLOBALS['entry'] = $GLOBALS['opened'] = $stat;
@@ -98,6 +98,7 @@ function readObserve($reader, $mode, $atOpen) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
+            .\pmssTestingMemoryStreamCloseSource('null', 'true', '"close"')
                 ), ['observe']).$script), $prefix);
         }
     }

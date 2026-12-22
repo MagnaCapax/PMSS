@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/customerContext/files.php';
@@ -37,11 +38,8 @@ function fgets($handle) {
     if (in_array($GLOBALS['case'], ['read-throw', 'read-close-throw'], true)) throw $GLOBALS['faults']['read'];
     return $GLOBALS['case'] === 'read-false' ? false : "#!/usr/bin/env php\n";
 }
-function fclose($handle) {
-    return pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
-        in_array($GLOBALS['case'], ['close-throw', 'read-close-throw'], true) ? $GLOBALS['faults']['close'] : null);
-}
 PHP
+            .\pmssTestingMemoryStreamCloseSource('in_array($GLOBALS["case"], ["close-throw", "read-close-throw"], true) ? $GLOBALS["faults"]["close"] : null')
             , ['caseKinds'])
             .'[$root, $cases] = '.var_export([$root, $cases], true).';'.<<<'PHP'
 $discovery = new class {

@@ -1,5 +1,12 @@
 # Testing Orchestration
 
+Twenty stream-cleanup suites share `testing/streamFixture.php` for twenty-one
+namespace-local close shims. Caller-owned setup, fault/result expressions and
+event shapes retain their child scope; scenarios and test names remain intact.
+Runtime LOC delta: 0; test/support PHP delta: -15; duplicated declarations: -20;
+behavior concepts delta: 0. Devbox checks changed-file PHP syntax; execution
+stays on the testing VM/CI.
+
 Six storage-health and iostat suites consume observations and expected projections
 at their assertions, removing eleven single-use bindings. Runtime LOC delta: 0;
 test LOC delta: -7; staging concepts delta: -11. Child sources and test IDs remain;

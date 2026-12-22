@@ -2,6 +2,7 @@
 /** Verify native lock acquisition evidence and contention cleanup using intercepted memory streams. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
@@ -85,7 +86,6 @@ function fopen($path, $mode) {
     return $GLOBALS['acquired'] = \pmssTestingMemoryStreamCreate('state');
 }
 function flock($handle, $flags) { return observe(['lock', $flags], $GLOBALS['status'], 'lock'); }
-function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
 function acquisitionObserve($status, $nonBlocking, $closeOnBusy, $parent = false, $mode = 'c+', $failure = null) {
     $GLOBALS['status'] = $status;
     $GLOBALS['faults'] = $failure === null ? [] : ['lock' => $failure];
@@ -101,6 +101,7 @@ function acquisitionObserve($status, $nonBlocking, $closeOnBusy, $parent = false
     }
 }
 PHP
+            .\pmssTestingMemoryStreamCloseSource('null', 'true', '"close"')
             , ['observe', 'operationObserve'], ['locks.php']);
     }
 }

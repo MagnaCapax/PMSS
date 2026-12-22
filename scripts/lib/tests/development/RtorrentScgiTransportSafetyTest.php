@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
@@ -102,8 +103,8 @@ function fread($handle, $length) {
     return observe('read', $GLOBALS['chunks'][$GLOBALS['reads']++]);
 }
 function stream_get_meta_data($handle) { return observe('meta', ['timed_out' => $GLOBALS['case'] === 'timed-out']); }
-function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
 PHP
+            .\pmssTestingMemoryStreamCloseSource('null', 'true', '"close"')
             , ['observe', 'caseFailures'])
             .'$inputs = '.var_export($inputs, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($inputs as $case => $phase) {

@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
@@ -28,8 +29,8 @@ function chmod($path, $mode) { return inspect('chmod', $GLOBALS['case'] !== 'fai
 function chgrp($path, $group) { return inspect('chgrp', $GLOBALS['case'] !== 'failed'); }
 function pmssUserLog($user, $message) { $GLOBALS['events'][] = ['log']; }
 function pmssUserPermissionsFailed($command) { $GLOBALS['events'][] = ['failed']; }
-function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events']); }
 PHP
+            .\pmssTestingMemoryStreamCloseSource()
             , ['caseFailures']);
         $observe = FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($inputs as $repair => $cases) {

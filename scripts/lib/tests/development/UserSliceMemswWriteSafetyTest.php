@@ -2,6 +2,7 @@
 /** Verify complete writes and child cleanup in scripts/lib/cgroup/userSliceMemsw.php. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -84,15 +85,12 @@ function fwrite($handle, $input) {
     $limits = ['short' => strlen($input) - 1, 'zero' => 0, 'write-false' => false];
     return array_key_exists($GLOBALS['case'], $limits) ? $limits[$GLOBALS['case']] : strlen($input);
 }
-function fclose($handle) {
-    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], $GLOBALS['faults']['close'] ?? null,
-        $GLOBALS['case'] !== 'close-false', 'close');
-}
 function proc_close($handle) {
     return releaseThenObserve('reap', $handle,
         $GLOBALS['case'] === 'exit-failure' ? 1 : ($GLOBALS['case'] === 'exit-unknown' ? -1 : 0));
 }
 PHP
+            .\pmssTestingMemoryStreamCloseSource('$GLOBALS["faults"]["close"] ?? null', '$GLOBALS["case"] !== "close-false"', '"close"')
             , ['caseKinds', 'releaseThenObserve'])
             .\pmssTestingCaseRowsSource(array_map(null, array_keys($cases), array_values($cases)), <<<'PHP'
     [$case, $stages] = $case;

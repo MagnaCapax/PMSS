@@ -2,6 +2,7 @@
 /** Verify short quota reads cannot authorize fresh files without opened-inode size evidence. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
@@ -70,15 +71,12 @@ function fread($handle, $length) {
 function fstat($handle) {
     return observe(['stat', $handle === $GLOBALS['stream']], $GLOBALS['stat'], 'stat');
 }
-function fclose($handle) {
-    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], $GLOBALS['closeFailure'],
-        $GLOBALS['closed'], ['close', $handle === $GLOBALS['stream']]);
-}
 function pmssQuotaHomeDeclaredTypes(...$args) { return [$GLOBALS['type']]; }
 function pmssQuotaCommandRun($command, $runner) {
     return ['rc' => 0, 'output' => $GLOBALS['type'].' quota on /home (/dev/fixture0) is off'];
 }
 PHP
+            .\pmssTestingMemoryStreamCloseSource('$GLOBALS["closeFailure"]', '$GLOBALS["closed"]', '["close", $handle === $GLOBALS["stream"]]')
             , ['observe'])
             .'$cases = json_decode('.var_export(json_encode($cases, JSON_PRESERVE_ZERO_FRACTION), true).', true);'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$type, $header, $stat, $statFault, $closeFault, $closed]) {

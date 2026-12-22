@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/processFixture.php';
@@ -54,16 +55,13 @@ function fflush($handle) {
     if (in_array('flush', $GLOBALS['phases'], true)) throw $GLOBALS['faults']['io'];
     return $GLOBALS['case'] !== 'flush-false';
 }
-function fclose($handle) {
-    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
-        in_array('close', $GLOBALS['phases'], true) ? $GLOBALS['faults']['close'] : null, $GLOBALS['case'] !== 'close-false');
-}
 function unlink($path) {
     $GLOBALS['events'][] = ['unlink', $path];
     if (in_array('unlink', $GLOBALS['phases'], true)) throw $GLOBALS['faults']['unlink'];
     return $GLOBALS['case'] !== 'unlink-false';
 }
 PHP
+            .\pmssTestingMemoryStreamCloseSource('in_array("close", $GLOBALS["phases"], true) ? $GLOBALS["faults"]["close"] : null', '$GLOBALS["case"] !== "close-false"')
             .substr($source, $start, $end - $start)
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseKinds(['io' => 'I/O fault', 'close' => 'close fault', 'unlink' => 'unlink fault']) as $kind) {

@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
@@ -49,10 +50,6 @@ function stream_copy_to_stream($in, $out) {
     failAt('copy');
     return $GLOBALS['case'] === 'copy' ? false : ($GLOBALS['case'] === 'empty' ? 0 : 42);
 }
-function fclose($handle) {
-    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
-        ($GLOBALS['failureStage'] ?? '') === 'close' ? $GLOBALS['failure'] : null, $GLOBALS['case'] !== 'close');
-}
 function pclose($handle) {
     $GLOBALS['events'][] = ['reap'];
     \fclose($handle);
@@ -74,7 +71,8 @@ function gzread($handle, $size) {
 function gzopen($path, $mode) { return $GLOBALS['gzip'] = \pmssTestingMemoryStreamCreate(); }
 function gzeof($handle) { failAt('eof'); return false; }
 function gzclose($handle) { $GLOBALS['events'][] = ['gzip-close']; return \fclose($handle); }
-PHP, ['scriptsIncRestoreTar.php', 'scriptsIncRestore.php']);
+PHP
+            .\pmssTestingMemoryStreamCloseSource('($GLOBALS["failureStage"] ?? \'\') === "close" ? $GLOBALS["failure"] : null', '$GLOBALS["case"] !== "close"'), ['scriptsIncRestoreTar.php', 'scriptsIncRestore.php']);
         return $this->pmssRunInlinePhpJson($script.$body);
     }
 

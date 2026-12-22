@@ -2,6 +2,7 @@
 /** Verify live-statistics tail completion with isolated stream and closure faults. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
@@ -44,12 +45,8 @@ function stream_get_contents($handle, $length) {
         'read-false' => false];
     return observe(['read', $length], $payloads[$GLOBALS['case']] ?? "first\nlatest\npartial", 'read');
 }
-function fclose($handle) {
-    $result = $GLOBALS['closeResult'];
-    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
-        $result instanceof \Throwable ? $result : null, $result === true, 'close');
-}
 PHP
+            .\pmssTestingMemoryStreamCloseSource('$result instanceof \\Throwable ? $result : null', '$result === true', '"close"', '$result = $GLOBALS["closeResult"];')
             , ['caseFailures', 'observe'])
             .'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $closeResult) {

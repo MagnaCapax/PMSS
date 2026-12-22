@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/configureTorrentClientsVersion.php';
@@ -81,12 +82,8 @@ function flock($handle, $operation) {
     if (in_array($GLOBALS['case'], ['lock-throw', 'lock-close-throw'], true)) throw $GLOBALS['faults']['acquisition'];
     return in_array($GLOBALS['case'], ['ok', 'created'], true);
 }
-function fclose($handle) {
-    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'],
-        in_array($GLOBALS['case'], ['close-throw', 'lock-close-throw'], true) ? $GLOBALS['faults']['close'] : null,
-        $GLOBALS['case'] !== 'close-false');
-}
 PHP
+            .\pmssTestingMemoryStreamCloseSource('in_array($GLOBALS["case"], ["close-throw", "lock-close-throw"], true) ? $GLOBALS["faults"]["close"] : null', '$GLOBALS["case"] !== "close-false"')
         , ['caseKinds'])
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     foreach (caseKinds(['acquisition' => 'acquisition fault', 'close' => 'close fault']) as $kind) {

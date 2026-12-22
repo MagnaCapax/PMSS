@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
@@ -335,10 +336,8 @@ function fread($handle, $length) {
     if ($GLOBALS['failure'] !== null) throw $GLOBALS['failure'];
     return $GLOBALS['fault'] === 'read-false' ? false : hex2bin($GLOBALS['header']);
 }
-function fclose($handle) {
-    return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events']);
-}
-PHP);
+PHP
+            .\pmssTestingMemoryStreamCloseSource());
         $observe = FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$type, $header, $fault]) {
     $GLOBALS['fault'] = $fault;

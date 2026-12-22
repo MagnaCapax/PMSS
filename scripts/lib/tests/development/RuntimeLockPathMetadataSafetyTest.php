@@ -2,6 +2,7 @@
 /** Verify native lock-path identity evidence and rejection cleanup without host filesystem access. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../runtime.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
@@ -97,7 +98,6 @@ function pmssLockFilePathIsSafe($path) { return observe('safe', true); }
 function fstat($handle) { return observe('fstat', $GLOBALS['opened']); }
 function stat($path) { return observe('stat', $GLOBALS['named']); }
 function fopen($path, $mode) { observe('open'); return $GLOBALS['acquired'] = \pmssTestingMemoryStreamCreate(); }
-function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
 function flock($handle, $operation) { throw new \RuntimeException('Rejected metadata reached flock'); }
 function matchObserve($supplied = false) {
     $metadata = ['stale' => true];
@@ -107,7 +107,8 @@ function matchObserve($supplied = false) {
         $events, is_resource($GLOBALS['stream']), \ftell($GLOBALS['stream'])];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP, ['observe', 'operationObserve'], [$prefix => 'pmss'])
+PHP
+            .\pmssTestingMemoryStreamCloseSource('null', 'true', '"close"'), ['observe', 'operationObserve'], [$prefix => 'pmss'])
             .\pmssTestingFunctionExport('pmssLockFileAcquire', $namespace);
     }
 }

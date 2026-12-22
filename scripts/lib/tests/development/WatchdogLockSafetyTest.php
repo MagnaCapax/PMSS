@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
@@ -33,8 +34,8 @@ function pmssLockHandleExportChildCloseFds($handle) {
     $GLOBALS['exports'][] = is_resource($handle) && $handle === $GLOBALS['handle'];
     \PMSS\Testing\ProcessFixture\fault('export');
 }
-function fclose($handle) { return \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], null, true, 'close'); }
 PHP
+            .\pmssTestingMemoryStreamCloseSource('null', 'true', '"close"')
             , ['caseKinds', 'observe'])
             .\pmssTestingCaseRowsSource(array_keys($cases), <<<'PHP'
 foreach (caseKinds([$case], in_array($case, ['acquire', 'export'], true)) as $type) {
