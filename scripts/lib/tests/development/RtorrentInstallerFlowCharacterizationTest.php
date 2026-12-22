@@ -27,15 +27,15 @@ class RtorrentInstallerFlowCharacterizationTest extends TestCase
             $this->pmssAssertArraySubsetSame(['error' => null, 'returned' => 1], $result);
             $this->assertSame([
                 ['archive', 'rtorrent 0.9.'.$build.' source', 'https://pulsedmedia.com/remote/pkg/rtorrent-0.9.'.$build.'.tar.gz',
-                    $rtorrentPin, 'rtorrent-0.9.'.$build.'.tar.gz', 'rtorrent-0.9.'.$build, 'Extracting rtorrent source', [], '/tmp'],
+                    $rtorrentPin, 'rtorrent-0.9.'.$build.'.tar.gz', 'rtorrent-0.9.'.$build, 'Extracting rtorrent source', []],
                 ['archive', 'libtorrent 0.13.'.$build.' source', 'https://pulsedmedia.com/remote/pkg/libtorrent-0.13.'.$build.'.tar.gz',
-                    $libtorrentPin, 'libtorrent-0.13.'.$build.'.tar.gz', 'libtorrent-0.13.'.$build, 'Extracting libtorrent source', [], '/tmp'],
+                    $libtorrentPin, 'libtorrent-0.13.'.$build.'.tar.gz', 'libtorrent-0.13.'.$build, 'Extracting libtorrent source', []],
             ], $this->events($result, 'archive'));
             $this->assertSame([
                 ['step', 'Cleaning legacy libtorrent libraries', 'rm -rf /usr/local/lib/libtorrent*; ldconfig;'],
                 ['step', 'Cleaning previous rtorrent sources', 'rm -rf /tmp/rtorrent* /tmp/libtorrent*'],
-                ['step', 'Compiling libtorrent', 'cd /tmp/libtorrent-0.13.'.$build.'; rm -f scripts/{libtool,lt*}.m4; ./autogen.sh; ./autogen.sh; ./configure --with-udns --with-posix-fallocate --disable-debug; make -j12; make install; ldconfig'],
-                ['step', 'Compiling rtorrent', 'cd /tmp/rtorrent-0.9.'.$build.'; rm -f scripts/{libtool,lt*}.m4; make clean; ./autogen.sh; ./autogen.sh; ./configure --with-xmlrpc-c --disable-debug; make -j12; make install;'],
+                ['step', 'Compiling libtorrent', 'cd /root/compile/libtorrent-0.13.'.$build.'; rm -f scripts/{libtool,lt*}.m4; ./autogen.sh; ./autogen.sh; ./configure --with-udns --with-posix-fallocate --disable-debug; make -j12; make install; ldconfig'],
+                ['step', 'Compiling rtorrent', 'cd /root/compile/rtorrent-0.9.'.$build.'; rm -f scripts/{libtool,lt*}.m4; make clean; ./autogen.sh; ./autogen.sh; ./configure --with-xmlrpc-c --disable-debug; make -j12; make install;'],
                 ['step', 'Killing rtorrent processes', 'pkill -9 -x rtorrent || [ "$?" -eq 1 ]'],
                 ['step', 'Killing rtorrent main processes', 'pkill -9 -x "rtorrent main" || [ "$?" -eq 1 ]'],
                 ['step', 'Killing rtorrent binary processes', 'pkill -9 -f "^/usr/local/bin/rtorrent([[:space:]]|$)" || [ "$?" -eq 1 ]'],

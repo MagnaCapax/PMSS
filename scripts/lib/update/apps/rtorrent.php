@@ -93,12 +93,12 @@ foreach ($packages as $name => $recipe) {
     $source = $name.'-'.$targets[$name];
     if (!pmssRunPinnedRemoteArchiveStep($name.' '.$targets[$name].' source',
         'https://pulsedmedia.com/remote/pkg/'.$source.'.tar.gz', $checksums[$source.'.tar.gz'],
-        $source.'.tar.gz', $source, 'Extracting '.$name.' source', [], '/tmp')) return;
+        $source.'.tar.gz', $source, 'Extracting '.$name.' source', [])) return;
 }
 echo "**** compiling ....\n";
 foreach (array_reverse($packages, true) as $name => $recipe) {
     echo "***** {$name}\n";
-    runStep('Compiling '.$name, 'cd /tmp/'.$name.'-'.$targets[$name]
+    runStep('Compiling '.$name, 'cd /root/compile/'.$name.'-'.$targets[$name]
         .'; rm -f scripts/{libtool,lt*}.m4; '.$recipe[0].'./autogen.sh; ./autogen.sh; ./configure '
         .$recipe[1].'; make -j12; make install;'.$recipe[2]);
 }
