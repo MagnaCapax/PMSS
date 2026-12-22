@@ -1,5 +1,5 @@
 <?php
-/** Verify bounded read growth, truncation and cleanup in scripts/lib/runtime/filesystemRead.php. */
+/** Verify bounded and capped read growth, truncation and cleanup in scripts/lib/runtime/filesystemRead.php. */
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
@@ -40,8 +40,43 @@ class RuntimeFileReadBoundsSafetyTest extends InputObservationTestCase
             $expected[] = [$contents, $contents === null ? null : ['mode' => 0100600, 'nlink' => 1, 'size' => $size],
                 $events, 0, true];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->runCases($cases));
+    }
+
+    public function testUnboundedGrowthStopsAtTheCapDespiteSmallReportedSizes(): void
+    {
+        // A child-only eight-byte cap exercises real reads without allocating production-sized payloads.
+        $cases = [
+            ['', 0, null, '', 0],
+            ['a', 0, null, 'a', 1],
+            ['abcdefgh', 0, null, 'abcdefgh', 8],
+            ['abcdefghi', 0, null, null, 9],
+            [str_repeat('x', 64), 0, null, null, 9],
+            ['abcdefghi', 7, null, null, 9],
+            ['abcdefgh', 8, null, 'abcdefgh', 8],
+            ['abc', 8, null, 'abc', 3],
+            ['', 8, null, '', 0],
+            ["a\0b\n", 0, null, "a\0b\n", 4],
+            ['', 9, null, null, null],
+            ['abcdefgh', 9, null, null, null],
+            ['', PHP_INT_MAX, null, null, null],
+        ];
+        $expected = [];
+        foreach ($cases as [, $size, , $contents, $consumed]) {
+            $events = $consumed === null ? ['open'] : ['open', ['read', 9]];
+            $events[] = ['close', $consumed ?? 0];
+            $expected[] = [$contents, $contents === null ? null : ['mode' => 0100600, 'nlink' => 1, 'size' => $size],
+                $events, 0, true];
+        }
+        $this->assertSame($expected, $this->runCases($cases, true));
+    }
+
+    /** Observe actual byte consumption and closure while intercepting every pathname operation. */
+    private function runCases(array $cases, bool $smallCap = false): array
+    {
+        return $this->pmssRunInlinePhpJson(
             $this->pmssObservationFixture('RuntimeReadBoundsFixture', 'scripts/lib/runtime/filesystemRead.php',
+            ($smallCap ? "define('PMSS_REGULAR_FILE_READ_CAP_BYTES', 8);" : '').
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).';'.<<<'PHP'
 function clearstatcache($clear, $path) {}
 function lstat($path) { return $GLOBALS['stat']; }
@@ -67,11 +102,12 @@ PHP
     $GLOBALS['stat'] = ['mode' => 0100600, 'nlink' => 1, 'size' => $size];
     $GLOBALS['events'] = $GLOBALS['handles'] = [];
     $metadata = ['stale' => true];
-    // Exercise the public bounded reader; all pathname I/O is intercepted above.
+    // Keep the public bounded entrypoint; null selects the shared reader's pseudo-file policy.
+    $reader = $limit === null ? 'pmssRegularFileRead' : 'pmssReadRegularFileContentsVerified';
     [$value, $caught, $live] = \pmssTestingStreamOperationCapture(
-        __NAMESPACE__.'\\pmssReadRegularFileContentsVerified', $GLOBALS['handles'],
+        __NAMESPACE__.'\\'.$reader, $GLOBALS['handles'],
         ['/fixture/record', null, $limit, &$metadata]);
     $rows[] = [$value, $metadata, $GLOBALS['events'], $live, $caught === null];
-PHP)));
+PHP));
     }
 }

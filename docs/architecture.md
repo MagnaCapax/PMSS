@@ -915,6 +915,12 @@ Keep the canonical installer/update details under `docs/install.md` and
   matcher together with intercepted native I/O. It covers early probe faults,
   acquisition/read cleanup precedence, native refusals and successful empty/binary
   reads without changing runtime behavior or the shared test harness.
+  `RuntimeFileReadBoundsSafetyTest` also checks pseudo-file growth at an isolated
+  eight-byte cap: overreads consume at most one extra byte, oversized snapshots
+  skip reads, and refusals clear metadata and close the acquired stream.
+  `RuntimeFileReadCompletionSafetyTest` covers cleanup faults after refusal above
+  the production cap. Runtime LOC delta: 0; behavior concepts delta: 0; tests execute
+  on the testing VM/CI, with changed-file PHP syntax checks on the devbox.
   `PrivateTempFileCleanupSafetyTest` exercises rejected-file cleanup through both
   file and directory acquisition, including malformed unlink results, replacement
   paths and cleanup throwable precedence. Refusal or cleanup faults cannot enter

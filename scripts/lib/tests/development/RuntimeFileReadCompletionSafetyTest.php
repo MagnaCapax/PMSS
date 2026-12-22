@@ -59,6 +59,10 @@ PHP)));
         foreach ([null, false, true, -1, 0.0, 4.0, '4', [], 17, PHP_INT_MAX] as $size) {
             $snapshots[] = [array_replace($stat, ['size' => $size]), 16];
         }
+        // Unbounded readers also reject a known oversized inode before reading, even if close fails.
+        foreach ([33554433, PHP_INT_MAX] as $size) {
+            $snapshots[] = [array_replace($stat, ['size' => $size]), null];
+        }
         $cases = [];
         foreach ($snapshots as [$opened, $limit]) {
             foreach ([true, false, null, 0, 1, '1', 'exception', 'error'] as $close) {
