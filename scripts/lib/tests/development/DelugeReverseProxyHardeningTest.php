@@ -170,6 +170,22 @@ class DelugeReverseProxyHardeningTest extends TestCase
         }
     }
 
+    public function testDelugeLighttpdProxyFragmentDropsCachedPanelCredentialBeforeTheProxy(): void
+    {
+        $fragment = \pmssLighttpdManagedProxyFragment('deluge', 'testuser', 31111);
+
+        foreach (['^/user-testuser/deluge($|/)', '^/deluge-testuser($|/)'] as $route) {
+            $start = strpos($fragment, '$HTTP["url"] =~ "'.$route.'" {');
+            $this->assertTrue($start !== false, 'route '.$route.' must be rendered');
+            $block = substr($fragment, (int) $start, (int) strpos($fragment, "\n}", (int) $start) - (int) $start);
+            // The gate is off here, so the Basic header is emptied before the proxy directive.
+            $strip = strpos($block, '$REQUEST_HEADER["Authorization"] =~ "^Basic " {');
+            $this->assertTrue($strip !== false, 'route '.$route.' must match the cached panel Basic credential');
+            $this->assertTrue(strpos($block, 'setenv.set-request-header = ( "Authorization" => "" )', (int) $strip) !== false, 'route '.$route.' must empty it');
+            $this->assertTrue((int) $strip < (int) strpos($block, 'proxy.server'), 'route '.$route.' must drop it before the proxy directive');
+        }
+    }
+
     public function testDelugeLighttpdProxyFragmentUsesAnchoredRegexesOnly(): void
     {
         $fragment = \pmssLighttpdManagedProxyFragment('deluge', 'testuser', 31111);

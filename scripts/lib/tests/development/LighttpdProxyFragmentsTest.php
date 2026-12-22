@@ -101,9 +101,11 @@ class LighttpdProxyFragmentsTest extends TestCase
             $fragments['qbittorrent']
         );
         $this->assertStringNotContainsString('auth.require = ()', $fragments['qbittorrent']);
-        foreach (['rclone', 'invidious', 'deluge'] as $proxyName) {
+        foreach (['rclone', 'invidious'] as $proxyName) {
             $this->assertStringNotContainsString('"Authorization"', $fragments[$proxyName]);
         }
+        // Deluge has no gate either, so it empties only a Basic Authorization header (never a Bearer token).
+        $this->assertStringContainsString('$REQUEST_HEADER["Authorization"] =~ "^Basic "', $fragments['deluge']);
     }
 
     public function testCatalogProxyAuthorizationPolicyPreservesPanelGate(): void

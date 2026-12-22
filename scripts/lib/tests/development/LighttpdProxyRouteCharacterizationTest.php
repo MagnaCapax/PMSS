@@ -14,11 +14,13 @@ class LighttpdProxyRouteCharacterizationTest extends TestCase
         $upgrade = "  proxy.header = (\n      \"upgrade\" => \"enable\"";
         $end = "\n  )\n}\n\n";
         $strip = '  setenv.set-request-header = ( "Authorization" => "" )'."\n";
+        // A route without the panel gate empties only a Basic Authorization header before the proxy.
+        $ungatedStrip = '  $REQUEST_HEADER["Authorization"] =~ "^Basic " {'."\n".'    setenv.set-request-header = ( "Authorization" => "" )'."\n  }\n";
         $cases = [
             'deluge' => "# PMSS-managed: Deluge reverse proxy.\n# Legacy path /deluge-fixtur01/ kept for compatibility until at least 2028-01-28.\n\n"
-                .'$HTTP["url"] =~ "^/user-fixtur01/deluge($|/)" {'."\n  auth.require = ()\n".$server.$upgrade
+                .'$HTTP["url"] =~ "^/user-fixtur01/deluge($|/)" {'."\n  auth.require = ()\n".$ungatedStrip.$server.$upgrade
                 .",\n      \"map-urlpath\" => (\n         \"/user-fixtur01/deluge/\"  => \"/\",\n         \"/user-fixtur01/deluge\" => \"\"\n       )".$end
-                .'$HTTP["url"] =~ "^/deluge-fixtur01($|/)" {'."\n  auth.require = ()\n".$server.$upgrade
+                .'$HTTP["url"] =~ "^/deluge-fixtur01($|/)" {'."\n  auth.require = ()\n".$ungatedStrip.$server.$upgrade
                 .",\n      \"map-urlpath\" => (\n         \"/deluge-fixtur01/\"  => \"/\",\n         \"/deluge-fixtur01\" => \"\"\n       )".$end,
             'rclone' => "# PMSS-managed: rclone reverse proxy.\n\n"
                 .'$HTTP["url"] =~ "^/user-fixtur01/rclone/" {'."\n  auth.require = ()\n"

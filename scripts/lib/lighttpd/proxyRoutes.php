@@ -11,8 +11,9 @@ function pmssLighttpdManagedProxyFragment(string $proxyName, string $user, int $
     // Every row has one label, optional redirect suffix and homogeneous proxy rules.
     $routes = [
         'deluge' => ['Deluge', null, [
-            ['^'.$base.'($|/)', $pathMap($base), true, false],
-            ['^/deluge-'.$user.'($|/)', $pathMap('/deluge-'.$user), true, false],
+            // Keep panel Basic credentials out of the app's independent login (Deluge asks for its own password).
+            ['^'.$base.'($|/)', $pathMap($base), true, false, false, false, true],
+            ['^/deluge-'.$user.'($|/)', $pathMap('/deluge-'.$user), true, false, false, false, true],
         ]],
         'rclone' => ['rclone', null, [['^'.$base.'/', [], true, false, true]]],
         'qbittorrent' => ['qBittorrent', '/', [['^'.$base.'/', [$base.'/' => '/'], false, true, false, true, true]]],
