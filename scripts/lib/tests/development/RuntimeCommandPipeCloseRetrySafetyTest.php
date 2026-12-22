@@ -62,9 +62,9 @@ PHP).\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $context = stream_context_create();
     [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssProcessPipesClose',
         $GLOBALS['handles'], [[null, $GLOBALS['handles'][0], $closed, $GLOBALS['handles'][1], $context, false, $GLOBALS['handles'][2]]]);
-    $expected = $slots === [] || in_array($mode, ['closed-false', 'live-false'], true)
-        ? null : $GLOBALS['failures'][$slots[0]][$mode === 'false-then-throw' ? 1 : 0];
-    $rows[] = [$caught === $expected, $live, $GLOBALS['events'], $result, is_resource($context)];
+    $rows[] = [$caught === ($slots === [] || in_array($mode, ['closed-false', 'live-false'], true)
+        ? null : $GLOBALS['failures'][$slots[0]][$mode === 'false-then-throw' ? 1 : 0]),
+        $live, $GLOBALS['events'], $result, is_resource($context)];
 PHP)));
     }
 

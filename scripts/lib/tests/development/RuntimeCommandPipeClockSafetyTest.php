@@ -28,10 +28,10 @@ PHP)));
         $stdout = $limit > 0 ? substr($out, -$limit) : $out;
         $stderr = $limit > 0 ? substr($err, -$limit) : $err;
         if ($diagnostic !== '') $stderr .= "\n".$diagnostic;
-        $expected = [['stdout' => $stdout, 'stderr' => $stderr, 'timed_out' => false], true, 2,
+        if (clockObserve(100.0, $now, 10, $limit, $mirror, $diagnostic) !== [
+            ['stdout' => $stdout, 'stderr' => $stderr, 'timed_out' => false], true, 2,
             [['eof', 1], ['eof', 2], 'select', ['read', 1], ['read', 2], 'clock'],
-            $mirror ? $out : '', $mirror ? $err : ''];
-        if (clockObserve(100.0, $now, 10, $limit, $mirror, $diagnostic) !== $expected
+            $mirror ? $out : '', $mirror ? $err : '']
             || !is_resource($stream) || ftell($stream) !== 0) $failures[] = [gettype($now), $limit, $mirror, $diagnostic];
         ++$count;
     }
@@ -44,9 +44,8 @@ PHP));
         $expected = [];
         foreach ([99.0, 100.0, 110.0, 110.5] as $now) {
             $timedOut = $now > 110.0;
-            $events = array_merge(self::PREFIX, ['clock'], $timedOut ? [] : [['eof', 1], ['eof', 2]]);
             $expected[] = [['stdout' => "out\0bytes\n", 'stderr' => "err\0bytes\n", 'timed_out' => $timedOut],
-                true, 2, $events, '', ''];
+                true, 2, array_merge(self::PREFIX, ['clock'], $timedOut ? [] : [['eof', 1], ['eof', 2]]), '', ''];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([99.0, 100.0, 110.0, 110.5] as $now) $rows[] = clockObserve(100.0, $now);
@@ -55,9 +54,8 @@ PHP)));
 
     public function testUnboundedCaptureLeavesTheClockUnused(): void
     {
-        $expected = [['stdout' => "out\0bytes\n", 'stderr' => "err\0bytes\n", 'timed_out' => false],
-            true, 2, array_merge(self::PREFIX, [['eof', 1], ['eof', 2]]), '', ''];
-        $this->assertSame(array_fill(0, 8, $expected), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 8, [['stdout' => "out\0bytes\n", 'stderr' => "err\0bytes\n", 'timed_out' => false],
+            true, 2, array_merge(self::PREFIX, [['eof', 1], ['eof', 2]]), '', '']), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([0, -1] as $timeout) foreach ([100.0, INF, -INF, NAN] as $start) {
     $rows[] = clockObserve($start, null, $timeout);
 }

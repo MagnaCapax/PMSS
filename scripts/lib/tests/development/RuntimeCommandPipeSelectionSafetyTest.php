@@ -94,8 +94,8 @@ foreach ([1, 2] as $ready) {
     $reads = $polls = 0;
     $stream = \fopen('php://memory', 'w+');
     try {
-        $result = pmssCommandOutputPipesDrain([1 => $stream, 2 => $stream], 10, 100.0);
-        $rows[] = [$result, $reads, $polls, is_resource($stream), ftell($stream)];
+        $rows[] = [pmssCommandOutputPipesDrain([1 => $stream, 2 => $stream], 10, 100.0),
+            $reads, $polls, is_resource($stream), ftell($stream)];
     } finally { \fclose($stream); }
 }
 PHP)));

@@ -46,8 +46,7 @@ foreach ([[], [0], [1], [2], [0, 1], [1, 2], [2, 0, 1]] as $slots) {
             [[$result, $caught, $live], $events] = operationObserve('pmssTestingStreamOperationCapture',
                 [__NAMESPACE__.'\\pmssProcessPipesClose', &$handles, [[$handles[0], null, $closed, $context, $handles[1],
                     false, [], new \stdClass(), $handles[2], $handles[0], $handles[1], $handles[2]]]]);
-            $expected = $slots === [] ? null : $GLOBALS['failures'][min($slots)];
-            $rows[] = [$caught === $expected, $live, $events, $result];
+            $rows[] = [$caught === ($slots === [] ? null : $GLOBALS['failures'][min($slots)]), $live, $events, $result];
         }
     }
 }

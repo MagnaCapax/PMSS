@@ -1,5 +1,8 @@
 # Refactoring Guidelines
 
+Five command-pipe suites inline eight single-use bindings; cases, probes and cleanup remain.
+Runtime LOC delta: 0; test LOC delta: -3; staging concepts delta: -8. Tests stay on CI/the VM.
+
 Five fork-diagnostic safety suites consume single-use observations and expected
 projections directly in assertions, loops and result arrays. Fourteen local
 bindings are removed; case tables, probe order, cleanup and test names remain.
