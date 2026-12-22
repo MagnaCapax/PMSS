@@ -89,22 +89,22 @@ Seven panel-release, APT, logrotate, quota, Docker and discovery suites share
 builders. Scenarios, assertions, shims and load order stay local; native dependency
 includes keep their global definitions. Devbox checks PHP syntax; tests run on CI.
 
-The 2026-12-20 DRY follow-up inventoried 5,644 tracked paths, scanned 2,776
-PHP-bearing files and compared six significant lines across 2,553 source files
-outside selected bundled trees. Variable-normalized whole-function matches of
-at least 35 tokens spanning three files occurred only in bundled ruTorrent.
-A separate scan of 1,039 runtime PHP-bearing files found 25 repeated 40-token
-windows; their distinct file groups cover process UID checks and customer helper
-preflights. These fingerprints do not establish interchangeable policies.
-Fixture review found existing row/loop and ordered-library assemblers already
-in use. Changing `FunctionObservationTestCase.php`, `LibraryFixtureTestCase.php`
-or `outputFixture.php` would select at least 310, 166 or 205 directly naming
-test files respectively, exceeding the lane's 100-test limit before indirect
-consumers. No safe, substantial consolidation was established within the run's
-constraints, so the uncertainty stop applies. Runtime LOC delta: 0; concepts
-delta: 0; consolidation remains unmet. Only this record changed; cooling-period
-files and the protected harness remain untouched. Verification is documentation
-diff/whitespace review; test execution stays on the testing VM/CI.
+The 2026-12-22 whole-tree DRY inventory examined 5,673 tracked paths, tokenized
+2,802 PHP-bearing files and compared six- and ten-significant-line windows across
+3,867 source paths, including extensionless commands and bundled sources. With
+whitespace normalized and minimum lengths of 180/280 bytes respectively, the only
+three-file first-party window group was six lines of test imports. Function-body
+matches of at least 30 tokens, normalizing variables and literals, selected tests
+and bundled code; these thresholds do not exclude other duplication. Reviewed
+fixtures already share assemblers or retain distinct load order and JSON projection.
+Reviewed local warning handlers throw `RuntimeException`; the shared
+`ProcessFixture\warningsThrow()` throws `ErrorException`. Changing
+`FunctionObservationTestCase.php`, `LibraryFixtureTestCase.php` or `outputFixture.php`
+would select at least 307, 158 or 249 directly naming test files respectively,
+exceeding the lane's 100-test limit. No safe, substantial consolidation was
+established; the uncertainty stop applies and consolidation remains unmet. Runtime
+LOC delta: 0; concepts delta: 0. Only this record changed; cooling files and the
+protected harness remain untouched. Diff/whitespace review applies; tests stay on CI.
 
 `LogReaderLifetimeSafetyTest` checks that an empty-string JSON Lines read stops
 before decoding, retrying or claiming EOF, and still closes the reader. Its
