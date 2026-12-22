@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 /** File-backed benchmark faults release reservations without running disk probes. */
 class StorageBenchmarkFileCleanupSafetyTest extends InputObservationTestCase
@@ -31,8 +32,8 @@ class StorageBenchmarkFileCleanupSafetyTest extends InputObservationTestCase
             ]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .'$stages = '.var_export($stages, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($stages as $stage) {
+            .\pmssTestingCaseRowsSource($stages, <<<'PHP'
+    $stage = $case;
     foreach (['owned', 'replacement', 'unlink-false'] as $kind) {
         foreach (caseKinds($stage === null ? [] : [$stage => 'benchmark fault']) as $type) {
             $GLOBALS['replacement'] = $kind === 'replacement'; $GLOBALS['unlinkFails'] = $kind === 'unlink-false';
@@ -47,7 +48,6 @@ foreach ($stages as $stage) {
                 $beforeShutdown, $GLOBALS['present'], $GLOBALS['events']];
         }
     }
-}
 PHP)));
     }
 

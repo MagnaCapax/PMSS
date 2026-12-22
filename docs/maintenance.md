@@ -2,6 +2,10 @@
 
 This short checklist makes it easy to rehearse and diagnose an update.
 
+Eight filesystem, benchmark, network and topology suites reuse `pmssTestingCaseRowsSource()`
+for eleven serialized case loops. Tuple bindings, scenario order, shims, cleanup and
+assertions stay local; test execution stays on the testing VM/CI.
+
 The whole-tree DRY inventory compared 2,575 source paths outside selected bundled
 trees. Eleven suites now share `TextContainerTestCase` row collection for thirteen
 callback reports. Its optional result expression retains stream-position, lookup

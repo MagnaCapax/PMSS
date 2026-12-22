@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class RuntimeLockPayloadEvidenceSafetyTest extends InputObservationTestCase
 {
@@ -32,8 +33,8 @@ PHP)));
         foreach ($payloads as $payload) $expected[] = [true, true, true,
             ['rewind', ['truncate', 0], ['write', $payload], 'flush'], $payload];
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().'$payloads = '.var_export($payloads, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($payloads as $payload) $rows[] = payloadObserve([], $payload);
+            $this->fixture().\pmssTestingCaseRowsSource($payloads, <<<'PHP'
+$rows[] = payloadObserve([], $case);
 PHP)));
     }
 
@@ -46,8 +47,8 @@ PHP)));
             ['rewind', ['truncate', 0], ['write', 'fresh']],
             is_int($count) && $count >= 0 && $count <= 5 ? substr('fresh', 0, $count) : ''];
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().'$counts = '.var_export($counts, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($counts as $count) $rows[] = payloadObserve(['write' => $count]);
+            $this->fixture().\pmssTestingCaseRowsSource($counts, <<<'PHP'
+$rows[] = payloadObserve(['write' => $case]);
 PHP)));
     }
 

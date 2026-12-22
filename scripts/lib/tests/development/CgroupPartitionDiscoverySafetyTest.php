@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class CgroupPartitionDiscoverySafetyTest extends TextContainerTestCase
 {
@@ -63,10 +64,9 @@ PHP)
             "/sys/block/sda/sda1/partition\r", "/sys/block/sd\na/sda1/partition",
         ];
         $this->assertSame(array_fill(0, count($paths) * 2, [null, self::DISCOVERY_EVENTS]),
-            $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($paths as $path) {
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($paths, <<<'PHP'
+    $path = $case;
     foreach ([false, true] as $injected) $rows[] = resolveObserve([$path], $injected);
-}
 PHP)
         ));
     }
@@ -80,10 +80,9 @@ PHP)
             array_push($expected, ...array_fill(0, 2,
                 ['8:0', array_merge(self::DISCOVERY_EVENTS, [['read', '/sys/block/'.$name.'/dev']])]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$names = '.var_export($names, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($names as $name) {
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($names, <<<'PHP'
+    $name = $case;
     foreach ([false, true] as $injected) $rows[] = resolveObserve(['/sys/block/'.$name.'/sda1/partition'], $injected);
-}
 PHP)
         ));
     }

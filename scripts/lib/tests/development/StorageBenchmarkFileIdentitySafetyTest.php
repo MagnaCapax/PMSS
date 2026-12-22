@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 
 class StorageBenchmarkFileIdentitySafetyTest extends InputObservationTestCase
 {
@@ -83,8 +84,8 @@ PHP)));
                 [[true, ['clear', 'current', 'compare', 'unlink']],
                     [false, ['clear', 'current', 'compare']], [false, ['clear', 'current', 'compare']]]];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$identities = '.var_export($identities, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($identities as $identity) {
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($identities, <<<'PHP'
+    $identity = $case;
     $GLOBALS['snapshot'] = $identity;
     [$reserved, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
     $reservation = [$reserved, $events, is_resource($GLOBALS['handle'])];
@@ -93,7 +94,6 @@ foreach ($identities as $identity) {
         $cleanups[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup', ['/fixture/reserved.dat', $identity]);
     }
     $rows[] = [$reservation, $cleanups];
-}
 PHP)));
     }
 }

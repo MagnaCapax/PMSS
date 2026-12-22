@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/network/iptables.php';
 
 class NetworkIptablesRawInputSafetyTest extends FunctionObservationTestCase
@@ -33,11 +34,10 @@ PHP);
         foreach ($rules as $rule) {
             $expected[] = [[null, ''], [['log', 'ERROR', 'rejected unsafe iptables rule: '.trim($rule)]]];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$rules = '.var_export($rules, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-foreach ($rules as $rule) {
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($rules, <<<'PHP'
+    $rule = $case;
     $rows[] = operationObserve('pmssTestingStdoutCapture',
         [__NAMESPACE__.'\\networkRunIptables', [$rule]]);
-}
 PHP)));
     }
 
@@ -54,13 +54,12 @@ PHP)));
                 $expected[] = [[null, 'Executing: '.$command."\n"], $events];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$rules = '.var_export($rules, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
-foreach ($rules as $rule) {
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($rules, <<<'PHP'
+    $rule = $case;
     foreach ([0, 1, 124] as $status) {
         $rows[] = operationObserve('pmssTestingStdoutCapture',
             [__NAMESPACE__.'\\networkRunIptables', [$rule]]);
     }
-}
 PHP)));
     }
 

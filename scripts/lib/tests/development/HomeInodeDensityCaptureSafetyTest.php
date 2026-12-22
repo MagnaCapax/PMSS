@@ -68,8 +68,8 @@ PHP)
                     'reason' => 'stat_failed', 'rc' => $rc]],
             ]);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$statuses = '.var_export($statuses, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($statuses as $rc) $rows[] = check(['stdout' => "4096 1024 128\0"], $rc);
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($statuses, <<<'PHP'
+$rows[] = check(['stdout' => "4096 1024 128\0"], $case);
 PHP)
         ));
     }
