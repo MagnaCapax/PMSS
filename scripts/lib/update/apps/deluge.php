@@ -128,11 +128,11 @@ if ($isDebian10) {
             pmssBuildCommand('pip', array_merge(['install'], pmssDelugeLegacyPipDependencyPackages()))
         );
 
-        if (!pmssRunPinnedRemoteArchiveStep($delugeTarballLabel, $delugeTarballUrl, $delugeTarballSha256, $delugeTarballArchive, 'deluge-2.0.5', 'Extracting Deluge source', [], '/tmp')) {
+        if (!pmssRunPinnedRemoteArchiveStep($delugeTarballLabel, $delugeTarballUrl, $delugeTarballSha256, $delugeTarballArchive, 'deluge-2.0.5', 'Extracting Deluge source', [])) {
             return;
         }
 
-        runStep('Building Deluge from source', 'cd /tmp/deluge-2.0.5; python3 setup.py build; python setup.py install');
+        runStep('Building Deluge from source', 'cd /root/compile/deluge-2.0.5; python3 setup.py build; python setup.py install');
     } else {
         echo "\t*** Deluge already at target version ({$currentVersion}); skipping pip build\n";
     }
