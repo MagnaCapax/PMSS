@@ -16,7 +16,7 @@ class RuntimeLockAcquisitionEvidenceSafetyTest extends InputObservationTestCase
             $events = ['safe', ['open', '/fixture/lock', 'c+'], 'match',
                 ['lock', LOCK_EX | ($nonBlocking ? LOCK_NB : 0)]];
             if ($closeOnBusy) $events[] = 'close';
-            $expected = array_merge($expected, array_fill(0, 17,
+            array_push($expected, ...array_fill(0, 17,
                 [!$closeOnBusy, true, !$closeOnBusy, true, $events]));
         }
         $this->assertSame([$expected, true], $this->pmssRunInlinePhpJson(
@@ -59,8 +59,8 @@ PHP)));
     public function testLockThrowablesPreserveIdentityAndCloseRegardlessOfBusyPolicy(): void
     {
         $expected = [];
-        foreach ([false, true] as $nonBlocking) foreach ([false, true] as $closeOnBusy) {
-            $expected = array_merge($expected, array_fill(0, 2,
+        foreach ([false, true] as $nonBlocking) {
+            array_push($expected, ...array_fill(0, 4,
                 [false, false, false, true, ['safe', ['open', '/fixture/lock', 'c+'], 'match',
                     ['lock', LOCK_EX | ($nonBlocking ? LOCK_NB : 0)], 'close']]));
         }

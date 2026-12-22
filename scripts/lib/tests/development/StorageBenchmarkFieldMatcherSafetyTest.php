@@ -13,11 +13,8 @@ class StorageBenchmarkFieldMatcherSafetyTest extends FunctionObservationTestCase
     public function testUnknownEvidenceUsesExistingUnavailableAndRequiredFieldFailures(): void
     {
         $values = [false, null, true, 1, '0', '1', 0.0, 1.0, -1, 2, [], [0], '', INF, NAN];
-        $expected = [];
-        foreach ([false, true] as $required) {
-            array_push($expected, ...array_fill(0, 2, [null, $required ? "Error: failed to read fixture field.\n" : null,
-                $this->events('001048576')]));
-        }
+        $expected = array_merge(array_fill(0, 2, [null, null, $this->events('001048576')]),
+            array_fill(0, 2, [null, "Error: failed to read fixture field.\n", $this->events('001048576')]));
         $this->assertSame([array_merge(...array_fill(0, count($values) + 3, $expected)), true, 0, 0], $this->pmssRunInlinePhpJson($this->fixture()
             .'$values = '.var_export($values, true).';'.<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate('0');

@@ -11,9 +11,8 @@ class LogStreamLifetimeSafetyTest extends InputObservationTestCase
     {
         $expected = [];
         foreach (['stream', 'path'] as $phase) {
-            foreach (range(0, 4) as $unused) {
-                $expected[] = [false, null, $phase === 'stream' ? ['stream'] : ['stream', 'path'], false];
-            }
+            array_push($expected, ...array_fill(0, 5,
+                [false, null, $phase === 'stream' ? ['stream'] : ['stream', 'path'], false]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['stream', 'path'] as $retireAt) {
@@ -31,10 +30,9 @@ PHP)));
 
     public function testMetadataFaultsKeepIdentityAfterRetiringTheBorrowedStream(): void
     {
-        $this->assertSame([
-            [null, true, ['stream'], false], [null, true, ['stream'], false],
-            [null, true, ['stream', 'path'], false], [null, true, ['stream', 'path'], false],
-        ], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 2, [null, true, ['stream'], false]),
+            array_fill(0, 2, [null, true, ['stream', 'path'], false])),
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['stream', 'path'] as $retireAt) {
     foreach (caseKinds([$retireAt => 'metadata fault']) as $kind) {
         $open = $file = $valid;
@@ -49,11 +47,9 @@ PHP)));
 
     public function testLiveStreamsRetainIdentityPolicyAndCallerOwnership(): void
     {
-        $expected = [];
-        foreach ([true, false, false, false, false] as $result) {
-            $expected[] = [$result, null, ['stream', 'path'], true];
-        }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge([[true, null, ['stream', 'path'], true]],
+            array_fill(0, 4, [false, null, ['stream', 'path'], true])),
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $retireAt = null;
 foreach ([$valid, ['dev' => 8, 'ino' => 19], ['dev' => 7, 'ino' => 20],
     ['dev' => 7, 'ino' => 0], false] as $file) {

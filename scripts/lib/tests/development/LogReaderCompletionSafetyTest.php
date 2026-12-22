@@ -25,8 +25,8 @@ class LogReaderCompletionSafetyTest extends InputObservationTestCase
                 if ($acquired) $events[] = 'close';
                 $closeThrows = $acquired && in_array($close, ['exception', 'error'], true);
                 $result = $throwing || $closeThrows ? null : ($stage === 'valid' && $close === 'true');
-                $entry = [$result, true, false, $events, in_array($stage, ['valid', 'eof'], true) ? [$row] : []];
-                foreach ($throwing ? [0, 1] : [0] as $unused) $expected[] = $entry;
+                array_push($expected, ...array_fill(0, $throwing ? 2 : 1,
+                    [$result, true, false, $events, in_array($stage, ['valid', 'eof'], true) ? [$row] : []]));
             }
         }
         $expected[] = [[$row], $row];

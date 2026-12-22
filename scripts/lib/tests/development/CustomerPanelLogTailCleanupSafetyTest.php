@@ -31,8 +31,8 @@ class CustomerPanelLogTailCleanupSafetyTest extends FunctionObservationTestCase
             $expectedResult = strpos($case, 'throw') !== false ? null
                 : ($refused || in_array($case, ['open-false', 'read-false', 'empty'], true) ? ''
                     : ($reader === 'panel' ? "<tail>&\nsecond\n" : "&lt;tail&gt;&amp;\nsecond"));
-            $expected[] = $row = [$expectedResult, true, false, $events];
-            if (strpos($case, 'throw') !== false) $expected[] = $row;
+            array_push($expected, ...array_fill(0, strpos($case, 'throw') !== false ? 2 : 1,
+                [$expectedResult, true, false, $events]));
         }
         // Export just the two readers; no customer files or processes are touched.
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('CustomerPanelLogTailFixture', ['pmssMediaStackPanelLogTailRead', 'pmssAppsLogTailRead'], <<<'PHP'
