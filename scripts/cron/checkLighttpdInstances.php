@@ -54,6 +54,8 @@ if ($argUserRaw === '') {
         $nginxUsersByPort
     );
 }
+// Confirms healthy accounts without a host-wide pgrep each; every miss is still asked live.
+$processSnapshot = pmssUserWatchdogSnapshotRead();
 foreach($users AS $thisUser) {
     $homeDir = rtrim($homeRoot, '/')."/{$thisUser}";
     $configPath = $homeDir.'/.lighttpd.conf';
@@ -109,12 +111,14 @@ foreach($users AS $thisUser) {
     }
     $nginxRecoveryRequired = $nginxRecoveryAction === 'restart' || $nginxRecoveryAction === 'reconfigure';
 
-    $phpCgiRunning = pmssUserWatchdogProcessRunning($thisUser, 'php-cgi');
+    $phpCgiRunning = pmssUserWatchdogSnapshotPids($processSnapshot, $thisUser, '/php-cgi/') !== []
+        || pmssUserWatchdogProcessRunning($thisUser, 'php-cgi');
     $socketPaths = pmssLighttpdWatchdogSocketPaths($homeDir, $configPath);
     $socketError = pmssLighttpdWatchdogSocketRestartRequired($thisUser, $homeDir, $socketPaths, $phpCgiRunning);
-    $lighttpdRunningBeforeRestart = pmssUserWatchdogProcessRunning($thisUser, 'lighttpd');
+    $lighttpdPids = pmssUserWatchdogSnapshotPids($processSnapshot, $thisUser, '/^lighttpd$/D');
+    $lighttpdRunningBeforeRestart = $lighttpdPids !== [] || pmssUserWatchdogProcessRunning($thisUser, 'lighttpd');
     $lighttpdStartTime = $lighttpdRunningBeforeRestart
-        ? pmssUserWatchdogProcessStartTime($thisUser, 'lighttpd')
+        ? (pmssUserWatchdogOldestStartTime($lighttpdPids) ?? pmssUserWatchdogProcessStartTime($thisUser, 'lighttpd'))
         : null;
     $configChangedAfterStart = $lighttpdRunningBeforeRestart
         && pmssLighttpdConfigNewerThanProcess($homeDir, $configPath, $lighttpdStartTime);
@@ -124,7 +128,10 @@ foreach($users AS $thisUser) {
     }
     // A PHP package upgrade replaces the binary but leaves the running pool on the old one (ADR 0314).
     $phpCgiBinaryReplaced = $lighttpdRunningBeforeRestart && !$configChangedAfterStart
-        && pmssLighttpdWatchdogPhpCgiBinaryReplaced($thisUser);
+        && pmssLighttpdWatchdogPhpCgiBinaryReplaced($thisUser, ['pids' => static function (string $user) use ($processSnapshot): array {
+            return pmssUserWatchdogSnapshotPids($processSnapshot, $user, '/^php-cgi$/D')
+                ?: pmssUserWatchdogProcessPids($user, 'php-cgi', ['exact' => true]);
+        }]);
     if ($phpCgiBinaryReplaced) {
         echo "php-cgi binary replaced since the pool started, for user: {$thisUser}. Restarting lighttpd instances.\n";
         pmssUserLog($thisUser, 'lighttpd restart requested (php-cgi binary replaced)');

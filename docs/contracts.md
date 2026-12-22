@@ -1264,6 +1264,24 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     whose `/proc/<pid>/status` does not confirm state `Z`. Zombie-only matches
     cannot suppress service recovery (#1305). Unavailable or unrecognized status
     retains the conservative running result to avoid duplicate daemon starts.
+- pmssUserWatchdogSnapshotRead(string $procRoot='/proc'): array
+  - Reads each `/proc/<pid>/status` once and returns process names by effective uid and
+    PID. Unreadable or malformed tasks are left out. Starts no process.
+- pmssUserWatchdogSnapshotPids(array $snapshot, string $username, string $namePattern, string $procRoot='/proc'): array
+  - Returns the account's snapshot PIDs whose name matches the PCRE pattern, after each
+    one is read again and is the same live, non-zombie task. Any failed re-read returns
+    `[]`. An empty result means "ask `pgrep`"; callers must not read it as "stopped"
+    (ADR 0211 amendment, #1438).
+- pmssUserWatchdogSnapshotTasks(array $snapshot, string $username, string $namePattern, string $procRoot='/proc'): array
+  - The same confirmed matches as PID => name.
+- pmssUserWatchdogOldestStartTime(array $pids, string $procRoot='/proc'): ?float
+  - Oldest readable kernel start time among the PIDs, or null.
+    `pmssUserWatchdogProcessStartTime()` uses it for its live `pgrep` matches.
+- rtorrentProcessHealthyFromSnapshot(array $snapshot, string $user, string $procRoot='/proc'): ?array
+  - Returns `executor` (`php`, `screen`, `all`) and `rtorrent` PIDs only for one client,
+    one screen and one PHP executor; null means "observe live". Reads at most 4096
+    bytes of each command line; a longer one, or a PID that changed during the read,
+    also returns null.
 - pmssUserWatchdogLockAcquire(string $path)
   - Acquires one non-blocking watchdog lock and exports its descriptor list so
     the shared service launcher closes those descriptors before child exec.

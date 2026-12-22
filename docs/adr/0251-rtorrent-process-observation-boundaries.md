@@ -69,3 +69,11 @@ does not start with `-`. Rows of any other command stay out of `all`, including 
 `screen` and `all` result shape, PID validation and duplicate PIDs are unchanged.
 The characterization fixtures that pinned the old collection (a `bash` row and
 a `:extra` suffix) now pin the narrower contract.
+
+## Amendment 2026-12-22: healthy accounts are confirmed without `ps`
+
+`rtorrentProcessHealthyFromSnapshot()` builds the same `pid comm args` rows from
+`/proc` for the watchdog pass and gives them to
+`rtorrentProcessExecutorPidsFromPsLines()`. It answers only for one client, one
+screen and one PHP executor; every other case still goes through the `ps` helper.
+See the ADR 0211 amendment (#1438).

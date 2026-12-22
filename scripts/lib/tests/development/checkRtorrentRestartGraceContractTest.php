@@ -96,6 +96,8 @@ function pmssUserServicesParked($user) { return false; }
 function pmssUserWatchdogBackoffActive($user, $service) { return false; }
 function posix_getpwuid($uid) { return ['name' => $GLOBALS['case']['owner']]; }
 function fileowner($path) { return 1001; }
+function pmssUserWatchdogSnapshotRead() { return []; }
+function rtorrentProcessHealthyFromSnapshot($snapshot, $user) { return null; }
 function rtorrentProcessExecutorPids($user) { return ['php' => [], 'screen' => [], 'all' => []]; }
 function pmssUserWatchdogProcessPids($user, $pattern) { return []; }
 function rtorrentProcessWatchdogStatePaths($dir, $user) { return []; }

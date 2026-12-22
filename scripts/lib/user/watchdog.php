@@ -11,7 +11,7 @@ require_once __DIR__.'/restartSpace.php';
 pmssRequireRelativeFiles(__DIR__, ['log.php', 'selection.php', 'serviceLaunch.php']);
 require_once __DIR__.'/userConfigStore.php';
 require_once __DIR__.'/watchdogTimeout.php';
-pmssRequireRelativeFiles(__DIR__, ['watchdogProcess.php', 'watchdogPolicy.php']);
+pmssRequireRelativeFiles(__DIR__, ['watchdogProcess.php', 'watchdogSnapshot.php', 'watchdogPolicy.php']);
 
 /** Return true when watchdogs must avoid web-facing services for the user. */
 function pmssUserWebRootUnavailable(string $username, string $homeRoot = '/home'): bool
