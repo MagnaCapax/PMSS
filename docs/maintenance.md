@@ -210,6 +210,11 @@ existing `false` result; full writes, partial retries, empty payloads and caller
 stream ownership retain their behavior (ADR 0167).
 `RuntimeStreamWriteCountSafetyTest` injects progress results with memory streams;
 execution stays on testing machines, with changed-file PHP syntax checks here.
+Its container cases check conversion hooks and borrowed-input consumption at
+each offset of a binary payload. `RuntimeStreamWriteLifetimeSafetyTest` also
+checks exceptions and errors after bytes are written to a still-live stream,
+including partial retries and the final write. Both independently delivered
+writers preserve exact throwable identity, committed bytes and caller ownership.
 
 Storage benchmark `fioRun()` releases its private JSON output file in `finally`,
 including when command construction, execution, or output reading throws. The

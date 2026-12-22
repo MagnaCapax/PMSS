@@ -19,6 +19,36 @@ final class RuntimeStreamWriteLifetimeSafetyTest extends InputObservationTestCas
         $this->assertWrites([\RuntimeException::class, \Error::class]);
     }
 
+    /** A write may commit bytes then throw without retiring the caller's stream. */
+    public function testLiveWriteFaultsRetainIdentityBytesAndCallerOwnership(): void
+    {
+        $cases = [['payload', 2, 1, 'pa'], ['payload', 2, 2, 'payl'], ['payload', 2, 4, 'payload'],
+            ["a\0b", 1, 2, "a\0"], ['0', 1, 1, '0']];
+        $expected = [];
+        foreach ($cases as [$payload, $chunk, $failAt, $bytes]) {
+            $events = [];
+            for ($index = 0; $index < $failAt; ++$index) $events[] = ['write', substr($payload, $index * $chunk)];
+            array_push($expected, ...array_fill(0, 2, [null, true, true, $events, $bytes]));
+        }
+        $this->assertSame($expected, $this->observe('$cases = '.var_export($cases, true).';'
+            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach ($cases as [$payload, $chunk, $failAt]) foreach (['RuntimeException', 'Error'] as $type) {
+    $handle = \pmssTestingMemoryStreamCreate();
+    $GLOBALS['events'] = []; $GLOBALS['retireAt'] = 0;
+    $GLOBALS['failure'] = new $type('live write fault');
+    try {
+        [$result, $caught] = \pmssTestingOperationCapture($writer, [$handle, $payload]);
+        $open = is_resource($handle);
+        $bytes = null;
+        if ($open) { \rewind($handle); $bytes = \stream_get_contents($handle); }
+        $rows[] = [$result, $caught === $GLOBALS['failure'], $open, $GLOBALS['events'], $bytes];
+    } finally {
+        \pmssTestingStreamLeaksClose([$handle]);
+    }
+}
+PHP)));
+    }
+
     /** Empty payloads remain successful without inspecting or consuming any supplied handle. */
     public function testEmptyPayloadsRetainNoIoSuccessForEveryHandleType(): void
     {
@@ -99,6 +129,7 @@ function fwrite($handle, $payload) {
         \rewind($handle); $GLOBALS['bytes'] = \stream_get_contents($handle);
         \pmssTestingMemoryStreamClose($handle, $GLOBALS['events'], $GLOBALS['failure'], true, 'close');
     }
+    if (count($GLOBALS['events']) === ($GLOBALS['failAt'] ?? 0)) throw $GLOBALS['failure'];
     return $count;
 }
 PHP

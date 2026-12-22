@@ -4,9 +4,39 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class RuntimeStreamWriteCountSafetyTest extends InputObservationTestCase
 {
+    /** Plausible counts in containers must not invoke conversion hooks or consume borrowed input. */
+    public function testContainerProgressRefusesBeforeConversionOrRetryAtEveryOffset(): void
+    {
+        $stages = [];
+        foreach ([[], [1], [1, 1]] as $prefix) {
+            $events = [];
+            for ($offset = 0; $offset <= count($prefix); ++$offset) $events[] = ['write', substr("a\0b", $offset)];
+            $stages[] = [false, $events, true, []];
+        }
+        $this->assertWritersSame([[array_merge(...array_fill(0, 9, $stages)), 0], true, false, 0, 0, 0],
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
+            .'\\PMSS\\Testing\\ProcessFixture\\warningsThrow();'
+            .TextContainerTestCase::pmssTextContainerSource('1', <<<'PHP'
+    $handle = \pmssTestingMemoryStreamCreate();
+    \fwrite($stream, 'borrowed input'); \rewind($stream);
+    $rows = [];
+    try {
+        foreach ($containers as $value) foreach ([[], [1], [1, 1]] as $prefix) {
+            $GLOBALS['results'] = array_merge($prefix, [$value]);
+            [$result, $events] = operationObserve($writer, [$handle, "a\0b"]);
+            $rows[] = [$result, $events, is_resource($handle), $GLOBALS['results']];
+        }
+        return [$rows, ftell($stream)];
+    } finally {
+        \fclose($handle);
+    }
+PHP, ['$writer']));
+    }
+
     public function testMalformedOrOversizedProgressStopsBeforeAnotherWrite(): void
     {
         $this->assertWritersSame(array_merge(...array_fill(0, 19, [
