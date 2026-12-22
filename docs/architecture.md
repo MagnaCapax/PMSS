@@ -46,6 +46,17 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- The 2026-12-22 mode-3 devbox survey ranked runtime sizes beyond recent
+  candidates and inspected provisioning, web configuration, installers, diagnostics,
+  resource metering and service-port allocation. Port assignment and release already
+  share their locked transaction; their CLI reporting deliberately runs after and
+  inside the lock, respectively. Reservation scans already share root rechecks and
+  completion tracking. Resource billing and telemetry already share v1 acquisition,
+  with atomic versus partial IO projection at the consumer boundary. No safe,
+  substantial net-negative arc was established within 20 files/2,000 changed lines;
+  the uncertainty stop applies. Runtime LOC delta: 0; concepts delta: 0; no behavior
+  lock added; the simplification objective remains unmet. This record changes only
+  documentation; whitespace review applies, with tests left to the testing VM/CI.
 - The next mode-3 devbox survey compared tracked runtime sizes beyond recent
   candidates and inspected configuration, statistics and command execution.
   `rtorrentConfig::migrateConfig()` already shares guarded migration writes;
