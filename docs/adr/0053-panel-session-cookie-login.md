@@ -38,6 +38,10 @@ without credentials are redirected to the customer-tree login page; non-browser
 requests continue into the current Basic challenge path. `/webdav-<user>/`
 remains a separate Basic-only `auth.require` zone and is never routed through Lua.
 
+The handoff depends on `mod_magnet` being listed before `mod_auth` and on
+`auth.extern-authn = "enable"` in the gate's block;
+`PanelSessionLiveHandoffTest.php` measures both dependencies with real lighttpd requests.
+
 The login/logout PHP lives in `etc/skel/www/` and is synced to existing users by
 the normal skeleton file flow. It validates passwords only against the existing
 per-user htpasswd file with constant-time hash comparison, using `crypt()` for
