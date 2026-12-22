@@ -630,6 +630,11 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   extend `UserMediaStackPanelDeliveryTest` to refuse missing, stale, linked and
   malformed dependencies. Passing the current two-file check cannot establish
   dependency closure for a decomposed panel.
+  Before scheduling an automated extraction, also check whether
+  `SkeletonManifestContractTest` is in the run's cooling period. Its
+  `testUpdaterKeepsTheCompleteDeliveryOrder()` executes the manifest projection
+  and asserts the exact ordered paths; adding required siblings needs a matching
+  expectation update. A frozen manifest test independently blocks that extraction.
   The 2026-12-04 decomposition audit rechecked the 767-line panel against this
   gate and stopped before extraction. `UserMediaStackPanelDeliveryTest` locks
   the existing pair, including its 262144-byte boundary; it does not prove that
