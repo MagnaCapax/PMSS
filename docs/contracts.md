@@ -2349,6 +2349,10 @@ Automation often invokes these utilities; below are expected inputs and effects.
     Native results, size/age selection and result ordering stay unchanged (ADR 0337).
     `LighttpdAccessLogMutationSafetyTest` covers refusals and throwable cleanup
     with intercepted path probes and memory streams on the testing machine.
+    `LighttpdAccessLogCleanupSafetyTest` covers native closure evidence across
+    pending results, competing I/O and cleanup faults, and failed acquisition
+    without closure. It checks surviving bytes and released memory streams;
+    runtime behavior is unchanged. Execution stays on the testing machine/CI.
   - Process tracking: the managed config writes no PID file in the quota-bound home; the starter and watchdog detect account processes directly.
   - 503 pages: rendered lighttpd configs use the customer-tree `~/www/error-503.html` static page so app proxies that are enabled but still starting return a styled retry page instead of lighttpd's raw default.
   - PMSS-managed proxy fragments: always refreshes the qBittorrent and rclone proxies; when `/home/<user>/.invidiousPort` contains a valid port, retains the legacy private `/user-<user>/apps/invidious/` route through the user's lighttpd. The dead public Invidious rule is no longer generated (Refs #1133).
