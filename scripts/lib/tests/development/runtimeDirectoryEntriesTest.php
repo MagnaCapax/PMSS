@@ -91,6 +91,20 @@ foreach (['', "\0", "\0/fixture", "/fixture\0", "/fix\0ture"] as $path) $rows[] 
 PHP)));
     }
 
+    /** A scan result may be an array, but objects and resources cannot stand in for directory entries. */
+    public function testScanContainersRemainUnconvertedUnconsumedAndCallerOwned(): void
+    {
+        $scan = [['scan', '/fixture/directory']];
+        $expected = array_merge([[[], $scan], [['entry'], $scan]], array_fill(0, 7, [false, $scan]));
+        $this->assertSame([[$expected, true, 0], true, false, 0, 0, 0],
+            $this->pmssRunTextContainerRowsFixture($this->scanFixture(), 'entry', <<<'PHP'
+    // Keep array success distinct from unavailable scans; neither outcome owns the observed stream.
+    \fwrite($stream, 'scan evidence'); \rewind($stream);
+    foreach ($containers as $entries) $rows[] = scanObserve($entries);
+PHP
+                , [], 'Unexpected scan observation conversion', '[$rows, is_resource($stream), \\ftell($stream)]'));
+    }
+
     public function testScanFaultsPropagateUnchanged(): void
     {
         $this->assertSame(array_fill(0, 2, [null, true, [['scan', '/fixture/directory']]]),

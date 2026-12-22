@@ -3,10 +3,10 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
-class RuntimeDirectoryEnsureSafetyTest extends InputObservationTestCase
+class RuntimeDirectoryEnsureSafetyTest extends TextContainerTestCase
 {
     /** Corrupt presence observations must not authorize directory creation. */
     public function testMalformedInitialProbesFailBeforeCreation(): void
@@ -35,6 +35,29 @@ PHP)));
             $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (invalidValues() as $value) $rows[] = ensureObserve([false, $value], false);
 PHP)));
+    }
+
+    /** Rejected observations must leave conversion hooks and caller-owned resources untouched at every stage. */
+    public function testContainerObservationsCannotAuthorizeCreationOrCertifyExistence(): void
+    {
+        $probe = ['probe', '/fixture/directory'];
+        $mkdir = ['mkdir', '/fixture/directory', 0755, true];
+        $expected = [];
+        foreach (range(1, 9) as $index) {
+            array_push($expected, [false, [$probe]], [false, [$probe, $mkdir]],
+                [false, [$probe, $mkdir, $probe]]);
+        }
+        $this->assertSame([[$expected, true, 0], true, false, 0, 0, 0],
+            $this->pmssRunTextContainerRowsFixture($this->fixture(), '1', <<<'PHP'
+    // Nonempty bytes expose accidental consumption before the shared fixture closes its stream.
+    \fwrite($stream, 'directory evidence'); \rewind($stream);
+    foreach ($containers as $value) {
+        $rows[] = ensureObserve([$value, true], true);
+        $rows[] = ensureObserve([false, true], $value);
+        $rows[] = ensureObserve([false, $value], false);
+    }
+PHP
+                , [], 'Unexpected directory observation conversion', '[$rows, is_resource($stream), \\ftell($stream)]'));
     }
 
     /** Preserve existing-directory, creation, race and failure results with caller-selected modes. */
