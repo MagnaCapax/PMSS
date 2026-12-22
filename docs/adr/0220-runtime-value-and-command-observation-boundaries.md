@@ -128,6 +128,20 @@ validation, identity, secrets, permissions, logging and exposure do not change.
 Local verification is changed-file PHP syntax and reference inspection; all
 execution, including dry runs, remains on testing machines.
 
+## Piped polling back-off (2026-12-22, #1437)
+
+This replaces the fixed 100 ms piped interval above. Closed pipes precede the
+child's exit by a moment. When the first status check fell into that moment (about
+40% of calls on an idle Debian 12 VM), the command waited the full 100 ms. Piped
+capture now pauses 0.5 ms after the first check and doubles the pause up to 100 ms, then keeps
+that interval. A child that closes its output and stays alive costs about seven
+extra status checks in its first 130 ms and the same rate as before afterwards.
+
+The `>=` deadline, the timeout on an unreadable status, exit-code fallbacks and
+result shape are unchanged. Inherited terminals keep their fixed 200 ms interval:
+their wait covers the command's whole run, not just its exit.
+`RuntimeBoundariesCharacterizationTest` locks both sequences.
+
 ## References
 
 - [Architecture overview](../architecture.md)

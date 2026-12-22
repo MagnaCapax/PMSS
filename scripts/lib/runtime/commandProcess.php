@@ -122,6 +122,8 @@ function pmssCommandProcessCapture(string $bash, string $timeoutCommand, int $ti
         // Both modes wait here; closed pipes do not prove a bounded child has exited.
         // Keep inherited-terminal cadence, strict deadline and failed-status behavior.
         if ($inheritTty || (!$capture['timed_out'] && $timeoutSec > 0)) {
+            // A piped child is often still exiting on the first check: start short, back off to 100 ms.
+            $pause = $inheritTty ? 200000 : 500;
             while (true) {
                 $status = proc_get_status($process);
                 $lastStatus = is_array($status) ? $status : $lastStatus;
@@ -131,7 +133,8 @@ function pmssCommandProcessCapture(string $bash, string $timeoutCommand, int $ti
                     $elapsed = microtime(true) - $startedAt;
                     if ($inheritTty ? $elapsed > $timeoutSec : $elapsed >= $timeoutSec) { $capture['timed_out'] = true; break; }
                 }
-                usleep($inheritTty ? 200000 : 100000);
+                usleep($pause);
+                if (!$inheritTty) $pause = min($pause * 2, 100000);
             }
         }
         $rc = $capture['timed_out']
