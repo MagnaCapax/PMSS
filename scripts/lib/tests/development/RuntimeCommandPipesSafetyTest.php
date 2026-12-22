@@ -4,7 +4,7 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime/commandPipes.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
 
 class RuntimeCommandPipesSafetyTest extends InputObservationTestCase
 {
@@ -98,11 +98,8 @@ PHP)));
                         fwrite($pipes[$index], $contents[$index - 1]);
                         rewind($pipes[$index]);
                     }
-                    $this->assertSame([
-                        'stdout' => $limit > 0 ? substr($contents[0], -$limit) : $contents[0],
-                        'stderr' => $limit > 0 ? substr($contents[1], -$limit) : $contents[1],
-                        'timed_out' => false,
-                    ], \pmssCommandOutputPipesDrain($pipes, 0, microtime(true), $limit));
+                    $this->assertSame(pmssTestingCommandPipeExpected($contents[0], $contents[1], $limit),
+                        \pmssCommandOutputPipesDrain($pipes, 0, microtime(true), $limit));
                     // The caller still owns closing both capture streams.
                     $this->assertTrue(is_resource($pipes[1]) && is_resource($pipes[2]));
                 } finally {

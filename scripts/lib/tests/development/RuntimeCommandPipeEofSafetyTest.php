@@ -45,11 +45,9 @@ PHP
                             $full[$index] .= $GLOBALS['text'][$index]; $reads[] = [$index, 8192]; $polls = 2;
                         }
                     }
-                    $stdout = $limit > 0 ? substr($full[1], -$limit) : $full[1];
-                    $stderr = $limit > 0 ? substr($full[2], -$limit) : $full[2];
-                    if ($malformed && $diagnostic !== '') $stderr .= ($stderr !== '' ? "\n" : '').$diagnostic;
+                    $expected = pmssTestingCommandPipeExpected($full[1], $full[2], $limit, $malformed ? $diagnostic : '');
                     [$result, $mirrored] = pipesDrainCapture([$pipes, 10, 100.0, $limit, $mirror, $diagnostic]);
-                    if ($result !== ['stdout' => $stdout, 'stderr' => $stderr, 'timed_out' => false]
+                    if ($result !== $expected
                         || $GLOBALS['polls'] !== $polls || $GLOBALS['reads'] !== $reads
                         || $mirrored !== ($mirror ? $full[1] : '')
                         || $GLOBALS['mirroredError'] !== ($mirror ? $full[2] : '')

@@ -25,11 +25,8 @@ PHP)));
     foreach (array_merge([null, false, true, 0, 100, -1, INF, -INF, NAN, '', '100'], $containers) as $now)
     foreach ([0, 3] as $limit) foreach ([false, true] as $mirror) foreach (['', 'stream failed'] as $diagnostic) {
         $out = "out\0bytes\n"; $err = "err\0bytes\n";
-        $stdout = $limit > 0 ? substr($out, -$limit) : $out;
-        $stderr = $limit > 0 ? substr($err, -$limit) : $err;
-        if ($diagnostic !== '') $stderr .= "\n".$diagnostic;
         if (clockObserve(100.0, $now, 10, $limit, $mirror, $diagnostic) !== [
-            ['stdout' => $stdout, 'stderr' => $stderr, 'timed_out' => false], true, 2,
+            pmssTestingCommandPipeExpected($out, $err, $limit, $diagnostic), true, 2,
             [['eof', 1], ['eof', 2], 'select', ['read', 1], ['read', 2], 'clock'],
             $mirror ? $out : '', $mirror ? $err : '']
             || !is_resource($stream) || ftell($stream) !== 0) $failures[] = [gettype($now), $limit, $mirror, $diagnostic];

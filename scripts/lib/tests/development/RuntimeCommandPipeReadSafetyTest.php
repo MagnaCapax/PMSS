@@ -80,10 +80,7 @@ PHP)));
             if ($chunk === false) { $failed = true; break; }
             $contents[$slot] .= $chunk;
         }
-        $stdout = $limit > 0 ? substr($contents[1], -$limit) : $contents[1];
-        $stderr = $limit > 0 ? substr($contents[2], -$limit) : $contents[2];
-        if ($failed && $diagnostic !== '') $stderr .= ($stderr !== '' ? "\n" : '').$diagnostic;
-        $expected[] = [[['stdout' => $stdout, 'stderr' => $stderr, 'timed_out' => false], null],
+        $expected[] = [[pmssTestingCommandPipeExpected($contents[1], $contents[2], $limit, $failed ? $diagnostic : ''), null],
             count($steps), $reads, 2, $mirror ? $contents[1] : '', $mirror ? $contents[2] : ''];
     }
 }

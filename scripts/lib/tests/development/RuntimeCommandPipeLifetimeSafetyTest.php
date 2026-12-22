@@ -91,9 +91,7 @@ foreach ($cases as $case) foreach ([0, 3] as $limit) foreach (['', 'stream faile
         try {
             $text = $GLOBALS['prefix'];
             foreach ($case[3] as $slot) $text[$slot] .= $GLOBALS['suffix'][$slot];
-            $expected = ['stdout' => $limit > 0 ? substr($text[1], -$limit) : $text[1],
-                'stderr' => $limit > 0 ? substr($text[2], -$limit) : $text[2], 'timed_out' => false];
-            if ($case[0] !== 'none' && $diagnostic !== '') $expected['stderr'] .= "\n".$diagnostic;
+            $expected = pmssTestingCommandPipeExpected($text[1], $text[2], $limit, $case[0] !== 'none' ? $diagnostic : '');
             [$result, $mirrored] = pipesDrainCapture([$pipes, $timeout, 100.0, $limit, $mirror, $diagnostic]);
             if ($result !== $expected || $GLOBALS['polls'] !== $case[4]
                 || $GLOBALS['reads'] !== array_merge([1, 2], $case[3])

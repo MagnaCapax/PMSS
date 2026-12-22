@@ -4,6 +4,15 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/TextContainerTestCase.php';
 
+/** Format expected byte tails independently of draining; callers choose bytes and failure diagnostics. */
+function pmssTestingCommandPipeExpected(string $stdout, string $stderr, int $limit, string $diagnostic = ''): array
+{
+    $stdout = $limit > 0 ? \substr($stdout, -$limit) : $stdout;
+    $stderr = $limit > 0 ? \substr($stderr, -$limit) : $stderr;
+    if ($diagnostic !== '') $stderr .= ($stderr !== '' ? "\n" : '').$diagnostic;
+    return ['stdout' => $stdout, 'stderr' => $stderr, 'timed_out' => false];
+}
+
 abstract class RuntimeCommandPipeTestCase extends TextContainerTestCase
 {
     /** Callers retain polling, clock and read shims, input matrices and independent expectations. */
@@ -25,6 +34,7 @@ function pipesDrainCapture(array $arguments, ?callable $capture = null): array {
     return \pmssTestingStdoutCapture($capture ?? $operation, $capture === null ? $arguments : [$operation, $arguments]);
 }
 PHP
+            .\pmssTestingFunctionExport(__NAMESPACE__.'\\pmssTestingCommandPipeExpected', $namespace)
             .$shims.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', $namespace);
     }
 }

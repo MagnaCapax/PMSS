@@ -40,14 +40,12 @@ PHP
                 $GLOBALS['phase'] = 0; $pipes = pipesStart();
                 try {
                     // Expect complete prefix bytes independently of the polling implementation.
-                    $stdout = $limit > 0 ? substr($GLOBALS['text'][1], -$limit) : $GLOBALS['text'][1];
-                    $stderr = $limit > 0 ? substr($GLOBALS['text'][2], -$limit) : $GLOBALS['text'][2];
-                    if ($diagnostic !== '') $stderr .= "\n".$diagnostic;
+                    $expected = pmssTestingCommandPipeExpected($GLOBALS['text'][1], $GLOBALS['text'][2], $limit, $diagnostic);
                     $events = ['select', ['read', 1, 8192], 'select', ['read', 2, 8192], 'select'];
                     if ($field === 'chunk') $events[] = ['read', $slot, 8192];
                     [$actual, $mirrored] = pipesDrainCapture([$pipes, 10, 100.0, $limit, $mirror, $diagnostic],
                         'PMSS\\Testing\\ProcessFixture\\operationObserve');
-                    if ($actual !== [['stdout' => $stdout, 'stderr' => $stderr, 'timed_out' => false], $events]
+                    if ($actual !== [$expected, $events]
                         || $mirrored !== ($mirror ? $GLOBALS['text'][1] : '')
                         || $GLOBALS['mirroredError'] !== ($mirror ? $GLOBALS['text'][2] : '')
                         || !is_resource($pipes[1]) || !is_resource($pipes[2]) || ftell($stream) !== 0) {
@@ -87,8 +85,7 @@ foreach ([0, 3] as $limit) foreach ([false, true] as $mirror) {
     $pipes = pipesStart();
     try {
         [$actual, $mirrored] = pipesDrainCapture([$pipes, 0, 100.0, $limit, $mirror, 'stream failed']);
-        $tail = $limit > 0 ? substr($chunk, -$limit) : $chunk;
-        if ($actual !== ['stdout' => $slot === 1 ? $tail : '', 'stderr' => $slot === 2 ? $tail : '', 'timed_out' => false]
+        if ($actual !== pmssTestingCommandPipeExpected($slot === 1 ? $chunk : '', $slot === 2 ? $chunk : '', $limit)
             || $GLOBALS['reads'] !== [[$slot, 8192]] || $GLOBALS['polls'] !== 1
             || $mirrored !== ($mirror && $slot === 1 ? $chunk : '')
             || $GLOBALS['mirroredError'] !== ($mirror && $slot === 2 ? $chunk : '')
