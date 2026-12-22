@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class StorageBenchmarkDdCaptureShapeSafetyTest extends InputObservationTestCase
 {
@@ -72,18 +73,14 @@ PHP));
     /** Intercept scripts/lib/storageBenchmark/device.php execution, matching and numeric decoding. */
     private function fixture(): string
     {
-        return $this->pmssObservationLibraryFixture('BenchmarkDdCaptureShapeFixture', 'scripts/lib/storageBenchmark/device.php', <<<'PHP'
+        return $this->pmssObservationLibraryFixture('BenchmarkDdCaptureShapeFixture', 'scripts/lib/storageBenchmark/device.php',
+            \pmssTestingMatcherSource('observe(\'match\'); if ($GLOBALS[\'native\']) return \\preg_match($pattern, $subject, $matches);'
+                .'$matches = $GLOBALS[\'captures\']; return 1;', ', &$matches').<<<'PHP'
 function runCommand($command, $verbose) {
     if ($command !== "dd if='/dev/fixture' of=/dev/null bs=1M count=2 skip=3 iflag=direct 2>&1"
         || $verbose !== true) throw new \RuntimeException('unexpected command');
     $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = ['stdout' => $GLOBALS['summary']];
     return observe('execute', 0);
-}
-function preg_match($pattern, $subject, &$matches) {
-    observe('match');
-    if ($GLOBALS['native']) return \preg_match($pattern, $subject, $matches);
-    $matches = $GLOBALS['captures'];
-    return 1;
 }
 function pmssFiniteNonNegativeFloat($value) {
     observe(['decode', $value]);

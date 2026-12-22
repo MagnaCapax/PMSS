@@ -3,16 +3,16 @@
 
 require_once __DIR__.'/inputFixture.php';
 
+/** Declare a namespace-local matcher; callers retain its signature, native-call timing and fault scope. */
+function pmssTestingMatcherSource(string $body, string $parameters = '', bool $all = false): string
+{
+    return 'function '.($all ? 'preg_match_all' : 'preg_match').'($pattern, $subject'.$parameters.") {\n".$body."\n}\n";
+}
+
 /** Override a two-argument matcher only when selected, preserving lazy native matching and prior observations. */
 function pmssTestingMatcherResultSource(string $condition, string $result, string $before = ''): string
 {
-    return str_replace(['@before@', '@condition@', '@result@'], [$before, $condition, $result], <<<'PHP'
-function preg_match($pattern, $subject) {
-    @before@
-    return @condition@ ? @result@ : \preg_match($pattern, $subject);
-}
-PHP
-    );
+    return pmssTestingMatcherSource($before."\n".'return '.$condition.' ? '.$result.' : \\preg_match($pattern, $subject);');
 }
 
 /** Load the projection helper and generate native captures before caller-selected status and capture overrides. */
@@ -32,16 +32,9 @@ function pmssTestingMatcherCaptureSource(string $condition, string $before = '',
 /** Share matcher declarations and native argument forwarding before caller-owned projection. */
 function pmssTestingMatcherNativeSource(string $after, string $before = '', bool $all = false): string
 {
-    return str_replace(['@function@', '@parameters@', '@arguments@', '@before@', '@after@'],
-        [$all ? 'preg_match_all' : 'preg_match', $all ? ', $flags = 0' : ' = null',
-            $all ? ', $flags' : '', $before, $after], <<<'PHP'
-function @function@($pattern, $subject, &$matches@parameters@) {
-    @before@
-    $result = \@function@($pattern, $subject, $matches@arguments@);
-    @after@
-}
-PHP
-    );
+    return pmssTestingMatcherSource($before."\n".'$result = \\'.($all ? 'preg_match_all' : 'preg_match')
+        .'($pattern, $subject, $matches'.($all ? ', $flags' : '').');'."\n".$after,
+        $all ? ', &$matches, $flags = 0' : ', &$matches = null', $all);
 }
 
 /** Project matcher evidence after native matching; plausible captures and malformed statuses stay independent. */

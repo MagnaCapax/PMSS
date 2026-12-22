@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class DpkgRecoveryEvidenceSafetyTest extends InputObservationTestCase
 {
@@ -72,15 +73,13 @@ class DpkgRecoveryEvidenceSafetyTest extends InputObservationTestCase
     private function fixture(string $setup, bool $recover = false): array
     {
         return $this->pmssRunInlinePhpJson($this->pmssObservationFixture('DpkgRecoveryEvidenceFixture',
-            'scripts/lib/update/dpkgRecovery.php', <<<'PHP'
+            'scripts/lib/update/dpkgRecovery.php',
+            \pmssTestingMatcherResultSource('array_key_exists(\'match\', $GLOBALS)', '$GLOBALS[\'match\']',
+                'observe([\'match\', $subject], null, \'match\');').<<<'PHP'
 function exec($command, &$output, &$rc) {
     observe(['query', $command], null, 'query');
     $output = $GLOBALS['output']; $rc = 0;
     return '';
-}
-function preg_match($pattern, $subject) {
-    observe(['match', $subject], null, 'match');
-    return array_key_exists('match', $GLOBALS) ? $GLOBALS['match'] : \preg_match($pattern, $subject);
 }
 function aptCmd($arguments) { return 'apt-get '.$arguments; }
 function dpkgCmd($arguments) { return 'dpkg '.$arguments; }

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 /** Isolate startRtorrent and its phase modules behind in-memory host operations. */
 trait RtorrentStartFixture
 {
@@ -20,7 +21,11 @@ trait RtorrentStartFixture
         // Record every exit status; the shutdown function still prints the result.
         $source = preg_replace('/\bexit\(/', 'fixtureExit(', $source);
         $script = 'namespace RtorrentLaunchFixture;$GLOBALS["case"] = '
-            .var_export($case + ['count' => 0, 'command' => [], 'polls' => [[], []]], true).';'.<<<'PHP'
+            .var_export($case + ['count' => 0, 'command' => [], 'polls' => [[], []]], true).';'
+            // Override only launcher diagnostics; other matchers retain native behavior.
+            .\pmssTestingMatcherNativeSource('return $result;',
+                'if ($pattern === \'/not the owner of|Cannot make directory/i\''
+                .' && array_key_exists(\'launchMatch\', $GLOBALS[\'case\'])) return $GLOBALS[\'case\'][\'launchMatch\'];').<<<'PHP'
 // Account and filesystem operations never leave this in-memory fixture.
 const SIGKILL = 9;
 function logmsg($message) { $GLOBALS['result']['messages'][] = $message; }
@@ -71,13 +76,6 @@ function pmssUserWatchdogCommandRun(...$args) {
     $GLOBALS['result']['exportedBeforeLaunch'] = $GLOBALS['result']['exported'] > 0;
     if (array_key_exists('commandResult', $GLOBALS['case'])) return $GLOBALS['case']['commandResult'];
     return (array_shift($GLOBALS['case']['commands']) ?? $GLOBALS['case']['command']) + ['rc' => 0, 'timed_out' => false, 'stdout' => '', 'stderr' => ''];
-}
-// Override only launcher diagnostics; other matchers retain native behavior.
-function preg_match($pattern, $subject, &$matches = null) {
-    if ($pattern === '/not the owner of|Cannot make directory/i' && array_key_exists('launchMatch', $GLOBALS['case'])) {
-        return $GLOBALS['case']['launchMatch'];
-    }
-    return \preg_match($pattern, $subject, $matches);
 }
 function pmssUserWatchdogTimeoutSeconds($seconds) { return $seconds; }
 function pmssUserWatchdogBackoffRecord(...$args) {}

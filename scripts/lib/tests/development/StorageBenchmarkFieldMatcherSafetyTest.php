@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 require_once __DIR__.'/../../storageBenchmark.php';
 
 class StorageBenchmarkFieldMatcherSafetyTest extends FunctionObservationTestCase
@@ -83,15 +84,16 @@ PHP)));
         return $this->pmssObservationFunctionsFixture('BenchmarkFieldMatcherFixture', ['storageBenchmarkCommandFieldRead',
                 'storageBenchmarkRequireCommandField'],
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'
+            .\pmssTestingMatcherSource(<<<'PHP'
+return observe(['match', $pattern, $subject], $GLOBALS['evidence'] === 'native'
+    ? \preg_match($pattern, $subject, $matches) : $GLOBALS['evidence'], 'match');
+PHP
+            , ', &$matches = null').<<<'PHP'
 $capture = ['rc' => 0, 'stdout' => " \t001048576\r\n", 'stderr' => 'diagnostic'];
 $evidence = 'native'; $faults = [];
 function pmssCommandCapture($command, $timeout) {
     return observe(['capture', $command, $timeout], $GLOBALS['capture'], 'capture');
-}
-function preg_match($pattern, $subject, &$matches = null) {
-    return observe(['match', $pattern, $subject], $GLOBALS['evidence'] === 'native'
-        ? \preg_match($pattern, $subject, $matches) : $GLOBALS['evidence'], 'match');
 }
 function storageBenchmarkFail($message) { throw new \RuntimeException($message); }
 function fieldRead($positive, $required) {

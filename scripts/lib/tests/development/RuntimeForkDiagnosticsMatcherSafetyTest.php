@@ -5,6 +5,7 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class RuntimeForkDiagnosticsMatcherSafetyTest extends LibraryFixtureTestCase
 {
@@ -94,21 +95,22 @@ PHP)
         return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ForkMatcherFixture', 'scripts/lib/runtime/commandDiagnostics.php',
             'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'
-            .'$tokens = '.var_export(self::TOKENS, true).';$targets = array_keys($tokens);'.<<<'PHP'
+            .'$tokens = '.var_export(self::TOKENS, true).';$targets = array_keys($tokens);'
+            .\pmssTestingMatcherSource(<<<'PHP'
+$result = \preg_match($pattern, $subject, $matches);
+$target = $GLOBALS['target'];
+if (strpos($pattern, '/^'.$target.':') !== 0 && strpos($pattern, '/^'.$target.'\s+') !== 0) return $result;
+if (isset($GLOBALS['fault'])) throw $GLOBALS['fault'];
+if (array_key_exists('captureOverride', $GLOBALS)) { $matches = $GLOBALS['captureOverride']; return $GLOBALS['evidence']; }
+return \pmssTestingMatcherEvidence($GLOBALS['evidence'], $matches, $GLOBALS['captures']);
+PHP
+            , ', &$matches').<<<'PHP'
 function function_exists($name) { return false; }
 function opendir($path) { return false; }
 function is_dir($path) { return $path === '/sys/fs/cgroup/'; }
 function is_readable($path) { return isset($GLOBALS['reads'][$path]); }
 function file_get_contents($path, $includePath, $context, $offset, $length) { return $GLOBALS['reads'][$path]; }
 function pmssCgroupSelfPath() { return '/'; }
-function preg_match($pattern, $subject, &$matches) {
-    $result = \preg_match($pattern, $subject, $matches);
-    $target = $GLOBALS['target'];
-    if (strpos($pattern, '/^'.$target.':') !== 0 && strpos($pattern, '/^'.$target.'\s+') !== 0) return $result;
-    if (isset($GLOBALS['fault'])) throw $GLOBALS['fault'];
-    if (array_key_exists('captureOverride', $GLOBALS)) { $matches = $GLOBALS['captureOverride']; return $GLOBALS['evidence']; }
-    return \pmssTestingMatcherEvidence($GLOBALS['evidence'], $matches, $GLOBALS['captures']);
-}
 function collect($target, $evidence, $captures = 'native') {
     $GLOBALS['target'] = $target; $GLOBALS['evidence'] = $evidence; $GLOBALS['captures'] = $captures;
     $GLOBALS['reads'] = [

@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class RuntimeCommandInvocationMatcherSafetyTest extends InputObservationTestCase
 {
@@ -96,16 +97,15 @@ PHP));
     /** Intercept observations in a child namespace; no environment changes or shell execution. */
     private function fixture(): string
     {
-        return $this->pmssObservationLibraryFixture('InvocationMatcherFixture', 'scripts/lib/runtime/commandEnvironment.php', <<<'PHP'
+        return $this->pmssObservationLibraryFixture('InvocationMatcherFixture', 'scripts/lib/runtime/commandEnvironment.php',
+            \pmssTestingMatcherNativeSource('return array_key_exists($phase, $GLOBALS[\'results\']) ? $GLOBALS[\'results\'][$phase] : $result;', <<<'PHP'
+$phase = strpos($pattern, 'PATH=') !== false ? 'path' : (strpos($pattern, 'A-Za-z_') !== false
+    ? 'assignment' : (strpos($pattern, 'apt-get') !== false ? 'apt' : 'compound'));
+observe($phase);
+PHP
+            ).<<<'PHP'
 $GLOBALS['results'] = [];
 $GLOBALS['path'] = false;
-function preg_match($pattern, $subject, &$matches = null) {
-    $phase = strpos($pattern, 'PATH=') !== false ? 'path' : (strpos($pattern, 'A-Za-z_') !== false
-        ? 'assignment' : (strpos($pattern, 'apt-get') !== false ? 'apt' : 'compound'));
-    observe($phase);
-    $native = \preg_match($pattern, $subject, $matches);
-    return array_key_exists($phase, $GLOBALS['results']) ? $GLOBALS['results'][$phase] : $native;
-}
 function getenv($key) { observe('getenv'); return $GLOBALS['path']; }
 function pmssLockChildClosePrefix() { observe('locks'); return 'close-fds; '; }
 PHP
