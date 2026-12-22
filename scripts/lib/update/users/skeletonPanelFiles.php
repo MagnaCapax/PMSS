@@ -37,6 +37,9 @@ function pmssUserSkeletonPanelFiles(): array
         'www/statsResourceModel.php', 'www/statsResourceRender.php', 'www/statsCharts.php',
         'www/statsHelpers.php', 'www/statsLive.php', 'www/rutorrent/php/settings.php',
         'www/rutorrent/plugins/theme/conf.php',
+        // Add-torrent reply and directory picker pages: whole-file refresh for existing accounts, like the files above.
+        'www/rutorrent/php/addtorrent.php', 'www/rutorrent/plugins/_getdir/getdirs.php',
+        'www/rutorrent/plugins/_getdir/getfiles.php',
         // The erasedata worker requires its list guard and its shared-file matcher, so those arrive first.
         'www/rutorrent/plugins/erasedata/listGuard.php', 'www/rutorrent/plugins/erasedata/shared.php',
         'www/rutorrent/plugins/erasedata/update.php', 'www/rutorrent/plugins/erasedata/fin.sh',

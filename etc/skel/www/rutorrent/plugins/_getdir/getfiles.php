@@ -7,9 +7,15 @@ $theSettings = rTorrentSettings::get();
 $dh = false;
 $curFile = null;
 
-$btn_id = "'".$_REQUEST['btn']."'";
-$edit_id = "'".$_REQUEST['edit']."'";
-$frame_id = "'".$_REQUEST['frame']."'";
+// The three ids are printed into this page's script: keep only the characters an element id uses.
+function getdirIdLiteral($name)
+{
+	return("'".(isset($_REQUEST[$name]) && is_string($_REQUEST[$name]) ? preg_replace('/[^A-Za-z0-9_.:-]/','',$_REQUEST[$name]) : '')."'");
+}
+
+$btn_id = getdirIdLiteral('btn');
+$edit_id = getdirIdLiteral('edit');
+$frame_id = getdirIdLiteral('frame');
 
 function compareEntries( $a, $b )
 {
@@ -226,7 +232,7 @@ foreach($files as $key=>$data)
 		echo "<tr><td code='".rawurlencode($data)."' id='".bin2hex($key)."' name='i".$chr."' class='rmenuitem' nowrap onclick='menuClick(this); return false;' ondblclick='menuDblClick(this); return false;'>";
 	}		
 	echo "&nbsp;&nbsp;";
-	echo $key;
+	echo htmlspecialchars($key,ENT_QUOTES|ENT_SUBSTITUTE,"UTF-8");
 	echo "</td></tr>";
 }
 ?>

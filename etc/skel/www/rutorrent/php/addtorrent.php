@@ -4,17 +4,35 @@ require_once( 'Snoopy.class.inc');
 require_once( 'rtorrent.php' );
 set_time_limit(0);
 
+/**
+ * Encode a value as one complete script literal.
+ *
+ * The reply of this page is evaluated by the client (js/content.js), so each value
+ * in it has to be a complete literal. The HEX flags keep <, >, & and both quote
+ * characters out of the bytes. A file name is bytes and need not be valid UTF-8:
+ * invalid bytes become the replacement character, and a refusal for any other
+ * reason still yields a literal. (Same approach as ruTorrent 5.3.15.)
+ */
+function addtorrent_literal($value)
+{
+	$literal = json_encode(is_scalar($value) ? strval($value) : '',
+		JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_SLASHES|JSON_INVALID_UTF8_SUBSTITUTE);
+	return($literal===false ? '""' : $literal);
+}
+
 if(isset($_REQUEST['result']))
 {
-	if(isset($_REQUEST['json']))	
-		cachedEcho( '{ "result" : "'.$_REQUEST['result'][0].'" }',"application/json");
+	$results = is_array($_REQUEST['result']) ? array_values($_REQUEST['result']) : array($_REQUEST['result']);
+	if(isset($_REQUEST['json']))
+		cachedEcho( '{ "result" : '.addtorrent_literal(isset($results[0]) ? $results[0] : '').' }',"application/json");
 	else
 	{
+		$names = (isset($_REQUEST['name']) && is_array($_REQUEST['name'])) ? array_values($_REQUEST['name']) : array();
 		$js = '';
-		foreach( $_REQUEST['result'] as $ndx=>$result )
-			$js.= ('noty("'.(isset($_REQUEST['name'][$ndx]) ? addslashes(rawurldecode(htmlspecialchars($_REQUEST['name'][$ndx]))).' - ' : '').
-				'"+theUILang.addTorrent'.$_REQUEST['result'][$ndx].
-				',"'.($_REQUEST['result'][$ndx]=='Success' ? 'success' : 'error').'");');
+		foreach( $results as $ndx=>$result )
+			$js.= ('noty('.addtorrent_literal(isset($names[$ndx]) ? (is_scalar($names[$ndx]) ? $names[$ndx] : '').' - ' : '').
+				'+theUILang["addTorrent"+'.addtorrent_literal($result).']'.
+				','.addtorrent_literal(($result==='Success') ? 'success' : 'error').');');
 		cachedEcho($js,"text/html");
 	}
 }
