@@ -23,7 +23,7 @@ final class TopLevelRootOwnershipTest extends TestCase
             .'$ok = pmssEnsureTopLevelRootOwnership(function ($message) use (&$logs) { $logs[] = $message; }, $paths); return [$ok, $logs]; }; '
             .'echo json_encode(["root" => $run(["/", "/etc"], "0"), "missing" => $run(['.var_export($missing, true).'], "0"), '
             .'"drift" => $run([$missing, '.var_export($drift, true).', "/etc"], "0"), "dry" => $run(['.var_export($drift, true).'], "1")]);';
-        $result = $this->pmssRunInlinePhpJson('require '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).'; '.$script,
+        $result = $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/update.php', $script,
             ['PMSS_JSON_LOG' => $this->pmssMakeTempDir('pmss-top-level-log-').'/events.jsonl']);
 
         $drifted = '[ERROR] Top-level ownership invariant drift: '.$drift.' is uid='.fileowner($drift).' gid='.filegroup($drift).'; restoring root:root';

@@ -41,9 +41,9 @@ class checkRtorrentContractTest extends EntrypointFixtureTestCase
         $this->assertTrue(symlink($outside, $homes['symlink'].'/.rtorrentExecute.php'));
         $this->assertTrue(link($outside, $homes['second name'].'/.rtorrentExecute.php'));
 
-        $this->pmssRunInlinePhp('require_once '.var_export($this->pmssRepoPath('scripts/lib/rtorrent/watchdog.php'), true).';'
-            .' foreach (json_decode(getenv("HOMES"), true) as $home) pmssCheckRtorrentRefreshExecutorFromSkel(getenv("ACCOUNT"), $home, false);',
-            array('PMSS_SKEL_DIR' => $base.'/skel', 'PMSS_HOME_DIR' => $base, 'ACCOUNT' => $user, 'HOMES' => json_encode(array_values($homes))), '2>&1');
+        $this->pmssRunRepoInlinePhpRequire('scripts/lib/rtorrent/watchdog.php',
+            'foreach (json_decode(getenv("HOMES"), true) as $home) pmssCheckRtorrentRefreshExecutorFromSkel(getenv("ACCOUNT"), $home, false);',
+            array('PMSS_SKEL_DIR' => $base.'/skel', 'PMSS_HOME_DIR' => $base, 'ACCOUNT' => $user, 'HOMES' => json_encode(array_values($homes))), '2>&1', true);
 
         $this->assertSame("<?php // new\n", file_get_contents($homes['stale'].'/.rtorrentExecute.php'));
         $this->assertSame(0750, fileperms($homes['stale'].'/.rtorrentExecute.php') & 0777);

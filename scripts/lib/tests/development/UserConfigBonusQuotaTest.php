@@ -51,8 +51,8 @@ class UserConfigBonusQuotaTest extends TestCase
         $this->assertSame([['prepare'], ['limits', 25]], array_slice($flow, 0, 2));
         // Both addUser include paths still expose the shared parser and writer.
         foreach (['cli.php', 'postProvision.php'] as $file) {
-            $this->assertSame([true, true], $this->pmssRunInlinePhpJson('require '.var_export($this->pmssRepoPath('scripts/lib/user/add/'.$file), true)
-                .'; echo json_encode([function_exists("pmssAddUserBonusQuotaGiBParse"), function_exists("pmssAddUserBonusQuotaPersist")]);'), $file);
+            $this->assertSame([true, true], $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/user/add/'.$file,
+                'echo json_encode([function_exists("pmssAddUserBonusQuotaGiBParse"), function_exists("pmssAddUserBonusQuotaPersist")]);'), $file);
         }
     }
 

@@ -47,7 +47,7 @@ final class AddUserPostProvisionTest extends TestCase
                 $this->pmssEnsureDir($root.'/etc/skel/bin');
                 $this->assertTrue(symlink($root.'/elsewhere/install-openclaw', $root.'/etc/skel/bin/install-openclaw'));
             }
-            $loaded = $this->pmssRunInlinePhpJson('require '.var_export($copy, true).'; echo json_encode([pmssAddUserOpenClawInstallerLoad()]);');
+            $loaded = $this->pmssRunInlinePhpRequireJson($copy, 'echo json_encode([pmssAddUserOpenClawInstallerLoad()]);');
             $results[$case] = [$loaded[0], file_exists($root.'/etc/skel/bin/loaded') || file_exists($root.'/elsewhere/loaded')];
         }
         $this->assertSame(['missing' => [false, false], 'symlink' => [false, false], 'regular' => [true, true]], $results);

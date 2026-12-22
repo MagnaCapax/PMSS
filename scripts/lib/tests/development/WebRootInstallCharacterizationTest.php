@@ -17,12 +17,11 @@ class WebRootInstallCharacterizationTest extends FunctionObservationTestCase
             'pmssUserMigrateWebRootBasenameCollapsePath', 'pmssUserMigrateWebRootPath',
             'pmssUserMigrateWebRootState', 'pmssUserWebRootReconcileInstallFile',
             'pmssUserWebRootReconcileFull', 'pmssUserWebRootReconcileLogSummary', 'pmssUserReconcileWebRoot'];
-        $this->assertSame(['', array_fill(0, count($functions), true)], $this->pmssRunInlinePhpJson(
-            'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
-            .'[, $output] = pmssTestingStdoutCapture(static function () { require '.var_export(dirname(__DIR__, 2).'/update/users/webRoot.php', true)
+        $this->assertSame(['', array_fill(0, count($functions), true)], $this->pmssRunRepoInlinePhpRequireJson('scripts/lib/testing/outputFixture.php',
+            '[, $output] = pmssTestingStdoutCapture(static function () { require '.var_export(dirname(__DIR__, 2).'/update/users/webRoot.php', true)
             .';require '.var_export(dirname(__DIR__, 2).'/update/users/webRootReconcile.php', true)
             .'; }); echo json_encode([$output,array_map("function_exists",'
-            .var_export($functions, true).')]);'));
+            .var_export($functions, true).')]);', [], '2>/dev/null', true));
     }
 
     public function testStreamedInstallRetainsCommandsBytesRefusalsAndFaults(): void

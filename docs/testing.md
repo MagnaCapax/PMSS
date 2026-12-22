@@ -398,6 +398,11 @@ line output, or `pmssExecInlinePhpWithTempStderr()` for a tracked stderr file.
 Both reuse the shell runners; callers retain environment, redirection, timeout,
 process descriptors and assertions. These fixtures run only on testing machines.
 
+Use `pmssRunRepoInlinePhpRequire()` / `pmssRunRepoInlinePhpRequireJson()`
+for a repository library loaded before an inline scenario. For a copied fixture,
+use `pmssRunInlinePhpRequireJson()`. Keep the original `requireOnce`, environment
+and stderr arguments; namespace-local setup still belongs to the library fixture.
+
 Disk-iostat argument/sample, benchmark-target, live-statistics read and cgroup-v1
 root fixtures pass single-use child-source compositions directly to the JSON
 runner. Embedded PHP, module/export order, input matrices and assertions stay
