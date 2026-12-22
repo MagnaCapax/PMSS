@@ -2,6 +2,18 @@
 
 This short checklist makes it easy to rehearse and diagnose an update.
 
+The 2026-12-22 mode-3 recheck ranked tracked operator PHP sizes beyond the
+recent-file candidates and inspected network, MOTD, diagnostics, filesystem,
+web configuration, benchmark and statistics modules. Resource and traffic
+acquisition retain the distinct count, deadline and command-failure contracts
+documented in [the statistics contracts](contracts.md#resource-statistics);
+their aggregation and resource record codec already have shared boundaries
+(ADRs 0078 and 0248). No safe, substantial net-negative arc was established,
+so the uncertainty stop applies. Runtime LOC delta: 0; concepts delta: 0;
+no behavior lock added; the simplification objective remains unmet. Only this
+record changed. Verification is diff/whitespace review; test execution remains
+on the testing VM/CI. Cooling-period and protected harness files are untouched.
+
 Eight filesystem, benchmark, network and topology suites reuse `pmssTestingCaseRowsSource()`
 for eleven serialized case loops. Tuple bindings, scenario order, shims, cleanup and
 assertions stay local; test execution stays on the testing VM/CI.
