@@ -51,11 +51,20 @@ class RuntimeBoundariesCharacterizationTest extends LibraryFixtureTestCase
     {
         $exited = ['running' => false, 'exitcode' => 7];
         $running = ['running' => true, 'exitcode' => -1];
+        $pipedBackoff = [];
+        foreach ([500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 100000, 100000] as $pause) {
+            array_push($pipedBackoff, ['status'], ['sleep', $pause]);
+        }
+        array_push($pipedBackoff, ['status'], ['close']);
         foreach ([
             // A terminal polls past equality; a bounded piped child times out there.
             [false, 5, [$running, $exited], [10, 15], false, 124, true, [['status'], ['timeout']]],
             [true, 5, [$running, $exited], [10, 15], false, 7, false, [['status'], ['sleep', 200000], ['status'], ['close']]],
-            [false, 5, [$running, $exited], [10, 14], false, 7, false, [['status'], ['sleep', 100000], ['status'], ['close']]],
+            [false, 5, [$running, $exited], [10, 14], false, 7, false, [['status'], ['sleep', 500], ['status'], ['close']]],
+            // Piped polling backs off to 100 ms and stays there; the terminal cadence is fixed.
+            [false, 5, array_merge(array_fill(0, 10, $running), [$exited]), array_fill(0, 11, 10), false, 7, false, $pipedBackoff],
+            [true, 5, [$running, $running, $running, $exited], array_fill(0, 4, 10), false, 7, false,
+                [['status'], ['sleep', 200000], ['status'], ['sleep', 200000], ['status'], ['sleep', 200000], ['status'], ['close']]],
             [true, 5, [$running], [10, 16], false, 124, true, [['status'], ['timeout']]],
             // Failed status reads keep the inherited and piped policies distinct.
             [false, 5, [false], [10], false, 124, true, [['status'], ['timeout']]],
