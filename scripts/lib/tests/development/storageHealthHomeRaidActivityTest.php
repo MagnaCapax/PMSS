@@ -170,6 +170,37 @@ class StorageHealthHomeRaidActivityTest extends TestCase
         }
     }
 
+    public function testHomeRaidActivityFollowsRaid50MemberArrays(): void
+    {
+        // #1382: /home is a RAID0 stripe (md0) over two RAID5 legs; the legs'
+        // rebuilds, checks and degradation are the /home array's state.
+        $mounts = $this->pmssWriteRelativeFile($this->tmpDir, 'mounts', "/dev/md0 /home ext4 rw 0 0\n", 0700);
+        $header = "md0 : active raid0 md1[0] md2[1]\n"
+            ."      3907023872 blocks super 1.2 512k chunks\n";
+        $legClean = "md1 : active raid5 sda1[0] sdb1[1] sdc1[2] sdd1[3] sde1[4] 1953511936 blocks [5/5] [UUUUU]\n";
+        $legBusy = "md2 : active raid5 sdf1[0] sdg1[1] sdh1[2] sdi1[3] sdj1[4] 1953511936 blocks [5/5] [UUUUU]\n"
+            ."      [==>..................]  check = 12.3% (120/999) finish=15.4min speed=123456K/sec\n";
+        $legHurt = "md1 : active raid5 sda1[0] sdb1[1] sdc1[2] sdd1[3] sde1[4] 1953511936 blocks [5/4] [UUUU_]\n"
+            ."      [>....................]  recovery = 7.5% finish=60.0min speed=2000K/sec\n";
+        $parse = function (string $mdstat): array {
+            return \pmssStorageHealthRaidEntriesParse($mdstat, '2026-12-08T00:00:00+00:00');
+        };
+
+        $activity = \pmssStorageHealthHomeRaidActivity($mounts, $parse($header.$legClean.$legBusy));
+        $this->pmssAssertArraySubsetSame(['array' => 'md0', 'operation' => 'check', 'progress' => '12.3%'], $activity);
+
+        $activity = \pmssStorageHealthHomeRaidActivity($mounts, $parse($header.$legHurt.$legClean));
+        $this->pmssAssertArraySubsetSame(['array' => 'md0', 'operation' => 'recovery'], $activity);
+
+        $legHurtQuiet = str_replace("      [>....................]  recovery = 7.5% finish=60.0min speed=2000K/sec\n", '', $legHurt);
+        $activity = \pmssStorageHealthHomeRaidActivity($mounts, $parse($header.$legHurtQuiet.$legClean));
+        $this->assertSame(['array' => 'md0', 'flags' => ['degraded']], $activity);
+
+        // An unrelated array's trouble is not the /home array's.
+        $other = "md9 : active raid5 sdz1[0] sdz2[1] 1953511936 blocks [2/1] [U_]\n";
+        $this->assertSame(null, \pmssStorageHealthHomeRaidActivity($mounts, $parse($header.$legClean.$other)));
+    }
+
     public function testHomeRaidActivityReturnsNullWhenHomeIsNotOnMd(): void
     {
         $activity = \pmssStorageHealthHomeRaidActivity($this->pmssWriteRelativeFile($this->tmpDir, 'mounts', "/dev/vda1 /home ext4 rw 0 0\n", 0700), [

@@ -86,6 +86,20 @@ if (!function_exists('pmssStorageHealthSnapshotRaid')) {
     }
 }
 
+
+if (!function_exists('pmssStorageHealthRaidMemberArrays')) {
+    /** Member md arrays named in an array's mdstat detail (e.g. the RAID5 legs of a RAID0 /home, #1382). */
+    function pmssStorageHealthRaidMemberArrays(array $entry): array
+    {
+        $detail = $entry['detail'] ?? '';
+        if (!is_string($detail) || strpos($detail, "\0") !== false) {
+            return [];
+        }
+        preg_match_all('/\b(md\d+)\[\d+\]/', $detail, $matches);
+        return array_values(array_unique($matches[1]));
+    }
+}
+
 if (!function_exists('pmssStorageHealthHomeRaidActivity')) {
     /**
      * Read current activity for the md array backing /home.
@@ -98,10 +112,21 @@ if (!function_exists('pmssStorageHealthHomeRaidActivity')) {
             return null;
         }
         $raidEntries = $raidEntries ?? pmssStorageHealthSnapshotRaid(date('c'));
+        // A stacked layout (RAID50: a RAID0 stripe over RAID5 legs) puts the
+        // real rebuilds and degradation in the stripe's member arrays (#1382);
+        // watch them as the /home array's own state.
+        $watched = [$homeArray => true];
+        foreach ($raidEntries as $entry) {
+            if (is_array($entry) && ($entry['array'] ?? null) === $homeArray) {
+                foreach (pmssStorageHealthRaidMemberArrays($entry) as $member) {
+                    $watched[$member] = true;
+                }
+            }
+        }
         $degradedNotice = null;
         foreach ($raidEntries as $entry) {
             // Supplied snapshots cannot select an array through container or object coercion.
-            if (!is_array($entry) || !is_string($entry['array'] ?? null) || $entry['array'] !== $homeArray) {
+            if (!is_array($entry) || !is_string($entry['array'] ?? null) || !isset($watched[$entry['array']])) {
                 continue;
             }
             $activityLine = $entry['resync'] ?? '';
