@@ -33,6 +33,20 @@ class AccountResourcesTableTest extends TestCase
         $this->pmssAssertArraySubsetSame(['bonus' => '+30%', 'total' => '195'], $rows[4]);
     }
 
+    public function testStorageBonusPercentIsDerivedFromTheRowNotTheLoyaltyPercent(): void
+    {
+        // #1360: loyalty 60% with the disk share at half of it — 300 GiB applied
+        // on a 1000 GiB plan is +30%, not +60%. The priority rows keep the
+        // loyalty percent 1:1, and the cap status stays a statement about the
+        // loyalty percent reaching its cap (pinned by the thresholds test).
+        $state = $this->state();
+        $state['plan'] = \pmssPlanDisplayParse(['disk=1000,500,1800', 'ram=1024,512', 'traffic=2000,500',
+            'cpuw=100,50', 'iow=100,50', 'threads=100,50', 'bonus=60,60', 'price=1250,EUR']);
+        $rows = \pmssAccountResourcesRowsBuild($state);
+        $this->pmssAssertArraySubsetSame(['bonus' => '+300 GiB (+30%)', 'status' => 'Bonus at maximum'], $rows[0]);
+        $this->pmssAssertArraySubsetSame(['bonus' => '+60%'], $rows[4]);
+    }
+
     public function testAbsentPlanNeverInventsASplitAndPreservesKnownUnlimited(): void
     {
         foreach ([['unit' => 'percent', 'value' => 30, 'state' => 'applied'],
