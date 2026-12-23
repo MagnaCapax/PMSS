@@ -170,6 +170,41 @@ class StorageHealthHomeRaidActivityTest extends TestCase
         }
     }
 
+    public function testDegradedSummaryIsReadFromTheBlocksLine(): void
+    {
+        // Real /proc/mdstat shape: the [n/m] [UU_] summary sits on the blocks
+        // line under the array line, not in the array detail. A degraded leg
+        // must mark the /home array from there too, in both readers.
+        $mounts = $this->pmssWriteRelativeFile($this->tmpDir, 'mounts', "/dev/md1 /home ext4 rw 0 0\n", 0700);
+        $real = "Personalities : [raid0] [raid5]\n"
+            ."md0 : active raid0 md1[0] md2[1]\n"
+            ."      3907023872 blocks super 1.2 512k chunks\n"
+            ."md1 : active raid5 sda1[0] sdb1[1] sdc1[2]\n"
+            ."      1953511936 blocks super 1.2 level 5, 512k chunk, algorithm 2 [3/2] [UU_]\n"
+            ."md2 : active raid5 sdd1[0] sde1[1] sdf1[2]\n"
+            ."      1953511936 blocks super 1.2 level 5, 512k chunk, algorithm 2 [3/3] [UUU]\n"
+            ."unused devices: <none>\n";
+
+        $entries = \pmssStorageHealthRaidEntriesParse($real, '2026-12-09T00:00:00+00:00');
+        $byArray = [];
+        foreach ($entries as $entry) $byArray[$entry['array']] = $entry;
+        $this->assertSame(['degraded'], $byArray['md1']['flags']);
+        $this->assertSame([], $byArray['md2']['flags']);
+        $this->assertSame(['array' => 'md1', 'flags' => ['degraded']], \pmssStorageHealthHomeRaidActivity($mounts, $entries));
+
+        // The customer copy parses the same text in its own snapshot reader;
+        // run it in a child process with the mdstat read stubbed to the fixture.
+        $skelPath = dirname(__DIR__, 4).'/etc/skel/www/storageHealthRaid.php';
+        $script = 'function pmssCustomerFileRead($path, $allowProc = false) { return $GLOBALS["mdstat"]; }'
+            .'$GLOBALS["mdstat"] = '.var_export($real, true).';'
+            .'require '.var_export($skelPath, true).';'
+            .'$out = []; foreach (pmssStorageHealthSnapshotRaid("fixture") as $e) { $out[$e["array"]] = [$e["severity"], $e["flags"]]; }'
+            .'echo json_encode($out);';
+        $skel = $this->pmssDecodeJsonArray($this->pmssRunInlinePhp($script));
+        $this->assertSame(['fail', ['degraded']], $skel['md1']);
+        $this->assertSame(['ok', []], $skel['md2']);
+    }
+
     public function testHomeRaidActivityReturnsNullWhenHomeIsNotOnMd(): void
     {
         $activity = \pmssStorageHealthHomeRaidActivity($this->pmssWriteRelativeFile($this->tmpDir, 'mounts', "/dev/vda1 /home ext4 rw 0 0\n", 0700), [
