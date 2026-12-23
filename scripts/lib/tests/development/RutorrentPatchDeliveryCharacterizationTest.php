@@ -8,7 +8,7 @@ class RutorrentPatchDeliveryCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testWriterThrowablesStopBeforeTheNextPatchWithoutChangingTheError(): void
     {
-        foreach ([0, 1, 8, 9, 10, 11, 12, 13, 14, 15, 16] as $at) {
+        foreach ([0, 1, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] as $at) {
             foreach (['RuntimeException', 'Error'] as $type) {
                 // The failing write is the last one made: nothing after it is attempted.
                 $this->assertSame([true, $at + 1],
@@ -19,6 +19,17 @@ echo json_encode([$error === $GLOBALS['failure'], count($GLOBALS['requests'])]);
 PHP));
             }
         }
+    }
+
+    public function testSchedulerRouteIsWrittenInsideTheAccountTree(): void
+    {
+        $paths = $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+pmssUserMaintainRutorrentPhpCompatibility(['home' => '/fixture/home/fixtur01']);
+echo json_encode(array_column($GLOBALS['requests'], 0));
+PHP
+        );
+        $this->assertSame(1, count(array_keys($paths,
+            '/fixture/home/fixtur01/www/rutorrent/plugins/scheduler/init.js', true)));
     }
 
     /** Sentinels isolate the pre-existing RPC catalog, whose complete bytes have their own snapshot, and the erasedata browser patch, which UserRutorrentErasedataDeliveryTest locks. */

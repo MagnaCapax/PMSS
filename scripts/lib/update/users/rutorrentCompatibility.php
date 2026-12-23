@@ -46,6 +46,23 @@ PHP
         ['php/Snoopy.class.inc', 'preg_match("/Content-Encoding: gzip/", $header)', 'preg_match("/^Content-Encoding:\s*gzip/im", $header)'],
         // Hide Save when the task console button is created; patched copies remain unchanged.
         ['plugins/spectrogram/init.js', 'plugin.markLoaded();', "$('.soxplay').hide();\n\t\tplugin.markLoaded();"],
+        // Keep trusted scheduler setters outside the bundled plugin and leave the 0.9.x stub intact.
+        ['plugins/scheduler/init.js', "\trTorrentStub.prototype.schignore = function()\n\t{", <<<'JS'
+	rTorrentStub.prototype.schignore = function()
+	{
+		if(theWebUI.systemInfo.rTorrent.iVersion >= 0x1000)
+		{
+			var on = [], off = [];
+			for(var i = 0; i < this.hashes.length; i++)
+				(this.ss[i]=='' ? off : on).push(this.hashes[i]);
+			this.mountPoint = "../rutorrentSchedulerIgnore.php";
+			this.contentType = "application/x-www-form-urlencoded";
+			this.dataType = "json";
+			this.content = "on="+encodeURIComponent(on.join(','))+"&off="+encodeURIComponent(off.join(','));
+			return;
+		}
+JS
+        ],
         // Disable the dead default checker; preserve accounts that chose another provider.
         ['plugins/check_port/conf.php', '$useWebsite = "yougetsignal";', '$useWebsite = false;'],
     ], pmssUserRutorrentJsonEncodePatches(), pmssUserRutorrentEraseDataActionPatches()) as [$path, $legacy, $patched]) {

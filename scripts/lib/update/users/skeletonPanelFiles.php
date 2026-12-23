@@ -8,7 +8,7 @@ function pmssUserSkeletonPanelFiles(): array
 {
     // The split panel helpers require the catalog as soon as they arrive.
     return array_merge(['www/toggleAppCatalog.php'], pmssUserPanelHelperFiles('www/'),
-        ['www/scriptsInc.php'], pmssUserSkeletonHomeFiles(true), [
+        ['www/scriptsInc.php', 'www/rutorrentSchedulerIgnore.php'], pmssUserSkeletonHomeFiles(true), [
         'www/console.php', 'www/pikkumiesOpen.php', 'www/pikkumiesPanel.php', 'www/pikkumiesBar.html',
         'www/apps.php', 'www/configure.php', 'www/configureFileWrite.php', 'www/configureSettings.php',
         'www/configureAppOwnerSettings.php', 'www/hermesAgent.php', 'www/hermesLogin.php',
