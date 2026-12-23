@@ -7,7 +7,7 @@ require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 class PortableInstallerCharacterizationTest extends LibraryFixtureTestCase
 {
     private const APPS = [
-        'qui' => ['qui', '1.32.0', 'https://github.com/autobrr/qui/releases/download/v1.32.0/qui_1.32.0_linux_x86_64.tar.gz', 'acead415955af1387e8939392cca3978799c01022904858a2156d8c3f7fcbf93'],
+        'qui' => ['qui', '1.40.0', 'https://github.com/autobrr/qui/releases/download/v1.40.0/qui_1.40.0_linux_x86_64.tar.gz', '4eb03e5a9ec247e353867193814eb0e0b838f4660d15c5c47cce93a8b727b27e'],
         'scryer' => ['Scryer', '0.21.17', 'https://github.com/scryer-media/scryer/releases/download/scryer-v0.21.17/scryer-linux-x86_64-portable.tar.gz', '97a3b93e27189b5c42458c25f6c5704d307e7bcc102ae8da44c303ef230de0f5'],
         'slskd' => ['slskd', '0.26.1', 'https://github.com/slskd/slskd/releases/download/0.26.1/slskd-0.26.1-linux-x64.zip', '26c862173c593142db3fcfcd78f0784cfc29987de40a5bd9c2e662ed3b84cce6'],
     ];

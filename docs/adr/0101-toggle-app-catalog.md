@@ -179,7 +179,7 @@ Removing this change on rollback would restore the missing-secret defect;
 retain the secret in config and preserve the sidecar with account backups.
 
 Security review rechecked qui's [CORS advisory, CVE-2026-30924](https://github.com/autobrr/qui/security/advisories/GHSA-h8vw-ph9r-xpch),
-fixed since 1.15.0 (the installer pins 1.32.0), and its
+fixed since 1.15.0 (the installer pins 1.40.0), and its
 [pinned config/encryption implementation](https://github.com/autobrr/qui/blob/v1.32.0/internal/config/config.go).
 Browser/API access and external-program execution remain attack surfaces.
 A leaked secret plus database exposes saved instance credentials and their
@@ -237,7 +237,7 @@ the deadline was rejected in favor of retaining ADR 0035's bound and group
 signals. Rollback preserves private pending state but loses retry convergence.
 
 Security review rechecked the upstream [CORS advisory, CVE-2026-30924](https://github.com/autobrr/qui/security/advisories/GHSA-h8vw-ph9r-xpch),
-fixed in 1.15.0; the installer still pins 1.32.0. Web/API access, stored downstream
+fixed in 1.15.0; the installer still pins 1.40.0. Web/API access, stored downstream
 credentials and external-program execution remain the exposure paths. A leaked
 pending password grants qui access and potentially actions as the account; it
 is independent of both the primary PMSS password and the session encryption key.
@@ -247,3 +247,7 @@ unchanged. `ToggleAppQuiRecoveryTest` covers fresh setup and repair with two
 group-killed passes (before and after a simulated database commit), successful
 recovery, idempotence and unsafe pending files. Execution belongs on the testing
 machine; devbox verification is changed-file syntax only.
+
+## qui 1.40.0 pin (2026-12-23)
+
+The qui pin moved from 1.32.0 to 1.40.0. On its first start on an account, 1.40.0 migrates that account's `qui.db` forward and, when the disk has room, keeps a copy of the earlier database beside it (`qui-<date or version>.db`; qui prunes older copies). qui 1.32.0 does not refuse a database that a newer qui migrated, so reverting the pin needs that copy put back as `qui.db` first. The config keys, account CLI messages and URL prefix behaviour that this ADR relies on are unchanged. Releases 1.33 to 1.40 add features that stay off until the account owner sets them up: a Shares tracker (it listens only after the owner picks a port and starts a Share), an MCP endpoint (it needs its setting and an API key) and SSH file access for Transfers (instance settings); PMSS renders none of them. Checked with the real binaries on the testing machine: a fresh account, a 1.32.0 database opened with its login kept, and the repair rotation.
