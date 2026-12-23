@@ -54,6 +54,9 @@ $logCallback = function (string $msg, bool $force) use ($debug): void {
     pmssCheckRtorrentLog($msg, $force, $debug);
 };
 
+// Confirms healthy accounts without two host-wide process walks each; any other shape is observed live.
+$processSnapshot = pmssUserWatchdogSnapshotRead();
+
 foreach ($users as $user) {
 
     $home = '/home/'.$user;
@@ -116,11 +119,12 @@ foreach ($users as $user) {
         }
     }
 
-    $executor = rtorrentProcessExecutorPids($user);
+    $healthy = rtorrentProcessHealthyFromSnapshot($processSnapshot, $user);
+    $executor = $healthy['executor'] ?? rtorrentProcessExecutorPids($user);
     $executorPhpPids = $executor['php'];
     $executorScreenPids = $executor['screen'];
     $executorAllPids = $executor['all'];
-    $rtorrentPids = pmssUserWatchdogProcessPids($user, '^rtorrent');
+    $rtorrentPids = $healthy['rtorrent'] ?? pmssUserWatchdogProcessPids($user, '^rtorrent');
     $executorPresent = !empty($executorPhpPids);
 
     $state = rtorrentProcessWatchdogStatePaths($stateDir, $user);

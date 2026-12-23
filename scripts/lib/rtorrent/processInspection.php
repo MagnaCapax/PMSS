@@ -37,6 +37,37 @@ function rtorrentProcessExecutorPids(string $user, ?int &$rc = null, ?array &$ou
 }
 
 /**
+ * Confirm the healthy shape, one rTorrent under one screen and one PHP executor, from a watchdog snapshot.
+ *
+ * Any other shape returns null and the caller observes live, so duplicates and missing processes are never
+ * judged from the snapshot. Command lines are read now, in the row form the ps decoder classifies.
+ *
+ * @param array<int,array<int,string>> $snapshot Rows from pmssUserWatchdogSnapshotRead().
+ *
+ * @return array{executor:array{php:int[],screen:int[],all:int[]},rtorrent:int[]}|null Current PIDs, or null.
+ */
+function rtorrentProcessHealthyFromSnapshot(array $snapshot, string $user, string $procRoot = '/proc'): ?array
+{
+    $rtorrent = pmssUserWatchdogSnapshotPids($snapshot, $user, '/^rtorrent/', $procRoot);
+    if (count($rtorrent) !== 1) return null;
+    // Every name the decoder can classify; for a blank one it takes the first argument, as in a ps row.
+    $pattern = '/^ *(?:php|\.rtorrentexecute|$)|screen/iD';
+    $tasks = pmssUserWatchdogSnapshotTasks($snapshot, $user, $pattern, $procRoot);
+    $lines = [];
+    foreach ($tasks as $pid => $name) {
+        // Bounded like the toggle-app identity read; a longer command line is left to ps.
+        $args = (string) @file_get_contents($procRoot.'/'.$pid.'/cmdline', false, null, 0, 4096);
+        if (strlen($args) >= 4096) return null;
+        $lines[] = $pid.' '.$name.' '.str_replace("\0", ' ', $args);
+    }
+    // The command lines belong to these tasks only while every PID is still the same one.
+    if (pmssUserWatchdogSnapshotTasks($snapshot, $user, $pattern, $procRoot) !== $tasks) return null;
+    $executor = rtorrentProcessExecutorPidsFromPsLines($lines);
+    return count($executor['php']) === 1 && count($executor['screen']) === 1
+        ? ['executor' => $executor, 'rtorrent' => $rtorrent] : null;
+}
+
+/**
  * Capture a process snapshot for diagnostic logging.
  *
  * Returns formatted lines showing PID, PPID, state, start time, and command

@@ -82,10 +82,12 @@ function pmssUserWatchdogLockAcquire(string $path)
 function pmssUserWatchdogProcessStartTime(string $username, string $processName, string $procRoot = '/proc'): ?float
 {
     $pids = pmssUserWatchdogProcessPids($username, $processName, array('exact' => true), $exitCode);
-    if ($exitCode !== 0 || $pids === array()) {
-        return null;
-    }
+    return $exitCode !== 0 ? null : pmssUserWatchdogOldestStartTime($pids, $procRoot);
+}
 
+/** @param int[] $pids Return the oldest readable start time (Unix seconds), or null for none. */
+function pmssUserWatchdogOldestStartTime(array $pids, string $procRoot = '/proc'): ?float
+{
     $oldest = null;
     $procRoot = rtrim($procRoot, '/');
     foreach ($pids as $pid) {

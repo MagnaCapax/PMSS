@@ -513,7 +513,11 @@ Keep the canonical installer/update details under `docs/install.md` and
   executor/state decoding; `processReadiness.php` owns startup stability, reboot
   grace and staggering. Signals and launches remain in `processLifecycle.php`.
   Existing public helpers, raw diagnostic references, command bytes and polling
-  order are covered by characterization fixtures (ADR 0251).
+  order are covered by characterization fixtures (ADR 0251). The watchdog's healthy
+  check reads `/proc` instead of `ps` and uses the same decoder (ADR 0211 amendment).
+- **scripts/lib/user/watchdogSnapshot.php** reads the process table once per lighttpd
+  or rTorrent watchdog pass and only confirms healthy accounts. Each hit is read again
+  from `/proc`; every miss is asked through the live probes (ADR 0211 amendment).
 - **scripts/lib/user/watchdogProcess.php** keeps watchdog process observations and
   guarded actions behind the existing include (ADR 0211). Option-shaped process
   selectors use the invalid-request result before pgrep runs; valid command bytes

@@ -50,6 +50,37 @@ consumer include paths change, and no parallel implementations remain.
   fault-injection fixtures inline the moved modules at their new locations.
   Local verification is syntax-only; the lane runs tests on a testing VM.
 
+## Amendment 2026-12-22: one process snapshot confirms healthy accounts (#1438)
+
+`pgrep` and `ps -u` read every process on the host for each question. The lighttpd
+watchdog asks four times per healthy account and the rTorrent watchdog twice, so the
+cost of a pass grows with accounts times processes. With 200 synthetic accounts the
+per-minute lighttpd pass took longer than its minute.
+
+`user/watchdogSnapshot.php` reads `/proc/<pid>/status` once per pass, by effective
+uid. Only `checkLighttpdInstances.php` and `checkRtorrent.php` take a snapshot, and
+they pass it explicitly. Rules:
+
+- A match counts only after its `/proc` status is read again and still shows the same
+  name, the account's effective uid and a state other than zombie. One PID that fails
+  discards the whole answer.
+- An empty answer means "ask live", never "not running". A missing service is always
+  confirmed by the existing `pgrep` or `ps` call before anything is started or stopped.
+- rTorrent is answered only for one client, one screen and one PHP executor. Any other
+  shape is observed live as before. Command lines are read up to 4096 bytes; a longer
+  one is left to `ps`.
+- Start, stop, restart and termination keep their live probes. The commands and
+  signatures of the existing helpers do not change.
+
+Rejected: a cache inside `pmssUserWatchdogProcessPids()`, because callers that wait for
+a process to exit would read old rows; and one `ps -eo` listing, because its columns need
+parsing while names may contain spaces, and each hit needs the `/proc` read anyway.
+
+The cost: a second rTorrent or executor that starts during a pass, after the snapshot,
+is noticed on the next pass. While services are down every probe falls back to the live
+command, so such a pass costs the same as before plus one `/proc` read.
+`WatchdogProcessSnapshotTest` covers the rules and both cron call sites.
+
 ## References
 - ADR 0131: Moved state for a migrated account's old copy.
 - `docs/security/operational-safety.md` and `docs/security/testing.md`.
