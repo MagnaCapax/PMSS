@@ -81,8 +81,8 @@ SCHEME;
                 '.pmss/apps/'.$app.'.restart', '.pmss/apps/'.$app.'.login'),
                 array($row['securedMarker'], $row['stateFile'], $row['restartFile'], $row['loginFile']));
             $authHeader = $app === 'qui' ? '' : '  setenv.set-request-header = ( "Authorization" => "" )'."\n";
-            if ($app === 'scryer' || $app === 'slskd') {
-                // Bearer rows (ADR 0111, #1241, #1259): no panel gate, only a Basic header is removed.
+            if ($app === 'scryer') {
+                // Bearer row (ADR 0111, #1241): no panel gate, only a Basic header is removed.
                 $authHeader = "  auth.require = ()\n".'  $REQUEST_HEADER["Authorization"] =~ "^Basic " {'."\n"
                     .'    setenv.set-request-header = ( "Authorization" => "" )'."\n  }\n";
             }

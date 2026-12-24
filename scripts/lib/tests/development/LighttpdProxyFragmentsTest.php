@@ -118,7 +118,7 @@ class LighttpdProxyFragmentsTest extends TestCase
             } else {
                 $this->assertStringContainsString('setenv.set-request-header = ( "Authorization" => "" )', $fragment);
             }
-            if ($app === 'scryer' || $app === 'slskd') {
+            if ($app === 'scryer') {
                 $this->assertSame(1, substr_count($fragment, 'auth.require = ()'));
             } else {
                 $this->assertStringNotContainsString('auth.require', $fragment);
@@ -151,31 +151,10 @@ class LighttpdProxyFragmentsTest extends TestCase
         $this->assertStringContainsAndOmitsStrings(['url.redirect = ( "" => "/user-fixtur01/scryer/" )'], ['auth.require'], $redirect);
     }
 
-    public function testSlskdBearerRouteStripsOnlyPanelBasic(): void
-    {
-        // slskd's web client sends its own Bearer token on every API call, so only the panel Basic header is removed
-        // (ADR 0111, #1259). The hub's WebSocket and SSE requests carry the token in the query string instead.
-        $fragment = \pmssLighttpdManagedProxyFragment('slskd', 'fixtur01', 23001);
-        $rule = substr($fragment, (int)strpos($fragment, '$HTTP["url"] =~ "^/user-fixtur01/slskd/" {'));
-        $this->assertStringContainsString(
-            "  auth.require = ()\n"
-                .'  $REQUEST_HEADER["Authorization"] =~ "^Basic " {'."\n"
-                .'    setenv.set-request-header = ( "Authorization" => "" )'."\n  }\n",
-            $rule
-        );
-        // No unconditional blank remains, so the Bearer token reaches slskd.
-        $this->assertSame(0, preg_match('/^  setenv\.set-request-header = \( "Authorization" => "" \)$/m', $fragment));
-        $this->assertStringNotContainsString('^Bearer', $fragment);
-        // The trailing-slash redirect stays behind the panel gate, and the proxy still forwards the hub's upgrade.
-        $redirect = substr($fragment, 0, (int)strpos($fragment, '$HTTP["url"] =~'));
-        $this->assertStringContainsAndOmitsStrings(['url.redirect = ( "" => "/user-fixtur01/slskd/" )'], ['auth.require'], $redirect);
-        $this->assertStringContainsString('"upgrade" => "enable"', $rule);
-    }
-
     public function testGatedCatalogRowsKeepUnconditionalAuthorizationStrip(): void
     {
         // Rows that keep the panel gate render exactly as before the Bearer flag existed.
-        foreach (['copyparty'] as $app) {
+        foreach (['copyparty', 'slskd'] as $app) {
             $fragment = \pmssLighttpdManagedProxyFragment($app, 'fixtur01', 23001);
             $this->assertStringNotContainsString('$REQUEST_HEADER["Authorization"]', $fragment);
             $this->assertSame(1, preg_match('/^  setenv\.set-request-header = \( "Authorization" => "" \)$/m', $fragment));
