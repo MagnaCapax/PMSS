@@ -152,7 +152,9 @@ function is_dir($path) { return true; }
 function is_link($path) { return false; }
 function pmssUserWatchdogSnapshotRead() { return $GLOBALS['snapshot']; }
 PHP
-            .$stubs.'eval('.var_export('namespace WatchdogSnapshotCronFixture;'.$this->pmssEntrypointFileSource($path), true).');');
+            .$stubs.'eval('.var_export('namespace WatchdogSnapshotCronFixture;'.$this->pmssEntrypointFileSource($path), true).');',
+            // The lighttpd cron reads the backoff markers of its accounts: keep that read in a temporary runtime directory.
+            ['PMSS_RUNTIME_DIR' => $this->pmssMakeTempDir('pmss-snapshot-cron-runtime-')]);
         $this->assertSame(0, $run['rc'], $run['output']);
         return $this->pmssDecodeJsonArray(substr($run['output'], (int) strrpos($run['output'], '@@') + 2), $run['output']);
     }

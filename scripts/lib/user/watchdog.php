@@ -35,8 +35,14 @@ function pmssUserWatchdogServiceSpec(string $processName, $command, string $user
     return $spec;
 }
 
-/** @param array<int,array<string,mixed>> $serviceSpecs @param array<string,bool> $runningStates @return array<string,bool> */
-function pmssUserWatchdogEnsureServices(string $username, array $serviceSpecs, array $runningStates = array()): array
+/**
+ * Start every service spec that has no process, unless its 15-minute backoff is open.
+ * $startInBackoff is the opt-in of the lighttpd retry (ADR 0035, Refs #1286): it skips both backoff reads for a spec
+ * that has neither crashLoop nor securedMarker, because their gate runs a bounded helper between the two reads.
+ *
+ * @param array<int,array<string,mixed>> $serviceSpecs @param array<string,bool> $runningStates @return array<string,bool>
+ */
+function pmssUserWatchdogEnsureServices(string $username, array $serviceSpecs, array $runningStates = array(), bool $startInBackoff = false): array
 {
     if (!pmssValidateUsername($username)) {
         return $runningStates;
@@ -48,7 +54,8 @@ function pmssUserWatchdogEnsureServices(string $username, array $serviceSpecs, a
             continue;
         }
         $running = (bool) ($runningStates[$processName] ?? pmssUserWatchdogProcessRunning($username, $processName));
-        if (pmssUserWatchdogBackoffActive($username, $processName)) {
+        $readsBackoff = !($startInBackoff && !isset($serviceSpec['crashLoop']) && !isset($serviceSpec['securedMarker']));
+        if ($readsBackoff && pmssUserWatchdogBackoffActive($username, $processName)) {
             $runningStates[$processName] = $running;
             continue;
         }
@@ -57,7 +64,7 @@ function pmssUserWatchdogEnsureServices(string $username, array $serviceSpecs, a
         $home = rtrim(pmssResolvePathFromEnv('PMSS_HOME_DIR', '/home'), '/').'/'.$username;
         $allowed = pmssUserWatchdogGatedStartAllowed($username, $home, $serviceSpec, $running);
         if (!$running && $allowed && (string) $command !== ''
-            && !pmssUserWatchdogBackoffActive($username, $processName)
+            && (!$readsBackoff || !pmssUserWatchdogBackoffActive($username, $processName))
             && pmssUserWatchdogGatedStartRecord($username, $serviceSpec)) {
             echo 'Start '.(string) ($serviceSpec['serviceLabel'] ?? $processName).' for user: '.$username."\n";
             // Daemons must not retain the capture pipes after their launch shell exits.

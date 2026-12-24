@@ -116,6 +116,18 @@ Tracker-cleaner account log appends also limit lock acquisition to 10 seconds
 and the account command to 15 seconds before logging failure and moving on.
 A fired append deadline backs off both account logs through the same root-side state.
 
+Amendment 2026-12-24 (Refs #1286): the lighttpd watchdog gets one bounded exception to the backoff. An account with no
+lighttpd process loses only time to it, so each run of `checkLighttpdInstances.php` gives at most one such account one
+start inside the window, after every other account, chosen from the markers present when the run starts (an account whose
+start times out in the run is not retried in it; the oldest marker goes first). A second marker, `lighttpd-retry`, bounds
+it to one retry per 900 s per account: it is written first through a helper that returns the write result, and the start
+runs only when the write succeeded, so a failing runtime directory cannot remove the bound. The retry is the start only:
+no config regeneration, error page, nginx action, syntax probe or verification. `pmssUserWatchdogEnsureServices()` takes an
+opt-in parameter, off by default, that skips both backoff reads for a service spec with neither `crashLoop` nor
+`securedMarker`; every other service keeps both reads. A retry whose start fires its deadline records the lighttpd marker
+again, so a stalled account is attempted at most twice in any 900 s and about once per 900 s in steady state. Each retry and
+each re-arm is logged. A running daemon with an open marker, and a parked or disabled account, stay skipped.
+
 - Positive: every timeout-wrapped command in the tree now bounds the CHILD, not only the
   parent's wait. Worst case for a daemonizing grandchild goes from unbounded to the deadline
   plus the kill-after window.

@@ -31,26 +31,38 @@ function pmssUserWatchdogBackoffPath(string $username, string $service): ?string
     return rtrim($dir, '/').'/watchdog-timeout-'.$username.'-'.$service.'.ts';
 }
 
+/** Time stamped in the service's marker while its 900 s window is open, else null; the optional clock makes expiry deterministic in tests. */
+function pmssUserWatchdogBackoffSince(string $username, string $service, ?int $now = null): ?int
+{
+    $path = pmssUserWatchdogBackoffPath($username, $service);
+    if ($path === null || !pmssPathTargetIsSafe($path, false, true)) return null;
+    $raw = pmssReadRegularFileContentsVerified($path, null, 32);
+    return is_string($raw) && ctype_digit($raw)
+        && (int) $raw > ($now ?? time()) - 900 ? (int) $raw : null;
+}
+
 /** The optional clock makes expiry deterministic in hermetic tests. */
 function pmssUserWatchdogBackoffActive(string $username, string $service, ?int $now = null): bool
 {
+    return pmssUserWatchdogBackoffSince($username, $service, $now) !== null;
+}
+
+/** Write the service's marker at $now; true only when every byte reached the file. Prints nothing, so a caller can gate on it. */
+function pmssUserWatchdogBackoffStamp(string $username, string $service, ?int $now = null): bool
+{
     $path = pmssUserWatchdogBackoffPath($username, $service);
-    if ($path === null || !pmssPathTargetIsSafe($path, false, true)) return false;
-    $raw = pmssReadRegularFileContentsVerified($path, null, 32);
-    return is_string($raw) && ctype_digit($raw)
-        && (int) $raw > ($now ?? time()) - 900;
+    if ($path === null || !pmssPathTargetIsSafe($path, false, true)
+        || !pmssFileWriteComplete($path, (string) ($now ?? time()), LOCK_EX)) return false;
+    @chmod($path, 0600);
+    return true;
 }
 
 /** Record only actual deadline fires and announce the new skip window once. */
 function pmssUserWatchdogBackoffRecord(string $username, string $service, ?int $now = null): void
 {
     $now = $now ?? time();
-    $path = pmssUserWatchdogBackoffPath($username, $service);
-    if ($path === null || !pmssPathTargetIsSafe($path, false, true)) return;
     $fresh = pmssUserWatchdogBackoffActive($username, $service, $now);
-    $bytes = (string) $now;
-    if (!pmssFileWriteComplete($path, $bytes, LOCK_EX)) return;
-    @chmod($path, 0600);
+    if (!pmssUserWatchdogBackoffStamp($username, $service, $now)) return;
     if (!$fresh) error_log('Watchdog '.$service.' for '.$username.' timed out; skipping starts and probes for 15 minutes');
 }
 

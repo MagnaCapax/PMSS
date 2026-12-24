@@ -15,6 +15,7 @@ require_once __DIR__.'/../lib/lighttpd/watchdogPhpCgiDrift.php';
 require_once __DIR__.'/../lib/lighttpd/watchdogCustomConfig.php';
 require_once __DIR__.'/../lib/lighttpd/hermesUiConverge.php';
 require_once __DIR__.'/../lib/lighttpd/transmissionProxy.php';
+require_once __DIR__.'/../lib/lighttpd/watchdogBackoffRetry.php';
 require_once __DIR__.'/../lib/lighttpd/htpasswd.php';
 require_once __DIR__.'/../lib/runtime.php';
 require_once __DIR__.'/../lib/update/runtime/commands.php';
@@ -56,6 +57,10 @@ if ($argUserRaw === '') {
 }
 // Confirms healthy accounts without a host-wide pgrep each; every miss is still asked live.
 $processSnapshot = pmssUserWatchdogSnapshotRead();
+// One account with no lighttpd process gets one start inside its backoff, after the others (ADR 0035, Refs #1286). It is
+// chosen from the markers present now, so an account whose start times out in this run is not retried in it.
+$backoffRetryAt = time();
+$backoffRetryUser = pmssLighttpdWatchdogRetryChoose($users, $homeRoot);
 foreach($users AS $thisUser) {
     $homeDir = rtrim($homeRoot, '/')."/{$thisUser}";
     $configPath = $homeDir.'/.lighttpd.conf';
@@ -188,3 +193,4 @@ foreach($users AS $thisUser) {
         }
     }
 }
+if ($backoffRetryUser !== null) pmssLighttpdWatchdogRetryRun($backoffRetryUser, $homeRoot, $backoffRetryAt);

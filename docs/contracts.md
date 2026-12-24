@@ -1291,7 +1291,9 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
 - pmssUserWatchdogLockAcquire(string $path)
   - Acquires one non-blocking watchdog lock and exports its descriptor list so
     the shared service launcher closes those descriptors before child exec.
-- pmssUserWatchdogEnsureServices(string $username, array $serviceSpecs, array $runningStates=[]): array
+- pmssUserWatchdogEnsureServices(string $username, array $serviceSpecs, array $runningStates=[], bool $startInBackoff=false): array
+  - `$startInBackoff` (default false) skips both reads of the service's 15-minute timeout backoff, only for a spec with
+    neither `crashLoop` nor `securedMarker`; the lighttpd retry (ADR 0035 amendment, Refs #1286) is the only caller.
   - Starts missing service specs after applying the exported lock-fd close prefix;
     the watchdog parent retains its lock while long-lived daemons cannot inherit it.
   - Redirects service-start stdin, stdout and stderr to `/dev/null` before the
@@ -2387,6 +2389,12 @@ Automation often invokes these utilities; below are expected inputs and effects.
   - Directory preparation seeds `.lighttpd/custom` at `0640` and reapplies that mode to existing regular files without rewriting their contents or modification time; symlinks and non-file targets remain rejected.
 
 - scripts/cron/checkLighttpdInstances.php [<user>]
+  - Backoff retry (ADR 0035 amendment, Refs #1286): `lighttpd/watchdogBackoffRetry.php` picks at most one account per run, from the
+    markers present when the run starts, whose lighttpd backoff is open, whose `lighttpd-retry` marker is not, that is enabled and
+    not parked and has no lighttpd process (oldest backoff marker first). After the other accounts it writes the `lighttpd-retry`
+    marker and, only when that write succeeded, runs the start alone: no regeneration, error page, nginx action, syntax probe or
+    verification. At most one retry per 900 s per account; a running daemon with an open backoff, and a parked or disabled account,
+    stay skipped. Each retry, and each re-arm of the backoff by a start that fires its deadline again, is logged.
   - Hermes and Transmission route reconciliation check the shared account lighttpd backoff before work. Their lighttpd config regeneration uses the same 60-second watchdog deadline as missing-config and Docker-proxy refreshes; a timeout records the 15-minute backoff and stops that repair, including Hermes' subsequent nginx work (ADR 0035, Refs #1309).
   - All six watchdog config refreshes share `lighttpd/watchdogConfig.php`; callers retain their result handling, and only missing-include recovery requests strict results.
   - Socket-health boundary: the existing `lighttpd/watchdogSocketProbe.php`
