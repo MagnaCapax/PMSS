@@ -292,6 +292,7 @@ SCHEME;
                 $php = '$_SERVER["REQUEST_METHOD"]="POST";'
                     .'$_SERVER["HTTP_X_REQUESTED_WITH"]="XMLHttpRequest";'
                     .'$_GET["app"]='.var_export($app, true).';$_GET["action"]="start";'
+                    .'$pmssToggleAppModulePaths=array('.var_export($home.'/www/toggleApp.php', true).');'
                     .'register_shutdown_function(function(){echo "HTTP=".(http_response_code() ?: 200);});'
                     .'require '.var_export($home.'/www/toggleApp.php', true).';';
                 $result = $this->pmssExecShellCommand('cd '.escapeshellarg($home.'/www').' && '.$this->pmssBuildInlinePhpCommand($php));
@@ -302,6 +303,62 @@ SCHEME;
             $this->assertTrue(is_file($home.'/.slskdEnable'));
             $this->assertSame("not secured\n", file_get_contents($home.'/.pmss/apps/slskd.state'));
         });
+    }
+
+    /** Run the customer endpoint for one app and action; the module list stands in for the lighttpd Lua module being present or not. */
+    private function pmssRunToggleEndpoint(string $home, string $app, string $action, array $modulePaths): array
+    {
+        $php = '$_SERVER["REQUEST_METHOD"]="POST";'
+            .'$_SERVER["HTTP_X_REQUESTED_WITH"]="XMLHttpRequest";'
+            .'$_GET["app"]='.var_export($app, true).';$_GET["action"]='.var_export($action, true).';'
+            .'$pmssToggleAppModulePaths='.var_export($modulePaths, true).';'
+            .'register_shutdown_function(function(){echo "HTTP=".(http_response_code() ?: 200);});'
+            .'require '.var_export($home.'/www/toggleApp.php', true).';';
+        $result = $this->pmssExecShellCommand('cd '.escapeshellarg($home.'/www').' && '.$this->pmssBuildInlinePhpCommand($php));
+        $this->assertSame(0, $result['rc'], $result['output']);
+        return $result;
+    }
+
+    public function testBearerAppIsRefusedOnAHostWithoutTheLuaModuleAndNothingIsWritten(): void
+    {
+        $catalog = require $this->pmssRepoPath('etc/skel/www/toggleAppCatalog.php');
+        $this->pmssWithCustomerPanelRender(function (string $home) use ($catalog): void {
+            foreach (array('slskd' => 'slskd', 'scryer' => 'Scryer') as $app => $label) {
+                $result = $this->pmssRunToggleEndpoint($home, $app, 'start', array());
+                $this->assertStringContainsString('HTTP=409', $result['output'], $app);
+                $body = preg_match('/(\{.*\})/', $result['output'], $json) === 1 ? json_decode($json[1], true) : null;
+                $this->assertTrue(is_array($body), $result['output']);
+                $this->assertStringContainsString($label.' needs a server update first', $body['message']);
+                $this->assertFalse(is_file($home.'/'.$catalog[$app]['enable']), $app.' marker must not be written');
+                $this->assertFalse(is_file($home.'/'.$catalog[$app]['stateFile']), $app.' state must not be written');
+            }
+        });
+    }
+
+    public function testBearerAppStartsAndStopsNormallyWhereTheModuleIsPresentAndOtherAppsAreNeverRefused(): void
+    {
+        $this->pmssWithCustomerPanelRender(function (string $home): void {
+            $present = array($home.'/www/toggleApp.php');
+            $result = $this->pmssRunToggleEndpoint($home, 'scryer', 'start', $present);
+            $this->assertStringContainsString('HTTP=200', $result['output']);
+            $this->assertTrue(is_file($home.'/.scryerEnable'));
+            // Turning it off is never refused, module or not, so a customer can always clean up.
+            $result = $this->pmssRunToggleEndpoint($home, 'scryer', 'disable', array());
+            $this->assertStringContainsString('HTTP=200', $result['output']);
+            clearstatcache();
+            $this->assertFalse(is_file($home.'/.scryerEnable'), $result['output']);
+            // An app that does not sign in with a Bearer token has no use for the module.
+            $result = $this->pmssRunToggleEndpoint($home, 'copyparty', 'start', array());
+            $this->assertStringContainsString('HTTP=200', $result['output']);
+            $this->assertTrue(is_file($home.'/.copypartyEnable'));
+        });
+    }
+
+    public function testCustomerAndRootAgreeWhetherThisHostHasTheLuaModule(): void
+    {
+        $catalog = require $this->pmssRepoPath('etc/skel/www/toggleAppCatalog.php');
+        $this->assertSame(!\pmssLighttpdPanelSessionMagnetModuleLoadable(), \pmssToggleAppNeedsServerUpdate($catalog['scryer']));
+        $this->assertFalse(\pmssToggleAppNeedsServerUpdate($catalog['qui'], array()));
     }
 
     public function testLegacySpecHasNoNewFields(): void

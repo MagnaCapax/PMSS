@@ -358,7 +358,15 @@ Consequences, stated plainly:
   is tracked on #1259.
 - On a host without `mod_magnet` the account stays on the Basic-only config and
   the Bearer apps answer 403 until the package is installed; the stage retries
-  every cycle.
+  every cycle. The route is never opened to make up for it. Turning such an app
+  on is refused instead: `toggleApp.php` answers `start` with HTTP 409 and a
+  message (`<App> needs a server update first ...`, shown in the app's row), and
+  writes nothing, so no account is left with an app that cannot work. Turning an
+  app off is never refused. Customer PHP cannot read `/scripts`, so
+  `pmssToggleAppNeedsServerUpdate()` in `toggleAppRuntime.php` carries its own
+  copy of the module path list; a test compares its answer with the root
+  function's on the real host. An account that turned the app on before the
+  update keeps the gated route and gets the package with the host's next update.
 - ADR 0336, Decision 1: the Bearer rows sit inside the zone gate again, so the
   conflict #1452 describes does not arise for them.
 - The hub's `access_token` query string is unchanged (#1451).

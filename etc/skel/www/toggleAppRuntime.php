@@ -245,6 +245,28 @@ function pmssToggleAppStateWrite(string $app, string $state, string $home): bool
     return pmssToggleAppPrivateWrite($home.'/'.$catalog[$app]['stateFile'], $state."\n");
 }
 
+/**
+ * A Bearer-token app (Scryer, slskd) signs in behind the panel session login (ADR 0111, 2026-12-24), which needs
+ * lighttpd's Lua module (mod_magnet). Without it every token call of the app is answered 403, so turning the app
+ * on would leave it broken. The route stays behind the panel login either way; the update that installs the package
+ * is what changes the answer. Customer PHP cannot read /scripts, so this list is kept in parity with
+ * PMSS_LIGHTTPD_PANEL_SESSION_MAGNET_MODULE_GLOBS (a test compares the two answers on the real host).
+ */
+function pmssToggleAppNeedsServerUpdate(array $row, ?array $modulePaths = null): bool
+{
+    if (empty($row['bearerAuthorization'])) return false;
+    if ($modulePaths === null) {
+        $modulePaths = array();
+        foreach (array('/usr/lib/lighttpd/mod_magnet.so', '/usr/lib/*/lighttpd/mod_magnet.so', '/usr/lib*/lighttpd/mod_magnet.so') as $glob) {
+            $modulePaths = array_merge($modulePaths, glob($glob) ?: array());
+        }
+    }
+    foreach ($modulePaths as $path) {
+        if (is_string($path) && is_file($path) && is_readable($path)) return false;
+    }
+    return true;
+}
+
 /** Atomic replacement changes the marker inode without root reading a home file. */
 function pmssToggleAppRestartSignal(string $app, string $home): bool
 {
