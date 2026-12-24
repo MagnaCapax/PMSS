@@ -360,10 +360,14 @@ Consequences, stated plainly:
   before 2026-11-08 (#1089, #1241, #1259).
 - A session ends after 30 minutes without a request (ADR 0053) while the
   browser keeps its cookie for up to 8 hours. The app's Bearer calls then meet
-  the zone's 401, and a reload does not redirect, because the cookie is still
-  present. The way back is the sign-in page, `/user-<user>/panelSessionLogin.php`.
-  Only the gate knows whether a session is live, so this is not fixed here; it
-  is tracked on #1259.
+  the zone's 401 with a Basic challenge, and the page keeps showing its error
+  state until it is reloaded. A reload (a navigation, `Accept: text/html`) is
+  sent by the gate to the sign-in page, `/user-<user>/panelSessionLogin.php`
+  (measured on a testing machine: stale `seen`, navigation answered 302, API call
+  answered 401, the second reload 302 again, so nothing sticks). A new sign-in
+  replaces the account's one session file, so an older cookie of the same
+  account stops working. Only the gate knows whether a session is live, so
+  the API-call side is not changed here; it is tracked on #1259.
 - On a host without `mod_magnet` the account stays on the Basic-only config and
   the Bearer apps answer 403 until the package is installed; the stage retries
   every cycle. The route is never opened to make up for it. Turning such an app
@@ -388,7 +392,19 @@ cookie, Basic right and wrong, other Authorization schemes, HEAD, browser
 navigation with and without cached Basic, the app's own sign-in and its token,
 and rclone's Basic pass-through. It fails on the routes as they were before this
 change. lighttpd 1.4.53 (the Debian 10 floor) was not measured; the ADR 0087
-measurement of 2026-11-05 was on 1.4.69. Real Scryer and slskd binaries and a
-real browser were not run in this change; this journey still has to be
-walked on a testing host: sign in, a live hub, a reload, a panel round trip, and
-the sign-in page after 30 idle minutes.
+measurement of 2026-11-05 was on 1.4.69.
+
+The journey with the real apps was walked on the standing QA VM (Debian 12,
+lighttpd 1.4.69, headless Chromium, fresh Basic-only accounts) and found the
+defect that the live-lighttpd test could not see (the account config was never
+rendered after the key was set, above). On the fixed build, with no manual step:
+Scryer reached the sign-in redirect 94 s after the click and slskd 100 s after;
+panel sign-in, the app's own login, Bearer calls answered 200, the hub's
+negotiate answered 200 with both websockets open, and a reload stayed signed in.
+A browser holding a cached panel Basic credential got 403 on a Bearer call before
+the cookie, a 302 to the sign-in form on navigation, and a working app after it.
+A stale session behaved as described above. A host without the module answered
+the Start action with 409 and wrote nothing. A package removed and selected for
+install was installed by the canonical update, after which the account flipped
+within two minutes. Not run: lighttpd 1.4.53, an account upgraded from the old
+rule, a browser with a visible Basic dialog.
