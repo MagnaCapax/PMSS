@@ -126,8 +126,9 @@ Options considered:
 Decision: catalog rows may set `bearerAuthorization`. The generic rule then
 renders `auth.require = ()` and a nested `$REQUEST_HEADER["Authorization"] =~
 "^Basic "` condition that blanks the header. A cached panel credential never
-reaches the app; the app's Bearer token does. Scryer is the only such row.
-Copyparty and slskd keep the gate and the unconditional strip byte for byte,
+reaches the app; the app's Bearer token does. Scryer was the only such row
+until slskd joined it on 2026-12-24 ([slskd Bearer route](#slskd-bearer-route-2026-12-24-refs-1259)).
+Copyparty keeps the gate and the unconditional strip byte for byte,
 and qui is unchanged. The construct is already used by the OpenClaw proxy and
 requires lighttpd 1.4.46, below the Debian 10 floor (1.4.53). If a Bearer row
 ever sets `forwardedProtoHeader`, its scheme maps replace this header map and
@@ -184,8 +185,8 @@ owner changes it in-app (ADR 0101).
 
 ## Copyparty and qui: measured, no Bearer (2026-11-23, Refs #1260)
 
-The `bearerAuthorization` flag is only for a client with a measured Bearer use,
-and the Scryer row alone carries it. A source read of the pinned releases
+The `bearerAuthorization` flag is only for a client with a measured Bearer use.
+The Scryer row carried it alone until slskd met that bar (2026-12-24, below). A source read of the pinned releases
 (Copyparty 1.20.26, qui 1.32.0; no browser capture) found both web clients
 cookie-only. Copyparty's upload scripts set only `Content-Type` and `X-Up2k-*`
 headers, its session is the `cppwd` cookie, and the server parses `Authorization`
@@ -258,12 +259,94 @@ record above without changing the proxy, app configuration or version pin.
    the flag drops the panel gate and removes no header, so a cached panel
    Basic credential reaches the app. With `forwardedProtoHeader` added, the
    current scheme maps blank every `Authorization` header, the app's token
-   included (`scripts/lib/lighttpd/proxyRule.php`). Scryer is currently the
-   only Bearer catalog row; Copyparty and slskd retain the panel gate and
-   unconditional strip, and qui retains its existing forwarding behavior.
+   included (`scripts/lib/lighttpd/proxyRule.php`). Scryer and, from
+   2026-12-24, slskd are the Bearer catalog rows; Copyparty retains the panel
+   gate and unconditional strip, and qui retains its existing forwarding behavior.
 
 7. For session-cookie panel accounts (ADR 0053), Bearer delegation is read
    from `scripts/lib/lighttpd/panelSessionGate.lua`: any non-empty
    `Authorization` delegates to lighttpd's authentication path, where the
    Scryer route drops the panel gate. No browser journey on such an account
    is recorded.
+
+## slskd Bearer route (2026-12-24, Refs #1259)
+
+slskd's web client attaches `Authorization: Bearer <jwt>` to every API request
+after sign-in unless passthrough mode is on
+([api.js](https://github.com/slskd/slskd/blob/0.26.1/src/web/src/lib/api.js)),
+and its SignalR hub client hands the same token to `accessTokenFactory`
+([hubFactory.js](https://github.com/slskd/slskd/blob/0.26.1/src/web/src/lib/hubFactory.js)).
+Behind the panel gate the token met the panel's 401, so sign-in succeeded, the
+post-login session check failed, the hub never connected, and the app fell back
+to its sign-in page or showed "Lost connection"; the SSH tunnel to the loopback
+port was the only working route (#1089, #1259).
+That is the measured Bearer use the flag requires, so the slskd row now sets
+`bearerAuthorization` next to `stripAuthorization`. It renders the same rule as
+Scryer's: no panel gate on `/user-<user>/slskd/`, a panel Basic header removed,
+the trailing-slash redirect still gated.
+
+Options considered, besides the ones rejected for Scryer above:
+
+- Keep the gate: the listed app stays broken at its listed address.
+- Turn slskd's login off behind the gate and serve it on a per-account socket:
+  rejected. slskd 0.26.1 always binds its TCP listener and adds a socket next to
+  it ([Program.cs](https://github.com/slskd/slskd/blob/0.26.1/src/slskd/Program.cs)
+  `UseKestrel`), so a login-free slskd would be open to every account on the node.
+- Pin `metrics.enabled: false` and `feature.swagger: false` in the managed YAML:
+  not done here. Any change to the rendered `slskd.yml` fails the bootstrap's
+  byte compare and draws a new web password on every enabled account (ADR 0101),
+  while the flag alone leaves `slskd.yml` byte for byte as it was. The pins
+  would guard only keys the owner writes into a mode-600 file.
+
+Security consequences, stated plainly:
+
+- slskd's own login is the only gate for the path from the internet. Other
+  accounts on the node could already reach the loopback port without the panel
+  gate; this adds internet reach of the same login.
+- slskd has no sign-in lockout or rate limit. `SessionController.Login`
+  compares the configured name and password and answers a JWT or 401, and
+  `Program.cs` adds no rate limiter. Guessing is bounded only by the secret:
+  PMSS renders a password of 24 random bytes (48 hex characters,
+  `etc/skel/www/toggleAppRuntime.php`) and the user name is the account name
+  shown in the URL. Scryer's lockout analysis does not carry over: no stranger
+  can hold the owner's sign-in, and nothing slows a guesser.
+- Routes served without a token: `GET api/v0/session/enabled` and the login
+  `POST` (the only two `[AllowAnonymous]` actions among the 0.26.1
+  controllers), `/health`, and the static web UI. All five hubs and the other
+  controllers carry `[Authorize]`. slskd registers no fallback authorization
+  policy, so a future action without the attribute would be anonymous.
+- The hub token travels in the query string. A browser cannot set
+  `Authorization` on WebSocket or Server-Sent Events requests, so SignalR sends
+  the JWT as `access_token` for those transports and slskd reads it there on
+  `/hub` paths. The full request line, token included, is written to two logs:
+  the account's own lighttpd access log, capped at 30 days (ADR 0337), and the
+  host's nginx access log, which ADR 0337 does not cover and which follows the
+  Debian packaging stanza (daily, 14 generations, created `0640 www-data adm`).
+  A logged token is usable until slskd next starts (it draws a new signing key
+  at each start) or for its lifetime, 7 days by default. Removing query-string
+  credentials from the host log is a separate platform change.
+- The owner file `~/.config/slskd/slskd.env` is the owner's own input. The
+  launcher sources it only when it is a regular file owned by the account at
+  mode 600 that parses as shell. Keys the managed YAML leaves unset pass
+  through, including `SLSKD_METRICS` (`/metrics`, default credentials
+  `slskd:slskd`), `SLSKD_METRICS_NO_AUTH`, `SLSKD_SWAGGER` (`/swagger`, no
+  authorization), `SLSKD_API_KEY` (an Administrator-role key with no expiry),
+  the JWT key and lifetime, remote configuration and remote file management.
+  The panel gate fenced these; now only slskd's own checks do. The managed YAML
+  keeps `web.authentication.disabled: false`, and YAML outranks the
+  environment, but YAML cannot cancel an owner-set API key or signing key.
+- The pin is internet-facing. At 0.26.1 it is one release behind 0.26.2, and
+  slskd's [security page](https://github.com/slskd/slskd/security) listed no
+  advisories when this was decided, which is not proof that none exist. A pin
+  bump re-runs this anonymous-surface audit from the new tag's source
+  (`SessionController`, `Program.cs`, `docs/config.md`) and the journey below;
+  a comment at the pin in `scripts/lib/update/apps/slskd.php` points here. The
+  0.26.2 bump is its own change.
+
+Verification is a browser journey at the panel address on a testing host, for
+a fresh account and for an account still on the old rule after the canonical
+update: sign in, a live hub with no "Lost connection" banner, reload, a panel
+round trip, a junk Bearer answered by slskd's own 401 rather than the panel
+realm, and the panel root and other app paths still at the panel's 401.
+Rollback removes the row flag; the next managed-fragment refresh restores the
+gate on each node.
