@@ -9,7 +9,7 @@ return array(
         'restartFile' => '.pmss/apps/slskd.restart', 'loginFile' => '.pmss/apps/slskd.login',
         'binaries' => array('/opt/slskd/slskd'), 'processNeedle' => 'slskd', 'processFull' => false,
         'launch' => array('/opt/slskd/slskd', '--config', '{config}'), 'workingDirectory' => '/opt/slskd',
-        'config' => '.config/slskd/slskd.yml', 'configRenderer' => 'pmssToggleAppSlskdConfig', 'stripAuthorization' => true,
+        'config' => '.config/slskd/slskd.yml', 'configRenderer' => 'pmssToggleAppSlskdConfig', 'stripAuthorization' => true, 'bearerAuthorization' => true,
         'extraPortServices' => array('slskd-peer'), 'credentialMode' => 'config', 'ownerEnv' => '.config/slskd/slskd.env',
         'watchdogLabel' => 'slskd', 'watchdogProcess' => 'slskd',
     ),

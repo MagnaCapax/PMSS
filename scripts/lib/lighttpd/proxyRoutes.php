@@ -15,7 +15,8 @@ function pmssLighttpdManagedProxyFragment(string $proxyName, string $user, int $
             ['^'.$base.'($|/)', $pathMap($base), true, false, false, false, true],
             ['^/deluge-'.$user.'($|/)', $pathMap('/deluge-'.$user), true, false, false, false, true],
         ]],
-        'rclone' => ['rclone', null, [['^'.$base.'/', [], true, false, true]]],
+        // The panel gate stays: rclone checks the same account credential itself, so the Basic header must reach it.
+        'rclone' => ['rclone', null, [['^'.$base.'/', [], false, false, true]]],
         'qbittorrent' => ['qBittorrent', '/', [['^'.$base.'/', [$base.'/' => '/'], false, true, false, true, true]]],
         'transmission' => ['Transmission Docker', '/web/', [['^'.$base.'/', [$base.'/' => '/transmission/'], false, false, false, false, true]]],
         'invidious' => ['Invidious', null, [
@@ -25,10 +26,11 @@ function pmssLighttpdManagedProxyFragment(string $proxyName, string $user, int $
     if (!isset($routes[$proxyName])) {
         $catalog = pmssToggleAppCatalogRead();
         if (!isset($catalog[$proxyName])) return '';
-        // Bearer routes retain the app's token while stripping cached panel Basic (ADR 0111).
+        // A Bearer row keeps the panel gate and passes the app's token only with a panel session (ADR 0111, 2026-12-24).
+        $bearerLogin = !empty($catalog[$proxyName]['bearerAuthorization']) ? '/user-'.$user.'/panelSessionLogin.php?return='.$base.'/' : '';
         $routes[$proxyName] = [$catalog[$proxyName]['label'], '/', [
-            ['^'.$base.'/', [], $catalog[$proxyName]['bearerAuthorization'] ?? false, true, false, false,
-                $catalog[$proxyName]['stripAuthorization'] ?? false, $catalog[$proxyName]['forwardedProtoHeader'] ?? ''],
+            ['^'.$base.'/', [], false, true, false, false,
+                $catalog[$proxyName]['stripAuthorization'] ?? false, $catalog[$proxyName]['forwardedProtoHeader'] ?? '', $bearerLogin],
         ]];
     }
     [$label, $redirect, $rules] = $routes[$proxyName];

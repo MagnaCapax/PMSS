@@ -5,6 +5,8 @@ require_once __DIR__.'/watchdog.php';
 require_once __DIR__.'/../portManager.php';
 require_once __DIR__.'/../lighttpd/proxyFragments.php';
 require_once __DIR__.'/../toggleAppCatalog.php';
+require_once __DIR__.'/../lighttpd/panelSessionLogin.php';
+require_once __DIR__.'/userConfigStore.php';
 
 /** Match the installed executable identity, including interpreter entry points. */
 function pmssToggleAppProcessRunning(string $user, string $app): bool
@@ -30,12 +32,29 @@ function pmssToggleAppProcessRunning(string $user, string $app): bool
     return false;
 }
 
+/**
+ * An app that signs in with a Bearer token works only behind a panel session (ADR 0111, 2026-12-24), so turning it on
+ * turns on the account's own panel session login. The account's marker only decides on or off for its own panel;
+ * the value written is a constant, to a root store outside the home (ADR 0213, Decision 4). Lighttpd applies it on its
+ * next config check. Where mod_magnet is missing the setting would change nothing, so it is left for after the package.
+ */
+function pmssToggleAppSessionLoginEnsure(string $user, array $row, ?\UserConfigStore $store = null, ?array $modulePaths = null): bool
+{
+    if (empty($row['bearerAuthorization']) || !pmssUsernameIsValid($user) || !pmssLighttpdPanelSessionMagnetModuleLoadable($modulePaths)) return false;
+    $store = $store ?? new \UserConfigStore();
+    if (pmssUserPanelSessionLoginEnabled($user, $store)) return false;
+    if ($store->setValue($user, 'panelSessionLogin', true)) return true;
+    fwrite(STDERR, "[user:{$user}] could not turn on panel session login for a Bearer app\n");
+    return false;
+}
+
 /** The port reservation stays outside home; all home writes run as the account. */
 function pmssToggleAppPrepare(string $user, string $app): bool
 {
     $catalog = pmssToggleAppCatalogRead();
     if (!pmssValidateUsername($user) || !isset($catalog[$app])) return false;
     if (pmssUserWatchdogBackoffActive($user, $app)) return false;
+    pmssToggleAppSessionLoginEnsure($user, $catalog[$app]);
     $port = pmssPortManagerAssignServicePort($user, $app);
     if ($port === null) return false;
     $fragment = pmssLighttpdManagedProxyFragment($app, $user, $port);

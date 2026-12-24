@@ -163,4 +163,6 @@ social-engineering of the support reset.
   on the same path (same zone).
 - ADR 0053 (panel session-cookie login), ADR 0151 (agent web login), ADR 0122 (per-account
   Basic realm), ADR 0016 and 0017 (customer tree), ADR 0150 (no forced public identifiers).
+- ADR 0111 (2026-12-24): the catalog Bearer routes (Scryer, slskd) keep the panel gate and take their
+  Bearer token only with a panel session, so Decision 1 covers them as written; GH #1452.
 - RFC 6238 (TOTP), RFC 4226 (HOTP), OWASP Authentication and Session Management cheat sheets.

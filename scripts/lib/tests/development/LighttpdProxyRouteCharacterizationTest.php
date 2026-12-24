@@ -23,7 +23,7 @@ class LighttpdProxyRouteCharacterizationTest extends TestCase
                 .'$HTTP["url"] =~ "^/deluge-fixtur01($|/)" {'."\n  auth.require = ()\n".$ungatedStrip.$server.$upgrade
                 .",\n      \"map-urlpath\" => (\n         \"/deluge-fixtur01/\"  => \"/\",\n         \"/deluge-fixtur01\" => \"\"\n       )".$end,
             'rclone' => "# PMSS-managed: rclone reverse proxy.\n\n"
-                .'$HTTP["url"] =~ "^/user-fixtur01/rclone/" {'."\n  auth.require = ()\n"
+                .'$HTTP["url"] =~ "^/user-fixtur01/rclone/" {'."\n"
                 .'  $HTTP["request-method"] == "POST" {'."\n"
                 .'    $REQUEST_HEADER["Content-Length"] == "" {'."\n"
                 .'      setenv.set-request-header = ( "Content-Length" => "0" )'."\n    }\n  }\n".$server.$upgrade.$end,
@@ -74,9 +74,17 @@ CONF;
     public function testCatalogPoliciesKeepTheirLegacyBytes(): void
     {
         $strip = '  setenv.set-request-header = ( "Authorization" => "" )'."\n";
-        $bearer = "  auth.require = ()\n"
-            .'  $REQUEST_HEADER["Authorization"] =~ "^Basic " {'."\n"
-            .'    setenv.set-request-header = ( "Authorization" => "" )'."\n  }\n";
+        // A Bearer row keeps the panel gate: Basic is removed after it, a Bearer request needs the session cookie, and a
+        // cookie-less browser navigation goes to the sign-in page (ADR 0111, 2026-12-24).
+        $bearer = '  $REQUEST_HEADER["Authorization"] =~ "^Basic " {'."\n"
+            .'    setenv.set-request-header = ( "Authorization" => "" )'."\n  }\n"
+            .'  $REQUEST_HEADER["Authorization"] =~ "^Bearer " {'."\n"
+            .'    $REQUEST_HEADER["Cookie"] !~ "(^|; *)pmss_panel_session=" {'."\n"
+            .'      url.access-deny = ( "" )'."\n    }\n  }\n"
+            .'  $REQUEST_HEADER["Cookie"] !~ "(^|; *)pmss_panel_session=" {'."\n"
+            .'    $REQUEST_HEADER["Accept"] =~ "text/html" {'."\n"
+            .'      url.redirect-code = 302'."\n"
+            .'      url.redirect = ( "" => "/user-fixtur01/panelSessionLogin.php?return=/user-fixtur01/fixture-route/" )'."\n    }\n  }\n";
         $scheme = <<<'CONF'
   $HTTP["scheme"] == "http" {
     setenv.set-request-header = ( "X-Fixture-Proto" => "http" )
@@ -126,7 +134,7 @@ CONF;
             foreach ([
                 [[], ''],
                 [['stripAuthorization' => true], $strip],
-                [['bearerAuthorization' => true], "  auth.require = ()\n"],
+                [['bearerAuthorization' => true], $bearer],
                 [['bearerAuthorization' => true, 'stripAuthorization' => true], $bearer],
                 [['forwardedProtoHeader' => 'X-Fixture-Proto'], $scheme],
                 [['stripAuthorization' => true, 'forwardedProtoHeader' => 'X-Fixture-Proto'], $strip.$stripScheme],

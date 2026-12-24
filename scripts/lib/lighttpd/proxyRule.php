@@ -11,15 +11,31 @@ function pmssLighttpdProxyRuleFragment(
     bool $injectZeroContentLengthOnEmptyPost = false,
     bool $preserveRequestHostHeader = false,
     bool $stripAuthorization = false,
-    string $forwardedProtoHeader = ''
+    string $forwardedProtoHeader = '',
+    string $bearerSessionLogin = ''
 ): string {
     $fragment = '$HTTP["url"] =~ "'.$pattern."\" {\n";
     if ($disableAuth) {
         $fragment .= "  auth.require = ()\n";
     }
-    if ($stripAuthorization && $disableAuth) {
-        // Ungated Bearer route (ADR 0111, 2026-11-08): the app's own token passes; only the
-        // browser's cached panel Basic credential is removed before the proxy.
+    if ($bearerSessionLogin !== '') {
+        // Bearer-token app behind the panel login (ADR 0111, 2026-12-24; shape of the ADR 0087 amendment 2026-11-05).
+        // The zone's auth.require stays. A cached panel Basic credential is removed after authentication. A Bearer
+        // request without the session cookie is refused here, by mod_access, before mod_auth can answer with a Basic
+        // challenge; the cookie only skips this refusal, the gate still has to verify the session. A browser
+        // navigation without the cookie goes to the sign-in page, because a browser that cached the panel Basic
+        // credential never meets the gate's own redirect (a 302: a permanent redirect would outlive the sign-in). The cookie name is the Lua gate's (panelSessionGate.lua).
+        $fragment .= '  $REQUEST_HEADER["Authorization"] =~ "^Basic " {'."\n"
+            .'    setenv.set-request-header = ( "Authorization" => "" )'."\n  }\n"
+            .'  $REQUEST_HEADER["Authorization"] =~ "^Bearer " {'."\n"
+            .'    $REQUEST_HEADER["Cookie"] !~ "(^|; *)pmss_panel_session=" {'."\n"
+            .'      url.access-deny = ( "" )'."\n    }\n  }\n"
+            .'  $REQUEST_HEADER["Cookie"] !~ "(^|; *)pmss_panel_session=" {'."\n"
+            .'    $REQUEST_HEADER["Accept"] =~ "text/html" {'."\n"
+            .'      url.redirect-code = 302'."\n"
+            .'      url.redirect = ( "" => "'.$bearerSessionLogin.'" )'."\n    }\n  }\n";
+    } elseif ($stripAuthorization && $disableAuth) {
+        // Ungated route that has its own login (Deluge): only a Basic header is removed before the proxy.
         $fragment .= '  $REQUEST_HEADER["Authorization"] =~ "^Basic " {'."\n"
             .'    setenv.set-request-header = ( "Authorization" => "" )'."\n  }\n";
     } elseif ($stripAuthorization) {

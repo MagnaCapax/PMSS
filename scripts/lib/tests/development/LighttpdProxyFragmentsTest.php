@@ -110,7 +110,7 @@ class LighttpdProxyFragmentsTest extends TestCase
 
     public function testCatalogProxyAuthorizationPolicyPreservesPanelGate(): void
     {
-        // Only opted-in catalog routes discard the panel credential; only Bearer rows drop the gate.
+        // Only opted-in catalog routes discard the panel credential; no catalog route drops the panel gate (ADR 0111, 2026-12-24).
         foreach (['copyparty', 'slskd', 'scryer', 'qui'] as $app) {
             $fragment = \pmssLighttpdManagedProxyFragment($app, 'fixtur01', 23001);
             if ($app === 'qui') {
@@ -118,11 +118,7 @@ class LighttpdProxyFragmentsTest extends TestCase
             } else {
                 $this->assertStringContainsString('setenv.set-request-header = ( "Authorization" => "" )', $fragment);
             }
-            if ($app === 'scryer') {
-                $this->assertSame(1, substr_count($fragment, 'auth.require = ()'));
-            } else {
-                $this->assertStringNotContainsString('auth.require', $fragment);
-            }
+            $this->assertStringNotContainsString('auth.require', $fragment, $app.' keeps the panel login');
             $this->assertStringContainsAllStrings([
                 '$HTTP["url"] =~ "^/user-fixtur01/'.$app.'/" {',
                 'url.redirect = ( "" => "/user-fixtur01/'.$app.'/" )',
@@ -132,29 +128,28 @@ class LighttpdProxyFragmentsTest extends TestCase
         $this->assertSame('', \pmssLighttpdManagedProxyFragment('unknown', 'fixtur01', 23001));
     }
 
-    public function testScryerBearerRouteStripsOnlyPanelBasic(): void
+    public function testBearerRoutesKeepThePanelGateAndPassTheTokenOnlyWithASession(): void
     {
-        // Scryer authenticates with its own Bearer token, so only the panel Basic header is removed (ADR 0111).
-        $fragment = \pmssLighttpdManagedProxyFragment('scryer', 'fixtur01', 23001);
-        $rule = substr($fragment, (int)strpos($fragment, '$HTTP["url"] =~ "^/user-fixtur01/scryer/" {'));
-        $this->assertStringContainsString(
-            "  auth.require = ()\n"
-                .'  $REQUEST_HEADER["Authorization"] =~ "^Basic " {'."\n"
-                .'    setenv.set-request-header = ( "Authorization" => "" )'."\n  }\n",
-            $rule
-        );
-        // No unconditional blank remains, so the Bearer token reaches Scryer.
-        $this->assertSame(0, preg_match('/^  setenv\.set-request-header = \( "Authorization" => "" \)$/m', $fragment));
-        $this->assertStringNotContainsString('^Bearer', $fragment);
-        // The trailing-slash redirect stays behind the panel gate.
-        $redirect = substr($fragment, 0, (int)strpos($fragment, '$HTTP["url"] =~'));
-        $this->assertStringContainsAndOmitsStrings(['url.redirect = ( "" => "/user-fixtur01/scryer/" )'], ['auth.require'], $redirect);
+        // Scryer and slskd authenticate with their own Bearer token. The panel gate stays; a Bearer request needs the
+        // panel session cookie, a Basic header is removed after the gate (ADR 0111, 2026-12-24; real requests: PanelLoginAppRoutesLiveTest).
+        foreach (['scryer', 'slskd'] as $app) {
+            $fragment = \pmssLighttpdManagedProxyFragment($app, 'fixtur01', 23001);
+            $this->assertStringNotContainsString('auth.require', $fragment, $app);
+            $this->assertSame(0, preg_match('/^  setenv\.set-request-header = \( "Authorization" => "" \)$/m', $fragment), $app.' has no unconditional blank');
+            $this->assertStringContainsAllStrings([
+                '$REQUEST_HEADER["Authorization"] =~ "^Basic " {',
+                '$REQUEST_HEADER["Authorization"] =~ "^Bearer " {',
+                '$REQUEST_HEADER["Cookie"] !~ "(^|; *)pmss_panel_session=" {',
+                'url.access-deny = ( "" )',
+                'url.redirect = ( "" => "/user-fixtur01/panelSessionLogin.php?return=/user-fixtur01/'.$app.'/" )',
+            ], $fragment);
+        }
     }
 
     public function testGatedCatalogRowsKeepUnconditionalAuthorizationStrip(): void
     {
         // Rows that keep the panel gate render exactly as before the Bearer flag existed.
-        foreach (['copyparty', 'slskd'] as $app) {
+        foreach (['copyparty'] as $app) {
             $fragment = \pmssLighttpdManagedProxyFragment($app, 'fixtur01', 23001);
             $this->assertStringNotContainsString('$REQUEST_HEADER["Authorization"]', $fragment);
             $this->assertSame(1, preg_match('/^  setenv\.set-request-header = \( "Authorization" => "" \)$/m', $fragment));

@@ -80,10 +80,10 @@ class UserConfigStore
         });
     }
 
-    /** Set one VALUE_KEYS or billing value (null removes it) in an existing record, under the per-user lock. */
+    /** Set one VALUE_KEYS, billing or panelSessionLogin value (null removes it) in an existing record, under the per-user lock. panelSessionLogin is set by the toggle-app stage (ADR 0111) and stays an ordinary key: a whole-record set() writes it as given. */
     public function setValue(string $username, string $key, $value): bool
     {
-        if (!in_array($key, array_merge(self::VALUE_KEYS, ['billingServiceId', 'billingClientId']), true)) return false;
+        if (!in_array($key, array_merge(self::VALUE_KEYS, ['billingServiceId', 'billingClientId', 'panelSessionLogin']), true)) return false;
         return $this->update($username, static function (?array $current) use ($key, $value): ?array {
             if (!is_array($current)) return null;
             if ($value === null) unset($current[$key]);

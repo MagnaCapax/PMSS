@@ -81,10 +81,17 @@ SCHEME;
                 '.pmss/apps/'.$app.'.restart', '.pmss/apps/'.$app.'.login'),
                 array($row['securedMarker'], $row['stateFile'], $row['restartFile'], $row['loginFile']));
             $authHeader = $app === 'qui' ? '' : '  setenv.set-request-header = ( "Authorization" => "" )'."\n";
-            if ($app === 'scryer') {
-                // Bearer row (ADR 0111, #1241): no panel gate, only a Basic header is removed.
-                $authHeader = "  auth.require = ()\n".'  $REQUEST_HEADER["Authorization"] =~ "^Basic " {'."\n"
-                    .'    setenv.set-request-header = ( "Authorization" => "" )'."\n  }\n";
+            if ($app === 'scryer' || $app === 'slskd') {
+                // Bearer rows (ADR 0111): the panel gate stays; Bearer needs the panel session cookie.
+                $authHeader = '  $REQUEST_HEADER["Authorization"] =~ "^Basic " {'."\n"
+                    .'    setenv.set-request-header = ( "Authorization" => "" )'."\n  }\n"
+                    .'  $REQUEST_HEADER["Authorization"] =~ "^Bearer " {'."\n"
+                    .'    $REQUEST_HEADER["Cookie"] !~ "(^|; *)pmss_panel_session=" {'."\n"
+                    .'      url.access-deny = ( "" )'."\n    }\n  }\n"
+                    .'  $REQUEST_HEADER["Cookie"] !~ "(^|; *)pmss_panel_session=" {'."\n"
+                    .'    $REQUEST_HEADER["Accept"] =~ "text/html" {'."\n"
+                    .'      url.redirect-code = 302'."\n"
+                    .'      url.redirect = ( "" => "/user-fixtur01/panelSessionLogin.php?return=/user-fixtur01/'.$app.'/" )'."\n    }\n  }\n";
             }
             $this->assertSame(str_replace(array('{LABEL}', '{ID}', '{AUTH_HEADER}', '{SCHEME_HEADERS}'),
                 array($row['label'], $app, $authHeader, $app === 'copyparty' ? $schemeHeaders."\n" : ''), $expectedProxy)."\n",
@@ -457,7 +464,8 @@ PHP;
     /** The root side starts the app through the account's own bootstrap and asks it to restart when its login was regenerated. */
     public function testRootBootstrapAsksTheAccountToRestartOnChange(): void
     {
-        $script = 'namespace ToggleBootstrapFixture; $GLOBALS["commands"] = [];'
+        // The account has no record in this empty store, so the Bearer-app opt-in step has nothing to write.
+        $script = 'namespace ToggleBootstrapFixture; putenv("PMSS_CONFIG_DIR='.$this->pmssMakeTempDir('toggle-empty-config-', 0700).'"); $GLOBALS["commands"] = [];'
             .'function pmssUserWatchdogBackoffActive($user, $app) { return false; }'
             .'function pmssPortManagerAssignServicePort($user, $service) { return 23001; }'
             .'function pmssBuildUserServiceShellCommand($user, $command) { return $command; }'
@@ -827,5 +835,33 @@ PHP
                 \pmssLighttpdManagedProxyFragment('slskd', 'fixtur02', 23001)));
             $this->assertFalse(is_file($home.'/.pmss/apps/slskd.secured'));
         });
+    }
+
+    /** An app that signs in with a Bearer token needs a panel session, so turning it on turns the account's session login on, once. */
+    public function testBearerAppTurnsOnPanelSessionLoginOnceAndOtherAppsDoNot(): void
+    {
+        $dir = $this->pmssMakeTempDir('toggle-session-login-', 0700);
+        $store = new \UserConfigStore($dir.'/seedbox/config');
+        $this->assertTrue($store->set('fixtur01', ['ramMiB' => 512, 'rtorrentPort' => 5000, 'quota' => 5, 'quotaBurst' => 6]));
+        $catalog = \pmssToggleAppCatalogRead();
+        $module = [__FILE__];
+        $this->assertFalse(\pmssUserPanelSessionLoginEnabled('fixtur01', $store), 'default account starts without it');
+        $this->assertFalse(\pmssToggleAppSessionLoginEnsure('fixtur01', $catalog['copyparty'], $store, $module), 'an app with its own cookie login changes nothing');
+        $this->assertFalse(\pmssToggleAppSessionLoginEnsure('fixtur01', $catalog['scryer'], $store, []), 'without mod_magnet nothing is written');
+        $this->assertFalse(\pmssUserPanelSessionLoginEnabled('fixtur01', $store));
+        $this->assertFalse(\pmssToggleAppSessionLoginEnsure('nobody99', $catalog['scryer'], $store, $module), 'an account without a record is not invented');
+        foreach (['scryer', 'slskd'] as $app) {
+            $store->setValue('fixtur01', 'panelSessionLogin', false);
+            $this->assertTrue(\pmssToggleAppSessionLoginEnsure('fixtur01', $catalog[$app], $store, $module), $app.' turns it on');
+            $this->assertTrue(\pmssUserPanelSessionLoginEnabled('fixtur01', $store), $app);
+            $this->assertFalse(\pmssToggleAppSessionLoginEnsure('fixtur01', $catalog[$app], $store, $module), $app.' second run writes nothing');
+        }
+        // A whole-record write from the provisioning side replaces the record as given; the next stage run sets the key again.
+        $record = $store->get('fixtur01');
+        unset($record['panelSessionLogin']);
+        $this->assertTrue($store->set('fixtur01', $record));
+        $this->assertFalse(\pmssUserPanelSessionLoginEnabled('fixtur01', $store));
+        $this->assertTrue(\pmssToggleAppSessionLoginEnsure('fixtur01', $catalog['scryer'], $store, $module));
+        $this->assertTrue(\pmssUserPanelSessionLoginEnabled('fixtur01', $store));
     }
 }

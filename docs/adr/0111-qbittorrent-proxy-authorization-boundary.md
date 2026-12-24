@@ -95,6 +95,8 @@ catalog flags, restoring the previous forwarding behavior and exposure.
 
 ## Bearer catalog routes (2026-11-08, Refs #1241)
 
+Superseded on 2026-12-24 by [the maintainer ruling](#panel-login-stays-on-every-catalog-route-2026-12-24-maintainer-ruling) and [Bearer catalog routes behind the panel login](#bearer-catalog-routes-behind-the-panel-login-2026-12-24-refs-1259-1241-1452): the decision below dropped the panel gate and no longer stands. The record is kept as it was.
+
 The 2026-11-01 extension assumed each catalog app keeps its session in cookies.
 Scryer does not. Its web client sends `Authorization: Bearer <token>` on every
 GraphQL call after sign-in and keeps the token in browser storage
@@ -198,7 +200,7 @@ address on the new pin.
 
 ## Scryer Bearer route: exposure corrections (2026-12-01, Refs #1241)
 
-Status: Proposed.
+Status: Proposed. Superseded in part on 2026-12-24: the route is behind the panel gate again (see the sections of that date), so the exposure to the internet that these corrections describe no longer exists for Scryer.
 
 These corrections describe the pinned 0.21.17 release from upstream source;
 the rate-limit outcomes below were not run live. They amend the exposure
@@ -272,7 +274,7 @@ record above without changing the proxy, app configuration or version pin.
 
 The 2026-12-24 slskd change (Refs #1259) set `bearerAuthorization` on the slskd
 row, which dropped the panel login from `/user-<user>/slskd/`. The maintainer
-ruled on it, 2026-12-24T08:45:33Z, verbatim: "Exactly, you broke it. The ADR is
+ruled on it, 2026-12-24T08:45:32Z (the timestamp of his Telegram message), verbatim: "Exactly, you broke it. The ADR is
 everything is under user's panel and behind that login. You broke it completely.
 The ADR should exist. You're simply ignoring it. We investigate, we yoga and make
 lessons, make stuff findable, cross-linked, etc., and correct stuff."
@@ -283,17 +285,94 @@ Decision, from that ruling:
   sits under the account's panel address and behind the panel login; an app's
   own login is a second gate behind it, never a replacement for it. A row flag
   that renders `auth.require = ()` for a route is not an allowed shape.
-- The slskd change is reverted, and the slskd row is back to the gate with the
-  unconditional strip it had before it.
+- The slskd change of 2026-12-24 (Refs #1259) was reverted on the same day.
 - The Bearer catalog route decision of 2026-11-08 (Refs #1241, above) is
-  superseded by this ruling. Its reasoning (the panel session cookie of ADR 0053
-  is opt-in and leaves default accounts without a working path) describes a gap
-  to close inside the gate, not a reason to remove the gate. The compliant
-  shape already exists: the OpenClaw rule of ADR 0087 (amendment 2026-11-05,
-  Refs #1229) keeps `auth.require`, refuses a Bearer request that lacks a valid
-  panel session cookie, and lets a Bearer request pass for a user who is signed
-  in to the panel.
-- The Scryer row, and any other catalog or managed route that renders
-  `auth.require = ()`, is a deviation to remove, not a precedent. Each moves to
-  the compliant route in a change that keeps the app working at its panel
-  address, so no app is left without a path; the work is tracked on #1259.
+  superseded by this ruling, and so is the exposure analysis that rested on
+  "no panel gate" (the sections of 2026-11-23 and 2026-12-01). Its reasoning
+  (the panel session cookie of ADR 0053 is opt-in and leaves default accounts
+  without a working path) describes a gap to close inside the gate, not a
+  reason to remove the gate. The compliant shape already existed: the OpenClaw
+  rule of ADR 0087 (amendment 2026-11-05, Refs #1229) keeps `auth.require`,
+  refuses a Bearer request that lacks the panel session cookie, and lets a
+  Bearer request pass for a user who is signed in to the panel. The section
+  below applies it to the catalog rows.
+
+## Bearer catalog routes behind the panel login (2026-12-24, Refs #1259, #1241, #1452)
+
+Decision. A catalog row that sets `bearerAuthorization` (Scryer and slskd) keeps
+the zone's `auth.require` and renders the shape of the ADR 0087 amendment
+(`scripts/lib/lighttpd/proxyRule.php`):
+
+- No route of a catalog row renders `auth.require = ()`.
+- A `Basic ` header is removed after authentication, so the panel credential
+  never reaches the app.
+- A request with `Authorization: Bearer` and no `pmss_panel_session` cookie is
+  refused with 403 by mod_access, before mod_auth, so the browser gets no Basic
+  challenge and no password prompt. The cookie only skips that refusal; the gate
+  still verifies the session, and a forged, expired or other account's cookie
+  meets the zone's 401.
+- A browser navigation (`Accept: text/html`) without the cookie gets a 302 to
+  `/user-<user>/panelSessionLogin.php?return=/user-<user>/<app>/`. The gate
+  redirects only a request that carries no `Authorization` header, so a browser
+  that cached the panel Basic credential would reach the app and then have every
+  Bearer call refused, with no way to a session. The target is fixed; no part of
+  the request URL is copied into it. The code is 302 because a 301 would stay in
+  the browser's cache after the sign-in.
+- The app's own login stays behind the panel login as a second gate.
+
+Account path. A default account has no session cookie, and nothing in the panel
+or the CLIs sets `panelSessionLogin` (ADR 0053 left it as an operator-set key).
+`pmssToggleAppPrepare` therefore calls `pmssToggleAppSessionLoginEnsure`: for a
+row with the flag, on a host where `mod_magnet` loads, it writes
+`panelSessionLogin: true` for that account into the root store, once, through
+`UserConfigStore::setValue` (a whole-record write by the provisioning side
+replaces the record, and the next stage run sets the key again). Lighttpd applies it at its next config check, which runs every
+minute. ADR 0213, Decision 4: the account's own enable marker only switches on
+its own app and, with it, its own panel's sign-in form; the value written is a
+constant and the store sits outside the home. ADR 0053 is unchanged: cookie OR
+Basic, API clients keep Basic, the setting stays on when the app is turned off,
+and an operator who switches it off finds the stage turning it on again while a
+Bearer app is enabled.
+
+Other routes. rclone moves behind the gate: it checks the same account
+credential itself (`--rc-htpasswd` on the account's htpasswd), the gate passes
+the `Basic ` header to it unchanged (measured below), and nothing changes for a
+user who types the password. The 2026-03-23 change (#363) that dropped the gate
+for rclone assumed lighttpd consumes the header; the measurement says it does not.
+Deluge keeps `auth.require = ()` for now (its own web login, and the legacy
+`/deluge-<user>/` path lies outside the panel zone altogether); it is recorded
+on #1259 with its evidence and moves separately.
+
+Consequences, stated plainly:
+
+- A client that is not a browser and holds only the app's token cannot reach
+  the app at the panel address any more: one request carries one
+  `Authorization` header, and the gate needs Basic or the cookie. The SSH
+  tunnel to the app's loopback port remains. Both apps were in this state
+  before 2026-11-08 (#1089, #1241, #1259).
+- A session ends after 30 minutes without a request (ADR 0053) while the
+  browser keeps its cookie for up to 8 hours. The app's Bearer calls then meet
+  the zone's 401, and a reload does not redirect, because the cookie is still
+  present. The way back is the sign-in page, `/user-<user>/panelSessionLogin.php`.
+  Only the gate knows whether a session is live, so this is not fixed here; it
+  is tracked on #1259.
+- On a host without `mod_magnet` the account stays on the Basic-only config and
+  the Bearer apps answer 403 until the package is installed; the stage retries
+  every cycle.
+- ADR 0336, Decision 1: the Bearer rows sit inside the zone gate again, so the
+  conflict #1452 describes does not arise for them.
+- The hub's `access_token` query string is unchanged (#1451).
+
+Verification. `scripts/lib/tests/development/PanelLoginAppRoutesLiveTest.php`
+starts a private lighttpd 1.4.59 with the production per-user config for the
+panel zone, the production fragments for Scryer, slskd and rclone, the session
+gate loaded as production loads it, and a stand-in app, and sends real requests
+with curl: Bearer without cookie, with a valid, a forged and another account's
+cookie, Basic right and wrong, other Authorization schemes, HEAD, browser
+navigation with and without cached Basic, the app's own sign-in and its token,
+and rclone's Basic pass-through. It fails on the routes as they were before this
+change. lighttpd 1.4.53 (the Debian 10 floor) was not measured; the ADR 0087
+measurement of 2026-11-05 was on 1.4.69. Real Scryer and slskd binaries and a
+real browser were not run in this change; this journey still has to be
+walked on a testing host: sign in, a live hub, a reload, a panel round trip, and
+the sign-in page after 30 idle minutes.
