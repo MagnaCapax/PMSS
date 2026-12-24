@@ -117,3 +117,49 @@ reader; missing, symlinked, unreadable or oversized files retain the existing
 startup/rollback path. It does not interpret nested commands or imports and
 does not claim full rc validation. Other startup failures keep the existing
 rollback message; asynchronous executor output is not exposed by the panel.
+
+## Amendment 2026-12-24: Padding entries get their own names in store builds (Refs #1413)
+
+rTorrent 0.16 refuses a multi-file torrent whose file list repeats a path, and
+it does so without a message. A hybrid v1/v2 torrent, which qBittorrent 5.x
+creates, carries one padding entry per gap between files. When files have the
+same size, those entries share one path (`.pad/<size>`), so the whole torrent
+never reached the download list.
+
+The static builds of 0.16.25 and 0.16.26 are now revision `r2`. They carry one
+libtorrent patch in `DownloadConstructor::parse_multi_files`: each padding
+entry (attribute `p`) gets its own in-memory name, the entry's index appended to
+the last path component (`.pad/5` becomes `.pad/5.1`), before the file list is
+checked. Upstream's duplicate and prefix check is untouched and sees the
+renamed names. Padding entries are never opened, written or resumed, and the
+info-hash does not change. Padding rows show the numeric suffix in file lists.
+The patch is identical for both versions: `download_constructor.cc` is
+byte-identical in 0.16.25 and 0.16.26.
+
+The catalog pins, hosted add-only next to the `r1` files (which stay published):
+
+- 0.16.25: `https://pulsedmedia.com/remote/pkg/rtorrent-0.16.25-static-amd64-r2`,
+  SHA-256 `badac632e5d7a44d728dcf97c823dd3c79cf5d2f1058d386810df49f75bd2c20`.
+- 0.16.26: `https://pulsedmedia.com/remote/pkg/rtorrent-0.16.26-static-amd64-r2`,
+  SHA-256 `18a4a53512c8f383c9a7efd80a93d0ae6cc6ce8982cd80eff7cf3c25bc6d9b7e`.
+
+Each file has its `.Dockerfile`, `.patch`, `.sources.sha256`, `.packages.txt`
+and `.BUILD.txt` beside it. The base image is pinned by digest, the upstream
+tarballs by their release digests, and the resolved Alpine package versions are
+listed. The store reinstalls an entry whose installed hash differs from its
+pin, so the pins reach hosts through the normal update.
+
+Consequences measured on the built binaries:
+
+- A torrent with several padding entries that share a path now loads, opens,
+  completes and survives a restart. `r1` never listed it.
+- A padding entry that shares its name with a real file or directory is still
+  refused, as is a repeated real path.
+- One shape that `r1` accepted is now refused: a padding entry `x/5` at an
+  earlier index than a real file `x/5.1`, because the renamed padding path
+  equals the real one.
+- Moving the pin back to `r1` hides torrents that rely on the rename while
+  `r1` runs. Their session files stay unchanged, and `r2` lists them again.
+
+The patch is removed, with its build step, once an upstream release loads
+torrents whose padding entries repeat a path.
