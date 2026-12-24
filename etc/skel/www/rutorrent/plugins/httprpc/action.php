@@ -1,6 +1,9 @@
 <?php
 
 require_once( '../../php/xmlrpc.php' );
+// Older accounts keep the untrusted door until the customer helper is delivered.
+if(is_file(__DIR__.'/../../php/pmssRpcForward.php'))
+	require_once __DIR__.'/../../php/pmssRpcForward.php';
 require_once( 'rpccache.php' );
 
 $mode = "raw";
@@ -477,7 +480,8 @@ switch($mode)
 	{
 		if(isset($HTTP_RAW_POST_DATA))
 		{
-			$result = rXMLRPCRequest::send($HTTP_RAW_POST_DATA,false);
+			$result = function_exists('pmssRutorrentRpcForward')
+				? pmssRutorrentRpcForward($HTTP_RAW_POST_DATA) : rXMLRPCRequest::send($HTTP_RAW_POST_DATA,false);
 			if(!empty($result))
 			{
 				$pos = strpos($result, "\r\n\r\n");

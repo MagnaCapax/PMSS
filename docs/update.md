@@ -858,6 +858,15 @@ settings, custom overrides and file metadata survive. Dry runs skip the repair;
 it neither restarts rTorrent nor resets an existing fast-exit fallback marker.
 It does not regenerate the file or add the CA setting described above.
 
+The ruTorrent rpc door and httprpc raw branch share the owner-authenticated
+external-client gate in ADR 0334. On rTorrent 0.16 and later, eligible Basic
+clients can call fixed getters and load methods; load values are parsed and
+re-quoted before trusted forwarding. Browser-marked requests, unknown methods,
+parse doubts and older builds retain the original untrusted body. Skeleton
+delivery installs all four customer-side modules; exact compatibility entries
+patch both existing-account doors through the checked managed writer. Missing
+helpers retain the legacy send, so partial delivery does not break either door.
+
 The shared virtualenv CLI installer validates the original install-step bytes
 before running any commands. Control characters in descriptions or package
 arguments use the existing unsafe-step warning and skip path, including when

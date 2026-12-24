@@ -66,7 +66,7 @@ JS
         // Disable the dead default checker; preserve accounts that chose another provider.
         ['plugins/check_port/conf.php', '$useWebsite = "yougetsignal";', '$useWebsite = false;'],
     ], pmssUserRutorrentJsonEncodePatches(), pmssUserRutorrentEraseDataActionPatches()) as [$path, $legacy, $patched]) {
-        pmssUserPatchWritableStrings($ctx['home'].'/www/rutorrent/'.$path, [['legacy' => $legacy, 'patched' => $patched]]);
+        pmssUserRutorrentRpcCompatibilityPatch($ctx['home'].'/www/rutorrent/'.$path, $legacy, $patched);
     }
 }
 

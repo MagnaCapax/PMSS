@@ -7,7 +7,7 @@ const PMSS_RUTORRENT_RPC_ERASEDATA_MARKER = 'execute.nothrow={sh,-c,';
 const PMSS_RUTORRENT_RATIO_GROUP_SIGNATURE = "\tpublic function getRatioGroupCommand(\$ratio,\$cmd,\$args)\n";
 
 
-foreach (['rutorrentRpcSettings.php', 'rutorrentRpcCalls.php', 'rutorrentRpcErase.php', 'rutorrentRpcActions.php'] as $module) {
+foreach (['rutorrentRpcSettings.php', 'rutorrentRpcCalls.php', 'rutorrentRpcErase.php', 'rutorrentRpcActions.php', 'rutorrentRpcExternal.php'] as $module) {
     require_once __DIR__.'/'.$module;
 }
 /**
@@ -18,11 +18,12 @@ foreach (['rutorrentRpcSettings.php', 'rutorrentRpcCalls.php', 'rutorrentRpcEras
  */
 function pmssUserRutorrentRpcCompatibilityPatches(): array
 {
-    // Preserve delivery order: settings, call adapters, erase handler, then HTTP actions.
+    // Existing entries keep their order; external-door delivery is appended after the HTTP actions.
     return array_merge(
         pmssUserRutorrentRpcSettingsPatches(),
         pmssUserRutorrentRpcCallPatches(),
         pmssUserRutorrentRpcErasePatches(),
-        pmssUserRutorrentRpcActionPatches()
+        pmssUserRutorrentRpcActionPatches(),
+        pmssUserRutorrentRpcExternalPatches()
     );
 }

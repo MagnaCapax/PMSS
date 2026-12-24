@@ -50,6 +50,8 @@ www/statsLiveModel.php www/statsLiveVisual.php www/stats.php www/statsAccountRes
 www/statsAccountResourcesModel.php www/statsAccountResources.php www/statsState.php www/statsStatus.php
 www/statsTraffic.php www/statsResourceModel.php www/statsResourceRender.php www/statsCharts.php
 www/statsHelpers.php www/statsLive.php www/rutorrent/php/settings.php www/rutorrent/plugins/theme/conf.php
+www/rutorrent/php/pmssRpcForward.php www/rutorrent/php/pmssRpcXml.php www/rutorrent/php/pmssRpcPolicy.php
+www/rutorrent/php/pmssRpcLoad.php
 www/rutorrent/php/addtorrent.php www/rutorrent/plugins/_getdir/getdirs.php www/rutorrent/plugins/_getdir/getfiles.php
 www/rutorrent/plugins/erasedata/listGuard.php www/rutorrent/plugins/erasedata/shared.php
 www/rutorrent/plugins/erasedata/update.php www/rutorrent/plugins/erasedata/fin.sh

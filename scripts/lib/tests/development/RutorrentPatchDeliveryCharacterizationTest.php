@@ -44,6 +44,10 @@ function pmssUserPatchWritableStrings($path, $replacements) {
     $GLOBALS['requests'][] = [$path, $replacements];
     if (isset($GLOBALS['failAt']) && count($GLOBALS['requests']) - 1 === $GLOBALS['failAt']) throw $GLOBALS['failure'];
 }
+// The dispatcher lives with the external-door entries; here every row goes to the recording writer.
+function pmssUserRutorrentRpcCompatibilityPatch($path, $legacy, $patched) {
+    pmssUserPatchWritableStrings($path, [['legacy' => $legacy, 'patched' => $patched]]);
+}
 PHP
         );
     }

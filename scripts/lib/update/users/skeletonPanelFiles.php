@@ -37,6 +37,9 @@ function pmssUserSkeletonPanelFiles(): array
         'www/statsResourceModel.php', 'www/statsResourceRender.php', 'www/statsCharts.php',
         'www/statsHelpers.php', 'www/statsLive.php', 'www/rutorrent/php/settings.php',
         'www/rutorrent/plugins/theme/conf.php',
+        // The two RPC doors call this helper set for external clients; it arrives before the door edits.
+        'www/rutorrent/php/pmssRpcForward.php', 'www/rutorrent/php/pmssRpcXml.php',
+        'www/rutorrent/php/pmssRpcPolicy.php', 'www/rutorrent/php/pmssRpcLoad.php',
         // Add-torrent reply and directory picker pages: whole-file refresh for existing accounts, like the files above.
         'www/rutorrent/php/addtorrent.php', 'www/rutorrent/plugins/_getdir/getdirs.php',
         'www/rutorrent/plugins/_getdir/getfiles.php',
