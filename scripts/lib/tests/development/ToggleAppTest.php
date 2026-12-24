@@ -902,23 +902,37 @@ PHP
         $this->assertTrue($store->set('fixtur01', ['ramMiB' => 512, 'rtorrentPort' => 5000, 'quota' => 5, 'quotaBurst' => 6]));
         $catalog = \pmssToggleAppCatalogRead();
         $module = [__FILE__];
+        $renders = [];
+        $render = static function (string $user) use (&$renders): array { $renders[] = $user; return ['rc' => 0, 'timed_out' => false]; };
         $this->assertFalse(\pmssUserPanelSessionLoginEnabled('fixtur01', $store), 'default account starts without it');
-        $this->assertFalse(\pmssToggleAppSessionLoginEnsure('fixtur01', $catalog['copyparty'], $store, $module), 'an app with its own cookie login changes nothing');
-        $this->assertFalse(\pmssToggleAppSessionLoginEnsure('fixtur01', $catalog['scryer'], $store, []), 'without mod_magnet nothing is written');
+        $this->assertFalse(\pmssToggleAppSessionLoginEnsure('fixtur01', $catalog['copyparty'], $store, $module, $render), 'an app with its own cookie login changes nothing');
+        $this->assertFalse(\pmssToggleAppSessionLoginEnsure('fixtur01', $catalog['scryer'], $store, [], $render), 'without mod_magnet nothing is written');
         $this->assertFalse(\pmssUserPanelSessionLoginEnabled('fixtur01', $store));
-        $this->assertFalse(\pmssToggleAppSessionLoginEnsure('nobody99', $catalog['scryer'], $store, $module), 'an account without a record is not invented');
+        $this->assertFalse(\pmssToggleAppSessionLoginEnsure('nobody99', $catalog['scryer'], $store, $module, $render), 'an account without a record is not invented');
+        $this->assertSame([], $renders, 'nothing was changed, so no account config was rendered');
         foreach (['scryer', 'slskd'] as $app) {
             $store->setValue('fixtur01', 'panelSessionLogin', false);
-            $this->assertTrue(\pmssToggleAppSessionLoginEnsure('fixtur01', $catalog[$app], $store, $module), $app.' turns it on');
+            $before = count($renders);
+            $this->assertTrue(\pmssToggleAppSessionLoginEnsure('fixtur01', $catalog[$app], $store, $module, $render), $app.' turns it on');
             $this->assertTrue(\pmssUserPanelSessionLoginEnabled('fixtur01', $store), $app);
-            $this->assertFalse(\pmssToggleAppSessionLoginEnsure('fixtur01', $catalog[$app], $store, $module), $app.' second run writes nothing');
+            $this->assertSame($before + 1, count($renders), $app.' renders the account config once, because the store alone changes nothing');
+            $this->assertFalse(\pmssToggleAppSessionLoginEnsure('fixtur01', $catalog[$app], $store, $module, $render), $app.' second run writes nothing');
+            $this->assertSame($before + 1, count($renders), $app.' second run renders nothing');
+        }
+        // A failed or timed-out render puts the setting back, so the store never says on while the config says off, and the next run tries again.
+        foreach ([['rc' => 1, 'timed_out' => false], ['rc' => 0, 'timed_out' => true]] as $failure) {
+            $store->setValue('fixtur01', 'panelSessionLogin', false);
+            $this->assertFalse(\pmssToggleAppSessionLoginEnsure('fixtur01', $catalog['scryer'], $store, $module, static function () use ($failure): array { return $failure; }), json_encode($failure));
+            $this->assertFalse(\pmssUserPanelSessionLoginEnabled('fixtur01', $store), 'the setting was put back: '.json_encode($failure));
+            $this->assertTrue(\pmssToggleAppSessionLoginEnsure('fixtur01', $catalog['scryer'], $store, $module, $render), 'the next run succeeds');
+            $this->assertTrue(\pmssUserPanelSessionLoginEnabled('fixtur01', $store));
         }
         // A whole-record write from the provisioning side replaces the record as given; the next stage run sets the key again.
         $record = $store->get('fixtur01');
         unset($record['panelSessionLogin']);
         $this->assertTrue($store->set('fixtur01', $record));
         $this->assertFalse(\pmssUserPanelSessionLoginEnabled('fixtur01', $store));
-        $this->assertTrue(\pmssToggleAppSessionLoginEnsure('fixtur01', $catalog['scryer'], $store, $module));
+        $this->assertTrue(\pmssToggleAppSessionLoginEnsure('fixtur01', $catalog['scryer'], $store, $module, $render));
         $this->assertTrue(\pmssUserPanelSessionLoginEnabled('fixtur01', $store));
     }
 }

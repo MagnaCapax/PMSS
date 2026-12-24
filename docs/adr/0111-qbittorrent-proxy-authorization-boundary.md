@@ -326,8 +326,16 @@ or the CLIs sets `panelSessionLogin` (ADR 0053 left it as an operator-set key).
 row with the flag, on a host where `mod_magnet` loads, it writes
 `panelSessionLogin: true` for that account into the root store, once, through
 `UserConfigStore::setValue` (a whole-record write by the provisioning side
-replaces the record, and the next stage run sets the key again). Lighttpd applies it at its next config check, which runs every
-minute. ADR 0213, Decision 4: the account's own enable marker only switches on
+replaces the record, and the next stage run sets the key again). The key alone changes
+nothing: the account's lighttpd config carries the session gate only once it is rendered
+with the key, and no watchdog pass renders it for this change (`checkLighttpdInstances`
+renders only for a missing config, the Docker proxy marker and persistent nginx 502s).
+The stage therefore renders it right after the write, through
+`pmssLighttpdWatchdogConfigRefresh` in strict mode (`userConfigLighttpd.php --strict`, the
+only mode that reports a config that was not written), and the lighttpd
+watchdog's "config newer than process" restart then loads it within the minute. When
+the render fails the key is put back, so the store never says on while the config says
+off, and the next stage run does both again. ADR 0213, Decision 4: the account's own enable marker only switches on
 its own app and, with it, its own panel's sign-in form; the value written is a
 constant and the store sits outside the home. ADR 0053 is unchanged: cookie OR
 Basic, API clients keep Basic, the setting stays on when the app is turned off,

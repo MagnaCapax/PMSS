@@ -6,6 +6,7 @@ require_once __DIR__.'/../portManager.php';
 require_once __DIR__.'/../lighttpd/proxyFragments.php';
 require_once __DIR__.'/../toggleAppCatalog.php';
 require_once __DIR__.'/../lighttpd/panelSessionLogin.php';
+require_once __DIR__.'/../lighttpd/watchdogConfig.php';
 require_once __DIR__.'/userConfigStore.php';
 
 /** Match the installed executable identity, including interpreter entry points. */
@@ -35,17 +36,31 @@ function pmssToggleAppProcessRunning(string $user, string $app): bool
 /**
  * An app that signs in with a Bearer token works only behind a panel session (ADR 0111, 2026-12-24), so turning it on
  * turns on the account's own panel session login. The account's marker only decides on or off for its own panel;
- * the value written is a constant, to a root store outside the home (ADR 0213, Decision 4). Lighttpd applies it on its
- * next config check. Where mod_magnet is missing the setting would change nothing, so it is left for after the package.
+ * the value written is a constant, to a root store outside the home (ADR 0213, Decision 4). The store alone changes
+ * nothing: the account's lighttpd config carries the session gate only once it is rendered with the setting, and no
+ * watchdog pass renders it for this change, so it is rendered here through the call the lighttpd watchdog itself uses.
+ * Store and config stay in step: when the render fails the setting is put back, and the next stage run tries both
+ * again. Where mod_magnet is missing the setting would change nothing, so it is left for after the package.
+ * $refresh takes the account name and returns the result array of pmssLighttpdWatchdogConfigRefresh().
  */
-function pmssToggleAppSessionLoginEnsure(string $user, array $row, ?\UserConfigStore $store = null, ?array $modulePaths = null): bool
+function pmssToggleAppSessionLoginEnsure(string $user, array $row, ?\UserConfigStore $store = null, ?array $modulePaths = null, ?callable $refresh = null): bool
 {
     if (empty($row['bearerAuthorization']) || !pmssUsernameIsValid($user) || !pmssLighttpdPanelSessionMagnetModuleLoadable($modulePaths)) return false;
     $store = $store ?? new \UserConfigStore();
     if (pmssUserPanelSessionLoginEnabled($user, $store)) return false;
-    if ($store->setValue($user, 'panelSessionLogin', true)) return true;
-    fwrite(STDERR, "[user:{$user}] could not turn on panel session login for a Bearer app\n");
-    return false;
+    if (!$store->setValue($user, 'panelSessionLogin', true)) {
+        fwrite(STDERR, "[user:{$user}] could not turn on panel session login for a Bearer app\n");
+        return false;
+    }
+    // Strict, so that an incomplete render (config not written) is reported as a failure; the default result is always success.
+    $refresh = $refresh ?? static function (string $name): array { return pmssLighttpdWatchdogConfigRefresh($name, true); };
+    $result = $refresh($user);
+    if (!empty($result['timed_out']) || (int) ($result['rc'] ?? 1) !== 0) {
+        $store->setValue($user, 'panelSessionLogin', false);
+        fwrite(STDERR, "[user:{$user}] panel session login not applied: the lighttpd config render failed; trying again next run\n");
+        return false;
+    }
+    return true;
 }
 
 /** The port reservation stays outside home; all home writes run as the account. */
