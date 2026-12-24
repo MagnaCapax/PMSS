@@ -38,7 +38,11 @@ The delivered, version-gated fixes preserve the system 0.9.8 behavior:
 - Use trusted calls on 0.16 and later for fixed server-side commands, including
   `d.*`, `f.*`, `t.*` and `p.*` setters. Trust `setprops` only when every property
   is a bundled UI property. Read the fixed port getters through a trusted call;
-  client-named getters stay in a separate untrusted request.
+  client-named getters stay in a separate untrusted request. The Settings
+  dialog's Peer exchange box is the one global setter on a trusted call: a
+  request of its own, with the literal name `set_peer_exchange` and a 0 or 1
+  formed on the server, sent whatever the other fields' request returned; every
+  other field of that save stays untrusted.
 - Replace erasedata's `file.append` on 0.16 and later with `execute.nothrow`
   using shell arguments and double escaping for the nested rTorrent command,
   retaining the cleanup worker's list format.

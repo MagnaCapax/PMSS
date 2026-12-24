@@ -358,19 +358,29 @@ switch($mode)
 				$v = floatval($v);
 			if( ($ss[$ndx]=="sdirectory") && !rTorrentSettings::get()->correctDirectory($v) )
 				continue;
+			// rTorrent 0.16 refuses the Peer exchange setter on an untrusted connection. It goes out alone,
+			// with a literal name and a 0 or 1 formed here; every other field stays on the untrusted request.
+			if($trusted && $ss[$ndx]=="npeer_exchange")
+			{
+				$pexReq = new rXMLRPCRequest( new rXMLRPCCommand('set_peer_exchange', ($v==0) ? 0 : 1) );
+				continue;
+			}
 			if($ss[$ndx]=="ndht")
 				$cmd = new rXMLRPCCommand('dht',(($v==0) ? "disable" : "auto"));
 			else
 				$cmd = new rXMLRPCCommand('set_'.substr($ss[$ndx],1),$v);
 			$req->addCommand($cmd);
 		}
-		if($req->getCommandsCount())
+		// The Peer exchange request is sent whatever the first one returned. The request that failed is
+		// the one the closing error text reads.
+		$sent = $req->getCommandsCount() ? $req->success(false) : true;
+		if($sent)
+			$result = $req->getCommandsCount() ? $req->val : array();
+		if(isset($pexReq) && !$pexReq->success($trusted) && $sent)
 		{
-			if($req->success(false))
-		        	$result = $req->val;
-        	}
-        	else
-	        	$result = array();
+			$req = $pexReq;
+			$result = null;
+		}
 		break;
 	}
 	case "setprops":	/**/

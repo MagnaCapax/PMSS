@@ -61,7 +61,7 @@ PHP, <<<'PHP'
 	        	$result = array();
 PHP
         ],
-    ], pmssUserRutorrentRpcUpdateTrackerPatches());
+    ], pmssUserRutorrentRpcUpdateTrackerPatches(), pmssUserRutorrentRpcPeerExchangePatches());
 }
 
 /**
@@ -86,5 +86,56 @@ function pmssUserRutorrentRpcUpdateTrackerPatches(): array
             ."// getCommon() falls back to plugin[\"orig\"+cmd], so the stored name keeps the lower-case mode name.\n"
             ."plugin.origupdatetracker = rTorrentStub.prototype.updateTracker;\n"
             ."rTorrentStub.prototype.updateTracker = function()\n{\n\tthis.getCommon(\"updatetracker\");\n}\n"],
+    ];
+}
+
+/**
+ * Send the Settings dialog's Peer exchange box on its own trusted request (rTorrent 0.16 refuses its setter untrusted).
+ *
+ * The command name is a literal and the value is formed on the server; every other field of the save stays untrusted.
+ *
+ * @return array<int, array{0:string,1:string,2:string}> Exact ordered compatibility edits.
+ */
+function pmssUserRutorrentRpcPeerExchangePatches(): array
+{
+    return [
+        ['plugins/httprpc/action.php', <<<'PHP'
+			if($ss[$ndx]=="ndht")
+				$cmd = new rXMLRPCCommand('dht',(($v==0) ? "disable" : "auto"));
+PHP, <<<'PHP'
+			// rTorrent 0.16 refuses the Peer exchange setter on an untrusted connection. It goes out alone,
+			// with a literal name and a 0 or 1 formed here; every other field stays on the untrusted request.
+			if($trusted && $ss[$ndx]=="npeer_exchange")
+			{
+				$pexReq = new rXMLRPCRequest( new rXMLRPCCommand('set_peer_exchange', ($v==0) ? 0 : 1) );
+				continue;
+			}
+			if($ss[$ndx]=="ndht")
+				$cmd = new rXMLRPCCommand('dht',(($v==0) ? "disable" : "auto"));
+PHP
+        ],
+        ['plugins/httprpc/action.php', <<<'PHP'
+		if($req->getCommandsCount())
+		{
+			if($req->success(false))
+		        	$result = $req->val;
+        	}
+        	else
+	        	$result = array();
+		break;
+PHP, <<<'PHP'
+		// The Peer exchange request is sent whatever the first one returned. The request that failed is
+		// the one the closing error text reads.
+		$sent = $req->getCommandsCount() ? $req->success(false) : true;
+		if($sent)
+			$result = $req->getCommandsCount() ? $req->val : array();
+		if(isset($pexReq) && !$pexReq->success($trusted) && $sent)
+		{
+			$req = $pexReq;
+			$result = null;
+		}
+		break;
+PHP
+        ],
     ];
 }
