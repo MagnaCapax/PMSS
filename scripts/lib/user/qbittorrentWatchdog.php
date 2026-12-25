@@ -46,8 +46,7 @@ function pmssQbittorrentWatchdogRunning(string $user, string $home, array $ops =
     }
     if ($auth($user, $home)) $running = false;
     $managed($user, $running);
-    $proxy = $ops['proxy'] ?? 'pmssQbittorrentWatchdogProxyEnsure';
-    if (!$proxy($user, $home, $assigned)) return true;
+    // The panel route is not written here: the lighttpd watchdog renders it while this client holds its port.
     // Release the marker only after the account checks what the next binary will actually read.
     if (!$running && !$account($user, $home, false, true)) return true;
     $throttle = $ops['throttle'] ?? static function (string $user, bool $running) use ($home): bool {

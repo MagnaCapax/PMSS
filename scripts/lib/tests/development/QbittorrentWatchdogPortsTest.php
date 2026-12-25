@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../user/qbittorrentWatchdog.php';
 require_once __DIR__.'/../../user/qbittorrentWatchdogPorts.php';
+require_once __DIR__.'/../../lighttpd/proxyFragments.php';
 
 /** Reservation requests and watchdog convergence use isolated files and recording operations. */
 final class QbittorrentWatchdogPortsTest extends TestCase
@@ -73,9 +74,9 @@ PHP);
 
     public function testFailedConvergenceNeverReachesLaunchDecisions(): void
     {
-        foreach ([['portResolve' => null], ['port' => false], ['proxy' => false]] as $failure) {
+        foreach ([['portResolve' => null], ['port' => false]] as $failure) {
             $ops = self::pmssMakeCallbacks($failure + ['portResolve' => 24000, 'running' => false,
-                'account' => true, 'port' => true, 'proxy' => true, 'auth' => false, 'managed' => null]);
+                'account' => true, 'port' => true, 'auth' => false, 'managed' => null]);
             $ops['throttle'] = static function (): void { throw new \RuntimeException('Failed convergence reached launch'); };
             $this->assertTrue(\pmssQbittorrentWatchdogRunning('fixtur01', '/fixture/fixtur01', $ops));
         }
@@ -86,12 +87,13 @@ PHP);
         $home = $this->home();
         $path = $this->pmssWriteFile($home.'/.lighttpd/custom.d/pmss-qbittorrent.conf', \pmssLighttpdManagedProxyFragment('qbittorrent', 'fixtur01', 24000));
         touch($path, 1000000000);
+        clearstatcache();
+        $this->assertTrue(\pmssLighttpdWriteManagedProxyFragment('qbittorrent', 'fixtur01', 24000, $path));
+        clearstatcache();
+        $this->assertSame(1000000000, filemtime($path));
         $events = [];
         $ops = ['write' => static function ($app, $user, $port, $path) use (&$events): bool { $events[] = $port; return false; }];
-        $this->assertTrue(\pmssQbittorrentWatchdogProxyEnsure('fixtur01', $home, 24000, $ops));
-        $this->assertSame([], $events);
-        $this->assertSame(1000000000, filemtime($path));
-        $this->assertFalse(\pmssQbittorrentWatchdogProxyEnsure('fixtur01', $home, 25000, $ops));
+        $this->assertFalse(\pmssLighttpdProxyRouteApply('fixtur01', 'qbittorrent', 25000, dirname($path), $ops));
         $this->assertSame([25000], $events);
     }
 
@@ -104,12 +106,12 @@ PHP);
             'portRepairStop' => static function () use (&$live, &$exit, &$events): void { $events[] = 'term'; $live = !$exit; },
             'throttle' => static function ($user, $running): bool { return $running; },
         ] + self::pmssMakeCallbacks(['portResolve' => 24000, 'portRepairNeeded' => false, 'auth' => false, 'managed' => null])
-            + self::pmssMakeCallbacks(['account' => true, 'port' => true, 'proxy' => true], $events);
+            + self::pmssMakeCallbacks(['account' => true, 'port' => true], $events);
         $this->assertTrue(\pmssQbittorrentWatchdogRunning('fixtur01', $home, $ops));
         $this->assertSame(['term'], $events);
         $events = []; $exit = true;
         $this->assertFalse(\pmssQbittorrentWatchdogRunning('fixtur01', $home, $ops));
-        $this->assertSame(['term', 'account', 'port', 'proxy', 'account'], $events);
+        $this->assertSame(['term', 'account', 'port', 'account'], $events);
     }
 
     public function testAssignedPortRemainsPinnedAcrossHomeCopyEdits(): void
@@ -130,16 +132,11 @@ PHP);
         $this->pmssTrackEnvOverrides(['PMSS_PORT_MANAGER_DIR' => $directory]);
         $this->pmssWriteFile($home.'/.qbittorrentPort', '45678');
         $config = $this->pmssWriteFile($home.'/.config/qBittorrent/qBittorrent.conf', "[Preferences]\nWebUI\\Port=45678\n");
+        // The route is the lighttpd watchdog's: this cycle leaves the account's fragment as it found it.
         $proxy = $this->pmssWriteFile($home.'/.lighttpd/custom.d/pmss-qbittorrent.conf', 'stale');
         $ops = ['portResolve' => static function ($user, $home): ?int {
             return \pmssQbittorrentWatchdogPortResolve($user, $home, [
                 'write' => static function ($path, $port): bool { return file_put_contents($path, (string) $port) !== false; },
-            ]);
-        }, 'proxy' => static function ($user, $home, $assigned): bool {
-            return \pmssQbittorrentWatchdogProxyEnsure($user, $home, $assigned, [
-                'write' => static function ($app, $user, $port, $path): bool {
-                    return file_put_contents($path, \pmssLighttpdManagedProxyFragment($app, $user, $port)) !== false;
-                },
             ]);
         }, 'throttle' => static function ($user, $running): bool { return $running; },
         ] + self::pmssMakeCallbacks(['running' => false, 'account' => true, 'auth' => false, 'managed' => null]);
@@ -147,6 +144,6 @@ PHP);
         $this->assertSame('24000', file_get_contents($reservation));
         $this->assertSame('24000', file_get_contents($home.'/.qbittorrentPort'));
         $this->assertSame('24000', \pmssQbittorrentWebUiValue(file_get_contents($config), 'Port', \pmssQbittorrentBuildVersion($home)));
-        $this->assertSame(\pmssLighttpdManagedProxyFragment('qbittorrent', 'fixtur01', 24000), file_get_contents($proxy));
+        $this->assertSame('stale', file_get_contents($proxy));
     }
 }

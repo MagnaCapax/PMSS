@@ -311,6 +311,7 @@ function pmssUserWatchdogHandleSuspended(...$args) { return false; }
 function pmssUserLighttpdEnabled($user) { return true; }
 function pmssHermesUiConverge(...$args) {}
 function pmssLighttpdTransmissionRouteConverge(...$args) {}
+function pmssLighttpdProxyRouteConverge(...$args) {}
 function pmssUserWatchdogBackoffActive($user, $service) { $GLOBALS['events'][] = ['backoff skip', $user, $service]; return true; }
 PHP
             .'eval('.var_export('namespace RetryCronFixture;'.$this->pmssEntrypointFileSource('scripts/cron/checkLighttpdInstances.php'), true).');';

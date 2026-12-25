@@ -15,6 +15,7 @@ require_once __DIR__.'/../lib/lighttpd/watchdogPhpCgiDrift.php';
 require_once __DIR__.'/../lib/lighttpd/watchdogCustomConfig.php';
 require_once __DIR__.'/../lib/lighttpd/hermesUiConverge.php';
 require_once __DIR__.'/../lib/lighttpd/transmissionProxy.php';
+require_once __DIR__.'/../lib/lighttpd/proxyRouteConverge.php';
 require_once __DIR__.'/../lib/lighttpd/watchdogBackoffRetry.php';
 require_once __DIR__.'/../lib/lighttpd/htpasswd.php';
 require_once __DIR__.'/../lib/runtime.php';
@@ -76,6 +77,8 @@ foreach($users AS $thisUser) {
     }
     pmssHermesUiConverge($thisUser, $homeDir);
     pmssLighttpdTransmissionRouteConverge($thisUser, $homeDir);
+    // Routes follow the listeners the account holds now; a render here is picked up by the restart check below.
+    pmssLighttpdProxyRouteConverge($thisUser, $homeDir);
     if (pmssUserWatchdogBackoffActive($thisUser, 'lighttpd')) continue;
 
     if (!file_exists($configPath) && is_dir($homeDir)) {

@@ -183,6 +183,7 @@ function pmssUserLighttpdEnabled($user) { return true; }
 function pmssUserWatchdogHandleSuspended(...$args) { return false; }
 function pmssHermesUiConverge(...$args) {}
 function pmssLighttpdTransmissionRouteConverge(...$args) {}
+function pmssLighttpdProxyRouteConverge(...$args) {}
 function pmssUserHtpasswdRestoreIfMissing(...$args) { return false; }
 function file_exists($path) { return true; }
 function is_file($path) { return false; }
