@@ -37,6 +37,9 @@ PHP
         ['plugins/throttle/throttle.php', 'new rXMLRPCCommand( "set_upload_rate", 0 )', 'new rXMLRPCCommand( "set_upload_rate", 327625*1024 )'],
         ['plugins/throttle/throttle.php', 'new rXMLRPCCommand( "set_download_rate", 0 )', 'new rXMLRPCCommand( "set_download_rate", 327625*1024 )'],
     ], pmssUserRutorrentRpcCompatibilityPatches(), [
+        // On 0.16+, recover missing data through Force recheck; retain the legacy queue flags on 0.9.x.
+        ['js/webui.js', 'this.perform("createqueued");',
+            'this.perform(theWebUI.systemInfo.rTorrent.iVersion >= 0x1000 ? "recheck" : "createqueued");'],
         // The internal hasher is slow on large files. Keep custom creators and the fallback without mktorrent.
         // mktorrent is in every dpkg baseline and root cron demotes it to idle I/O.
         ['plugins/create/conf.php', "\$useExternal = false;\t\t// Valid choices:",

@@ -8,7 +8,7 @@ class RutorrentPatchDeliveryCharacterizationTest extends LibraryFixtureTestCase
 {
     public function testWriterThrowablesStopBeforeTheNextPatchWithoutChangingTheError(): void
     {
-        foreach ([0, 1, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] as $at) {
+        foreach ([0, 1, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] as $at) {
             foreach (['RuntimeException', 'Error'] as $type) {
                 // The failing write is the last one made: nothing after it is attempted.
                 $this->assertSame([true, $at + 1],
