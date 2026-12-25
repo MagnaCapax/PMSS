@@ -966,7 +966,8 @@ Failed CLI link publication emits a warning; a later update can retry the link.
    backoff policies; they also cover accounts skipped by same-version resume.
    A failed `userPermissions.php` repair reports the failed-command count and
    first command to stderr and returns 1. The updater warns and continues;
-   only its timeout (rc 124) stops the user refresh.
+   only its timeout (rc 124) stops the user refresh. The timeout is sized from the
+   account's inode count (5 ms per entry on top of the 900 s base, at most 24 h, ADR 0405).
    Account-identity repairs start in `/` through `pmssAccountPathRun()` so an
    unreadable caller directory cannot make GNU `find` fail while restoring its
    initial working directory (#1153). Traffic immutable flags are toggled only

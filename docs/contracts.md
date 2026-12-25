@@ -1459,7 +1459,7 @@ Sub-handlers:
     unchanged; the RPC compatibility catalog retains its separate byte snapshot.
 - pmssUserRefreshPermissions(array $ctx): void
   - Runs `userPermissions.php` with optional `ionice -c3` wrapper when available.
-  - Applies per-user timeout via `PMSS_USER_PERMISSIONS_TIMEOUT` (default 900s) by temporarily setting `PMSS_COMMAND_TIMEOUT` for that command only.
+  - Applies a per-user timeout by temporarily setting `PMSS_COMMAND_TIMEOUT` for that command only. The base is `PMSS_USER_PERMISSIONS_TIMEOUT` (default 900s); `pmssUserPermissionsDeadline()` (`users/permissionsBudget.php`, ADR 0405) adds 5 ms per entry of the account's `repquota -u -n /home` inode count, never above 86400 s unless the base is higher; an unknown count keeps the base, and the count is logged to the account log.
   - Throws `RuntimeException` when permission refresh times out so caller can skip that user and continue the queue.
   - Seeds absent `~/.rtorrent.rc.custom` files and refreshes known legacy hashes from skel through the atomic user-file writer (customer ownership, mode `0640`). Preserves customized files, symlinks and non-regular targets; dry runs leave files untouched.
 - pmssUserPatchWritableFile(string $path, callable $patcher): void

@@ -8,6 +8,8 @@
  * @author PMSS Team
  */
 
+require_once __DIR__.'/permissionsBudget.php';
+
 /**
  * Refresh user permissions and recover canonical rtorrent custom config.
  */
@@ -15,7 +17,8 @@ function pmssUserRefreshPermissions(array $ctx): void
 {
     [$user, $home] = pmssUserContextIdentity($ctx);
 
-    $timeoutSeconds = pmssEnvReadDigits('PMSS_USER_PERMISSIONS_TIMEOUT') ?: 900;
+    // The pass walks the whole home: its deadline grows with the account's entry count (ADR 0405).
+    $timeoutSeconds = pmssUserPermissionsDeadline($user, pmssEnvReadDigits('PMSS_USER_PERMISSIONS_TIMEOUT') ?: 900);
     $permissionsCommand = pmssBuildCommand('/scripts/util/userPermissions.php', [$user]);
     $ionicePath = is_executable('/usr/bin/ionice') ? '/usr/bin/ionice' : (is_executable('/bin/ionice') ? '/bin/ionice' : '');
     if ($ionicePath !== '') {
