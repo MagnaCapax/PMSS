@@ -17,6 +17,11 @@ three production Debian 12 hosts on 2026-12-25:
 - The shared stanza of `template.logrotate.rsyslog` (syslog, kern.log, daemon.log, user.log, cron.log,
   mail.*, debug, messages) is `daily`, `rotate 7`: eight generations. The oldest syslog and kern.log
   generation began eight days back on all three hosts.
+- That is shorter than what Debian ships. Debian's own stanza (rsyslog 8.2302.0-1+deb12u1,
+  `debian/rsyslog.logrotate`) rotates syslog, mail.log, kern.log, auth.log, user.log and cron.log weekly
+  and keeps four: four to five weeks. The commit that added the managed template (7757976f0, #695,
+  2026-07-03) moved them to `daily` with `rotate 7` to make `maxsize` bite sooner. The size ceiling was
+  the goal; the same edit cut the history of these logs to eight days, and nothing in it says so.
 - journald holds 13 to 19 hours of system journal on those hosts. The drop-in sets `SystemMaxUse`
   (20% of root below 50 GB, else 20 GB) and not `SystemMaxFiles`, whose default is 100
   (journald.conf(5)). The vacuum deletes archived files oldest first until the size, retention and
@@ -35,7 +40,8 @@ three production Debian 12 hosts on 2026-12-25:
 ## Decision
 - The shared OS-log stanza in `template.logrotate.rsyslog` keeps `rotate 35` (30 days plus five days of
   slack for a missed rotation; the count is of daily generations, and `notifempty` only makes a quiet log
-  last longer). The text logs are the long store for kernel and system history.
+  last longer). The text logs are the long store for kernel and system history. 35 generations keep at
+  least what Debian shipped (four to five weeks) while the daily rotation and `maxsize 500M` stay.
 - `kern.log` (live and rotated, prefix `kern.log`) joins the security-log class of ADR 0357:
   `safeRootCleanup.php` removes it last. The kernel log carries exploit and crash traces and is a few KB a day.
   The tool's default `--log-days 3` would otherwise remove every rotated generation older than three days
