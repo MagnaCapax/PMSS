@@ -8,6 +8,24 @@ location ^~ /user-##username/hermes/ {
         if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
                 return 403;
         }
+        # Browsers get documents here only for this account's own login and only after a
+        # same-origin navigation; other documents get the reload page or a login challenge.
+        set $pmss_document "$http_sec_fetch_dest:$http_sec_fetch_site:$http_authorization";
+        # Other browser requests reach this account's web server only from this origin.
+        if ($pmss_document ~ "^(?!(?:document|iframe|frame|object|embed):)[^:]*:(?:cross-site|same-site):") {
+                return 403;
+        }
+        if ($pmss_document ~ "^(?:document|iframe|frame|object|embed):(?!same-origin:)") {
+                return 418;
+        }
+        if ($pmss_document ~ "^(?:document|iframe|frame|object|embed):[^:]*:(?![Bb][Aa][Ss][Ii][Cc] ++##basicOwner)") {
+                return 401;
+        }
+        error_page 418 = @pmss-reload-##username;
+        error_page 401 @pmss-login-##username;
+        error_page 403 /error-403.html;
+        error_page 404 /error-404.html;
+        error_page 502 /error-502.html;
         # lighttpd keeps panel authentication, then clears Authorization before the account relay.
         proxy_pass http://127.0.0.1:##serverPort/user-##username/hermes/;
 ##PMSS_HERMES_RELAY_HEADERS##
@@ -47,6 +65,24 @@ location ^~ /user-##username/pikkumies/ {
         if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
                 return 403;
         }
+        # Browsers get documents here only for this account's own login and only after a
+        # same-origin navigation; other documents get the reload page or a login challenge.
+        set $pmss_document "$http_sec_fetch_dest:$http_sec_fetch_site:$http_authorization";
+        # Other browser requests reach this account's web server only from this origin.
+        if ($pmss_document ~ "^(?!(?:document|iframe|frame|object|embed):)[^:]*:(?:cross-site|same-site):") {
+                return 403;
+        }
+        if ($pmss_document ~ "^(?:document|iframe|frame|object|embed):(?!same-origin:)") {
+                return 418;
+        }
+        if ($pmss_document ~ "^(?:document|iframe|frame|object|embed):[^:]*:(?![Bb][Aa][Ss][Ii][Cc] ++##basicOwner)") {
+                return 401;
+        }
+        error_page 418 = @pmss-reload-##username;
+        error_page 401 @pmss-login-##username;
+        error_page 403 /error-403.html;
+        error_page 404 /error-404.html;
+        error_page 502 /error-502.html;
         # lighttpd keeps panel authentication, then clears Authorization before the account relay.
         proxy_pass http://127.0.0.1:##serverPort/user-##username/pikkumies/;
 ##PMSS_HERMES_RELAY_HEADERS##
@@ -85,6 +121,24 @@ location ^~ /user-##username/pikkumies-hermes/ {
         if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
                 return 403;
         }
+        # Browsers get documents here only for this account's own login and only after a
+        # same-origin navigation; other documents get the reload page or a login challenge.
+        set $pmss_document "$http_sec_fetch_dest:$http_sec_fetch_site:$http_authorization";
+        # Other browser requests reach this account's web server only from this origin.
+        if ($pmss_document ~ "^(?!(?:document|iframe|frame|object|embed):)[^:]*:(?:cross-site|same-site):") {
+                return 403;
+        }
+        if ($pmss_document ~ "^(?:document|iframe|frame|object|embed):(?!same-origin:)") {
+                return 418;
+        }
+        if ($pmss_document ~ "^(?:document|iframe|frame|object|embed):[^:]*:(?![Bb][Aa][Ss][Ii][Cc] ++##basicOwner)") {
+                return 401;
+        }
+        error_page 418 = @pmss-reload-##username;
+        error_page 401 @pmss-login-##username;
+        error_page 403 /error-403.html;
+        error_page 404 /error-404.html;
+        error_page 502 /error-502.html;
         # lighttpd keeps panel authentication, then clears Authorization before the account relay.
         proxy_pass http://127.0.0.1:##serverPort/user-##username/pikkumies-hermes/;
 ##PMSS_HERMES_RELAY_HEADERS##
@@ -123,6 +177,31 @@ location /user-##username/ {
         if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
                 return 403;
         }
+        # Browsers get documents here only for this account's own login and only after a
+        # same-origin navigation; other documents get the reload page or a login challenge.
+        set $pmss_navigation "$scheme:$http_upgrade_insecure_requests";
+        if ($pmss_navigation = "http:1") {
+                return 301 https://$host$request_uri;
+        }
+        set $pmss_document "$http_sec_fetch_dest:$http_sec_fetch_site:$http_authorization";
+        # Other browser requests reach this account's web server only from this origin.
+        if ($pmss_document ~ "^(?!(?:document|iframe|frame|object|embed):)[^:]*:(?:cross-site|same-site):") {
+                return 403;
+        }
+        # The same rule by Origin, for requests without Fetch Metadata such as WebSocket handshakes.
+        # Origin null passes on a same-origin request: pages sent with Referrer-Policy: no-referrer use it.
+        set $pmss_origin "$http_origin|$scheme://$http_host|$http_sec_fetch_site";
+        if ($pmss_origin ~ "^(?!null\|[^|]*\|same-origin$)([^|]+)\|(?!\1\|)") {
+                return 403;
+        }
+        if ($pmss_document ~ "^(?:document|iframe|frame|object|embed):(?!same-origin:)") {
+                return 418;
+        }
+        if ($pmss_document ~ "^(?:document|iframe|frame|object|embed):[^:]*:(?![Bb][Aa][Ss][Ii][Cc] ++##basicOwner)") {
+                return 401;
+        }
+        error_page 418 = @pmss-reload-##username;
+        error_page 401 @pmss-login-##username;
         proxy_pass http://127.0.0.1:##serverPort/user-##username/;
         # A page here may not widen a service worker's scope over other paths on this host.
         proxy_hide_header Service-Worker-Allowed;
@@ -150,6 +229,8 @@ location /public-##username/ {
         if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
                 return 403;
         }
+        # Pages here render in an opaque origin of their own, never in the panel's.
+        add_header Content-Security-Policy "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads" always;
         proxy_pass http://127.0.0.1:##serverPort/;
         # A page here may not widen a service worker's scope over other paths on this host.
         proxy_hide_header Service-Worker-Allowed;
@@ -201,6 +282,8 @@ location /~##username/ {
         if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
                 return 403;
         }
+        # Pages here render in an opaque origin of their own, never in the panel's.
+        add_header Content-Security-Policy "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads" always;
         proxy_pass http://127.0.0.1:##serverPort/;
         # A page here may not widen a service worker's scope over other paths on this host.
         proxy_hide_header Service-Worker-Allowed;
@@ -240,6 +323,27 @@ location /webdav-##username/ {
         if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
                 return 403;
         }
+        # Browsers get documents here only for this account's own login and only after a
+        # same-origin navigation; other documents get the reload page or a login challenge.
+        set $pmss_document "$http_sec_fetch_dest:$http_sec_fetch_site:$http_authorization";
+        # Other browser requests reach this account's web server only from this origin.
+        if ($pmss_document ~ "^(?!(?:document|iframe|frame|object|embed):)[^:]*:(?:cross-site|same-site):") {
+                return 403;
+        }
+        # The same rule by Origin, for requests without Fetch Metadata such as WebSocket handshakes.
+        # Origin null passes on a same-origin request: pages sent with Referrer-Policy: no-referrer use it.
+        set $pmss_origin "$http_origin|$scheme://$http_host|$http_sec_fetch_site";
+        if ($pmss_origin ~ "^(?!null\|[^|]*\|same-origin$)([^|]+)\|(?!\1\|)") {
+                return 403;
+        }
+        if ($pmss_document ~ "^(?:document|iframe|frame|object|embed):(?!same-origin:)") {
+                return 418;
+        }
+        if ($pmss_document ~ "^(?:document|iframe|frame|object|embed):[^:]*:(?![Bb][Aa][Ss][Ii][Cc] ++##basicOwner)") {
+                return 401;
+        }
+        error_page 418 = @pmss-reload-##username;
+        error_page 401 @pmss-login-##username;
         proxy_pass http://127.0.0.1:##serverPort/webdav-##username/;
         # A page here may not widen a service worker's scope over other paths on this host.
         proxy_hide_header Service-Worker-Allowed;
@@ -269,6 +373,31 @@ location /deluge-##username/ {
     if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
             return 403;
     }
+    # Browsers get documents here only for this account's own login and only after a
+    # same-origin navigation; other documents get the reload page or a login challenge.
+    set $pmss_navigation "$scheme:$http_upgrade_insecure_requests";
+    if ($pmss_navigation = "http:1") {
+            return 301 https://$host$request_uri;
+    }
+    set $pmss_document "$http_sec_fetch_dest:$http_sec_fetch_site:$http_authorization";
+    # Other browser requests reach this account's web server only from this origin.
+    if ($pmss_document ~ "^(?!(?:document|iframe|frame|object|embed):)[^:]*:(?:cross-site|same-site):") {
+            return 403;
+    }
+    # The same rule by Origin, for requests without Fetch Metadata such as WebSocket handshakes.
+    # Origin null passes on a same-origin request: pages sent with Referrer-Policy: no-referrer use it.
+    set $pmss_origin "$http_origin|$scheme://$http_host|$http_sec_fetch_site";
+    if ($pmss_origin ~ "^(?!null\|[^|]*\|same-origin$)([^|]+)\|(?!\1\|)") {
+            return 403;
+    }
+    if ($pmss_document ~ "^(?:document|iframe|frame|object|embed):(?!same-origin:)") {
+            return 418;
+    }
+    if ($pmss_document ~ "^(?:document|iframe|frame|object|embed):[^:]*:(?![Bb][Aa][Ss][Ii][Cc] ++##basicOwner)") {
+            return 401;
+    }
+    error_page 418 = @pmss-reload-##username;
+    error_page 401 @pmss-login-##username;
     proxy_pass http://127.0.0.1:##serverPort/deluge-##username/;
     # A page here may not widen a service worker's scope over other paths on this host.
     proxy_hide_header Service-Worker-Allowed;
@@ -287,4 +416,27 @@ location = /error-502-##username.html {
         root /var/www;
         internal;
         try_files $uri /error-502.html;
+}
+
+# Fixed page nginx answers itself for a document request that did not start on this origin: it opens the
+# same address again from here, built from the origin, path, query and fragment, and the next request then
+# needs this account's own login. In an opaque (sandboxed) origin a reopened address can never
+# arrive from this origin, so the page stops there. When the address is already the same (a bookmark with a
+# #fragment), the page first renames itself, so reopening loads it instead of only moving to the fragment.
+location @pmss-reload-##username {
+        types { }
+        default_type text/html;
+        add_header Cache-Control "no-store" always;
+        add_header Referrer-Policy "no-referrer" always;
+        return 200 '<!doctype html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Opening</title></head><body><p id="pmss-reload">Opening this page...</p><noscript><p>Open this address from your panel.</p></noscript><script>(function(){var key="pmss-reload:"+location.pathname,now=Date.now(),stop=function(){document.getElementById("pmss-reload").textContent="This page could not be opened here. Open it from your panel.";};if(self.origin==="null"){stop();return;}try{var store=window.sessionStorage;if(now-(+store.getItem(key)||0)<3000){store.removeItem(key);stop();return;}store.setItem(key,String(now));}catch(e){}var target=location.origin+location.pathname+location.search+location.hash;if(target===location.href){history.replaceState(null,"",location.pathname+"?pmss-reopen");}location.replace(target);})();</script></body></html>';
+}
+
+# Login challenge for this account's realm, answered by nginx before the account's web server sees the request.
+location @pmss-login-##username {
+        types { }
+        default_type text/html;
+        add_header WWW-Authenticate 'Basic realm="Password protected area (##username)", charset="UTF-8"' always;
+        add_header Cache-Control "no-store" always;
+        root /var/www;
+        try_files /error-401.html =401;
 }
