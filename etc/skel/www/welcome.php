@@ -339,11 +339,11 @@ if (file_exists('openvpn-config.tgz')) {
                 var button = event.target && event.target.closest ? event.target.closest('.h-copy') : null;
                 if (!button) return;
                 var value = button.getAttribute('data-copy');
-                function done() { button.textContent = 'Copied'; setTimeout(function () { button.textContent = 'Copy'; }, 1500); }
-                if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(value).then(done, function () {}); return; }
+                function feedback(ok) { button.textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(function () { button.textContent = 'Copy'; }, 1500); }
+                if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(value).then(feedback.bind(null, true), feedback.bind(null, false)); return; }
                 var area = document.createElement('textarea');
                 area.value = value; document.body.appendChild(area); area.select();
-                try { document.execCommand('copy'); done(); } catch (e) {}
+                try { feedback(document.execCommand('copy')); } catch (e) { feedback(false); }
                 document.body.removeChild(area);
             });
 
