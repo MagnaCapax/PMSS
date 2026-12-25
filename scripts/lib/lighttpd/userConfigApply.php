@@ -15,6 +15,7 @@ require_once __DIR__.'/delugeWebConf.php';
 require_once __DIR__.'/dockerClientProxy.php';
 require_once __DIR__.'/panelSessionLogin.php';
 require_once __DIR__.'/proxyFragments.php';
+require_once __DIR__.'/proxyTargets.php';
 require_once __DIR__.'/resourcePlan.php';
 require_once __DIR__.'/userDirectoriesPrepare.php';
 require_once __DIR__.'/../user/userConfigStore.php';
@@ -36,21 +37,6 @@ function pmssLighttpdUserConfigLoad(string $thisUser, ?UserConfigStore $store = 
 
     $payload = $store->get($thisUser);
     return is_array($payload) ? $payload : [];
-}
-
-/**
- * Retain the legacy private Invidious route only for an explicitly pinned port.
- * Root-relative assets need root-path access; see docs/contracts.md.
- */
-function pmssLighttpdInvidiousFragmentSync(string $thisUser, string $homeDir, string $customDir): void
-{
-    $invidiousPort = pmssReadRegularFileInt($homeDir.'/.invidiousPort');
-    $invidiousConfPath = $customDir.'/pmss-invidious.conf';
-    if (pmssNetworkPortInRange($invidiousPort, 1024)) {
-        pmssLighttpdWriteManagedProxyFragment('invidious', $thisUser, $invidiousPort, $invidiousConfPath);
-    } elseif (is_file($invidiousConfPath) || is_link($invidiousConfPath)) {
-        exec(pmssBuildUserShellCommand($thisUser, 'rm -f -- '.escapeshellarg($invidiousConfPath)));
-    }
 }
 
 function pmssUserConfigLighttpdConfigureUser(
@@ -93,14 +79,20 @@ function pmssUserConfigLighttpdConfigureUser(
         }
     }
 
+    // Every account keeps a port marker and a root reservation for these clients; the routes use them below.
     $proxyPorts = pmssLighttpdProxyPortsEnsure([
         'rclone' => $homeDir.'/.rclonePort',
         'qbittorrent' => $homeDir.'/.qbittorrentPort',
     ]);
-    $rclonePort = $proxyPorts['rclone'];
-    // A running labelled Docker client owns the existing panel route until it stops.
-    $qbittorrentPort = pmssLighttpdDockerClientPort($thisUser, 'qbittorrent') ?? $proxyPorts['qbittorrent'];
-    $dockerTransmissionPort = pmssLighttpdDockerClientPort($thisUser, 'transmission');
+    // Settle the Deluge web config first (base path, empty session list): its route reads the port from it.
+    if ($directoriesReady) {
+        pmssLighttpdDelugeWebPortFromConfig($thisUser, $homeDir.'/.config/deluge/web.conf');
+    }
+    // A route exists only while the account's own listener holds its port (a running labelled Docker client
+    // owns the panel route until it stops); the same decision keeps the watchdog's convergence in step.
+    $targets = pmssLighttpdProxyTargets($thisUser, $homeDir);
+    $rclonePort = is_int($targets['rclone']) ? $targets['rclone'] : $proxyPorts['rclone'];
+    $qbittorrentPort = is_int($targets['qbittorrent']) ? $targets['qbittorrent'] : $proxyPorts['qbittorrent'];
 
     if ($directoriesReady) {
         // Retire only the named interim workaround, as the account (ADR 0121).
@@ -113,32 +105,10 @@ function pmssUserConfigLighttpdConfigureUser(
                 .escapeshellarg($homeDir.'/.lighttpd/pmss-webdav-public-relief.conf.retired')));
         }
 
-        // PMSS-managed proxy fragments under ~/.lighttpd/custom.d/
-        foreach ([
-            'rclone' => $rclonePort,
-            'qbittorrent' => $qbittorrentPort,
-        ] as $proxyName => $proxyPort) {
-            if (!pmssNetworkPortInRange($proxyPort, 1024, 65500)) {
-                fwrite(STDERR, "[user:{$thisUser}] Skipping {$proxyName} proxy fragment; proxy port file is unsafe\n");
-                continue;
-            }
-            pmssLighttpdWriteManagedProxyFragment($proxyName, $thisUser, $proxyPort, "{$customDir}/pmss-{$proxyName}.conf");
-        }
-
-        pmssLighttpdInvidiousFragmentSync($thisUser, $homeDir, $customDir);
-
-        // Deluge: generate a per-user proxy fragment under ~/.lighttpd/custom.d/
-        // so nginx stays a lightweight reverse proxy.
-        $delugeWebPort = pmssLighttpdDelugeWebPortResolve($thisUser, $homeDir);
-        if ($delugeWebPort !== null) {
-            pmssLighttpdWriteManagedProxyFragment('deluge', $thisUser, $delugeWebPort, $customDir.'/pmss-deluge.conf');
-        }
-
-        $transmissionConfPath = $customDir.'/pmss-transmission.conf';
-        if ($dockerTransmissionPort !== null) {
-            pmssLighttpdWriteManagedProxyFragment('transmission', $thisUser, $dockerTransmissionPort, $transmissionConfPath);
-        } elseif (is_file($transmissionConfPath) || is_link($transmissionConfPath)) {
-            exec(pmssBuildUserShellCommand($thisUser, 'rm -f -- '.escapeshellarg($transmissionConfPath)));
+        // PMSS-managed proxy fragments under ~/.lighttpd/custom.d/, so nginx stays a lightweight reverse proxy.
+        // A route without a target loses its fragment; the legacy private Invidious route needs a pinned port.
+        foreach ($targets as $route => $target) {
+            pmssLighttpdProxyRouteApply($thisUser, $route, $target, $customDir);
         }
     }
 
@@ -165,7 +135,7 @@ function pmssUserConfigLighttpdConfigureUser(
         $qbittorrentPort,
         $resources,
         $panelSessionLogin,
-        $dockerTransmissionPort !== null ? false : null
+        $targets['transmission'] !== null ? false : null
     );
     // Managed authoritative config (ADR-0032): root-owned + world-readable (0644) so the
     // per-user lighttpd can read it but the user cannot edit it (edits belong in

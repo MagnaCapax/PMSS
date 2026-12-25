@@ -3,8 +3,14 @@
 require_once __DIR__.'/proxyRule.php';
 require_once dirname(__DIR__).'/toggleAppCatalog.php';
 
-/** Render one selected route, preserving redirects, legacy aliases and catalog policy. */
-function pmssLighttpdManagedProxyFragment(string $proxyName, string $user, int $port): string
+/**
+ * Render one selected route, preserving redirects, legacy aliases and catalog policy.
+ *
+ * The target is a loopback port, or a string for a unix socket path.
+ *
+ * @param int|string $port
+ */
+function pmssLighttpdManagedProxyFragment(string $proxyName, string $user, $port): string
 {
     $base = '/user-'.$user.'/'.$proxyName;
     $pathMap = static function (string $path): array { return [$path.'/' => '/', $path => '']; };

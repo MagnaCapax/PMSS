@@ -1,10 +1,16 @@
 <?php
 /** Pure lighttpd proxy-rule rendering. @license GPL-3.0-only */
 
-/** Render one proxy conditional with the caller's existing authentication and header policy. */
+/**
+ * Render one proxy conditional with the caller's existing authentication and header policy.
+ *
+ * The target is a loopback port, or a string for a unix socket path.
+ *
+ * @param int|string $target
+ */
 function pmssLighttpdProxyRuleFragment(
     string $pattern,
-    int $port,
+    $target,
     array $pathMap = [],
     bool $disableAuth = false,
     bool $forwardForwardedHeaders = false,
@@ -60,7 +66,10 @@ function pmssLighttpdProxyRuleFragment(
             .'  }'."\n";
     }
 
-    $fragment .= "  proxy.server = ( \"\" => ( (\n    \"host\" => \"127.0.0.1\",\n    \"port\" => {$port}\n  ) ) ),\n";
+    $backend = is_string($target)
+        ? "\"socket\" => \"{$target}\""
+        : "\"host\" => \"127.0.0.1\",\n    \"port\" => {$target}";
+    $fragment .= "  proxy.server = ( \"\" => ( (\n    {$backend}\n  ) ) ),\n";
     if ($preserveRequestHostHeader) {
         // qBittorrent validates Host/Origin against the browser-visible origin.
         $fragment .= "  proxy.replace-http-host = \"disable\"\n";

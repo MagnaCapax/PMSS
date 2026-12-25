@@ -15,12 +15,21 @@ class InvidiousLighttpdProxyTest extends TestCase
         $this->assertStringNotContainsString('auth.require = ()', $fragment);
     }
 
-    /** Run the private Invidious route sync for an account home; `su` is a stub that records the account and runs the command. */
-    private function pmssInvidiousSync(string $home, string $suLog): void
+    /**
+     * Run the private Invidious route for an account home the way the render does: decide its target, then apply it.
+     * `su` is a stub that records the account and runs the command; $holds is what the kernel table says about the port.
+     */
+    private function pmssInvidiousSync(string $home, string $suLog, string $holds = 'own'): void
     {
         $bin = $this->pmssMakeExecutableStub('su', "#!/bin/sh\nprintf '%s\\n' \"\$1\" >> ".escapeshellarg($suLog)."\nexec sh -c \"\$3\"\n", 'pmss-invidious-su-');
-        $this->pmssWithPathPrefix($bin, function () use ($home): void {
-            \pmssLighttpdInvidiousFragmentSync('fixtur01', $home, $home.'/.lighttpd/custom.d');
+        $this->pmssWithPathPrefix($bin, function () use ($home, $holds): void {
+            $targets = \pmssLighttpdProxyTargets('fixtur01', $home, [
+                'account' => static function (): array { return ['uid' => 1001]; },
+                'holder' => static function () use ($holds): string { return $holds; },
+                'docker' => static function () { return null; },
+                'webConf' => static function () { return null; },
+            ]);
+            \pmssLighttpdProxyRouteApply('fixtur01', 'invidious', $targets['invidious'], $home.'/.lighttpd/custom.d');
         });
     }
 
@@ -35,9 +44,17 @@ class InvidiousLighttpdProxyTest extends TestCase
         $this->assertFalse(file_exists($fragment), 'no pinned port: no route');
 
         $this->pmssWriteFile($home.'/.invidiousPort', "4100\n");
+        // A pinned port nothing of the account listens on keeps an idle route: the page answers while the app is down.
+        $idle = \pmssLighttpdManagedProxyFragment('invidious', 'fixtur01', $home.'/.lighttpd/invidious-idle.sock');
+        $this->pmssInvidiousSync($home, $suLog, 'none');
+        $this->assertSame($idle, (string) file_get_contents($fragment), 'a port nothing listens on: an idle route');
         $this->pmssInvidiousSync($home, $suLog);
         $this->assertSame(\pmssLighttpdManagedProxyFragment('invidious', 'fixtur01', 4100), (string) file_get_contents($fragment));
+        $this->pmssInvidiousSync($home, $suLog, 'foreign');
+        $this->assertSame($idle, (string) file_get_contents($fragment), 'a port held by a different uid: back to the idle route');
 
+        $this->pmssInvidiousSync($home, $suLog);
+        $this->assertSame(\pmssLighttpdManagedProxyFragment('invidious', 'fixtur01', 4100), (string) file_get_contents($fragment));
         unlink($home.'/.invidiousPort');
         $this->pmssInvidiousSync($home, $suLog);
         $this->assertFalse(file_exists($fragment), 'port file gone: the route is removed');

@@ -62,6 +62,9 @@ class HomeFilesDisplayOnlyContractTest extends TestCase
         'scripts/cron/checkRcloneInstances.php' => ['.rclonePort'],
         'scripts/cron/checkRtorrent.php' => ['.rtorrentDisable'],
         'scripts/lib/lighttpd/delugeWebConf.php' => ['.delugeWebPort', '.delugePort'],
+        // Port candidates and the account's own on/off switches: a route follows a port only while the kernel shows
+        // the account itself listening on it, and a switch only selects among the account's own apps.
+        'scripts/lib/lighttpd/proxyTargets.php' => ['.delugeWebPort', '.delugePort', '.rclonePort', '.qbittorrentPort', '.rcloneEnable', '.qbittorrentEnable', '.delugeEnable'],
         'scripts/lib/lighttpd/userConfigApply.php' => ['.rclonePort', '.qbittorrentPort'],
         'scripts/lib/mediaStackWatchdog.php' => ['.media-stack-status.json'],
         'scripts/lib/trackerCleaner/run.php' => ['.rtorrentDisable'],
