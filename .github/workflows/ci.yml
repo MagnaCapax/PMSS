@@ -9,6 +9,8 @@ on:
   pull_request:
     branches: [ "**" ]
 
+# A push to main is the first real run of a change here. When a change makes tests run that this runner skipped
+# before, add it as a job with continue-on-error: true, and make it required after it has passed once.
 jobs:
   smoke:
     runs-on: ubuntu-latest
@@ -124,6 +126,37 @@ jobs:
         run: |
           # Run at a slightly higher strictness; still advisory and allowed to skip
           ALLOW_TOOL_SKIP=1 bash scripts/testing/phpstan.sh --level=3 || true
+
+  namespace-tests:
+    # The build job skips these tests: Ubuntu blocks unprivileged user namespaces.
+    # Not required yet, so a failure here does not fail the run.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+
+      - name: Allow user namespaces
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Turn off the PHP extensions that write files at start
+        run: |
+          dir="$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;')"
+          sudo find "$dir" \( -name '*snmp*.ini' -o -name '*odbc*.ini' -o -name '*sqlsrv*.ini' \) -print -delete
+          php -m
+
+      - name: Tests that need user namespaces
+        run: |
+          cd scripts/lib/tests/development
+          mapfile -t files < <(grep -lE 'MiniMachine|unshare' -- *Test.php)
+          php Runner.php "${files[@]%.php}"
 
   php73-lint:
     runs-on: ubuntu-latest
