@@ -1,7 +1,7 @@
 <?php
 /** Account convergence; loaded by the userMaintenance.php facade. */
 
-/** Return whether lighttpd deferred the marker; throwables remain owned by the queue. */
+/** Return whether lighttpd or the media-stack path move deferred the marker; throwables remain owned by the queue. */
 function pmssUserMaintenanceAccountRefresh(
     string $userTrim, string $rutorrentIndexSha, string $refreshSignature,
     bool $resumeAlreadyDone, UserConfigStore $userConfigStore, array $postChecks, float $userStart
@@ -20,6 +20,8 @@ function pmssUserMaintenanceAccountRefresh(
         }
         throw new RuntimeException($environmentMessage);
     }
+    // Before the final nginx reload, so app pages never go missing between the two.
+    $mediaStackPaths = pmssUserServicesParked($userTrim) ? 'none' : pmssUserMediaStackPathsConverge($userTrim);
     pmssEnsureLingerAndDocker($userTrim);
 
     foreach ($postChecks as $helperPath => [, $label, $skipExitCodes]) {
@@ -32,11 +34,12 @@ function pmssUserMaintenanceAccountRefresh(
     $userDuration = microtime(true) - $userStart;
     pmssUserLog($userTrim, sprintf('update-step2: user maintenance finished (%.2fs)', $userDuration));
     $lighttpdFailed = pmssUserLighttpdRefreshFailed($userTrim);
-    if ($lighttpdFailed) {
-        pmssUserLog($userTrim, '[WARN] Skipping user refresh marker: lighttpd refresh incomplete; will retry next update');
+    $incomplete = $lighttpdFailed || $mediaStackPaths === 'failed';
+    if ($incomplete) {
+        pmssUserLog($userTrim, '[WARN] Skipping user refresh marker: '.($lighttpdFailed ? 'lighttpd refresh incomplete' : 'media-stack app path move failed').'; will retry next update');
     }
     // Profile before publishing the marker so recording failures still force a retry.
-    pmssCommandProfileRecord('updateUser '.$userTrim, '', $lighttpdFailed ? 'ERR' : 'OK', $lighttpdFailed ? 1 : 0, $userDuration, false);
-    if (!$lighttpdFailed) pmssUserRefreshMarkDone($userTrim, $refreshSignature);
-    return $lighttpdFailed;
+    pmssCommandProfileRecord('updateUser '.$userTrim, '', $incomplete ? 'ERR' : 'OK', $incomplete ? 1 : 0, $userDuration, false);
+    if (!$incomplete) pmssUserRefreshMarkDone($userTrim, $refreshSignature);
+    return $incomplete;
 }

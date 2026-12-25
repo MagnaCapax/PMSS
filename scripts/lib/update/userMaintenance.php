@@ -12,6 +12,7 @@ pmssRequireRelativeFiles(__DIR__, [
     '../user/userCgroupSliceHealth.php', '../user/directories.php',
 ]);
 require_once __DIR__.'/users/docker.php';
+require_once __DIR__.'/users/mediaStackPaths.php';
 // Source-contract marker for the delegated Docker module: 'users/docker.php'.
 
 pmssRequireRelativeFiles(__DIR__.'/users', ['refreshState.php', 'legacyCpuQuota.php', 'maintenanceAccount.php']);
