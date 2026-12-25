@@ -34,11 +34,11 @@ outside this change. Do not edit `GRUB_DEFAULT` or remove any kernel package.
 
 | Field | Pin |
 | --- | --- |
-| Package | `linux-image-7.3.9-zabbly+` |
-| Version | `7.3.9-amd64-202612141742-debian12` |
-| Release | `7.3.9-zabbly+` |
-| URL | `https://pulsedmedia.com/remote/pkg/linux-image-7.3.9-zabbly+_7.3.9-amd64-202612141742-debian12_amd64.deb` |
-| SHA-256 | `0ec832dec031239ad88fc8c57ee3bc8c3ac7b0e3c4344190a342dbaec9935f40` |
+| Package | `linux-image-7.3.11-zabbly+` |
+| Version | `7.3.11-amd64-202612231435-debian12` |
+| Release | `7.3.11-zabbly+` |
+| URL | `https://pulsedmedia.com/remote/pkg/linux-image-7.3.11-zabbly+_7.3.11-amd64-202612231435-debian12_amd64.deb` |
+| SHA-256 | `6173e03ff184d6c684a6a5a0f77be714a2d0526bb5b35c4549237d5e06418ddf` |
 
 The pure planner returns one skip reason if the host is not Debian 12, the
 package is already installed at this version, the safety hold exists, or any
@@ -70,12 +70,12 @@ host will boot. Dry runs never publish boot defaults or check absent new files.
 ### First-boot BPF LSM
 ADR 0323's existing caller reads the **running** kernel's active LSM list and
 build config. Debian 6.1 already lists `bpf`, so that caller leaves GRUB alone
-when 7.3.9 is installed. The target kernel can have BPF-LSM built in but omitted
+when 7.3.11 is installed. The target kernel can have BPF-LSM built in but omitted
 from `CONFIG_LSM`; without preparation, ADR 0068's default-on socket privacy
 stage 2 would remain unloaded on its first boot.
 
 After installation, use the same planner in target-kernel mode with
-`/boot/config-7.3.9-zabbly+`. Skip the running-active-list check, require
+`/boot/config-7.3.11-zabbly+`. Skip the running-active-list check, require
 `CONFIG_BPF_LSM=y`, and append `bpf` to that config's `CONFIG_LSM` order.
 Retain exactly the existing explicit `lsm=` and legacy `security=` selection
 priority and malformed-input refusals. Publish `/etc/default/grub` through
@@ -119,8 +119,8 @@ A malicious build therefore threatens the whole host and all tenant isolation.
 - Accepted residual: one outside builder. The committed hash stops mirror swaps;
   it cannot cover a build compromised at its source or prove hardware suitability.
 - On the testing VM, run `KernelPinPlanTest`, `KernelPinStateTest`,
-  `KernelPinApplyTest`, `KernelPinBootTest`, `BootDefaultsBpfLsmTest` and
-  `BootDefaultsEnsureTest`. Fakes intercept package queries, installation and
+  `KernelPinApplyTest`, `KernelPinBootTest`, `KernelPinIdentityTest`,
+  `BootDefaultsBpfLsmTest` and `BootDefaultsEnsureTest`. Fakes intercept package queries, installation and
   boot-menu activation; none downloads a package or runs real dpkg.
 - Before activation, review the package result, image/initrd/menu and logged
   boot selection. Reboot separately, verify the release, v1 memory limits,
@@ -137,3 +137,7 @@ A malicious build therefore threatens the whole host and all tenant isolation.
 ## Amendment 2026-12-25: pin moved to 7.3.9
 
 The pin moved from 7.3.4 to 7.3.9 on 2026-12-25: a reviewed build of the same vendor series, uploaded to the package mirror after verification against the vendor's signed index, whose kernel configuration differs from the previous image in two options. The table in Decision holds the new constants.
+
+## Amendment 2026-12-25: pin moved to 7.3.11
+
+The pin moved from 7.3.9 to 7.3.11 on 2026-12-25: a reviewed build of the same vendor series with the same kernel configuration (the set options of the two configs are identical), fetched and checked on the mirror host itself against the vendor's signed index (signature, index hashes and image hash) before it was published at the pin URL. The table in Decision holds the new constants. Purging an older pinned image still waits for the replacement's successful boot (bump step 4).

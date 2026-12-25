@@ -478,7 +478,7 @@ paths or NUL-containing boot observations use the existing unreadable-boot skip.
 valid-input results on the testing machine; devbox verification is PHP syntax only.
 
 Immediately before boot defaults, Debian 12 hosts receive the SHA-256-pinned
-7.3.9 kernel package through the verified remote-deb installer (soft-fail,
+7.3.11 kernel package through the verified remote-deb installer (soft-fail,
 [ADR 0324](adr/0324-pinned-kernel-delivery.md)). Existing pinned versions,
 kernel safety holds, non-WireGuard DKMS registrations and insufficient space
 skip delivery with one reason. The step refuses installation without the #1303

@@ -9,11 +9,11 @@ require_once __DIR__.'/../packageState.php';
 require_once __DIR__.'/../apps/remoteBinary.php';
 require_once __DIR__.'/kernelPinBoot.php';
 
-const PMSS_KERNEL_PIN_PACKAGE = 'linux-image-7.3.9-zabbly+';
-const PMSS_KERNEL_PIN_VERSION = '7.3.9-amd64-202612141742-debian12';
-const PMSS_KERNEL_PIN_RELEASE = '7.3.9-zabbly+';
-const PMSS_KERNEL_PIN_URL = 'https://pulsedmedia.com/remote/pkg/linux-image-7.3.9-zabbly+_7.3.9-amd64-202612141742-debian12_amd64.deb';
-const PMSS_KERNEL_PIN_SHA256 = '0ec832dec031239ad88fc8c57ee3bc8c3ac7b0e3c4344190a342dbaec9935f40';
+const PMSS_KERNEL_PIN_PACKAGE = 'linux-image-7.3.11-zabbly+';
+const PMSS_KERNEL_PIN_VERSION = '7.3.11-amd64-202612231435-debian12';
+const PMSS_KERNEL_PIN_RELEASE = '7.3.11-zabbly+';
+const PMSS_KERNEL_PIN_URL = 'https://pulsedmedia.com/remote/pkg/linux-image-7.3.11-zabbly+_7.3.11-amd64-202612231435-debian12_amd64.deb';
+const PMSS_KERNEL_PIN_SHA256 = '6173e03ff184d6c684a6a5a0f77be714a2d0526bb5b35c4549237d5e06418ddf';
 
 /** Decide from observations only; one skip reason keeps fleet logs actionable. */
 function pmssPinnedKernelPlan(array $state): array
