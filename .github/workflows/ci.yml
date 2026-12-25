@@ -129,9 +129,7 @@ jobs:
 
   namespace-tests:
     # The build job skips these tests: Ubuntu blocks unprivileged user namespaces.
-    # Not required yet, so a failure here does not fail the run.
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - name: Checkout
         uses: actions/checkout@v5
