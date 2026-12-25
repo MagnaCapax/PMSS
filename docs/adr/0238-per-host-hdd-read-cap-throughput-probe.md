@@ -119,3 +119,33 @@ the unchanged solid-state band of ADR 0237.
 - [Cgroup policy](../cgroup.md)
 - [ADR 0236](0236-read-cap-multiplier-follows-a-read-latency-band-on-rotational-storage.md)
 - [ADR 0237](0237-read-cap-multiplier-on-solid-state-follows-a-band-tied-to-the-group-median-latency.md)
+
+## Amendment 2026-12-25: partial pressure history and the HDD curb (#1449)
+
+ADR 0177's dated amendment replaces the all-windows blend requirement for both
+PSI and iowait. The hour-long invalidation described above no longer applies
+when the newest bucket is valid: longer incomplete windows are omitted and
+the remaining 12/4/1 weights are renormalised. Probe steering remains exempt
+from the missing-PSI guard, including when the newest PSI sample is absent.
+The probe's arm selection, state and work-pair validity rules are unchanged.
+
+This also changes enforcing HDD hosts. Previously a hole could leave the
+iowait blend null while probe allocation continued with curb factor 1. Now
+valid newest iowait still curbs that pool: at 80% or above the factor is 0.75,
+so such a holed cycle's pool is 25% smaller than before. With missing newest
+iowait the factor remains 1. The frequency and workload impact of this change
+must be measured; it is not solely a solid-state recovery fix.
+
+Hardware acceptance must include a probe-steered HDD host with a historical
+hole and high iowait. Check `steer=probe`, the actual probe multiplier,
+`iowait_blend`, `curb_factor`, `pool_uncurbed`, `pool`, selected caps and kernel
+read caps. Verify the 0.75 ratio at full curb, continued probe operation and
+delivered throughput/account responsiveness, plus the existing exemption when
+newest PSI is absent. Do not infer kernel enforcement from `apply` alone.
+
+Release ordering: ship #1449 before or together with #1445. Virtual SSD guests
+currently classified as HDD use the probe exemption; reclassifying them as
+SSD/NVMe exposes the pressure/latency guard. This patch does not change media
+detection or resolve #1445. When that correction is accepted, repeat the
+first-sample and historical-hole checks on a reclassified guest, with both
+latency-reference and pressure-only steering, and verify its storage-class floor.

@@ -53,3 +53,26 @@ Rollback is `mode=off`; no account configuration or throttle state needs repair.
 
 See [ADR 0229](0229-io-sharing-observation-and-audit-history.md) for the
 observation schema, private applied-change audit and retention decision.
+
+## Amendment 2026-12-25: complete available windows (#1449)
+
+The full-hour prerequisite delayed read-cap allocation after an update or
+reboot. Both the I/O PSI blend and ADR 0230's iowait blend now use whichever
+5/15/60-minute windows are complete, with weights 12/4/1 divided by the sum of
+the included weights. One valid newest bucket supplies the five-minute window;
+three contiguous buckets add the 15-minute window; twelve add the hour.
+Full-history results are unchanged.
+
+Each metric retains its own contiguous prefix from the newest bucket. A missing
+or invalid value stops that metric's longer windows; older samples beyond the
+gap cannot fill them. The newest value must still be finite and in [0, 100],
+and duplicate, future and stale timestamps retain their existing handling.
+Without a valid newest PSI value the PSI blend remains null. Missing iowait
+still means no curb, independently of PSI.
+
+Keeping the full-hour prerequisite would retain the outage. Dropping all longer
+windows would discard smoothing; removing the allocation guard would seed caps
+without evidence; restoring a persisted cap map would add state. Renormalising
+both existing blends changes only the evidence required, with no new state,
+configuration or schedule. See the dated amendments in ADRs 0230 and 0238 for
+enforcement, probe-steered hosts and hardware acceptance.

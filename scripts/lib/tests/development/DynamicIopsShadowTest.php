@@ -77,7 +77,7 @@ class DynamicIopsShadowTest extends TestCase
         $this->assertSame('enforce', \pmssDynamicIopsSettings(['cgroup' => ['dynamicIops' => ['mode' => 'enforce']]])['mode']);
     }
 
-    public function testPressureUsesWeightedWindowsAndRejectsIncompleteEvidence(): void
+    public function testPressureUsesCompleteWindowsAndRequiresNewestEvidence(): void
     {
         $now = 1800000000; $samples = [];
         for ($n = 0; $n < 12; $n++) $samples[] = ['time' => $now - $n * 300,
@@ -87,10 +87,14 @@ class DynamicIopsShadowTest extends TestCase
         $this->assertEquals(161 / 17, $result['blend']);
         $this->assertEquals(3, $result['memory'][60]);
         $this->assertSame(null, $result['cpu'][5]);
-        foreach ([[], array_slice($samples, 1), array_fill(0, 12, $samples[0]),
+        foreach ([[], array_slice($samples, 1),
             [['time' => $now + 1]], [['time' => $now - 3600]], [['time' => (string) $now]]] as $bad) {
             $this->assertSame(null, \pmssDynamicIopsPressure($bad, $now)['blend']);
         }
+        // Duplicates still fill only one bucket, but that complete five-minute window is enough.
+        $duplicates = \pmssDynamicIopsPressure(array_fill(0, 12, $samples[0]), $now);
+        $this->assertSame([5 => 12.0, 15 => null, 60 => null], $duplicates['io']);
+        $this->assertSame(12.0, $duplicates['blend']);
         // A gap invalidates only windows reaching it, including a missing final bucket.
         foreach ([1 => [5 => 12.0, 15 => null, 60 => null], 3 => [5 => 12.0, 15 => 4.0, 60 => null], 11 => [5 => 12.0, 15 => 4.0, 60 => null]] as $bucket => $expected) {
             $bad = $samples; unset($bad[$bucket]);
@@ -99,6 +103,56 @@ class DynamicIopsShadowTest extends TestCase
         foreach ([101, -1, NAN, INF, [], null] as $value) {
             $samples[0]['psiFullAvg300'] = $value;
             $this->assertSame(null, \pmssDynamicIopsPressure($samples, $now)['blend']);
+        }
+    }
+
+    public function testBothBlendsRenormaliseDuringWarmupAndAfterEveryHistoricalGap(): void
+    {
+        $now = 1800000000; $samples = [];
+        for ($n = 0; $n < 12; $n++) $samples[] = ['time' => $now - 300 * $n,
+            'psiFullAvg300' => $n === 0 ? 12 : 0, 'cpuIowaitPct' => $n === 0 ? 60 : 0];
+        // At three samples the 15-minute window joins; the hour joins only at twelve.
+        for ($count = 1; $count <= 12; $count++) {
+            $expected = $count < 3 ? 12.0 : ($count < 12 ? 10.0 : 161 / 17);
+            $wait = $count < 3 ? 60.0 : ($count < 12 ? 50.0 : 805 / 17);
+            $result = \pmssDynamicIopsPressure(array_slice($samples, 0, $count), $now);
+            $this->pmssAssertArraySubsetSame(['blend' => $expected, 'iowait_blend' => $wait], $result);
+            $this->assertSame([5 => 12.0, 15 => $count < 3 ? null : 4.0,
+                60 => $count < 12 ? null : 1.0], $result['io']);
+        }
+        // Older samples beyond a hole cannot complete a window or dilute the newest evidence.
+        for ($missing = 0; $missing < 12; $missing++) {
+            $holed = $samples; unset($holed[$missing]);
+            $result = \pmssDynamicIopsPressure(array_reverse($holed), $now);
+            $this->pmssAssertArraySubsetSame([
+                'blend' => $missing === 0 ? null : ($missing < 3 ? 12.0 : 10.0),
+                'iowait_blend' => $missing === 0 ? null : ($missing < 3 ? 60.0 : 50.0),
+            ], $result);
+        }
+    }
+
+    public function testBlendInputsValidateIndependentlyAndDoNotReuseOlderNewestBucketValues(): void
+    {
+        $now = 1800000000;
+        foreach (['psiFullAvg300' => 'blend', 'cpuIowaitPct' => 'iowait_blend'] as $field => $blend) {
+            foreach ([null, -1, 101, INF, NAN, [], true, 'bad'] as $bad) {
+                $samples = [['time' => $now - 1, 'psiFullAvg300' => 0, 'cpuIowaitPct' => 0],
+                    ['time' => $now, 'psiFullAvg300' => 0, 'cpuIowaitPct' => 0]];
+                $samples[1][$field] = $bad;
+                foreach ([$samples, array_reverse($samples)] as $ordered) {
+                    $result = \pmssDynamicIopsPressure($ordered, $now);
+                    $this->assertSame(null, $result[$blend]);
+                    $this->assertSame(0.0, $result[$blend === 'blend' ? 'iowait_blend' : 'blend']);
+                }
+            }
+        }
+        foreach ([0, 100] as $value) {
+            $sample = ['time' => $now - 299, 'psiFullAvg300' => $value, 'cpuIowaitPct' => $value];
+            $this->pmssAssertArraySubsetSame(['blend' => (float) $value, 'iowait_blend' => (float) $value],
+                \pmssDynamicIopsPressure([$sample], $now));
+            $sample['time'] = $now - 300;
+            $this->pmssAssertArraySubsetSame(['blend' => null, 'iowait_blend' => null],
+                \pmssDynamicIopsPressure([$sample], $now));
         }
     }
 

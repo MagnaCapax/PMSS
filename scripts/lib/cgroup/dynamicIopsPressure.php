@@ -28,8 +28,14 @@ function pmssDynamicIopsPressure(iterable $samples, int $now): array
         }
     }
     foreach (['blend' => 'io', 'iowait_blend' => 'iowait'] as $field => $kind) {
-        $windows = $pressure[$kind];
-        $pressure[$field] = in_array(null, $windows, true) ? null : (12 * $windows[5] + 4 * $windows[15] + $windows[60]) / 17;
+        // Renormalise complete windows; the contiguous prefix still requires a valid newest bucket (#1449).
+        $sum = 0.0; $weight = 0;
+        foreach ([5 => 12, 15 => 4, 60 => 1] as $minutes => $windowWeight) {
+            if ($pressure[$kind][$minutes] === null) continue;
+            $sum += $windowWeight * $pressure[$kind][$minutes];
+            $weight += $windowWeight;
+        }
+        $pressure[$field] = $weight > 0 ? $sum / $weight : null;
     }
     // /home small-read latency (O_DIRECT ioping): mean of the valid probes in the last three buckets.
     // One probe is noisy; one missed probe must not drop the input for three cycles (ADR 0236).

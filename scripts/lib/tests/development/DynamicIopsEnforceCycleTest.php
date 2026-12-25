@@ -3,11 +3,33 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/DynamicIopsEnforceFixture.php';
+require_once __DIR__.'/../../cgroup/dynamicIopsPressure.php';
 
 /** Exercise enforced caps through the actual cron and writer without real sysfs. */
 class DynamicIopsEnforceCycleTest extends TestCase
 {
     use DynamicIopsEnforceFixture;
+
+    public function testFirstSampleAndHistoryHoleRestoreReadCapsAfterBoot(): void
+    {
+        $now = 1800000000; $samples = [];
+        for ($n = 0; $n < 12; $n++) $samples[] = ['time' => $now - 300 * $n,
+            'psiFullAvg300' => 0, 'cpuIowaitPct' => 85];
+        $holed = $samples; unset($holed[2]);
+        $readPath = '/sys/fs/cgroup/blkio/user.slice/user-1001.slice/blkio.throttle.read_iops_device';
+        foreach ([[[$samples[0]], true], [$holed, true], [array_slice($samples, 1), false]] as [$history, $applies]) {
+            // Feed the real sampler result into the existing memory-only cron/writer fixture.
+            $pressure = \pmssDynamicIopsPressure($history, $now);
+            foreach (['ssd', 'nvme'] as $media) {
+                $row = $this->enforceCycle(['media' => $media, 'capacity' => 1000.0,
+                    'pressure' => $pressure, 'kernel' => [$readPath => '']]);
+                $this->pmssAssertArraySubsetSame(['fallback' => $applies ? null : 'missing-pressure',
+                    'read_action' => $applies ? 'apply' : 'keep-kernel',
+                    'read_caps' => $applies ? ['fixture' => 7500] : null], $row['logs']['PMSS_DYNAMIC_IOPS_LOG'][0]);
+                $this->assertSame($applies ? '8:0 7500' : '', $row['kernel'][$readPath]);
+            }
+        }
+    }
 
     public function testMdAndPlainHostsReachGuardedWriterAndPrivateAudit(): void
     {

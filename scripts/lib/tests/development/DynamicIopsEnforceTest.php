@@ -72,7 +72,7 @@ class DynamicIopsEnforceTest extends TestCase
         }
     }
 
-    public function testIowaitBlendRequiresEveryWindowAndUsesTwelveFourOne(): void
+    public function testIowaitBlendUsesAvailableCompleteWindowsAndTwelveFourOne(): void
     {
         $now = 1800000000; $samples = [];
         for ($n = 0; $n < 12; $n++) $samples[] = ['time' => $now - 300 * $n,
@@ -81,7 +81,51 @@ class DynamicIopsEnforceTest extends TestCase
         foreach ([0, 1, 2, 3, 11] as $missing) {
             $bad = $samples; unset($bad[$missing]['cpuIowaitPct']);
             $result = \pmssDynamicIopsPressure($bad, $now);
-            $this->pmssAssertArraySubsetSame(['iowait_blend' => null, 'blend' => 15.0], $result);
+            $this->pmssAssertArraySubsetSame(['iowait_blend' => $missing === 0 ? null : ($missing < 3 ? 12.0 : 10.0),
+                'blend' => 15.0], $result);
+        }
+    }
+
+    public function testWarmupAndHoledHistoryProduceCurbedCapsInEverySteeringMode(): void
+    {
+        $now = 1800000000; $samples = [];
+        for ($n = 0; $n < 12; $n++) $samples[] = ['time' => $now - 300 * $n,
+            'psiFullAvg300' => 0, 'cpuIowaitPct' => 85, 'iopingHomeMs' => 0.2];
+        $holed = $samples; unset($holed[2]); // #1449: the missing sample ten minutes back.
+        $users = $this->users(); $policy = $this->policy();
+        foreach (['ssd', 'nvme', 'hdd'] as $media) {
+            foreach ([null, 0.2] as $reference) {
+                foreach ([$samples, [$samples[0]], array_slice($samples, 0, 3), $holed] as $history) {
+                    $pressure = \pmssDynamicIopsPressure($history, $now) + ['media' => $media,
+                        'latency_reference_ms' => $reference, 'probe_multiplier' => 10.0];
+                    $result = \pmssDynamicIopsAllocate($users, $policy, $pressure, 1000.0, null, null, false);
+                    $this->pmssAssertArraySubsetSame(['fallback' => null, 'curb_factor' => 0.75,
+                        'pool_uncurbed' => 10000.0, 'pool' => 7500.0,
+                        'steer' => $media === 'hdd' ? 'probe' : ($reference === null ? 'pressure' : 'latency')], $result);
+                    $this->assertSame(['fixture' => 7500], \pmssDynamicIopsReadCaps($users, $policy, $result));
+                }
+            }
+        }
+    }
+
+    public function testMissingNewestEvidenceKeepsSolidStateCapsButPreservesProbeExemption(): void
+    {
+        $now = 1800000000; $users = $this->users(); $policy = $this->policy();
+        foreach ([[], [['time' => $now - 300, 'psiFullAvg300' => 0, 'cpuIowaitPct' => 85]],
+            [['time' => $now, 'psiFullAvg300' => 101, 'cpuIowaitPct' => 85]]] as $samples) {
+            foreach (['ssd', 'nvme', 'hdd'] as $media) {
+                foreach ([null, 0.2] as $reference) {
+                    $pressure = array_replace(\pmssDynamicIopsPressure($samples, $now), ['media' => $media,
+                        'latency_ms' => 0.2, 'latency_reference_ms' => $reference,
+                        'previous_multiplier' => 10.0, 'probe_multiplier' => 10.0]);
+                    $result = \pmssDynamicIopsAllocate($users, $policy, $pressure, 1000.0, null, null, false);
+                    $this->assertSame($media === 'hdd' ? null : 'missing-pressure', $result['fallback']);
+                    $curb = $pressure['iowait_blend'] === null ? 1.0 : 0.75;
+                    $this->assertSame($curb, $result['curb_factor']);
+                    $this->assertSame($media === 'hdd' ? ['fixture' => (int) (10000 * $curb)] : null,
+                        \pmssDynamicIopsReadCaps($users, $policy, $result));
+                }
+            }
         }
     }
 

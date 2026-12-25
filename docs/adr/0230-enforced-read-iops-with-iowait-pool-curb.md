@@ -113,3 +113,34 @@ existing mode-0600 snapshot/audit logs with ADR 0229's retention and guards.
 - [Aggregate placement](0176-opt-in-aggregate-cgroup-v1-io-placement.md)
 - [Private observation and audit](0229-io-sharing-observation-and-audit-history.md)
 - [Rollout procedure](../cgroup.md#enforced-read-iops-rollout)
+
+## Amendment 2026-12-25: first-sample recovery (#1449)
+
+ADR 0177's dated amendment renormalises both blends over complete available
+windows. Startup without evidence still adds no cap on pressure/latency-steered
+hosts: an absent or invalid newest PSI value retains `missing-pressure` and
+`keep-kernel`, even when a previous latency multiplier exists. A valid newest
+sample can now produce a cap map without waiting for twelve samples, provided
+the existing ceiling, cohort, quota/weight, settings and publication guards pass.
+No persisted cap map or boot-time sampler is introduced.
+
+The iowait curb follows the same rule independently, in every steering mode.
+At 85% iowait a complete newest window still gives factor 0.75 when a sample
+ten minutes back is missing. For an uncurbed pool of 10000 the pool is 7500;
+it must not silently revert to 10000 because the longer windows are absent.
+With no valid newest iowait value the existing factor-1 behavior remains.
+
+The sampler runs every five minutes and measures for 120 seconds; the next cap
+cycle consumes its result. Recovery is therefore expected roughly 6–11 minutes
+after cron starts, not immediately at boot, assuming healthy sampling and all
+other allocation prerequisites. This is a scheduling estimate, not hardware
+acceptance. `read_action=apply` alone still does not prove a successful write.
+
+Remaining acceptance on a capped solid-state QA host: record sample timestamps,
+both blends, fallback/action, selected read caps and actual cgroup-v1 throttle
+files across an update/reboot and a separate missed historical sample. Confirm
+allocation resumes on the first valid newest sample with a current ceiling,
+the kernel holds the selected caps, and `.readLimit`/Info refresh. Confirm a
+missing newest sample keeps existing caps, and check actual delivered reads and
+account responsiveness under load. No production deployment or reboot is part
+of the offline regression checks.
