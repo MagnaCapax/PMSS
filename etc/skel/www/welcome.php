@@ -401,7 +401,8 @@ if (file_exists('openvpn-config.tgz')) {
                 if (!visible()) { if (!hiddenSince) hiddenSince = Date.now(); return; }
                 var away = hiddenSince ? Date.now() - hiddenSince : 0, active = document.activeElement;
                 hiddenSince = 0;
-                if (away > 600000 && !(active && /^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(active.tagName))) location.reload();
+                var draft = document.getElementById('h-support-text');
+                if (away > 600000 && !(draft && draft.value) && !(active && /^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(active.tagName))) location.reload();
             }, 15000);
         })();
 <?php if ($pmssPikkumiesState['visible']): ?>
@@ -513,7 +514,7 @@ if (file_exists('openvpn-config.tgz')) {
                 .then(function (answer) {
                     show(answer.message || 'Support could not be reached just now.', !answer.ok && !answer.pikkumies);
                     if (answer.ok && answer.pikkumies) pmssSupportActivityWatch(answer.sent);
-                    else if (answer.ok) form.text.value = '';
+                    else if (answer.ok && form.text.value === fields.text) form.text.value = '';
                 })
                 .catch(function () { show('Support could not be reached just now.', true); })
                 .then(function () { button.disabled = false; });
