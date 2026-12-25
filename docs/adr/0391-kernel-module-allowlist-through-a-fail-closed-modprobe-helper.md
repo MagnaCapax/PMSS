@@ -4,7 +4,7 @@ Date: 2026-12-25
 Category: security
 
 ## Status
-Proposed
+Accepted
 
 ## Context
 The Dirty Wrap local root (CVE-2026-145930) reached `tls` through the `bonding`
@@ -102,7 +102,12 @@ occupies one helper at a time, and the kernel caps concurrent helpers
 whole host (the count is shared between parallel helpers under a lock), then
 only counted; a root PHP process opening an HTTPS connection asks for
 `tcp-ulp-tls` as above, is refused and logged each time, so a rare refusal can be
-hidden behind those lines for that minute. A parallel flood of 120 unprivileged
+hidden behind those lines for that minute. Every rootless Docker daemon start
+asks for `net-pf-16-proto-6` (libnetwork opens a NETLINK_XFRM socket when the daemon starts, warns and goes on
+without IPsec rules when it fails: moby `daemon/libnetwork/ns/init_linux.go`), which resolves to
+`xfrm_user`, a Dirty Frag module the registry blocks and `install xfrm_user /bin/false` already refused before
+this change, so the daemon behaves as it did and each start only adds one log line; a reboot of a host with
+many such daemons spends the 20-line budget of its first minutes on them. A parallel flood of 120 unprivileged
 requests for an unlisted protocol wrote exactly 20 log lines on the testing VM.
 The list is census-derived: it also holds modules a single account may have
 caused to load (`sctp` on a few hosts), and a module's presence is a statement
@@ -135,6 +140,24 @@ alias block, `bonding` and `tls` load as well. After each reboot the md array as
 `/home` was mounted, the network and WireGuard were up, nginx answered HTTPS, `tls` and
 `bonding` were not loaded and the kernel log held no refusal. Fixture tests run the helper
 as the kernel does against a modprobe stub, including 40 parallel helpers against the log cap.
+
+Production, 2026-12-25: five hosts reached this change through `update.php`, all on 7.3 kernels; four were
+rebooted afterwards onto 7.3.9 and one stayed on 7.3.4. Read-only reads of the kernel log and journal (every
+boot of the day), `/proc/sys/kernel/modprobe`, the list file, `lsmod`, `tc` and process counts, one to two hours
+after each update: the helper was `kernel.modprobe` on all five, the update's audit named at most `tls`, and the
+logged refusals were two texts only: `net-pf-16-proto-6` resolving to `xfrm_user` (113 lines, the rootless
+Docker daemon starts above) and `tcp-ulp-tls` resolving to `off` (2 lines, the ADR 0384 alias, root PHP as above).
+The cap dropped 32 further lines on three hosts, whose names are not known; every later minute holds the same two
+texts and no other name. The host that was not rebooted logged nothing. After the reboots the features that ask
+the kernel for modules were up: rootless Docker daemons on all five hosts with containers running on at least
+three, `overlay` loaded after boot on three of the rebooted hosts and `veth` on two, the FireQoS tree (an `htb`
+root, `fq_codel` leaves, `u32` filters) rebuilt, the `xt_owner` accounting rules, a WireGuard link, a `tun` link
+and zswap with `lz4`. Not covered: no 6.1 host has the helper in production, so on 6.1 only name resolution was
+checked, with `modprobe -R` for 566 request names (netfilter, qdisc, link types, filesystems, protocols, crypto,
+md, devices) on a 6.1.0-54 and a 7.3.9 host against the list. The names the features above ask for resolve to a
+listed or built-in module on both; the names that resolve to unlisted modules are protocols, filesystems, tunnel,
+qdisc and classifier types that none of those features were seen to ask for. `iptables` is the nft backend on
+the host read, so `iptable_raw` is not requested there.
 
 ## References
 - [ADR 0384: Guard kernel TLS autoload mitigation against host bond use](0384-kernel-tls-autoload-bond-guard.md)
