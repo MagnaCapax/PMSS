@@ -76,7 +76,7 @@ class SkeletonWebLocalAssetTest extends TestCase
                 'statsAccountResources.php', 'statsAccountResourcesModel.php', 'statsAccountResourcesState.php']),
             array_map(static function (string $name): string { return 'www/rutorrent/plugins/erasedata/'.$name; },
                 ['listGuard.php', 'shared.php', 'update.php', 'fin.sh', 'action.php']),
-            ['bin/mediaStackProwlarr.sh', 'bin/mediaStackRadarr.sh']
+            ['bin/mediaStackProwlarr.sh', 'bin/mediaStackRadarr.sh', 'bin/mediaStackLinks.sh']
         );
         $this->assertSame([], array_values(array_diff($mustArrive, $delivered)), 'files every account must receive are not delivered');
     }

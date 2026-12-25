@@ -1817,16 +1817,25 @@ LIGHTTPD;
             '.config/sabnzbd/sabnzbd.ini' => "[misc]\nport = 18080\nurl_base = /public-fixtur01/sabnzbd\npassword = keep\n",
             '.config/autobrr/config.toml' => "port = 17474\nbaseUrl = \"/public-fixtur01/autobrr/\"\n",
             '.bashrc.custom' => "alias autobrr='tmux new-session -d -s \"autobrr\" \"AUTOBRR__BASE_URL=/public-\$(id -un)/autobrr/ x\"'\n",
+            'bin/mediaStackLinks.sh' => $this->pmssReadRepoFile('etc/skel/bin/mediaStackLinks.sh'),
         );
         foreach ($files as $path => $content) {
             $this->pmssWriteRelativeFile($home, $path, $content);
         }
         chmod($home.'/.config/sabnzbd/sabnzbd.ini', 0600);
+        // The links the apps hold about each other, as they sat in the databases when the apps were at the old base URLs.
+        $withDatabases = trim((string) shell_exec('command -v sqlite3 2>/dev/null')) !== '';
+        if ($withDatabases) {
+            $this->pmssExecShellCommand('sqlite3 '.escapeshellarg($home.'/.config/prowlarr/prowlarr.db').' '.escapeshellarg('CREATE TABLE Applications (Id INTEGER PRIMARY KEY, Name TEXT, Settings TEXT);'
+                ."INSERT INTO Applications (Name, Settings) VALUES ('Sonarr', '{\"prowlarrUrl\": \"http://127.0.0.1:19696/public-fixtur01/prowlarr\", \"baseUrl\": \"http://127.0.0.1:18989/public-fixtur01/sonarr\"}');"
+                ."INSERT INTO Applications (Name, Settings) VALUES ('Radarr', '{\"prowlarrUrl\": \"http://127.0.0.1:19696/public-fixtur01/prowlarr\", \"baseUrl\": \"http://127.0.0.1:17878/public-fixtur01/radarr\"}');"));
+        }
         $functions = $this->pmssExtractShellFunctions($this->script, array(
             'sed_replacement_escape', 'sabnzbd_misc_value_set', 'existing_value_from_ini', 'existing_port_from_ini',
             'existing_port_from_xml_tag', 'media_stack_app_installed', 'media_stack_literal_replace', 'media_stack_jellyfin_base_move',
             'media_stack_autobrr_alias_converge', 'lighttpd_media_stack_app_block_write',
-            'lighttpd_media_stack_proxy_block_write', 'lighttpd_media_stack_config_write', 'media_stack_move_app_paths',
+            'lighttpd_media_stack_proxy_block_write', 'lighttpd_media_stack_config_write', 'media_stack_apps_on_account_path',
+            'media_stack_links_move', 'media_stack_move_app_paths',
         ));
         $script = implode("\n", array(
             '#!/usr/bin/env bash', 'set -Eeuo pipefail',
@@ -1867,6 +1876,14 @@ LIGHTTPD;
         }
         $this->assertStringNotContainsString('jellyfin', $routes, 'Jellyfin is not installed in this fixture');
         $this->assertSame(array(), glob($home.'/.config/*/*.pmss.*'), 'no temporary files are left');
+        if ($withDatabases) {
+            $settings = function ($name) use ($home) {
+                return trim($this->pmssExecShellCommand('sqlite3 '.escapeshellarg($home.'/.config/prowlarr/prowlarr.db')." \"SELECT Settings FROM Applications WHERE Name = '$name'\"")['output']);
+            };
+            $this->assertSame('{"prowlarrUrl": "http://127.0.0.1:19696/user-fixtur01/apps/prowlarr", "baseUrl": "http://127.0.0.1:18989/user-fixtur01/apps/sonarr"}', $settings('Sonarr'), 'the moved apps\' links follow');
+            $this->assertSame('{"prowlarrUrl": "http://127.0.0.1:19696/user-fixtur01/apps/prowlarr", "baseUrl": "http://127.0.0.1:17878/public-fixtur01/radarr"}', $settings('Radarr'), 'the link to the app whose base URL the account chose stays');
+            $this->assertTrue(is_file($home.'/.config/prowlarr/prowlarr.db.pmss-links.bak'), 'the edited database keeps a copy');
+        }
     }
 
     public function testLighttpdMediaStackFragmentWriteIsAtomic(): void

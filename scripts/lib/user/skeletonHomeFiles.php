@@ -13,7 +13,7 @@ function pmssUserSkeletonHomeFiles(bool $afterPanel = false): array
     if ($afterPanel) return ['.scriptsInc.php', 'radarr-sonarr.txt'];
     return [
         '.rtorrentExecute.php', '.rtorrentRestart.php', '.rtorrentThrottleInit.php', '.bashrc',
-        'install-media-stack.sh', 'bin/mediaStackProwlarr.sh', 'bin/mediaStackRadarr.sh', 'install-ai-tools.sh',
+        'install-media-stack.sh', 'bin/mediaStackProwlarr.sh', 'bin/mediaStackRadarr.sh', 'bin/mediaStackLinks.sh', 'install-ai-tools.sh',
         'bin/docker-install-lsio', 'bin/dockerInstallLsio.php', 'bin/dockerInstallLsioTorrent.php',
         'bin/dockerLsioSeed.php', 'bin/dockerLsioSeedHttp.php', 'bin/docker-install-wireguard.sh',
         'bin/wordpress/compose.yaml', 'bin/wordpress/nginx.conf', 'bin/wordpress/bootstrap.php',

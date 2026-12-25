@@ -3014,11 +3014,38 @@ media_stack_jellyfin_base_move() {
 	return "$rc"
 }
 
+# The apps whose base URL is now under the account path, one per line.
+media_stack_apps_on_account_path() {
+	local app config
+	for app in sonarr radarr prowlarr; do
+		grep -qsF "<UrlBase>${MEDIA_STACK_APP_BASE}/${app}</UrlBase>" "$HOME/.config/${app}/config.xml" && echo "$app"
+	done
+	config="$HOME/.config/sabnzbd/sabnzbd.ini"
+	if [[ -f "$config" && ! -L "$config" && "$(existing_value_from_ini "$config" url_base)" == "${MEDIA_STACK_APP_BASE}/sabnzbd" ]]; then
+		echo sabnzbd
+	fi
+	grep -qsF "<BaseUrl>${MEDIA_STACK_APP_BASE}/jellyfin</BaseUrl>" "$JELLYFIN_CONFIG_DIR/network.xml" "$JELLYFIN_CONFIG_DIR/system.xml" && echo jellyfin
+	grep -qsF "\"${AUTOBRR_BASE_URL}\"" "$HOME/.config/autobrr/config.toml" && echo autobrr
+	return 0
+}
+
+# Move the links the apps store about each other (~/bin/mediaStackLinks.sh) for the apps named in "$@".
+# Returns 1 when the helper is missing or a database could not be edited; the next update tries again.
+media_stack_links_move() {
+	if [[ ! -r "$HOME/bin/mediaStackLinks.sh" ]]; then
+		log_warn "Stored app links helper missing; update PMSS so the apps keep reaching each other"
+		return 1
+	fi
+	# shellcheck source=etc/skel/bin/mediaStackLinks.sh
+	source "$HOME/bin/mediaStackLinks.sh"
+	media_stack_links_converge "$@"
+}
+
 # Move base URLs PMSS wrote earlier from /public-<user>/<app> to /user-<user>/apps/<app>
 # Values the account set itself are left alone. Running apps whose base URL
 # changed are restarted, then the routes are rewritten and lighttpd reloads them.
 media_stack_move_app_paths() {
-	local app moved=() config
+	local app moved=() config on_account_path=() restart=() links_rc=0
 	USERNAME=$(whoami)
 	HOSTNAME=$(hostname)
 	if [[ ! -f "$HOME/.lighttpd/custom.d/media-stack.conf" || -L "$HOME/.lighttpd/custom.d/media-stack.conf" ]]; then
@@ -3028,7 +3055,10 @@ media_stack_move_app_paths() {
 	# Routes already written for the account path: nothing to move, nothing to restart.
 	if grep -qF "\"^${MEDIA_STACK_APP_BASE}/" "$HOME/.lighttpd/custom.d/media-stack.conf"; then
 		log_info "Media-stack app pages already use ${MEDIA_STACK_APP_BASE}/<app>/; nothing to move"
-		return 0
+		# The links the apps store about each other may still name the old paths (an earlier move that could not edit them).
+		mapfile -t on_account_path < <(media_stack_apps_on_account_path)
+		media_stack_links_move "${on_account_path[@]}"
+		return $?
 	fi
 	for app in sonarr radarr prowlarr; do
 		media_stack_literal_replace "$HOME/.config/${app}/config.xml" "<UrlBase>${MEDIA_STACK_PUBLIC_BASE}/${app}</UrlBase>" \
@@ -3044,15 +3074,8 @@ media_stack_move_app_paths() {
 	media_stack_autobrr_alias_converge
 	# A move that failed after changing base URLs left them on the account path: a retry finds
 	# nothing to replace, so restart every app that now uses the account path, not only this run's.
-	for app in sonarr radarr prowlarr; do
-		grep -qsF "<UrlBase>${MEDIA_STACK_APP_BASE}/${app}</UrlBase>" "$HOME/.config/${app}/config.xml" && moved+=("$app")
-	done
-	config="$HOME/.config/sabnzbd/sabnzbd.ini"
-	if [[ -f "$config" && ! -L "$config" && "$(existing_value_from_ini "$config" url_base)" == "${MEDIA_STACK_APP_BASE}/sabnzbd" ]]; then
-		moved+=(sabnzbd)
-	fi
-	grep -qsF "<BaseUrl>${MEDIA_STACK_APP_BASE}/jellyfin</BaseUrl>" "$JELLYFIN_CONFIG_DIR/network.xml" "$JELLYFIN_CONFIG_DIR/system.xml" && moved+=(jellyfin)
-	grep -qsF "\"${AUTOBRR_BASE_URL}\"" "$HOME/.config/autobrr/config.toml" && moved+=(autobrr)
+	mapfile -t on_account_path < <(media_stack_apps_on_account_path)
+	moved+=("${on_account_path[@]}")
 
 	SABNZBD_PORT="$(pick_existing_or_reserved_port "$(existing_port_from_ini "$HOME/.config/sabnzbd/sabnzbd.ini" "port")" sabnzbd)"
 	RADARR_PORT="$(pick_existing_or_reserved_port "$(existing_port_from_xml_tag "$HOME/.config/radarr/config.xml" "Port")" radarr)"
@@ -3070,13 +3093,22 @@ media_stack_move_app_paths() {
 	}
 	chmod 640 "$HOME/.lighttpd/custom.d/media-stack.conf" 2>/dev/null || true
 
+	# Stop the running apps whose base URL moved, move the links the apps store about each other while they
+	# are stopped (an app whose database needs the edit but did not move is stopped and started by the helper),
+	# then start them again.
+	restart=()
 	for app in $(printf '%s\n' "${moved[@]}" | sort -u); do
 		media_stack_session_owned "$app" || continue
 		media_stack_session_kill_owned "$app"
+		restart+=("$app")
+	done
+	media_stack_links_move "${on_account_path[@]}" || links_rc=1
+	for app in "${restart[@]}"; do
 		START_APP="$app" media_stack_start_stopped || log_warn "Restart $app to use its new address"
 	done
 	media_stack_lighttpd_restart
 	log_ok "App web pages are now under https://${HOSTNAME}${MEDIA_STACK_APP_BASE}/<app>/"
+	return "$links_rc"
 }
 
 if [[ -n "$SECURE_APP" ]]; then
@@ -3130,6 +3162,9 @@ if [[ $DRY_RUN -eq 0 ]]; then
 	while IFS= read -r app; do
 		media_stack_session_kill_owned "$app"
 	done < <(media_stack_sessions "${MEDIA_STACK_STOP_SESSIONS[@]}")
+	# Every app is about to get its base URL under the account path: the links the apps store about each
+	# other follow while the apps are stopped (a failure is retried by the next update's path move).
+	media_stack_links_move sonarr radarr prowlarr sabnzbd autobrr jellyfin || log_warn "Stored app links were not moved; the next PMSS update retries"
 fi
 
 # Install Cloudplow (unchanged, repo active)
