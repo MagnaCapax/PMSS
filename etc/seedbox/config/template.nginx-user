@@ -190,8 +190,9 @@ location /user-##username/ {
         }
         # The same rule by Origin, for requests without Fetch Metadata such as WebSocket handshakes.
         # Origin null passes on a same-origin request: pages sent with Referrer-Policy: no-referrer use it.
+        # A browser extension posting with its own origin (chrome-extension, moz-extension, safari-web-extension) passes.
         set $pmss_origin "$http_origin|$scheme://$http_host|$http_sec_fetch_site";
-        if ($pmss_origin ~ "^(?!null\|[^|]*\|same-origin$)([^|]+)\|(?!\1\|)") {
+        if ($pmss_origin ~ "^(?!null\|[^|]*\|same-origin$)(?!(?:chrome|moz|safari-web)-extension://)([^|]+)\|(?!\1\|)") {
                 return 403;
         }
         if ($pmss_document ~ "^(?:document|iframe|frame|object|embed):(?!same-origin:)") {
@@ -332,8 +333,9 @@ location /webdav-##username/ {
         }
         # The same rule by Origin, for requests without Fetch Metadata such as WebSocket handshakes.
         # Origin null passes on a same-origin request: pages sent with Referrer-Policy: no-referrer use it.
+        # A browser extension posting with its own origin (chrome-extension, moz-extension, safari-web-extension) passes.
         set $pmss_origin "$http_origin|$scheme://$http_host|$http_sec_fetch_site";
-        if ($pmss_origin ~ "^(?!null\|[^|]*\|same-origin$)([^|]+)\|(?!\1\|)") {
+        if ($pmss_origin ~ "^(?!null\|[^|]*\|same-origin$)(?!(?:chrome|moz|safari-web)-extension://)([^|]+)\|(?!\1\|)") {
                 return 403;
         }
         if ($pmss_document ~ "^(?:document|iframe|frame|object|embed):(?!same-origin:)") {
@@ -386,8 +388,9 @@ location /deluge-##username/ {
     }
     # The same rule by Origin, for requests without Fetch Metadata such as WebSocket handshakes.
     # Origin null passes on a same-origin request: pages sent with Referrer-Policy: no-referrer use it.
+    # A browser extension posting with its own origin (chrome-extension, moz-extension, safari-web-extension) passes.
     set $pmss_origin "$http_origin|$scheme://$http_host|$http_sec_fetch_site";
-    if ($pmss_origin ~ "^(?!null\|[^|]*\|same-origin$)([^|]+)\|(?!\1\|)") {
+    if ($pmss_origin ~ "^(?!null\|[^|]*\|same-origin$)(?!(?:chrome|moz|safari-web)-extension://)([^|]+)\|(?!\1\|)") {
             return 403;
     }
     if ($pmss_document ~ "^(?:document|iframe|frame|object|embed):(?!same-origin:)") {

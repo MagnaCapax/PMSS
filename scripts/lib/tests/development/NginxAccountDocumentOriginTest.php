@@ -185,6 +185,20 @@ class NginxAccountDocumentOriginTest extends TestCase
             ['empty', 'cross-site', '', 403, 'null'],
             ['empty', 'none', '', 403, 'null'],
             ['', '', self::basic($owner), 403, 'null'],
+            // A browser extension posting with its own origin passes, with or without Fetch Metadata and only with the account's own login.
+            ['', '', self::basic($owner), 0, 'chrome-extension://abcdefghijklmnopabcdefghijklmnop'],
+            ['', '', self::basic($owner), 0, 'moz-extension://0a1b2c3d-4e5f-6789-abcd-ef0123456789'],
+            ['', '', self::basic($owner), 0, 'safari-web-extension://0A1B2C3D-4E5F-6789-ABCD-EF0123456789'],
+            ['empty', 'none', self::basic($owner), 0, 'chrome-extension://abcdefghijklmnopabcdefghijklmnop'],
+            ['', '', self::basic('abcd'), 403, 'chrome-extension://abcdefghijklmnopabcdefghijklmnop'],
+            // Nothing broader than those three schemes: other schemes, lookalikes and a scheme inside another origin stay refused.
+            ['', '', self::basic($owner), 403, 'ms-browser-extension://abcdefghijklmnopabcdefghijklmnop'],
+            ['', '', self::basic($owner), 403, 'moz-extensions://0a1b2c3d'],
+            ['', '', self::basic($owner), 403, 'xchrome-extension://abcdefghijklmnop'],
+            ['', '', self::basic($owner), 403, 'web-extension://abcdefghijklmnop'],
+            ['', '', self::basic($owner), 403, 'chrome-extension:abcdefghijklmnop'],
+            ['', '', self::basic($owner), 403, 'https://chrome-extension://abcdefghijklmnop'],
+            ['', '', self::basic($owner), 403, 'https://chrome-extension.example'],
         ];
         // The web UIs: same table; a request with an Origin meets their own exact-Origin rule instead.
         foreach (self::UI_PATHS as $ui) {
@@ -393,6 +407,22 @@ class NginxAccountDocumentOriginTest extends TestCase
         $this->assertSame(200, $noReferrer['status'], 'a no-referrer page of this origin may post to itself');
         $sameOrigin = $this->request($listen, 'GET', '/user-runown/x', ['Origin' => 'http://qa.invalid', 'Authorization' => $own]);
         $this->assertSame(200, $sameOrigin['status'], 'this origin\'s own requests are proxied');
+        // A browser extension posts with its own origin: three schemes pass with the account's login, nothing broader does.
+        foreach (['chrome-extension://abcdefghijklmnopabcdefghijklmnop', 'moz-extension://0a1b2c3d-4e5f-6789-abcd-ef0123456789',
+            'safari-web-extension://0A1B2C3D-4E5F-6789-ABCD-EF0123456789'] as $extension) {
+            foreach (['/user-runown/x', '/deluge-runown/json'] as $path) {
+                $post = $this->request($listen, 'POST', $path, ['Origin' => $extension, 'Authorization' => $own, 'Content-Length' => '0']);
+                $this->assertSame(200, $post['status'], $extension.' posting to '.$path);
+                $this->assertStringContainsString('UPSTREAM '.$path.' AUTH='.$own, $post['body'], $extension.' reaches the account server at '.$path);
+            }
+            $wrongLogin = $this->request($listen, 'POST', '/user-runown/x', ['Origin' => $extension, 'Authorization' => self::basic('other'), 'Content-Length' => '0']);
+            $this->assertSame(403, $wrongLogin['status'], $extension.' with Basic credentials of a different login name');
+        }
+        foreach (['ms-browser-extension://abcdefghijklmnop', 'https://chrome-extension://abcdefghijklmnop', 'xchrome-extension://abcdefghijklmnop'] as $other) {
+            $refused = $this->request($listen, 'POST', '/user-runown/x', ['Origin' => $other, 'Authorization' => $own, 'Content-Length' => '0']);
+            $this->assertSame(403, $refused['status'], $other.' stays refused');
+            $this->assertStringNotContainsString('UPSTREAM', $refused['body']);
+        }
         $same = $this->request($listen, 'GET', '/user-runown/x', ['Sec-Fetch-Dest' => 'empty', 'Sec-Fetch-Site' => 'same-origin', 'Authorization' => $own]);
         $this->assertSame(200, $same['status'], 'the panel\'s own requests are left to the account server');
 
