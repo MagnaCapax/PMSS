@@ -2755,8 +2755,9 @@ Automation often invokes these utilities; below are expected inputs and effects.
     demand is constructed with its row annotations, without an intermediate
     bounds map. Full-payload characterization retains numeric types, key order,
     explicit/tier limits, fallbacks and mixed numeric/string account keys.
-  - `pmssDynamicIopsSettings()` accepts `enforce` (shipped default) and `off`;
-    the removed `shadow` maps to `enforce`. Floor defaults to 15. Invalid knobs
+  - `pmssDynamicIopsSettings()` resolves the shipped `auto` using the kernel
+    and controller checks in ADR 0271. It accepts `enforce` and `off`.
+    Omitted mode and the removed `shadow` map to `enforce`. Floor defaults to 15. Invalid knobs
     return null. Curb defaults are 50/80%
     iowait, maximum cut 0.25; start must be below full, both within 0..100,
     cut within 0..1. Quota exponent is only 1.0 (default) or 0.5.
@@ -2770,9 +2771,10 @@ Automation often invokes these utilities; below are expected inputs and effects.
     Invalid policy, missing rows or allocator fallback returns null, never
     legacy caps. The writer consumes the map without recomputing it.
   - `pmssBfqUserWeight()` shares the direct BFQ cron's exact explicit/RAM/bonus
-    calculation with the enforce cohort. The IOPS cron allocates once. Enforce
+    calculation with the enforce cohort. Enforce
     permits md-backed `/home`.
-  - `pmssDynamicIopsShadowCycle(users, policy, &result, readOnly, cohortComplete, &observed)`
+  - `pmssDynamicIopsShadowCycle(users, policy, &result, readOnly, cohortComplete, &observed, device, majMin)`
+    accepts the writer's optional device snapshot. The full cycle
     passes the prior cap and sample to the writer for status publication only
     after a successful or unchanged read limit (ADR 0232). The root-only log records
     `read_caps` and `read_action=apply|keep-kernel`; apply describes available
@@ -2785,9 +2787,16 @@ Automation often invokes these utilities; below are expected inputs and effects.
     `read_action=keep-kernel`. Write-cap handling is unchanged. Successful changed
     dynamic reads audit with source `dynamic-iops`. `--dry-run`, enforce's
     `PMSS_DRY_RUN=1`, and census write neither caps nor JSONL rows.
-  - Switching to off/shadow restores legacy calculation and audit source on the
-    next IOPS cycle. Legacy no-op-on-empty still applies; no cap-clear operation
-    is introduced. See ADR 0230 and docs/cgroup.md for rollout prerequisites.
+  - `pmssDynamicIopsDemandCaps()` uses `pmssDynamicIopsProject()` with the
+    current slot's logged, curbed pool for the same major/minor. A short
+    observation requires a baseline at or after that full pass, at least 60
+    seconds old. A missing or reset count or absent positive cap leaves that
+    reader unchanged. Counter persistence precedes any short-pass write.
+    Full and demand writes share the cron lock, account ceilings, budget check,
+    writer and change audit. Only full passes advance steering and log
+    allocations. See ADR 0256 and docs/cgroup.md for the state lifetimes.
+  - Switching to off restores legacy calculation on the next full pass and
+    clears dynamic caps without a replacement, subject to monthly holds.
 
 - scripts/lib/cgroup/directApply.php / direct IOPS and BFQ cron writers
   - `pmssIopsParseSpec()` and `pmssIopsWriteThrottle()` retain their parser,

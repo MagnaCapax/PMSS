@@ -60,6 +60,18 @@ clearing, retaining both UID lookups and their error accounting.
 - Reverting the commit restores the original cron and reporting bodies without
   migrating state, configuration, commands or customer files.
 
+### Amendment 2026-12-25 — one writer for full and demand passes (#1448)
+
+The CLI accepts `--demand` (ADR 0256). Census takes precedence. CLI and
+environment dry runs suppress writes on either path. Reboot, scheduled and
+manual mutations take the same `cgroupIopsLimitApply` cron lock before
+sampling counters or applying limits. Root and v1 preflight remain mandatory.
+Only the full pass reconciles slice permissions, legacy caps, write IOPS and
+bandwidth. Both paths recheck budget holds and use the existing read writer,
+audit and private status publication. Unchanged short-pass targets need no
+write, budget bookkeeping or status refresh. Resolve the mount once and pass
+the same device and major/minor to observation and application.
+
 ## Security Review
 
 The cgroup-v1 release-agent history, including CVE-2022-0492, makes target

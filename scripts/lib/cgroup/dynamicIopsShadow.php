@@ -63,18 +63,50 @@ function pmssDynamicIopsBenchmark(string $path, string $homeDevice): ?float
     return $latest;
 }
 
+/** Reuse one logged host pool for the remainder of its five-minute slot. Never advance a probe or latency step. */
+function pmssDynamicIopsDemandCaps(array $users, array $policy, array $settings, string $majMin, bool $readOnly, array &$observed): array
+{
+    $now = time();
+    $state = pmssJsonFileReadAssoc(pmssResolvePathFromEnv('PMSS_DYNAMIC_IOPS_STEER_STATE', '/var/run/pmss/dynamic-iops-steer.json'), true);
+    $then = $state['time'] ?? null;
+    $pool = pmssFiniteNonNegativeFloat($state['pool'] ?? null);
+    if (!is_int($then) || $then > $now - 60 || intdiv($then, 300) !== intdiv($now, 300)
+        || ($state['device'] ?? null) !== $majMin || $pool === null || $pool <= 0 || $pool >= PHP_INT_MAX) return [];
+
+    $observed = pmssDynamicIopsContentionObserve($users, $majMin, $now, $readOnly,
+        PMSS_DYNAMIC_IOPS_CONTENTION_STATE_DEFAULT, PMSS_CGROUP_UNIFIED_ROOT, '/proc/pressure/io', $then);
+    if (!$observed) return [];
+    $result = pmssDynamicIopsProject($users, $policy, $settings, ['pool' => $pool, 'fallback' => null],
+        $observed['rates'], $observed['wants_more']);
+    // Unknown demand reserves share, but a reset counter or missing kernel cap cannot authorise a change.
+    $caps = pmssDynamicIopsReadCaps($users, $policy, $result) ?? [];
+    foreach ($caps as $user => $cap) {
+        if (!isset($observed['rates'][$user], $observed['caps'][$user]) || $observed['caps'][$user] <= 0) unset($caps[$user]);
+    }
+    return $caps;
+}
+
 /** Collect once per enforce cycle; read-only previews never publish, record or write caps. */
 function pmssDynamicIopsShadowCycle(array $users, array $policy, ?array &$result = null, bool $readOnly = false,
-    bool $cohortComplete = true, ?array &$contention = null): bool
+    bool $cohortComplete = true, ?array &$contention = null, ?string $device = null, ?string $majMin = null): bool
 {
     $result = null;
     $contention = [];
     $settings = pmssDynamicIopsSettings($policy);
-    if ($settings === null) return ($policy['cgroup']['dynamicIops']['mode'] ?? null) === 'off';
-    if ($settings['mode'] === 'off') return true;
+    if (($settings['mode'] ?? $policy['cgroup']['dynamicIops']['mode'] ?? null) === 'off') return true;
     $readOnly = $readOnly || pmssEnvFlagEnabled('PMSS_DRY_RUN');
     $now = time();
-    $device = pmssCgroupPolicyMountSourceResolve('/home');
+    $steerPath = pmssResolvePathFromEnv('PMSS_DYNAMIC_IOPS_STEER_STATE', '/var/run/pmss/dynamic-iops-steer.json');
+    $steer = pmssJsonFileReadAssoc($steerPath, true) ?? [];
+    $then = $steer['time'] ?? null;
+    // A second full pass in one slot supersedes the first even if collection throws. Keep the latency seed.
+    if (!$readOnly && isset($steer['pool']) && is_int($then) && intdiv($then, 300) === intdiv($now, 300)) {
+        unset($steer['pool'], $steer['device']);
+        if (!pmssAtomicJsonFileWrite($steerPath, $steer, 0600)) return false;
+    }
+    if ($settings === null) return false;
+    // Use the writer's device snapshot so observation and application target the same queue.
+    $device = $device ?? pmssCgroupPolicyMountSourceResolve('/home');
     $md = pmssCgroupPolicyHomeDeviceIsMdBacked($device);
     $media = pmssCgroupPolicyHomeStorageClassResolve($device);
     $class = $md ? null : $media;
@@ -83,16 +115,13 @@ function pmssDynamicIopsShadowCycle(array $users, array $policy, ?array &$result
     $stamp = is_string($state['computed_at'] ?? null) ? strtotime($state['computed_at']) : false;
     $legacyPassive = pmssIoCeilingPublishedReadIops($statePath);
     $passive = $stamp !== false && $stamp <= $now && $stamp >= $now - 86400 ? $legacyPassive : null;
-    $majMin = $device !== '' ? pmssCgroupPolicyDeviceMajorMinorResolve($device) : null;
+    $majMin = $majMin ?? ($device !== '' ? pmssCgroupPolicyDeviceMajorMinorResolve($device) : null);
     $contention = $majMin === null ? ['rows' => [], 'current' => null, 'held' => [], 'rates' => [], 'wants_more' => []]
         : pmssDynamicIopsContentionObserve($users, $majMin, $now, $readOnly);
     // Stall of accounts held at their own cap is not contention; scale host samples to what remains.
     $pressure = pmssDynamicIopsPressure(pmssDynamicIopsContentionScale(
         pmssDynamicIopsHistory('/var/log/pmss/iostat-history.log'), $contention['rows']), $now);
     // Solid state retains its previous multiplier; md members decide the media.
-    $steerPath = pmssResolvePathFromEnv('PMSS_DYNAMIC_IOPS_STEER_STATE', '/var/run/pmss/dynamic-iops-steer.json');
-    $steer = pmssJsonFileReadAssoc($steerPath, true) ?? [];
-    $then = $steer['time'] ?? null;
     $pressure['previous_multiplier'] = is_int($then) && $then < $now && $now - $then <= 900
         ? pmssFiniteNonNegativeFloat($steer['multiplier'] ?? null) : null;
     // Virtio reports rotational=1 on both plan families. Only a current, known fleet tier can correct it.
@@ -118,7 +147,7 @@ function pmssDynamicIopsShadowCycle(array $users, array $policy, ?array &$result
         $probe = pmssDynamicIopsProbeCycle(pmssJsonFileReadAssoc($probePath, true), $settings,
             $contention['bytes'] ?? [], $now, (string) gethostname(), ($pressure['md_sync'] ?? false) === true,
             $cohortComplete && pmssDynamicIopsReadCaps($users, $policy, $result) !== null,
-            in_array(true, $contention['held'] ?? [], true));
+            $contention['probe_held'] ?? false);
         $pressure['probe_multiplier'] = $probe['multiplier'];
         $result = pmssDynamicIopsAllocate($users, $policy, $pressure, $passive, $benchmark, $class, $allowed, $legacyPassive,
             $contention['rates'], $contention['wants_more']);
@@ -135,14 +164,15 @@ function pmssDynamicIopsShadowCycle(array $users, array $policy, ?array &$result
     if ($probe !== null && pmssEnsureSafeDir(dirname($probePath), 0755)) {
         pmssAtomicJsonFileWrite($probePath, $probe['state'], 0600);
     }
-    // Only a multiplier that reached the kernel is the next cycle's starting point.
-    if ($result['read_action'] === 'apply' && ($result['steer'] ?? null) === 'latency' && pmssEnsureSafeDir(dirname($steerPath), 0755)) {
-        pmssAtomicJsonFileWrite($steerPath, ['time' => $now, 'multiplier' => $result['multiplier']], 0600);
-    }
     $payload = pmssJsonEncodeSafe(['schema_version' => 2, 'timestamp' => gmdate('c', $now),
         'event' => 'dynamic_iops_enforce', 'mode' => $settings['mode'], 'md_enforcement_excluded' => false,
         'settings' => $settings] + $result);
-    if ($payload === null) return false;
-    return pmssRunSnapshotLogTask(__FILE__, 'PMSS_DYNAMIC_IOPS_LOG', '/var/log/pmss/dynamic-iops.jsonl',
+    $logged = $payload !== null && pmssRunSnapshotLogTask(__FILE__, 'PMSS_DYNAMIC_IOPS_LOG', '/var/log/pmss/dynamic-iops.jsonl',
         static function ($handle) use ($payload): int { return pmssStreamWriteAll($handle, $payload."\n") ? 0 : 1; }) === 0;
+    if ($logged && $result['read_action'] === 'apply' && $majMin !== null && pmssEnsureSafeDir(dirname($steerPath), 0755)) {
+        $next = ['time' => $now, 'device' => $majMin, 'pool' => $result['pool']];
+        if ($result['steer'] === 'latency') $next['multiplier'] = $result['multiplier'];
+        pmssAtomicJsonFileWrite($steerPath, $next, 0600);
+    }
+    return $logged;
 }

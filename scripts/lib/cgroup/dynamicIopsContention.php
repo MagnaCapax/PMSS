@@ -78,12 +78,15 @@ function pmssDynamicIopsContention(float $host, ?float $system, array $slices): 
 /** Read v1 counters and persist demand even when unified contention pressure is unavailable. */
 function pmssDynamicIopsContentionObserve(array $users, string $majMin, int $now, bool $readOnly,
     string $statePath = PMSS_DYNAMIC_IOPS_CONTENTION_STATE_DEFAULT, string $unifiedRoot = PMSS_CGROUP_UNIFIED_ROOT,
-    string $hostPressure = '/proc/pressure/io'): array
+    string $hostPressure = '/proc/pressure/io', ?int $poolTime = null): array
 {
     $state = pmssJsonFileReadAssoc($statePath, true) ?? [];
+    $demandOnly = $poolTime !== null;
+    // A short observation may neither bridge a pool change nor consume a partial interval.
+    if ($demandOnly && (!is_int($state['time'] ?? null) || $state['time'] < $poolTime || $state['time'] > $now - 60)) return [];
     $rows = array_values(array_filter(is_array($state['rows'] ?? null) ? $state['rows'] : [],
         static function ($row) use ($now): bool { return is_array($row) && is_int($row['time'] ?? null) && $row['time'] > $now - 3600 && $row['time'] <= $now; }));
-    $host = pmssPsiFullAvg300($hostPressure);
+    $host = $demandOnly ? null : pmssPsiFullAvg300($hostPressure);
     // Read once even without unified PSI: the HDD probe needs only v1 service counters.
     // The HDD probe weighs delivered bytes, the throughput an account sees (ADR 0238); held compares operations with the IOPS cap.
     $counts = []; $bytes = []; $uids = [];
@@ -92,7 +95,7 @@ function pmssDynamicIopsContentionObserve(array $users, string $majMin, int $now
         if (($uid = pmssCgroupDirectUserUidOrError((string) $user, $errors)) === null) continue;
         $uids[$user] = $uid;
         $counts[$uid] = pmssBlkioReadCount(pmssCgroupDirectUserSliceDir($uid).'/blkio.throttle.io_serviced', $majMin);
-        $bytes[$uid] = pmssBlkioReadCount(pmssCgroupDirectUserSliceDir($uid).'/blkio.throttle.io_service_bytes', $majMin);
+        if (!$demandOnly) $bytes[$uid] = pmssBlkioReadCount(pmssCgroupDirectUserSliceDir($uid).'/blkio.throttle.io_service_bytes', $majMin);
     }
     // A corrupt negative epoch must not become a floating elapsed argument to the held predicate.
     $then = is_int($state['time'] ?? null) && $state['time'] >= 0 && $state['time'] < $now ? $state['time'] : null;
@@ -113,7 +116,7 @@ function pmssDynamicIopsContentionObserve(array $users, string $majMin, int $now
         $exclude = pmssDynamicIopsSliceHeld($cap, $before, $counts[$uid], $seconds, PMSS_DYNAMIC_IOPS_EXCLUDE_RATIO);
         $wantsMore[$user] = $exclude;
         if ($exclude) $heldUids[] = $uid;
-        $slices[] = ['full' => pmssPsiFullAvg300("$unifiedRoot/user.slice/user-$uid.slice/io.pressure"), 'held' => $exclude || isset($wasHeld[$uid])];
+        if (!$demandOnly) $slices[] = ['full' => pmssPsiFullAvg300("$unifiedRoot/user.slice/user-$uid.slice/io.pressure"), 'held' => $exclude || isset($wasHeld[$uid])];
     }
     $current = null;
     if ($host !== null && is_dir($unifiedRoot.'/user.slice')) {
@@ -121,11 +124,20 @@ function pmssDynamicIopsContentionObserve(array $users, string $majMin, int $now
             'contention' => pmssDynamicIopsContention($host, pmssPsiFullAvg300("$unifiedRoot/system.slice/io.pressure"), $slices)];
         $rows[] = $current;
     }
-    if (!$readOnly && pmssEnsureSafeDir(dirname($statePath), 0755)) {
-        pmssAtomicJsonFileWrite($statePath, ['time' => $now, 'counts' => $counts, 'held' => $heldUids, 'rows' => $rows], 0600);
+    // Short intervals advance the count baseline, but keep exclusions and probe evidence until the full pass.
+    $probeHeld = in_array(true, $heldUsers, true) || ($seconds > 0 && $seconds <= 300 && ($state['probe_held'] ?? false) === true);
+    $next = ['time' => $now, 'counts' => $counts, 'held' => $heldUids, 'rows' => $rows];
+    if ($demandOnly) {
+        $next['held'] = array_keys($wasHeld + array_fill_keys($heldUids, true));
+        $next['probe_held'] = $probeHeld;
+    }
+    if (!$readOnly) {
+        $saved = pmssEnsureSafeDir(dirname($statePath), 0755) && pmssAtomicJsonFileWrite($statePath, $next, 0600);
+        // Never change a cap mid-cycle if the next sample would straddle both caps.
+        if ($demandOnly && !$saved) throw new \RuntimeException('Cannot save read demand counters');
     }
     return ['rows' => $rows, 'current' => $current, 'held' => $heldUsers, 'counts' => $counts, 'bytes' => $bytes,
-        'rates' => $rates, 'wants_more' => $wantsMore, 'caps' => $caps, 'seconds' => $seconds];
+        'rates' => $rates, 'wants_more' => $wantsMore, 'caps' => $caps, 'seconds' => $seconds, 'probe_held' => $probeHeld];
 }
 
 /** Scale each five-minute host sample by the contention share measured within half a bucket of it. */

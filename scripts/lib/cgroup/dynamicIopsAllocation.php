@@ -21,8 +21,15 @@ function pmssDynamicIopsAllocate(array $users, array $policy, array $pressure, ?
     $poolFloor = $settings['mode'] === 'enforce' ? pmssCgroupPolicyReadPoolFloor($pressure['media'] ?? null, $policy) : null;
     $result = pmssDynamicIopsPool($settings, $pressure, $passive, $benchmark, $poolFloor);
     if ($result === null) return null;
+    return pmssDynamicIopsProject($users, $policy, $settings, $result, $rates, $wantsMore, $storageClass, $legacyAllowed, $legacyPassive);
+}
+
+/** Project a fixed host pool onto the current cohort. Only the full pass compares legacy limits. */
+function pmssDynamicIopsProject(array $users, array $policy, array $settings, array $result, ?array $rates, ?array $wantsMore,
+    ?string $storageClass = null, bool $legacyAllowed = false, ?float $legacyPassive = null): ?array
+{
     $pool = $result['pool'];
-    $weightSum = pmssCgroupPolicyUserIoWeightSum(array_column($users, 'source'), $policy);
+    $weightSum = $legacyAllowed ? pmssCgroupPolicyUserIoWeightSum(array_column($users, 'source'), $policy) : 0;
     $cohort = [];
     foreach ($users as $user => $entry) {
         $source = $entry['source'];
@@ -35,8 +42,8 @@ function pmssDynamicIopsAllocate(array $users, array $policy, array $pressure, ?
             'share' => 0.0, 'floor' => pmssCgroupPolicyPositiveIntSetting($source['resourceIOPSReadMin'] ?? null) ?? (int) $settings['floor'],
             'ceiling' => pmssCgroupPolicyReadIopsTierCeiling($source, $policy),
             'explicit' => isset($source['IOReadIOPS']) && is_scalar($source['IOReadIOPS']),
-            'legacy' => pmssCgroupPolicyDerivedReadIopsCap($source, $policy,
-                $legacyPassive ?? $result['passive_read_iops'], $weightSum, count($users), $storageClass, $legacyAllowed)];
+            'legacy' => $legacyAllowed ? pmssCgroupPolicyDerivedReadIopsCap($source, $policy,
+                $legacyPassive ?? $result['passive_read_iops'], $weightSum, count($users), $storageClass) : null];
     }
     // Valid cohort quotas are positive; only missing values drop out of the median.
     $sorted = array_filter(array_column($cohort, 'quota'));
@@ -46,6 +53,21 @@ function pmssDynamicIopsAllocate(array $users, array $policy, array $pressure, ?
     // not come from the blend, so a late iostat sample cannot stop it (ADR 0238).
     $fallback = $result['fallback'] ?? ($count !== count($users) ? 'missing-quota-or-weight' : null);
     $result['fallback'] = $fallback;
+    // Demand is independent of the quota exponent. Parse each explicit limit once.
+    $demand = null;
+    if ($fallback === null && $settings['mode'] === 'enforce' && $rates !== null) {
+        $demand = [];
+        foreach ($cohort as $user => &$row) {
+            $row['rate'] = pmssFiniteNonNegativeFloat($rates[$user] ?? null);
+            $explicit = $row['explicit'] ? pmssIopsParseSpec($users[$user]['source']['IOReadIOPS']) : null;
+            // Unknown or held demand is unbounded; quiet readers keep headroom, within their usable cap.
+            $demand[$user] = min((float) min($row['ceiling'] ?? INF, $explicit ?? INF),
+                $row['rate'] === null || ($wantsMore[$user] ?? false) === true ? INF : max((float) $row['floor'], $row['rate'] * $settings['workConservingHeadroom']));
+            // JSON cannot encode INF; null denotes unbounded demand in the private cycle log.
+            $row['demand'] = is_finite($demand[$user]) ? $demand[$user] : null;
+        }
+        unset($row);
+    }
     $low = $count === 0 ? 1.0 : $sorted[intdiv($count - 1, 2)];
     $median = $count === 0 ? 1.0 : $low + ($sorted[intdiv($count, 2)] - $low) / 2;
     foreach (['1.0' => 1.0, '0.5' => 0.5] as $label => $alpha) {
@@ -66,25 +88,16 @@ function pmssDynamicIopsAllocate(array $users, array $policy, array $pressure, ?
         unset($row);
         // Both projections keep their own charge, but use the same ordered calculation path.
         $pools = array_map(static function (float $lift) use ($pool, $settings): float { return max(0.0, $pool - $settings['floorCharge'] * $lift); }, $lifts);
-        $water = array_fill_keys(array_keys($pools), []);
-        if ($fallback === null && $settings['mode'] === 'enforce' && $rates !== null) {
-            $demand = [];
-            foreach ($rows as $user => &$row) {
-                $row['rate'] = pmssFiniteNonNegativeFloat($rates[$user] ?? null);
-                $explicit = $row['explicit'] ? pmssIopsParseSpec($users[$user]['source']['IOReadIOPS']) : null;
-                // Unknown or held demand is unbounded; quiet readers keep headroom, within their usable cap.
-                $demand[$user] = min((float) min($row['ceiling'] ?? INF, $explicit ?? INF),
-                    $row['rate'] === null || ($wantsMore[$user] ?? false) === true ? INF : max((float) $row['floor'], $row['rate'] * $settings['workConservingHeadroom']));
-                // JSON cannot encode INF; null denotes unbounded demand in the private cycle log.
-                $row['demand'] = is_finite($demand[$user]) ? $demand[$user] : null;
-            }
-            unset($row);
+        $water = [];
+        if ($demand !== null) {
             $weights = array_map(static function (array $row): float { return $row['share']; }, $rows);
-            $water = array_map(static function (float $charged) use ($weights, $demand): array { return pmssDynamicIopsWaterFill($weights, $demand, $charged); }, $pools);
-            foreach ($rows as $user => &$row) $row['water'] = array_map(static function (array $allocation) use ($user): float { return $allocation[$user]; }, $water);
-            unset($row);
+            // Only an explicit account with a floor shortfall can make the two pools differ.
+            $water['proposed'] = pmssDynamicIopsWaterFill($weights, $demand, $pools['proposed']);
+            $water['would_be'] = $pools['would_be'] === $pools['proposed'] ? $water['proposed']
+                : pmssDynamicIopsWaterFill($weights, $demand, $pools['would_be']);
         }
         foreach ($rows as $user => &$row) {
+            if ($water) $row['water'] = ['proposed' => $water['proposed'][$user], 'would_be' => $water['would_be'][$user]];
             foreach ($pools as $projection => $charged) {
                 $row[$projection] = $projection === 'proposed' && ($fallback !== null || $row['explicit']) ? $row['legacy'] :
                     ($fallback !== null ? null : pmssDynamicIopsProposal($row, $charged, $water[$projection][$user] ?? 0.0));

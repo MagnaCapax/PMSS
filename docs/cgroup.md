@@ -264,7 +264,7 @@ create or remove it. No sysfs path guard or throttle validator is widened.
 
 ## I/O sharing observation and change history
 
-Each enforce cycle in the IOPS cron logs its allocation. Schema version 2 adds iowait windows and each account's `would_be` cap
+Each full enforce cycle in the IOPS cron logs its allocation. Schema version 2 adds iowait windows and each account's `would_be` cap
 using a separate all-account floor-charge pass as if IOReadIOPS were unset.
 `proposed` retains its existing explicit/legacy behavior. Missing inputs make
 `would_be` null; missing iowait alone never changes fallback or the 12/4/1 PSI
@@ -358,6 +358,26 @@ rates or readers wanting more have unbounded demand, but no account's demand exc
 its tier ceiling or explicit cap, so pool it cannot use goes to others. Each projection uses its own
 charged pool; explicit caps, rounding and tier ceilings still apply.
 
+The full pass runs every five minutes at second 50. At +100 and +200 seconds
+`cgroupIopsLimitApply.php --demand` rechecks arrivals and raises or lowers
+read caps against that same curbed pool (ADR 0256, #1448). It leaves
+bandwidth, write IOPS, privacy repair, pressure, the HDD experiment and
+the latency step to the full pass. It rechecks monthly budget holds and
+writes only changed targets. Compare the private change audit with the
+latest full allocation to see intermediate changes. Use `--demand --dry-run`
+to preview eligible changes with the current interval and no state updates.
+All mutating passes share the nonblocking `cgroupIopsLimitApply` cron lock.
+
+The two short passes require an eligible kernel even in explicit enforce
+mode. They skip an incomplete cohort or an unavailable, zero or stale pool.
+The pool is valid only on the same device in the same five-minute clock
+slot. A count baseline younger than 60 seconds or predating that pool
+cannot authorise a change. A missing cap or counter reset leaves the
+affected account alone. Rates cover the latest valid interval. At 20/s,
+1,000 arrivals in 100 seconds qualify for spare share. A deep queue may
+cross earlier. The measured rate alone cannot distinguish waiting from
+requests already served.
+
 The shipped mode is `auto` ([ADR 0271](adr/0271-read-caps-follow-the-kernel.md)). It
 acts as `enforce` only on Linux 6.12 or later with the cgroup-v1 memory and blkio
 controllers present: that kernel dispatches metadata ahead of the cap, and its v1 memory
@@ -383,7 +403,9 @@ slice in the hybrid unified hierarchy: an account that read at half or more of
 what its cap delivers during the last cycle is left out (the throttle delivers
 whole tens per 100 ms, so a bursty reader waits on its own cap well below its
 average limit, #1249). The panel calls an account held only at 75% or more. An
-account left out in the previous cycle stays out one cycle more, since avg300 still carries that cycle. While any account
+account left out in the previous full cycle stays out one cycle more, since avg300 still carries that cycle.
+Short observations retain exclusions and any 75% held signal until the next
+full pass. Only the full pass appends a pressure row or counts an HDD probe cycle. While any account
 is left out the pressure used is the largest full-I/O PSI outside them,
 bounded by the host value. Each five-minute PSI and iowait sample is scaled by
 that share before the 12/4/1 blends and the curb. With no account held the
@@ -447,9 +469,11 @@ median of each day's 10th-percentile latency over the ceiling window). Records
 carry `pressure.latency_reference_ms`. Latency is the mean of valid
 `iopingHomeMs` probes in the last three five-minute samples. Below the band the
 previous multiplier rises by `latencyStep` (1.1), above it falls by that factor,
-and inside it holds. The previous multiplier is the 0600
-`/var/run/pmss/dynamic-iops-steer.json`, written only when caps apply; without
-one from the last 15 minutes the cycle starts from the PSI multiplier. Solid
+and inside it holds. The 0600 `/var/run/pmss/dynamic-iops-steer.json`
+records `time`, `device` (major:minor) and `pool` after a full allocation has
+a complete map and is successfully logged. A retry in the same slot removes
+the old pool before collection. Latency steering also records `multiplier`.
+Without a seed from the last 15 minutes it starts from the PSI multiplier. Solid
 state without a reference or latency keeps the PSI multiplier. Its records
 carry `steer=latency` or `steer=pressure` and `pressure.latency_ms`.
 
@@ -462,18 +486,41 @@ account with no configured or derived limit (`MAJ:MIN 0`, audit source
 `dynamic-iops-off`). Placement has its own
 rollback procedure above. No account configurations are rewritten.
 
+### Qualifying read limits on a test host
+
+1. Check the real backing store for a rotational virtio SSD and HDD control,
+   the root-published tier and its timestamp. After a restart or sampling gap,
+   confirm the first valid PSI sample permits SSD allocation. Verify HDD
+   probe progress and the iowait curb independently.
+2. On physical NVMe compare passive and floored host values, pool, charged
+   shares and actual caps at idle and under contention. Check latency,
+   peer throughput, fsync and journal progress against the old policy.
+   The 10,000 base is a sizing choice. It does not measure device throughput.
+3. On an eligible kernel start a quiet reader with one outstanding read,
+   then repeat with a deeper queue and a busy neighbour. Observe how soon
+   the cap rises and returns. A two-account fixture with a 1,600 pool and
+   1% share gives 20 → 1,600 → 20 with an idle peer. A pinned peer keeps
+   its weighted share. Repeat with explicit, tier and monthly limits.
+4. Compare the live kernel cap, audit, panel and CLI after a raise, failed
+   write and budget release. Check installed cron timings, overlapping runs,
+   CPU and audit volume. Confirm a 6.1 or v2-only control skips short passes.
+   Revert the two demand rows to isolate cadence. For a complete rollback,
+   restore the previous policy, scripts, skeleton and cron together and
+   verify convergence on the next full pass.
+
 ## Read limit in the panel and private slices
 
 [ADR 0232](adr/0232-account-read-limit-status-and-private-slice-directories.md):
 after applying or confirming a read cap, the writer publishes `~/.readLimit`
 (root-owned 0640, account group). The Info tab shows the applied limit and
-identifies the previous limit when high demand preceded a raise. A status older
+identifies the previous limit when high demand preceded a raise. This sample
+comes from the last full publication or a changed short-pass cap. A status older
 than 15 minutes shows nothing. In `userShowLimits --json`, compare the live
 `read IOPS enforced` with the `read-limit` metrics under `disk I/O`. A sample of
 17.8 requests/s at 20 reports 89% even after the limit rises to 3,200. The
 counter measures arrivals and cannot prove how long reads waited.
 
-Each IOPS cron run makes every `user-UID.slice`
+Each full IOPS cron run makes every `user-UID.slice`
 directory root:<account group> 0750 and `user.slice` 0711 in every hierarchy, so
 an account reads only its own counters and limits. A slice systemd recreates is
 open until the next run.

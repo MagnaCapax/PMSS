@@ -289,6 +289,9 @@ Keep the canonical installer/update details under `docs/install.md` and
 - **scripts/cron/cgroupIopsLimitApply.php** retains strict CLI flag dispatch and
   exit-status forwarding. `cgroup/directIopsCycle.php` owns the existing ordered
   preflight, allocation, census, budget reconciliation and account write cycle.
+  Full and `--demand` mutations share the cron lock and read writer. Only a
+  full pass advances host steering. Two intervening demand checks redistribute
+  its curbed pool on eligible hosts (ADR 0256).
   `directThrottleApply.php` shares positive-cap reporting between IOPS and
   bandwidth, and read-cap clearing between budget release and dynamic-off policy.
   The low-level IOPS and bandwidth writers retain their separate validation,

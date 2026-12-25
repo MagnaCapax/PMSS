@@ -14,12 +14,22 @@ require_once __DIR__.'/directBandwidth.php';
 const PMSS_IOPS_USERS_DIR = '/etc/seedbox/config/users';
 
 /** Retain preflight, allocation, census, budget and write ordering for the cron. */
-function pmssCgroupIopsCycle(bool $DRY_RUN, bool $CENSUS): int
+function pmssCgroupIopsCycle(bool $DRY_RUN, bool $CENSUS, bool $demandOnly = false): int
 {
+    if ($CENSUS) $demandOnly = false;
     // Slice privacy (ADR 0232) covers every hierarchy, so it runs before the v1-only check below ends the cycle on v2.
-    if (!$CENSUS) pmssCgroupDirectSlicePrivacyCycle(PMSS_IOPS_USERS_DIR, $DRY_RUN);
+    if (!$CENSUS && !$demandOnly) pmssCgroupDirectSlicePrivacyCycle(PMSS_IOPS_USERS_DIR, $DRY_RUN);
 
     pmssCgroupDirectRequireRuntime('INFO: /sys/fs/cgroup/blkio absent (cgroup-v2 host); not applicable here');
+    $policy = pmssCgroupPolicyLoad();
+    $budgetKernelReady = pmssDynamicIopsKernelReady();
+    $dynamicSettings = pmssDynamicIopsSettings($policy);
+    $dynamicEnforce = $dynamicSettings === null ? ($policy['cgroup']['dynamicIops']['mode'] ?? null) !== 'off'
+        : $dynamicSettings['mode'] === 'enforce';
+    // Skip mount discovery and the config scan on hosts that cannot use the extra demand checks.
+    if ($demandOnly && (!$budgetKernelReady || !$dynamicEnforce || $dynamicSettings === null)) return 0;
+    // Serialize the baseline and throttle writes across reboot, scheduled and manual passes.
+    if (!$CENSUS && !$DRY_RUN) $lock = pmssCronLockAcquire('cgroupIopsLimitApply');
     $homeDevice = pmssCgroupPolicyMountSourceResolve('/home');
     $majMin = $homeDevice !== '' ? pmssCgroupPolicyDeviceMajorMinorResolve($homeDevice) : null;
     if ($majMin === null) {
@@ -28,41 +38,26 @@ function pmssCgroupIopsCycle(bool $DRY_RUN, bool $CENSUS): int
 
     openlog('pmss-iops', LOG_PID, LOG_DAEMON);
     $total = 0; $written = 0; $skippedNoSlice = 0; $errors = 0;
-    $policy = pmssCgroupPolicyLoad();
     $userConfigs = [];
     foreach (pmssCgroupDirectUserConfigs(PMSS_IOPS_USERS_DIR, $errors) as [$configUser, $configPayload]) {
         $userConfigs[$configUser] = $configPayload;
     }
 
-    $hostReadIops = pmssIoCeilingPublishedReadIops(pmssResolvePathFromEnv('PMSS_IO_CEILING_STATE_PATH', PMSS_IO_CEILING_STATE_PATH_DEFAULT));
-    $homeMdBacked = $homeDevice !== '' && pmssCgroupPolicyHomeDeviceIsMdBacked($homeDevice);
-    $homeClass = $homeMdBacked ? null : pmssCgroupPolicyHomeStorageClassResolve($homeDevice);
-    $classFloor = pmssCgroupPolicyReadIopsClassFloor($homeClass, $policy);
-    $weightSum = pmssCgroupPolicyUserIoWeightSum($userConfigs, $policy);
-    $derivationAllowed = !$homeMdBacked && pmssCgroupPolicyReadIopsDerivationAllowed(
-        $hostReadIops,
-        $classFloor,
-        count($userConfigs),
-        static function (string $message): void { syslog(LOG_WARNING, $message); }
-    );
-
-    // Accounts the hourly enforcer marked over their monthly budget get a held read cap where the kernel can hold one (#1307).
-    $budgetKernelReady = pmssDynamicIopsKernelReady();
     $budgetBound = []; $appliedCaps = []; $observed = [];
-
-    // Only this cron owns dynamic throttle writes. Enforce is the default; malformed knobs keep kernel caps.
-    $dynamicSettings = pmssDynamicIopsSettings($policy);
-    $dynamicEnforce = $dynamicSettings === null ? ($policy['cgroup']['dynamicIops']['mode'] ?? null) !== 'off'
-        : $dynamicSettings['mode'] === 'enforce';
+    if ($demandOnly && $errors) {
+        closelog();
+        return 1;
+    }
     $dynamicCaps = null;
     if ($dynamicEnforce) {
-        $DRY_RUN = $DRY_RUN || pmssEnvFlagEnabled('PMSS_DRY_RUN');
         $allocation = null;
         try {
             require_once __DIR__.'/dynamicIopsShadow.php';
             $users = [];
             foreach ($userConfigs as $user => $json) $users[$user] = ['source' => $json, 'weight' => pmssBfqUserWeight($json)];
-            if (pmssDynamicIopsShadowCycle($users, $policy, $allocation, $DRY_RUN || $CENSUS, $errors === 0, $observed)) {
+            if ($demandOnly) {
+                $dynamicCaps = pmssDynamicIopsDemandCaps($users, $policy, $dynamicSettings, $majMin, $DRY_RUN, $observed);
+            } elseif (pmssDynamicIopsShadowCycle($users, $policy, $allocation, $DRY_RUN || $CENSUS, $errors === 0, $observed, $homeDevice, $majMin)) {
                 $dynamicCaps = $allocation['read_caps'] ?? null;
             } else {
                 $errors++;
@@ -75,6 +70,16 @@ function pmssCgroupIopsCycle(bool $DRY_RUN, bool $CENSUS): int
         if ($dynamicCaps === null) {
             syslog(LOG_WARNING, 'dynamic-iops enforce read_action=keep-kernel fallback='.($allocation['fallback'] ?? 'cycle-failed'));
         }
+    } else {
+        // The full allocator already collects the legacy comparison. Only off needs it here.
+        $hostReadIops = pmssIoCeilingPublishedReadIops(pmssResolvePathFromEnv('PMSS_IO_CEILING_STATE_PATH', PMSS_IO_CEILING_STATE_PATH_DEFAULT));
+        $homeMdBacked = pmssCgroupPolicyHomeDeviceIsMdBacked($homeDevice);
+        $homeClass = $homeMdBacked ? null : pmssCgroupPolicyHomeStorageClassResolve($homeDevice);
+        $weightSum = pmssCgroupPolicyUserIoWeightSum($userConfigs, $policy);
+        $derivationAllowed = !$homeMdBacked && pmssCgroupPolicyReadIopsDerivationAllowed(
+            $hostReadIops, pmssCgroupPolicyReadIopsClassFloor($homeClass, $policy), count($userConfigs),
+            static function (string $message): void { syslog(LOG_WARNING, $message); }
+        );
     }
 
     if ($CENSUS) {
@@ -82,9 +87,9 @@ function pmssCgroupIopsCycle(bool $DRY_RUN, bool $CENSUS): int
         echo "user\tuid\tread_cap\twrite_cap\tread_p95_24h\tintervals\tblkio_children\n";
     }
     foreach ($userConfigs as $user => $json) {
-        $readIops  = pmssIopsParseSpec($json['IOReadIOPS']  ?? null);
-        $writeIops = pmssIopsParseSpec($json['IOWriteIOPS'] ?? null);
-        if ($dynamicEnforce) $readIops = $dynamicCaps[$user] ?? null;
+        if ($demandOnly && !isset($dynamicCaps[$user])) continue;
+        $readIops = $dynamicEnforce ? ($dynamicCaps[$user] ?? null) : pmssIopsParseSpec($json['IOReadIOPS'] ?? null);
+        $writeIops = $demandOnly ? null : pmssIopsParseSpec($json['IOWriteIOPS'] ?? null);
         if (!$dynamicEnforce && $readIops === null) {
             $readIops = pmssCgroupPolicyDerivedReadIopsCap(
                 $json,
@@ -98,6 +103,8 @@ function pmssCgroupIopsCycle(bool $DRY_RUN, bool $CENSUS): int
         }
         $budgetCap = pmssIopsBudgetHeldReadCap((string) $user, $budgetKernelReady);
         if ($budgetCap !== null) $readIops = $readIops === null ? $budgetCap : min($readIops, $budgetCap);
+        // Stable accounts need no short-pass write, budget bookkeeping or status replacement.
+        if ($demandOnly && $readIops === $observed['caps'][$user]) continue;
         if ($budgetCap !== null && $readIops === $budgetCap) $budgetBound[$user] = $budgetCap;
         if (isset($budgetBound[$user]) && !$DRY_RUN && !$CENSUS) pmssIopsBudgetCapRecordWrite((string) $user, $budgetCap);
         // A released hold takes back its cap even when no other cap replaces it; a cap the kernel no longer holds is left alone.
@@ -115,7 +122,7 @@ function pmssCgroupIopsCycle(bool $DRY_RUN, bool $CENSUS): int
                 pmssCgroupIopsReadClear($user, $clearUid, $majMin, $DRY_RUN, $written, $errors);
             }
         }
-        $bandwidthPlan = $CENSUS ? [] : pmssCgroupBandwidthPlan($json, $policy, $majMin);
+        $bandwidthPlan = $CENSUS || $demandOnly ? [] : pmssCgroupBandwidthPlan($json, $policy, $majMin);
         if ($readIops === null && $writeIops === null && $bandwidthPlan === [] && !$CENSUS) {
             continue; // no caps configured or derived for this user
         }

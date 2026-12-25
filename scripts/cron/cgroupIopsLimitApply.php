@@ -14,4 +14,5 @@ declare(strict_types=1);
 
 require_once __DIR__.'/../lib/cgroup/directIopsCycle.php';
 
-exit(pmssCgroupIopsCycle(in_array('--dry-run', $argv ?? [], true), in_array('--census', $argv ?? [], true)));
+$dryRun = in_array('--dry-run', $argv ?? [], true) || pmssEnvFlagEnabled('PMSS_DRY_RUN');
+exit(pmssCgroupIopsCycle($dryRun, in_array('--census', $argv ?? [], true), in_array('--demand', $argv ?? [], true)));

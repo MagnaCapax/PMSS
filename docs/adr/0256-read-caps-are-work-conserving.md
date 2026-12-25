@@ -5,7 +5,7 @@ Category: architecture
 
 ## Status
 Accepted. Replaces ADR 0230's share-only allocation when demand observations are
-provided in enforce mode. The shipped mode stays `off` per ADR 0243.
+provided in enforce mode. ADR 0271 subsequently made the shipped mode `auto`.
 
 ## Context
 The share-only allocator divides the pool over every account, including accounts
@@ -61,16 +61,53 @@ uses infinity internally.
   lags up to one cycle and caps may sum above the pool in between. The preserved
   share floors, account floors and rounding can also make their sum exceed it.
 - BFQ weights still order requests on the backing devices.
-- The shipped mode stays `off` per ADR 0243; this does not address the Linux 6.1
-  metadata/journal stall or authorise enabling caps.
+- ADR 0243's Linux 6.1 metadata/journal stall still rules out enabling caps there.
 - Pool size is unchanged: the demand ceiling, PSI/iowait steering, curb and HDD
   probe multiplier keep their existing behaviour.
 - Synthetic disk feedback fixtures cover ten cycles for a disk-limited reader,
   a reader wanting 300/s, and two heavy readers. Testing-machine execution and
   controlled load verification remain required before enabling caps.
 
+### Amendment 2026-12-25 — respond to demand between pool decisions (#1448)
+
+A quiet account at 20 reads/s needs 3,000 arrivals in a five-minute interval
+to qualify for unrestricted demand. A synchronous reader can spend most of a
+short job at its floor. A notice alone cannot improve service. Saved credits
+would need another ledger, an expiry policy, and a way to reclaim simultaneous
+bursts. Use the existing water-fill for both increases and decreases.
+
+Keep steering on the five-minute clock. Run the same cron with `--demand`
+100 and 200 seconds after the scheduled full pass. All mutating passes use
+the same nonblocking lock. Require ADR 0271's kernel and both v1 controllers,
+including on hosts explicitly set to enforce. A short pass uses only the
+logged, curbed pool from this five-minute clock slot and this device. The
+full pass retires a same-slot pool before a retry and publishes a new pool
+only with a complete target map and a successful cycle log. An apply record
+describes targets. The existing per-write audit confirms actual changes.
+
+Short passes read the current cohort, caps, arrival counters and monthly holds.
+The baseline must be at least 60 seconds old and no earlier than the pool.
+Missing or reset counters reserve demand but cannot change that reader's cap.
+Save the new counter baseline before changing any cap. Carry the union of
+50% exclusions and any 75% held signal through to the next full observation
+so a later quiet interval cannot hide self-stall or erase HDD probe evidence.
+Only full passes sample pressure and service bytes or advance the probe and
+latency multiplier. The full log's rate now covers the most recent interval.
+Account demand and explicit limits are independent of the two quota exponents.
+Build that input once and share one water-fill when the charged pools match.
+
+At 20/s the line becomes 1,000 arrivals per 100 seconds. With spare capacity,
+an uninterrupted synchronous reader crosses it after roughly 50–150 seconds
+depending on phase, previously 150–450. Queued arrivals count immediately.
+Above the line, queue depth has no extra weight. Shorter jobs can still
+finish at their floor. Skipped runs, a tight pool or another cap can delay
+or prevent a raise. Extra config and counter scans and faster cap changes
+are the cost. Check peer latency, journal progress and audit volume under load.
+Removing both short cron entries restores the original sampling cadence.
+
 ## References
 - [Read caps and pool curb](0230-enforced-read-iops-with-iowait-pool-curb.md)
 - [Contention without cap stall](0231-read-caps-enforced-by-default-and-contention-without-cap-stall.md)
 - [Caps off after journal stall](0243-read-caps-off-by-default-after-the-linux-6-1-journal-stall.md)
+- [Kernel eligibility](0271-read-caps-follow-the-kernel.md)
 - [Allocation and operational inspection](../cgroup.md#enforced-read-iops-rollout)
