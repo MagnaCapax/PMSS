@@ -24,7 +24,8 @@ if [[ -z "$PHAR_BIN" ]]; then
 	fi
 fi
 
-ARGS=("analyse" "--no-progress")
+# Bound each worker independently; a later --memory-limit argument still overrides this budget.
+ARGS=("analyse" "--no-progress" "--memory-limit=3G")
 
 if [[ -f "$ROOT_DIR/phpstan.neon.dist" ]]; then
 	ARGS+=("-c" "$ROOT_DIR/phpstan.neon.dist")

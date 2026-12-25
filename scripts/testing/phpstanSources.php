@@ -20,8 +20,7 @@ $parameters = [
         $root.'/etc/skel/www/rutorrent/plugins/geoip/geoipdat.php',
     ]),
 ];
-// PHPStan 1.10 has no --no-parallel CLI option; the update advisory uses this switch.
-if (getenv('PHPSTAN_DISABLE_PARALLEL') === '1') {
-    $parameters['parallel'] = ['maximumNumberOfProcesses' => 1];
-}
+// Two bounded workers fit CI; the update advisory requests one through the existing switch.
+// PHPStan 1.10 has no --no-parallel CLI option.
+$parameters['parallel'] = ['maximumNumberOfProcesses' => getenv('PHPSTAN_DISABLE_PARALLEL') === '1' ? 1 : 2];
 return ['parameters' => $parameters];

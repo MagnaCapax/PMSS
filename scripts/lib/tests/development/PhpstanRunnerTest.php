@@ -23,6 +23,7 @@ SH
                 '--level=3', 'scripts/lib/user/deluge.php'],
                 ['PMSS_PHPSTAN_BIN' => $bin.'/phpstan', 'PHPSTAN_DISABLE_PARALLEL' => $serial]);
             $this->assertSame(7, $result['rc'], $result['output']);
+            $this->assertStringContainsString('--memory-limit=3G', $result['output']);
             $this->assertStringContainsString('scripts/lib/user/deluge.php', $result['output']);
         }
     }
@@ -33,7 +34,7 @@ SH
             $parameters = $this->pmssRunInlinePhpJson('$config = require '
                 .var_export($this->pmssRepoPath('scripts/testing/phpstanSources.php'), true)
                 .'; echo json_encode($config["parameters"]);', ['PHPSTAN_DISABLE_PARALLEL' => $serial]);
-            $this->assertSame($serial === '1' ? 1 : null, $parameters['parallel']['maximumNumberOfProcesses'] ?? null);
+            $this->assertSame($serial === '1' ? 1 : 2, $parameters['parallel']['maximumNumberOfProcesses'] ?? null);
         }
     }
 }

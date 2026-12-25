@@ -398,6 +398,8 @@ bundled web vendors recursively. Focused analysis retains the same symbol map as
 No baseline, ignored errors, fake declarations or reduced analysis level was added.
 `PHPSTAN_DISABLE_PARALLEL=1` now sets one worker in configuration; the former
 `--no-parallel` option does not exist in pinned PHPStan 1.10.66 and prevented the update advisory from running.
+The wrapper budgets 3 GiB per worker, at most two workers: PHP's 128 MiB default aborts
+before reporting. A caller can override `--memory-limit`; serial mode limits the pool to one.
 
 The confirmed runtime defect was Deluge cap release passing an undefined record path
 (CWE-457): reuse the account path helper; check the exact removal path and unlink failure
@@ -406,6 +408,10 @@ counter persistence, ownership scans and test helpers; remove unused closure cap
 Remaining dynamic constants, caller-scope includes and exported/evaluated test functions
 must stay visible until their analysis model is improved. Do not replace them with dummy
 values or remove meaningful tests to obtain a zero count.
+
+Qualification: PHP 7.3 lints and focused tests; both bug regressions fail against old code.
+The full PHP 8.2 local run exercised 8,542 tests: all 50 failures reproduced on clean main,
+with 83 skips; the two new wrapper tests pass separately. CI covers the provisioned runner.
 
 
 `RuntimeCommandPipesSafetyTest` injects close exceptions and errors with memory
