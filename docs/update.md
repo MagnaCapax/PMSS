@@ -484,10 +484,23 @@ kernel safety holds, non-WireGuard DKMS registrations and insufficient space
 skip delivery with one reason. The step refuses installation without the #1303
 BPF-LSM planner. It prepares first-boot `lsm=` from the installed kernel's
 config through the same managed-write gate, then checks image/initrd/menu
-artifacts. `GRUB_DEFAULT` pins are logged and retained. It neither reboots nor
-removes kernels; activation is a separate operator operation. A stopped trial's
+artifacts. `GRUB_DEFAULT` pins are logged and retained. It never reboots and
+installs only; activation is a separate operator operation. A stopped trial's
 manual rollback first writes `/etc/seedbox/config/kernel-pin-hold` so a later
 update cannot reinstall it.
+
+Just before that install, a soft-fail step purges the kernel images the host no
+longer needs ([ADR 0397](adr/0397-update-purges-superseded-kernel-images-through-apt.md)),
+so `/boot` keeps the 250 MiB the install asks for. It keeps the running kernel,
+the pinned release and one fallback (the newest stock Debian image besides
+those) and purges the rest with `apt-get purge`, after an `apt-get -s purge`
+that names exactly those packages and nothing else. Every image above the running
+kernel stays, so the image the next boot runs never changes. It skips, with one
+reason, on a host that is not Debian 12, has a kernel safety hold, has `GRUB_DEFAULT`
+other than `0`, cannot read `grub.cfg`, or runs a kernel that is not an installed
+Debian or Zabbly image.
+The test seams are the pin's own `PMSS_KERNEL_PIN_BOOT_PATH` and
+`PMSS_KERNEL_PIN_GRUB_PATH`.
 
 Hermetic fixtures can override `PMSS_OS_RELEASE_PATH` and
 `PMSS_KERNEL_PIN_BOOT_PATH`, `PMSS_KERNEL_PIN_ROOT_PATH`,

@@ -141,3 +141,7 @@ The pin moved from 7.3.4 to 7.3.9 on 2026-12-25: a reviewed build of the same ve
 ## Amendment 2026-12-25: pin moved to 7.3.11
 
 The pin moved from 7.3.9 to 7.3.11 on 2026-12-25: a reviewed build of the same vendor series with the same kernel configuration (the set options of the two configs are identical), fetched and checked on the mirror host itself against the vendor's signed index (signature, index hashes and image hash) before it was published at the pin URL. The table in Decision holds the new constants. Purging an older pinned image still waits for the replacement's successful boot (bump step 4).
+
+## Amendment 2026-12-25: superseded images are purged by the update
+
+The pin step still installs one image and never activates or removes one. A separate soft-fail step before it now purges the installed images that are not the running kernel, the pinned release, one stock Debian fallback or above the running kernel, through apt only, so `/boot` keeps the room the 250 MiB floor asks for at the next bump ([ADR 0397](0397-update-purges-superseded-kernel-images-through-apt.md)). The sentences above that say the updater never purges kernel images, and bump step 4's "separate operator action", are read with that ADR: the previous pin goes once it is neither running nor kept.
