@@ -32,7 +32,11 @@ function pmssDelugeConfigFileWrite($path, $content, $label) {
     if (!($GLOBALS['case']['configWrite'] ?? true)) return false;
     $GLOBALS['raw'] = $content; return true;
 }
-function pmssIntegerSettingFileRemove($path) { $GLOBALS['events'][] = ['remove']; $GLOBALS['applied'] = 0; return true; }
+function pmssIntegerSettingFileRemove(string $path) {
+    $GLOBALS['events'][] = ['remove', $path];
+    if (!($GLOBALS['case']['recordRemove'] ?? true)) return false;
+    $GLOBALS['applied'] = 0; return true;
+}
 function pmssLogStatus($level, $message, $rc) { $GLOBALS['events'][] = ['log', $level]; }
 PHP
             .\pmssTestingFunctionExports(['pmssDelugeApplyUploadThrottle', 'pmssDelugeUploadThrottleNeedsUpdate',
@@ -109,14 +113,23 @@ PHP));
             $original = $this->config($value);
             [$result] = $this->observe([['raw' => $original, 'applied' => $applied ?? 0]]);
             $this->pmssAssertArraySubsetSame([$changed, true, $changed], $result);
-            $this->assertSame($changed ? [['write', 'upload throttle'], ['remove']]
-                : ($applied === null ? [] : [['remove']]), $result[3]);
+            $remove = ['remove', '/fixture/runtime/delugeUploadThrottle/fixtur01'];
+            $this->assertSame($changed ? [['write', 'upload throttle'], $remove]
+                : ($applied === null ? [] : [$remove]), $result[3]);
             $this->assertSame(0, $result[5]);
             $this->assertSame($changed ? -1 : $value,
                 \pmssDelugeConfigDecode($result[4])['config']['max_upload_speed']);
             if (!$changed) $this->assertSame($original, $result[4]);
             $this->assertFalse($result[6]);
         }
+    }
+
+    public function testFailedRecordRemovalWarnsWithoutForgettingOwnership(): void
+    {
+        $raw = $this->config(100);
+        [$result] = $this->observe([['raw' => $raw, 'applied' => 250, 'recordRemove' => false]]);
+        $this->assertSame([false, true, false,
+            [['remove', '/fixture/runtime/delugeUploadThrottle/fixtur01'], ['log', 'WARN']], $raw, 250, false], $result);
     }
 
     public function testRunningDaemonDefersConfigAndRecordWrites(): void

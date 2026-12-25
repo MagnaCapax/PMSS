@@ -1,5 +1,9 @@
 # ADR 0288: Deluge upload-cap ownership and stopped writes
 
+2026-12-25 correction: release the ownership record through the same account
+path helper used to read/write it. The former undefined variable aborted cap
+release; the fixture now checks the exact removal path and failed-removal warning.
+
 Date: 2026-11-15
 Category: architecture
 

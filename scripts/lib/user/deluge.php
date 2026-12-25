@@ -150,7 +150,7 @@ function pmssDelugeApplyUploadThrottle(string $username, ?int $throttle = null):
     }
     // Forget ownership even if a customer replaced our cap with a different limit.
     if (($throttle ?? 0) <= 0 && $applied > 0 && pmssDelugeConfigDecode($config) !== null
-        && !pmssIntegerSettingFileRemove($record)) {
+        && !pmssIntegerSettingFileRemove(pmssDelugeUploadThrottleRecordPath($username))) {
         pmssLogStatus('WARN', 'Failed to clear Deluge applied upload throttle record', 1);
     }
     return $updated !== null;
