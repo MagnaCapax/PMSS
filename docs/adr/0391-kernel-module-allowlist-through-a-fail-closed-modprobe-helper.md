@@ -100,14 +100,15 @@ on the testing VM, 7.3.9 and 6.1 kernels); the request is synchronous, so a loop
 occupies one helper at a time, and the kernel caps concurrent helpers
 (`MAX_KMOD_CONCURRENT`). Every refusal is logged until 20 lines a minute for the
 whole host (the count is shared between parallel helpers under a lock), then
-only counted; a root PHP process opening an HTTPS connection asks for
-`tcp-ulp-tls` as above, is refused and logged each time, so a rare refusal can be
-hidden behind those lines for that minute. Every rootless Docker daemon start
+only counted. A root PHP process opening an HTTPS connection asks for
+`tcp-ulp-tls` as above, and every rootless Docker daemon start
 asks for `net-pf-16-proto-6` (libnetwork opens a NETLINK_XFRM socket when the daemon starts, warns and goes on
 without IPsec rules when it fails: moby `daemon/libnetwork/ns/init_linux.go`), which resolves to
 `xfrm_user`, a Dirty Frag module the registry blocks and `install xfrm_user /bin/false` already refused before
-this change, so the daemon behaves as it did and each start only adds one log line; a reboot of a host with
-many such daemons spends the 20-line budget of its first minutes on them. A parallel flood of 120 unprivileged
+this change, so the daemon behaves as it did. These two refusals repeat by design, so each is logged once per boot
+and counted after that in `/run/pmss-kmod-allowlist.expected` (`PMSS_KMOD_EXPECTED_REFUSALS`, and only while the name
+resolves to the modules listed there; any other module is logged every time), which keeps them from using up the
+20-line budget that a refusal nobody expected needs. A parallel flood of 120 unprivileged
 requests for an unlisted protocol wrote exactly 20 log lines on the testing VM.
 The list is census-derived: it also holds modules a single account may have
 caused to load (`sctp` on a few hosts), and a module's presence is a statement

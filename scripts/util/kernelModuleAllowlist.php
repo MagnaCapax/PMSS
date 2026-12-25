@@ -62,7 +62,11 @@ function pmssKmodMain(array $argv): int
     $rest = array_diff($resolved, $load);
     // Built-in modules need no entry: loading them is a no-op, and the kernel finds the code already registered.
     if ($rest !== [] && ($builtin = pmssKmodBuiltin($root, php_uname('r'))) !== []) $rest = array_diff($rest, array_keys($builtin));
-    if ($rest !== []) pmssKmodLog($root, 'refused '.$names[0].': resolves to '.implode(' ', $resolved).', not allowed: '.implode(' ', $rest));
+    if ($rest !== []) {
+        $text = 'refused '.$names[0].': resolves to '.implode(' ', $resolved).', not allowed: '.implode(' ', $rest);
+        if (pmssKmodExpectedRefusal($names[0], $rest)) pmssKmodLogExpected($root, $names[0], $text);
+        else pmssKmodLog($root, $text);
+    }
     if ($load === []) return $rest === [] ? 0 : 1;
     passthru(escapeshellarg($modprobe).' -q -a -- '.implode(' ', array_map('escapeshellarg', $load)), $rc);
     return $rc === 0 ? 0 : 1;

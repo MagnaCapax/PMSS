@@ -158,24 +158,84 @@ class KernelModuleAllowlistHelperTest extends TestCase
 
     public function testLogLinesAreCappedPerMinuteAndTheDropCountIsReported(): void
     {
-        $dir = $this->host(['tcp-ulp-tls' => ['tls']]);
-        for ($i = 0; $i < 25; $i++) $this->request($dir, 'tcp-ulp-tls');
+        $dir = $this->host(['rtnl-link-bond' => ['bonding']]);
+        for ($i = 0; $i < 25; $i++) $this->request($dir, 'rtnl-link-bond');
         $this->assertSame(20, substr_count((string) file_get_contents($dir.'/dev/kmsg'), "\n"), 'a flood of requests writes 20 lines a minute');
         $this->pmssWriteFile($dir.'/run/pmss-kmod-allowlist.state', (time() - 120).' 20 5');
-        $this->request($dir, 'tcp-ulp-tls');
-        $this->assertStringContainsString('(the previous minute dropped 5 lines) refused tcp-ulp-tls', (string) file_get_contents($dir.'/dev/kmsg'));
+        $this->request($dir, 'rtnl-link-bond');
+        $this->assertStringContainsString('(the previous minute dropped 5 lines) refused rtnl-link-bond', (string) file_get_contents($dir.'/dev/kmsg'));
     }
 
     public function testParallelRequestsStayWithinTheLogCap(): void
     {
-        $dir = $this->host(['tcp-ulp-tls' => ['tls']]);
+        $dir = $this->host(['rtnl-link-bond' => ['bonding']]);
+        $this->runParallel($dir, 'rtnl-link-bond', 40);
+        $this->assertSame(20, substr_count((string) file_get_contents($dir.'/dev/kmsg'), "\n"), 'forty parallel requests still write only 20 lines a minute');
+    }
+
+    /** Start $count helpers for one request name at the same time and wait for all of them. */
+    private function runParallel(string $dir, string $name, int $count): void
+    {
         $command = escapeshellarg(PHP_BINARY).' -n '.escapeshellarg(dirname(__DIR__, 3).'/util/kernelModuleAllowlist.php').' --root='.escapeshellarg($dir)
-            .' --modprobe='.escapeshellarg($dir.'/modprobe').' -q -- tcp-ulp-tls';
+            .' --modprobe='.escapeshellarg($dir.'/modprobe').' -q -- '.escapeshellarg($name);
         $null = [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']];
         $running = [];
-        for ($i = 0; $i < 40; $i++) $running[] = proc_open($command, $null, $pipes);
+        for ($i = 0; $i < $count; $i++) $running[] = proc_open($command, $null, $pipes);
         foreach ($running as $process) proc_close($process);
-        $this->assertSame(20, substr_count((string) file_get_contents($dir.'/dev/kmsg'), "\n"), 'forty parallel requests still write only 20 lines a minute');
+    }
+
+    /** The refusals every rootless Docker daemon start and every root HTTPS stream repeats: refused as ever, but the budget is not theirs. */
+    public function testExpectedRefusalIsLoggedOncePerBootAndCountedAfterThat(): void
+    {
+        $dir = $this->host(['net-pf-16-proto-6' => ['xfrm_user']]);
+        for ($i = 0; $i < 30; $i++) $this->assertSame(1, $this->request($dir, 'net-pf-16-proto-6')['rc'], 'every request is still refused');
+        $log = (string) file_get_contents($dir.'/dev/kmsg');
+        $this->assertSame(1, substr_count($log, "\n"), 'thirty requests, one log line');
+        $this->assertStringContainsString('refused net-pf-16-proto-6: resolves to xfrm_user, not allowed: xfrm_user', $log);
+        $this->assertStringContainsString('expected', $log, 'the line says why it is the only one');
+        $this->assertSame("net-pf-16-proto-6 30\n", (string) file_get_contents($dir.'/run/pmss-kmod-allowlist.expected'), 'the other 29 are counted');
+        $this->assertSame(0, substr_count((string) file_get_contents($dir.'/calls.log'), '-q -a'), 'and never loaded');
+    }
+
+    public function testExpectedRefusalsDoNotUseTheBudgetOfAnUnexpectedOne(): void
+    {
+        $dir = $this->host(['net-pf-16-proto-6' => ['xfrm_user'], 'tcp-ulp-tls' => ['off'], 'rtnl-link-bond' => ['bonding'], 'fs-xfs' => ['xfs'], 'sctp' => ['sctp']]);
+        for ($i = 0; $i < 30; $i++) { $this->request($dir, 'net-pf-16-proto-6'); $this->request($dir, 'tcp-ulp-tls'); }
+        foreach (['rtnl-link-bond', 'fs-xfs', 'sctp'] as $name) $this->request($dir, $name);
+        $log = (string) file_get_contents($dir.'/dev/kmsg');
+        foreach (['rtnl-link-bond', 'fs-xfs', 'sctp'] as $name) $this->assertStringContainsString('refused '.$name.': resolves to', $log, $name.' is logged after sixty expected refusals');
+        $this->assertSame(5, substr_count($log, "\n"), 'two expected lines and three unexpected ones');
+        $this->assertSame("net-pf-16-proto-6 30\ntcp-ulp-tls 30\n", (string) file_get_contents($dir.'/run/pmss-kmod-allowlist.expected'));
+    }
+
+    public function testAnExpectedNameThatResolvesToAnythingElseIsLoggedEveryTime(): void
+    {
+        $dir = $this->host(['net-pf-16-proto-6' => ['xfrm_user', 'bonding'], 'tcp-ulp-tls' => ['sctp']]);
+        for ($i = 0; $i < 3; $i++) { $this->request($dir, 'net-pf-16-proto-6'); $this->request($dir, 'tcp-ulp-tls'); }
+        $this->assertSame(6, substr_count((string) file_get_contents($dir.'/dev/kmsg'), "\n"), 'a name that is expected only for its own modules is a surprise for any other');
+        $this->assertFalse(is_file($dir.'/run/pmss-kmod-allowlist.expected'), 'nothing was counted as expected');
+    }
+
+    public function testAnExpectedRefusalIsLoggedAgainAfterABootAndEveryTimeWithoutAState(): void
+    {
+        $dir = $this->host(['tcp-ulp-tls' => ['tls']]);
+        for ($i = 0; $i < 3; $i++) $this->request($dir, 'tcp-ulp-tls');
+        $this->assertSame(1, substr_count((string) file_get_contents($dir.'/dev/kmsg'), "\n"));
+        unlink($dir.'/run/pmss-kmod-allowlist.expected');
+        $this->request($dir, 'tcp-ulp-tls');
+        $this->assertSame(2, substr_count((string) file_get_contents($dir.'/dev/kmsg'), "\n"), 'a boot starts the counts again');
+        $bare = $this->host(['tcp-ulp-tls' => ['tls']]);
+        rmdir($bare.'/run');
+        for ($i = 0; $i < 3; $i++) $this->request($bare, 'tcp-ulp-tls');
+        $this->assertSame(3, substr_count((string) file_get_contents($bare.'/dev/kmsg'), "\n"), 'with no state to count in, the line is written every time');
+    }
+
+    public function testParallelExpectedRefusalsWriteOneLineAndCountAll(): void
+    {
+        $dir = $this->host(['net-pf-16-proto-6' => ['xfrm_user']]);
+        $this->runParallel($dir, 'net-pf-16-proto-6', 40);
+        $this->assertSame(1, substr_count((string) file_get_contents($dir.'/dev/kmsg'), "\n"), 'forty parallel daemon starts, one line');
+        $this->assertSame("net-pf-16-proto-6 40\n", (string) file_get_contents($dir.'/run/pmss-kmod-allowlist.expected'), 'none of them lost from the count');
     }
 
     public function testSelftestPassesOnAUsableHostAndFailsWithoutAList(): void

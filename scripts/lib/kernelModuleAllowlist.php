@@ -49,6 +49,50 @@ function pmssKmodLog(string $root, string $message): void
     }
 }
 
+/**
+ * Refusals that are expected and already enforced by another rule, so that repeating them tells nothing: request name =>
+ * the modules whose refusal it is. A request for the name that resolves to anything else is a surprise and is logged every time.
+ */
+const PMSS_KMOD_EXPECTED_REFUSALS = [
+    // Every rootless Docker daemon start opens a NETLINK_XFRM socket and goes on without it; `install xfrm_user /bin/false` refuses it as well.
+    'net-pf-16-proto-6' => ['xfrm_user'],
+    // Root PHP's HTTPS streams ask for the kernel TLS ULP and carry on in userspace; ADR 0384 turns the name into `off`.
+    'tcp-ulp-tls' => ['tls', 'off'],
+];
+
+/** Whether a refusal of this request name is the expected one: the name is listed and every refused module is one it is listed for. */
+function pmssKmodExpectedRefusal(string $name, array $refused): bool
+{
+    return isset(PMSS_KMOD_EXPECTED_REFUSALS[$name]) && array_diff($refused, PMSS_KMOD_EXPECTED_REFUSALS[$name]) === [];
+}
+
+/**
+ * Log an expected refusal the first time since boot and only count the later ones, so a request that every daemon start
+ * repeats cannot use up the 20 lines a minute that a refusal nobody expected needs. The counts are one `name count` row each in a
+ * state file under /run, which a boot empties. Without a usable state file every refusal is logged, as pmssKmodLog does.
+ */
+function pmssKmodLogExpected(string $root, string $name, string $message): void
+{
+    $first = true;
+    $fh = @fopen($root.'/run/pmss-kmod-allowlist.expected', 'c+');
+    if ($fh !== false && flock($fh, LOCK_EX)) {
+        $counts = [];
+        foreach (explode("\n", trim((string) stream_get_contents($fh))) as $row) {
+            $seen = explode(' ', $row);
+            if (count($seen) === 2 && isset(PMSS_KMOD_EXPECTED_REFUSALS[$seen[0]])) $counts[$seen[0]] = (int) $seen[1];
+        }
+        $first = !isset($counts[$name]);
+        $counts[$name] = ($counts[$name] ?? 0) + 1;
+        $rows = '';
+        foreach ($counts as $key => $number) $rows .= $key.' '.$number."\n";
+        ftruncate($fh, 0);
+        rewind($fh);
+        fwrite($fh, $rows);
+    }
+    if (is_resource($fh)) fclose($fh);
+    if ($first) pmssKmodLog($root, $message.' (expected: logged once per boot, later ones are counted in /run/pmss-kmod-allowlist.expected)');
+}
+
 /** Normalise a module name as modprobe does: dash and underscore are one character. */
 function pmssKmodNormalize(string $name): string
 {
