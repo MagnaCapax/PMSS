@@ -171,7 +171,7 @@ append logs to `/var/log/pmss/<script>.log`. Highlights include:
 - `homeOwnerScan.php` – Daily account-home ownership scan (ADR 0359). After a per-host start offset of up
   to 3 h it walks owner, mode and type metadata of every home at `ionice -c3 nice -n19` and reports entries
   owned by neither the account nor its subordinate ids (root included, except the exact root-owned paths
-  PMSS keeps), setgid files with a foreign group, file capabilities on the account's executables, homes with
+  PMSS keeps), setuid files with such an owner (a class of their own, also at a kept name), setgid files with a foreign group, file capabilities on the account's executables, homes with
   no account and non-root uid-0 accounts. It starts no home while host io PSI `full avg60` is 15 or above,
   stops after a 4 h budget, repairs nothing and reads no file contents. Results are root-only in
   `/var/lib/pmss/ownership-scan/` (`summary.json` for the fleet read, whose `last_full_scan_epoch` says when

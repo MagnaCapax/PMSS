@@ -74,6 +74,16 @@ function pmssHomeOwnerScanRootPathAllowed(string $relative, array $allowed, stri
     return isset($allowed[$relative]) && ctype_digit($mode) && (octdec($mode) & 06000) === 0;
 }
 
+/**
+ * True when a mode text from the owner walk (octal digits, as `find -printf %m` prints it) has the setuid bit.
+ * Text that is not one to seven octal digits has none, so a malformed record is never read as a setuid file.
+ */
+function pmssHomeOwnerScanModeIsSetuid(string $mode): bool
+{
+    // No pattern engine here: it has a failure channel, and a failure must never read as "not setuid".
+    return $mode !== '' && strlen($mode) <= 7 && strspn($mode, '01234567') === strlen($mode) && (octdec($mode) & 04000) !== 0;
+}
+
 /** Longest home-relative path text kept in a finding; a longer path is cut and carries a short hash of the whole path. */
 const PMSS_HOME_OWNER_SCAN_PATH_MAX = 160;
 
@@ -116,6 +126,11 @@ function pmssHomeOwnerScanClassify(array $entry, array $allowed): ?array
     }
     if ($entry['path'] === '') {
         return ['class' => 'home-owner', 'path' => '', 'uid' => $entry['uid'], 'fingerprint' => $print];
+    }
+    // A regular file the owner walk lists (owner not the account) with the setuid bit is its own class, decided
+    // before the allowlist: no PMSS writer gives one, so a listed name does not excuse it.
+    if ($entry['type'] === 'f' && pmssHomeOwnerScanModeIsSetuid($entry['mode'])) {
+        return ['class' => 'setuid', 'path' => $text, 'uid' => $entry['uid'], 'fingerprint' => $print];
     }
     if ($entry['uid'] === 0 && $entry['type'] === 'f' && pmssHomeOwnerScanRootPathAllowed($entry['path'], $allowed, $entry['mode'])) {
         return null;

@@ -25,9 +25,13 @@ const PMSS_HOME_OWNER_SCAN_SUMMARY_RESOLVED = 50;
 const PMSS_HOME_OWNER_SCAN_SUMMARY_MAX_BYTES = 30000;
 
 /** Seriousness order of the finding kinds, lowest first: what survives when a list is cut. */
-const PMSS_HOME_OWNER_SCAN_KIND_RANK = ['filecap' => 0, 'setgid' => 1, 'uid0-account' => 2, 'home-owner' => 3, 'orphan-home' => 4, 'root-owned' => 5, 'foreign-owned' => 6];
+const PMSS_HOME_OWNER_SCAN_KIND_RANK = ['setuid' => 0, 'filecap' => 1, 'setgid' => 2, 'uid0-account' => 3, 'home-owner' => 4, 'orphan-home' => 5, 'root-owned' => 6, 'foreign-owned' => 7];
 
-/** Listed rows of one account home and the per-kind totals: serious kinds first, newest first, at most 25 per account. */
+/**
+ * Listed rows of every account home and the per-kind totals: most serious kind first, newest first within a kind,
+ * at most 25 per account. The kind order holds for the whole list as well as for each account, so the cut at
+ * 200 rows and the byte bound that follows it drop the least serious rows, never a setuid or capability one.
+ */
 function pmssHomeOwnerScanSummaryRows(array $homes): array
 {
     $rows = [];
@@ -48,7 +52,7 @@ function pmssHomeOwnerScanSummaryRows(array $homes): array
         $total += count($mine);
     }
     usort($rows, static function (array $a, array $b): int {
-        return strcmp($b['first_seen'], $a['first_seen']) ?: (PMSS_HOME_OWNER_SCAN_KIND_RANK[$a['kind']] ?? 9) <=> (PMSS_HOME_OWNER_SCAN_KIND_RANK[$b['kind']] ?? 9) ?: strcmp($a['account'].$a['path_rel'], $b['account'].$b['path_rel']);
+        return (PMSS_HOME_OWNER_SCAN_KIND_RANK[$a['kind']] ?? 9) <=> (PMSS_HOME_OWNER_SCAN_KIND_RANK[$b['kind']] ?? 9) ?: strcmp($b['first_seen'], $a['first_seen']) ?: strcmp($a['account'].$a['path_rel'], $b['account'].$b['path_rel']);
     });
     ksort($byClass);
     return [$rows, $byClass, $total];
@@ -63,7 +67,7 @@ function pmssHomeOwnerScanSummaryRows(array $homes): array
  * repair, so they do not tell whether the daily scan still runs; last_full_scan_epoch does. last_run holds
  * the last full run's own cost: runtime, estimated entries per second, io pressure before, after and
  * averaged over it, and why homes were deferred (io-pressure or budget). The file is cut to
- * PMSS_HOME_OWNER_SCAN_SUMMARY_MAX_BYTES (resolved rows first, then the oldest listed findings);
+ * PMSS_HOME_OWNER_SCAN_SUMMARY_MAX_BYTES (resolved rows first, then listed findings from the end of the list: least serious, oldest);
  * findings_count and findings_by_class always carry the full totals.
  *
  * @param array{homes:array,resolved:array,caps_probe?:string,last_run?:?array} $state
@@ -94,7 +98,7 @@ function pmssHomeOwnerScanSummary(array $state, int $now): array
     return pmssHomeOwnerScanSummaryBound($summary, $total);
 }
 
-/** Cut a summary to the size limit: resolved rows first, then the oldest listed findings; findings_truncated says whether any listed row was dropped. */
+/** Cut a summary to the size limit: resolved rows first, then listed findings from the end of the list (least serious, oldest); findings_truncated says whether any listed row was dropped. */
 function pmssHomeOwnerScanSummaryBound(array $summary, int $total): array
 {
     while (strlen((string) pmssJsonEncodeSafe($summary, JSON_UNESCAPED_SLASHES)) > PMSS_HOME_OWNER_SCAN_SUMMARY_MAX_BYTES) {

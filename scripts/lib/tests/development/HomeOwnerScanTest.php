@@ -73,11 +73,11 @@ class HomeOwnerScanTest extends TestCase
                 : ['rc' => 0, 'stdout' => $owner, 'stderr' => ''];
         };
         $walk = \pmssHomeOwnerScanHome('/home/acct', $this->account(), \pmssHomeOwnerScanRootPaths(), $capture, 60);
-        $this->assertSame(['root-owned|bin/su', 'foreign-owned|x', 'filecap|bin/magic'], array_keys($walk['findings']));
+        $this->assertSame(['setuid|bin/su', 'foreign-owned|x', 'filecap|bin/magic'], array_keys($walk['findings']));
         $this->assertSame([true, false, 'ok'], [$walk['complete'], $walk['truncated'], $walk['caps']]);
         $this->assertSame(1000, $walk['findings']['filecap|bin/magic']['uid']);
         $owned = \pmssHomeOwnerScanHome('/home/acct', $this->account(), \pmssHomeOwnerScanRootPaths(), $capture, 60, ['caps' => false]);
-        $this->assertSame([['root-owned|bin/su', 'foreign-owned|x'], 'skipped'], [array_keys($owned['findings']), $owned['caps']]);
+        $this->assertSame([['setuid|bin/su', 'foreign-owned|x'], 'skipped'], [array_keys($owned['findings']), $owned['caps']]);
     }
 
     public function testExitCodesDecideCompletenessAndTheCapabilityProbe(): void
@@ -256,6 +256,70 @@ class HomeOwnerScanTest extends TestCase
         $this->assertTrue(in_array('filecap', $kinds['flood'], true), 'the capability finding survives the per-account cut although it is the oldest');
         $this->assertSame(['setgid'], $kinds['quiet']);
         $this->assertTrue($summary['findings_truncated']);
+    }
+
+    public function testSetuidRowIsListedFirstAndSurvivesEveryCutWhateverItsAge(): void
+    {
+        $homes = [];
+        foreach (range(0, 11) as $a) {
+            $known = [];
+            for ($i = 0; $i < 30; $i++) {
+                $known['root-owned|f'.$i] = ['fp' => 'x', 'first_seen' => 5000 + $i, 'uid' => 0, 'class' => 'root-owned', 'path' => 'f'.$i];
+            }
+            $homes['acct'.$a] = ['scanned_at' => 500, 'complete' => true, 'truncated' => false, 'known' => $known];
+        }
+        // The oldest row of the fleet, in the home that sorts last: neither the 25 per account nor the 200 listed may drop it.
+        $homes['zeta'] = ['scanned_at' => 500, 'complete' => true, 'truncated' => false, 'known' => [
+            'setuid|bin/su' => ['fp' => '0:0:4755:f', 'first_seen' => 10, 'uid' => 0, 'class' => 'setuid', 'path' => 'bin/su'],
+            'filecap|bin/cap' => ['fp' => 'y', 'first_seen' => 11, 'uid' => 1000, 'class' => 'filecap', 'path' => 'bin/cap']]];
+        $summary = \pmssHomeOwnerScanSummary(['homes' => $homes, 'resolved' => [], 'caps_probe' => 'ok'], 9000);
+        $this->assertSame([362, 200, true], [$summary['findings_count'], count($summary['findings']), $summary['findings_truncated']]);
+        $this->assertSame(['setuid', 'filecap', 'root-owned'], [$summary['findings'][0]['kind'], $summary['findings'][1]['kind'], $summary['findings'][2]['kind']]);
+        $this->assertSame(['bin/su', 0], [$summary['findings'][0]['path_rel'], $summary['findings'][0]['owner_uid']]);
+        $this->assertSame('f29', $summary['findings'][2]['path_rel'], 'newest first inside a kind');
+        $this->assertSame(['filecap' => 1, 'root-owned' => 360, 'setuid' => 1], (array) $summary['findings_by_class']);
+    }
+
+    public function testSetuidRowSurvivesTheByteBoundWhenEveryOtherRowIsNewerAndLong(): void
+    {
+        $homes = [];
+        foreach (range(0, 39) as $a) {
+            $known = [];
+            for ($i = 0; $i < 25; $i++) {
+                $known['root-owned|'.$i] = ['fp' => 'x', 'first_seen' => 1000 + $i, 'uid' => 0, 'class' => 'root-owned', 'path' => \pmssHomeOwnerScanPathText('bin/'.str_repeat('p', 400).$i)];
+            }
+            $homes['acct'.$a] = ['scanned_at' => 500, 'complete' => true, 'truncated' => false, 'known' => $known];
+        }
+        $homes['zeta'] = ['scanned_at' => 500, 'complete' => true, 'truncated' => false, 'known' => [
+            'setuid|bin/su' => ['fp' => '0:0:4755:f', 'first_seen' => 1, 'uid' => 0, 'class' => 'setuid', 'path' => 'bin/su']]];
+        $summary = \pmssHomeOwnerScanSummary(['homes' => $homes, 'resolved' => [], 'caps_probe' => 'ok'], 2000);
+        $this->assertTrue(strlen((string) json_encode($summary, JSON_UNESCAPED_SLASHES)) <= PMSS_HOME_OWNER_SCAN_SUMMARY_MAX_BYTES);
+        $this->assertSame([1001, true], [$summary['findings_count'], $summary['findings_truncated']]);
+        $this->assertSame(['setuid', 'zeta', 'bin/su'], [$summary['findings'][0]['kind'], $summary['findings'][0]['account'], $summary['findings'][0]['path_rel']]);
+        $this->assertSame(1, (int) ((array) $summary['findings_by_class'])['setuid']);
+    }
+
+    public function testASetuidFileInAHomeReachesTheSummaryAsItsOwnKindAndResolvesWhenTheBitGoes(): void
+    {
+        $root = $this->homeFixture();
+        $walk = static function (string $mode): callable {
+            return static function (string $cmd, int $t) use ($mode): array {
+                return ['rc' => 0, 'stdout' => strpos($cmd, 'getcap') === false ? "o\t0\t0\t".$mode."\tf\tbin/su\0o\t0\t0\t640\tf\t.quota\0" : '', 'stderr' => ''];
+            };
+        };
+        $first = $this->runFixture($root, ['homes' => []], self::pmssMakeCallbacks(['now' => 1000])['now'], $walk('4755'), 'acct');
+        $state = $this->stateAfter(['homes' => [], 'resolved' => []], $first, 1000);
+        $summary = \pmssHomeOwnerScanSummary($state, 1000);
+        $this->assertSame([['account' => 'acct', 'path_rel' => 'bin/su', 'owner_uid' => 0, 'kind' => 'setuid', 'first_seen' => gmdate('c', 1000)]], $summary['findings']);
+        $this->assertSame(['setuid' => 1], (array) $summary['findings_by_class']);
+        $again = $this->runFixture($root, $state, self::pmssMakeCallbacks(['now' => 2000])['now'], $walk('4755'), 'acct');
+        $this->assertSame([0, 0, 0], [$again['counts']['new'], $again['counts']['changed'], $again['counts']['resolved']], 'the same setuid file is one stable finding');
+        // The bit is cleared (what the permission repair does when it re-owns a file): the finding resolves, the file is not a setuid finding any more.
+        $healed = $this->runFixture($root, $state, self::pmssMakeCallbacks(['now' => 3000])['now'], $walk('755'), 'acct');
+        $this->assertSame([1, 1], [$healed['counts']['new'], $healed['counts']['resolved']]);
+        $after = \pmssHomeOwnerScanSummary($this->stateAfter($state, $healed, 3000), 3000);
+        $this->assertSame(['root-owned'], array_column($after['findings'], 'kind'));
+        $this->assertSame(['setuid'], array_column($after['resolved_recent'], 'kind'));
     }
 
     public function testSummaryWithNoLookIsNeverClean(): void

@@ -134,9 +134,8 @@ class HomeOwnerScanPolicyTest extends TestCase
             $this->assertSame('root-owned', \pmssHomeOwnerScanClassify($this->entry($name, 0, 'd'), $allowed)['class'], $name);
             $this->assertSame('root-owned', \pmssHomeOwnerScanClassify($this->entry($name, 0, 'l'), $allowed)['class'], $name);
             $this->assertSame('foreign-owned', \pmssHomeOwnerScanClassify($this->entry($name, 1234), $allowed)['class'], $name);
-            foreach (['4755', '2640'] as $mode) {
-                $this->assertSame('root-owned', \pmssHomeOwnerScanClassify(['mode' => $mode] + $this->entry($name), $allowed)['class'], $name.' '.$mode);
-            }
+            $this->assertSame('setuid', \pmssHomeOwnerScanClassify(['mode' => '4755'] + $this->entry($name), $allowed)['class'], $name.' 4755');
+            $this->assertSame('root-owned', \pmssHomeOwnerScanClassify(['mode' => '2640'] + $this->entry($name), $allowed)['class'], $name.' 2640');
         }
         foreach (['www/public', 'www/rutorrent/share', '.oomKillStatus.bak', 'x/.readLimit', '.config/pmss-user.json.tmp'] as $name) {
             $this->assertSame('root-owned', \pmssHomeOwnerScanClassify($this->entry($name, 0, 'l'), $allowed)['class'], $name);
@@ -173,8 +172,59 @@ class HomeOwnerScanPolicyTest extends TestCase
         $allowed = \pmssHomeOwnerScanRootPaths();
         $first = \pmssHomeOwnerScanClassify($this->entry('x/y'), $allowed);
         $mode = $this->entry('x/y');
-        $mode['mode'] = '4755';
+        $mode['mode'] = '600';
         $this->assertTrue($first['fingerprint'] !== \pmssHomeOwnerScanClassify($mode, $allowed)['fingerprint']);
         $this->assertSame(\pmssHomeOwnerScanFindingKey($first), \pmssHomeOwnerScanFindingKey(\pmssHomeOwnerScanClassify($mode, $allowed)));
+        $owner = \pmssHomeOwnerScanClassify($this->entry('x/y', 1234), $allowed);
+        $this->assertTrue($first['fingerprint'] !== $owner['fingerprint'] && \pmssHomeOwnerScanFindingKey($first) !== \pmssHomeOwnerScanFindingKey($owner));
+        // The setuid bit is a class of its own, so a file that gains it is one new setuid finding while its root-owned row resolves.
+        $mode['mode'] = '4755';
+        $setuid = \pmssHomeOwnerScanClassify($mode, $allowed);
+        $this->assertSame(['setuid|x/y', 'root-owned|x/y'], [\pmssHomeOwnerScanFindingKey($setuid), \pmssHomeOwnerScanFindingKey($first)]);
+        $this->assertTrue($first['fingerprint'] !== $setuid['fingerprint']);
+    }
+
+    public function testSetuidFileOwnedByRootOrAnotherAccountIsItsOwnClassWhateverTheName(): void
+    {
+        $allowed = \pmssHomeOwnerScanRootPaths();
+        // path, uid, mode text as find prints it, type, expected class (null: expected, no finding)
+        $cases = [
+            ['bin/helper', 0, '4755', 'f', 'setuid'],
+            ['bin/helper', 0, '4000', 'f', 'setuid'],
+            ['bin/helper', 0, '6755', 'f', 'setuid'],
+            ['bin/helper', 1234, '4755', 'f', 'setuid'],
+            ['.quota', 0, '4755', 'f', 'setuid'],
+            ['.oomKillStatus', 0, '6750', 'f', 'setuid'],
+            ['.quota', 0, '640', 'f', null],
+            ['bin/helper', 0, '644', 'f', 'root-owned'],
+            ['bin/helper', 0, '2755', 'f', 'root-owned'],
+            ['bin/helper', 0, '1777', 'f', 'root-owned'],
+            ['bin/helper', 1234, '2755', 'f', 'foreign-owned'],
+            ['bin/helper', 0, '4755', 'd', 'root-owned'],
+            ['bin/helper', 0, '4755', 'l', 'root-owned'],
+            ['bin/helper', 0, '', 'f', 'root-owned'],
+            ['bin/helper', 0, 'abc', 'f', 'root-owned'],
+            ['bin/helper', 0, '4985', 'f', 'root-owned'],
+            ['bin/helper', 0, '47550000', 'f', 'root-owned'],
+            ['bin/helper', 0, "4755\n", 'f', 'root-owned'],
+        ];
+        foreach ($cases as [$path, $uid, $mode, $type, $expected]) {
+            $found = \pmssHomeOwnerScanClassify(['mode' => $mode] + $this->entry($path, $uid, $type), $allowed);
+            $this->assertSame($expected, $found === null ? null : $found['class'], "{$path} uid {$uid} mode '{$mode}' type {$type}");
+        }
+        $found = \pmssHomeOwnerScanClassify(['mode' => '4755'] + $this->entry('bin/helper', 1234), $allowed);
+        $this->assertSame(['setuid|bin/helper', 1234, '1234:1000:4755:f'], [\pmssHomeOwnerScanFindingKey($found), $found['uid'], $found['fingerprint']]);
+        // Below data/ the name is the customer's own, so the finding carries the stable hash and never the name.
+        $below = \pmssHomeOwnerScanClassify(['mode' => '4755'] + $this->entry('data/private name.bin'), $allowed);
+        $this->assertSame('setuid', $below['class']);
+        $this->assertTrue(strpos($below['path'], 'data/~') === 0 && strpos($below['path'], 'private') === false);
+    }
+
+    public function testSetgidAndCapabilityRecordsKeepTheirOwnClassEvenWithASetuidMode(): void
+    {
+        $allowed = \pmssHomeOwnerScanRootPaths();
+        $this->assertSame('setgid', \pmssHomeOwnerScanClassify(['mode' => '6755'] + $this->entry('bin/tool', 1000, 'f', 's'), $allowed)['class']);
+        $this->assertSame('filecap', \pmssHomeOwnerScanClassify(['mode' => '4755'] + $this->entry('bin/magic', 1000, 'f', 'c'), $allowed)['class']);
+        $this->assertSame('home-owner', \pmssHomeOwnerScanClassify(['mode' => '4755'] + $this->entry('', 0, 'd'), $allowed)['class']);
     }
 }

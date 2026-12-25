@@ -34,12 +34,18 @@ account home and reports what is new, changed or resolved. Logic lives in `scrip
 
 What is a finding, per home, from metadata only (owner, group, mode, type; file contents are never read):
 
+- `setuid`: a regular file with the setuid bit whose owner is not the account and not in the account's
+  subordinate uid ranges, so it is owned by root or by another account and running it takes that owner's
+  identity. It is decided before the allowlist, so a setuid file at a listed name is a finding too, and
+  it is filed only as `setuid`, never also as `root-owned` or `foreign-owned`. No PMSS writer gives the
+  bit: the root stage refuses modes above 0777 (#1362). The class is first in the summary's seriousness
+  order, so it survives every cut of the list.
 - `root-owned` / `foreign-owned`: an entry whose owner is not the account and not in the account's
   subordinate uid ranges (`/etc/subuid`; rootless containers own files there), unless it is a regular
   file at one of the exact root-owned paths in the allowlist. A root-owned directory or symlink at a
   listed name, or the listed name owned by another account, is still a finding, and so is a listed
-  file with a setuid or setgid bit: no PMSS writer gives one, the root stage refuses modes above 0777
-  (#1362).
+  file with a setgid bit (the same refusal of modes above 0777 applies); a setuid file is the `setuid`
+  class above.
 - `home-owner`: the home directory itself is not owned by its account.
 - `setgid`: a regular file with the setgid bit whose group is not the account's group or a subordinate gid.
 - `filecap`: an executable file the account owns that carries a file capability (`getcap`). A capability
@@ -84,8 +90,9 @@ rules and the findings are not readable by accounts):
 
 - `summary.json`: `generated_at`, `last_full_scan_epoch` and `last_full_scan_at` (when the last full
   daily run finished), `scanned_accounts`, `findings_count` and `findings_by_class` (whole totals),
-  `findings[{account, path_rel, owner_uid, kind, first_seen}]` (at most 200 and 25 per account, newest
-  first), `status` (`ok` or `partial`, the latter also while a home is incomplete or cut at the entry
+  `findings[{account, path_rel, owner_uid, kind, first_seen}]` (at most 200 and 25 per account; most
+  serious kind first: `setuid`, `filecap`, `setgid`, `uid0-account`, `home-owner`, `orphan-home`,
+  `root-owned`, `foreign-owned`; newest first within a kind), `status` (`ok` or `partial`, the latter also while a home is incomplete or cut at the entry
   limit; `unknown` with a `reason` when `/home` is not mounted), `oldest_scan_age_seconds`,
   `homes_incomplete`, `homes_truncated`, `caps_probe`, `resolved_recent` (findings that disappeared in
   the last 14 days, up to 50) and `last_run`. The nightly account-integrity read of the fleet collects
@@ -93,7 +100,8 @@ rules and the findings are not readable by accounts):
   "not looked", never clean: `generated_at` and `oldest_scan_age_seconds` are also refreshed by the
   pre-repair record below, so they do not show whether the daily run still happens. The file is kept
   under 30000 bytes, because that reader replaces a summary above 32768 bytes with a `too_large` error;
-  resolved rows go first, then the oldest listed findings, and `findings_truncated` says so.
+  resolved rows go first, then listed findings from the end of the list (least serious, oldest), and
+  `findings_truncated` says so.
 - `state.json`: per-home scan time, completeness and the known findings with `first_seen`; only new,
   changed and resolved findings are reported. A path is stored as printable ASCII, at most 160 bytes:
   other bytes become `\xNN`, and a longer path is cut and ends in a hash of the whole name, so a file
@@ -125,6 +133,10 @@ is not a defense against an attacker who already controls root and adapts to it.
 - The capability pass reads extended attributes of executable files through `getcap` (`libcap2-bin` is in
   the dpkg baseline). When it is missing the summary says `caps_probe: unavailable`, status `partial`.
 - Only the fleet-side reader can turn a finding into an alert; the PMSS side publishes the summary.
+- The set of finding kinds is part of the contract with that reader (ADR 0356 passes the summary
+  through unchanged). A reader that keeps a fixed list of kinds drops a row of a kind it does not
+  know, so its list must contain a kind before PMSS emits it. A file already recorded as `root-owned`
+  that carries the setuid bit is reported once as a new `setuid` finding while its old row resolves.
 - The cron's own output (one line of run counts) goes to `/var/log/pmss/homeOwnerScan.log`, rotated with the other
   cron logs; a run that cannot save its result exits 1 and says so there.
 - Hermetic tests cover commands, parsing, diffing, merging, the summary shape and the run loop; a root
