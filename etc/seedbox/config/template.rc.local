@@ -32,7 +32,11 @@ chmod 741 /home;
 chmod 740 /home/* /var/run/utmp /var/log/wtmp;
 # NOTE(safety): listUsers.php output is NOT implicitly trusted (mid-update failures can emit garbage).
 # userPermissions.php MUST validate usernames before touching /home paths (see ADR 0004/0005).
-nohup /scripts/listUsers.php | xargs -n1 /scripts/util/userPermissions.php >> /dev/null 2>&1 &
+# Not started while update.php phase 2 holds /run/pmss-root-cron-disabled: update-step2 runs userPermissions.php for every account itself,
+# under the same per-account lock, and this sweep once kept it waiting for hours behind one large account. At boot nothing changes.
+if [ ! -e /run/pmss-root-cron-disabled ]; then
+    nohup /scripts/listUsers.php | xargs -n1 /scripts/util/userPermissions.php >> /dev/null 2>&1 &
+fi
 
 # Ensure per-user systemd instances are started so user services (e.g., rootless Docker) can run
 nohup /scripts/listUsers.php | while read -r U; do

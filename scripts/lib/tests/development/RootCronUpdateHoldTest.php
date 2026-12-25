@@ -62,6 +62,45 @@ class RootCronUpdateHoldTest extends TestCase
         }
     }
 
+    public function testRcLocalStartsThePermissionSweepOnlyWithoutAnUpdateHold(): void
+    {
+        $template = $this->pmssReadRepoFile('etc/seedbox/config/template.rc.local');
+        // update-step2 runs userPermissions.php for every account itself, under the same per-account lock, so a sweep started
+        // inside an update only makes it wait. The sweep command stands once, alone inside the guard on the update hold marker.
+        $this->assertSame(1, preg_match(
+            '~^if \[ ! -e /run/pmss-root-cron-disabled \]; then\n[ \t]+nohup /scripts/listUsers\.php \| xargs -n1 '
+                .'/scripts/util/userPermissions\.php >> /dev/null 2>&1 &\nfi$~m',
+            $template,
+            $matches
+        ), 'the sweep is the only command inside the update-hold guard');
+        $this->assertSame(1, substr_count($template, '/scripts/util/userPermissions.php'), 'the sweep command appears once, inside the guard');
+
+        foreach ([false, true] as $hasHold) {
+            $root = $this->pmssMakeTempDir('pmss-rc-sweep-hold-');
+            $this->pmssWriteFile($root.'/listUsers.sh', "printf '%s\\n' alice bob\n");
+            $this->pmssWriteFile($root.'/userPermissions.sh', "printf '%s\\n' \"\$1\" >> ".escapeshellarg($root.'/swept')."\n");
+            if ($hasHold) {
+                $this->pmssWriteFile($root.'/hold', "update\n");
+            }
+            // Execute only the guarded fragment, with the marker and both scripts redirected to private fixtures.
+            $paths = [
+                '/run/pmss-root-cron-disabled' => escapeshellarg($root.'/hold'),
+                '/scripts/listUsers.php' => 'bash '.escapeshellarg($root.'/listUsers.sh'),
+                '/scripts/util/userPermissions.php' => 'bash '.escapeshellarg($root.'/userPermissions.sh'),
+            ];
+            $script = strtr($matches[0], $paths);
+            foreach (array_keys($paths) as $hostPath) {
+                $this->assertStringNotContainsString($hostPath, $script);
+            }
+            // The sweep runs in the background: wait for it, as rc.local's exit does not.
+            $result = $this->pmssExecArgvCommand(['bash', '-c', $script."\nwait\n"]);
+            $this->assertSame(0, $result['rc'], $result['output']);
+            clearstatcache();
+            $this->assertSame($hasHold ? '' : "alice\nbob\n", $this->pmssReadFileOrEmpty($root.'/swept'),
+                $hasHold ? 'no account is swept while update.php holds the marker' : 'at boot, with no marker, every account is swept');
+        }
+    }
+
     public function testUpdateHoldsCronBeforeRemovalAndRestoresAfterIdleWork(): void
     {
         // Run the disabling step of the update bootstrap with its file operations recorded: the guard that restores root cron is
