@@ -38,11 +38,6 @@ function pmssComputePhpProcessPlan(float $cpuQuotaPercent, int $minThreads = 0):
     $maxProcs = (int) ceil($targetThreads / PMSS_LIGHTTPD_CHILDREN_PER_PROC);
     $totalThreads = $maxProcs * PMSS_LIGHTTPD_CHILDREN_PER_PROC;
 
-    if ($totalThreads > PMSS_PHP_THREADS_MAX) {
-        $maxProcs = (int) ceil(PMSS_PHP_THREADS_MAX / PMSS_LIGHTTPD_CHILDREN_PER_PROC);
-        $totalThreads = $maxProcs * PMSS_LIGHTTPD_CHILDREN_PER_PROC;
-    }
-
     return ['max_procs' => $maxProcs, 'children' => PMSS_LIGHTTPD_CHILDREN_PER_PROC, 'totalThreads' => $totalThreads];
 }
 
