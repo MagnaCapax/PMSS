@@ -428,7 +428,8 @@ PHP;
         // A panel index longer than 32 KiB whose first 32768 bytes are valid PHP on their own (a comment still open at the cut).
         $content = "<?php\n".str_repeat("// panel index line\n", 3000)."echo 'end';\n";
         $this->assertTrue(strlen($content) > 32768);
-        $prefix = substr($content, 0, 32768);
+        // Cut at a write-buffer size, or at the first inline HTML after it, so the prefix still parses.
+        $prefix = substr($content, 0, max(32768, (int) strpos($content, '<html lang="en">')));
         token_get_all($prefix, TOKEN_PARSE);
         $fixture = $this->pmssRootStageRestoreFixture($content, $prefix);
         $this->assertTrue(\pmssCheckGuiRestoreTargetIsDamaged($fixture['targetFile'], $content));

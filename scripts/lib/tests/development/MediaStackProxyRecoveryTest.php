@@ -75,7 +75,7 @@ class MediaStackProxyRecoveryTest extends TestCase
         $start = $this->msSlice("if [[ -n \"\$SECURE_APP\" ]]; then\n\tsecure_rc=0", "\tsabnzbd_misc_value_set \"\$datadir/\${app}.ini\" port \"\$SABNZBD_PORT\"");
         foreach ([['', 17, ['config-write', 'exit-hook:17']], ['radarr', 3, ['secure-app']]] as [$secureApp, $rc, $steps]) {
             $run = $this->msRun(implode("\n", [
-                'SECURE_APP='.escapeshellarg($secureApp).'; JELLYFIN_CONFIG_DIR="$HOME/.config/jellyfin/config"; MEDIA_STACK_STOP_SESSIONS=(); CLOUDPLOW_COMMIT=dummy; SABNZBD_URL=https://example.invalid/s.tar.gz; SABNZBD_VERSION=dummy',
+                'SECURE_APP='.escapeshellarg($secureApp).'; MOVE_APP_PATHS=0; JELLYFIN_CONFIG_DIR="$HOME/.config/jellyfin/config"; MEDIA_STACK_STOP_SESSIONS=(); CLOUDPLOW_COMMIT=dummy; SABNZBD_URL=https://example.invalid/s.tar.gz; SABNZBD_VERSION=dummy',
                 'pick_existing_or_reserved_port() { echo 24000; }; existing_port_from_ini() { :; }; existing_port_from_xml_tag() { :; }; existing_value_from_ini() { :; }',
                 'media_stack_require_auth_seed_tools() { :; }; media_stack_credentials_password_for_app() { echo dummy-password; }',
                 'python3() { [[ "${1:-}" == -m && "${2:-}" == venv && "${3:-}" != --help ]] && mkdir -p "$3"; return 0; }',
@@ -111,8 +111,11 @@ class MediaStackProxyRecoveryTest extends TestCase
             $old = (string) (18000 + $index);
             $port = array_key_exists($app, $changes) ? $changes[$app] : $old;
             if ($mode !== 'absent-route' || $app !== 'jellyfin') {
-                $fragment .= '$HTTP["url"] =~ "^/'.$app.'(\$|/)" {' . "\n"
-                    .'  proxy.server = ( "" => (( "host" => "127.0.0.1", "port" => '.$old." )) )\n}\n";
+                // The API route and the account-path route of one app share its port.
+                foreach (['', '/user-fixtur01/apps'] as $prefix) {
+                    $fragment .= '$HTTP["url"] =~ "^'.$prefix.'/'.$app.'(\$|/)" {' . "\n"
+                        .'  proxy.server = ( "" => (( "host" => "127.0.0.1", "port" => '.$old." )) )\n}\n";
+                }
             }
             $this->pmssWriteRelativeFile($home, '.media-stack-port-'.$app, (23000 + $index)."\n");
             if ($port === null) continue;

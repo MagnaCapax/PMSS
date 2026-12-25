@@ -316,20 +316,46 @@ function pmssMediaStackPanelAppDefinitionsRead(): array
 }
 
 /**
- * Build URLs keyed by the internal app id used by action validation.
+ * App ids whose browser UI a customer route serves under /user-<user>/apps/<app>.
+ *
+ * @return array<string,bool>
+ */
+function pmssMediaStackPanelAccountPathAppIdsRead(string $home, string $username): array
+{
+    $routes = '';
+    foreach (glob(pmssCustomerHomePath($home, '.lighttpd/custom.d/*.conf')) ?: array() as $file) {
+        $routes .= (string) pmssCustomerFileRead($file);
+    }
+    $apps = array();
+    foreach (array_keys(pmssMediaStackPanelAppDefinitionsRead()) as $app) {
+        if (strpos($routes, '"^/user-'.$username.'/apps/'.$app.'(') !== false) $apps[$app] = true;
+    }
+    return $apps;
+}
+
+/** True when the PMSS media-stack routes still serve browser UIs only under /public-<user>/. */
+function pmssMediaStackPanelAppPathsMoveNeeded(string $home, string $username): bool
+{
+    $fragment = pmssCustomerFileRead(pmssCustomerHomePath($home, '.lighttpd/custom.d/media-stack.conf'));
+    return is_string($fragment) && strpos($fragment, '"^/user-'.$username.'/apps/') === false;
+}
+
+/**
+ * Build URLs keyed by the internal app id used by action validation. Apps listed in
+ * $accountPathApps open under /user-<user>/apps/, others under /public-<user>/.
  *
  * @return array<string,string>
  */
-function pmssMediaStackPanelUrlsByAppIdBuild(string $username, string $hostname): array
+function pmssMediaStackPanelUrlsByAppIdBuild(string $username, string $hostname, array $accountPathApps = array()): array
 {
     if ($username === '' || $hostname === '') {
         return array();
     }
 
-    $base = 'https://'.$hostname.'/public-'.$username.'/';
     $urls = array();
     foreach (pmssMediaStackPanelAppDefinitionsRead() as $app => $definition) {
-        $urls[$app] = $base.$definition['urlPath'];
+        $base = isset($accountPathApps[$app]) ? '/user-'.$username.'/apps/' : '/public-'.$username.'/';
+        $urls[$app] = 'https://'.$hostname.$base.$definition['urlPath'];
     }
     return $urls;
 }
@@ -401,7 +427,7 @@ function pmssMediaStackPanelUrlsRead(string $home, string $username, string $hos
 {
     $urls = array();
     $installed = array_intersect_key(
-        pmssMediaStackPanelUrlsByAppIdBuild($username, $hostname),
+        pmssMediaStackPanelUrlsByAppIdBuild($username, $hostname, pmssMediaStackPanelAccountPathAppIdsRead($home, $username)),
         pmssMediaStackPanelExpectedAppIdsRead($home)
     );
     foreach ($installed as $app => $url) {
@@ -570,7 +596,7 @@ function pmssMediaStackPanelSecureCommandBuild(string $home, string $username, s
 function pmssMediaStackPanelSecurityStatusesRead(string $home, string $username, string $hostname): array
 {
     $statuses = array();
-    $urls = pmssMediaStackPanelUrlsByAppIdBuild($username, $hostname);
+    $urls = pmssMediaStackPanelUrlsByAppIdBuild($username, $hostname, pmssMediaStackPanelAccountPathAppIdsRead($home, $username));
     foreach (array_keys(pmssMediaStackPanelExpectedAppIdsRead($home)) as $app) {
         $protected = pmssMediaStackPanelAppAuthConfigured($home, $app);
         $gate = pmssMediaStackPanelSecureGateRead($home, $app);
@@ -653,7 +679,12 @@ function pmssMediaStackPanelStatusRead(string $home, string $username, string $h
 
     if ($installed) {
         $recoveryGate = pmssMediaStackPanelRecoveryGateRead($home);
-        return array_merge($status, pmssMediaStackPanelStateFromRuntimeBuild(pmssMediaStackPanelRuntimeStatusRead($home), $recoveryGate));
+        $state = array_merge($status, pmssMediaStackPanelStateFromRuntimeBuild(pmssMediaStackPanelRuntimeStatusRead($home), $recoveryGate));
+        if (pmssMediaStackPanelAppPathsMoveNeeded($home, $username)) {
+            // Browser UIs moved to the account path; this install still uses the old one.
+            $state['details'][] = 'App web pages now open under /user-'.$username.'/apps/<app>/. Run bash ~/install-media-stack.sh --move-app-paths over SSH once to move this install; API clients keep working either way.';
+        }
+        return $state;
     }
 
     if ($logTail !== '') {

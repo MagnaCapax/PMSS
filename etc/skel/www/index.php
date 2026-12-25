@@ -198,22 +198,31 @@ function pmssLocalFrameCurrentUserRead($homePath = '..')
  *
  * @return array<string,array<string,string>>
  */
-function pmssLocalFrameProxyAppDefinitions($username = '')
+function pmssLocalFrameProxyAppDefinitions($username = '', $homePath = '..')
 {
-    $publicBase = $username !== '' ? '/public-'.$username.'/' : '';
+    // A media app's browser UI opens under the account path when a route serves it there
+    // ('apps/' resolves under /user-<user>/). Older routes keep /public-<user>/.
+    $routesText = '';
+    foreach (glob($homePath.'/.lighttpd/custom.d/*.conf') ?: array() as $routes) {
+        $routesText .= is_file($routes) && !is_link($routes) ? (string) @file_get_contents($routes) : '';
+    }
+    $mediaUrl = function ($app, $path) use ($username, $routesText) {
+        if ($username === '') return '';
+        return strpos($routesText, '"^/user-'.$username.'/apps/'.$app.'(') !== false ? 'apps/'.$path : '/public-'.$username.'/'.$path;
+    };
     return array(
         'qbittorrent' => pmssLocalFrameDefinition('qbittorrent/', 'qBittorrent', 'qBittorrent - Torrent web UI'),
         'deluge' => pmssLocalFrameDefinition('deluge/', 'Deluge', 'Deluge - Torrent web UI'),
         'rclone' => pmssLocalFrameDefinition('rclone/', 'Rclone', 'Rclone Web UI'),
         'openclaw' => pmssLocalFrameDefinition('configure.php#apps', 'OpenClaw', 'OpenClaw - AI agent'),
-        'jellyfin' => pmssLocalFrameDefinition($publicBase === '' ? '' : $publicBase.'jellyfin/web/', 'Jellyfin', 'Jellyfin - Media server'),
-        'radarr' => pmssLocalFrameDefinition($publicBase === '' ? '' : $publicBase.'radarr/', 'Radarr', 'Radarr - Movie manager'),
-        'sonarr' => pmssLocalFrameDefinition($publicBase === '' ? '' : $publicBase.'sonarr/', 'Sonarr', 'Sonarr - TV manager'),
-        'prowlarr' => pmssLocalFrameDefinition($publicBase === '' ? '' : $publicBase.'prowlarr/', 'Prowlarr', 'Prowlarr - Indexer manager'),
-        'lidarr' => pmssLocalFrameDefinition($publicBase === '' ? '' : $publicBase.'lidarr/', 'Lidarr', 'Lidarr - Music manager'),
-        'readarr' => pmssLocalFrameDefinition($publicBase === '' ? '' : $publicBase.'readarr/', 'Readarr', 'Readarr - Book manager'),
-        'sabnzbd' => pmssLocalFrameDefinition($publicBase === '' ? '' : $publicBase.'sabnzbd/', 'SABnzbd', 'SABnzbd - Usenet downloader'),
-        'autobrr' => pmssLocalFrameDefinition($publicBase === '' ? '' : $publicBase.'autobrr/', 'Autobrr', 'Autobrr - Release automation'),
+        'jellyfin' => pmssLocalFrameDefinition($mediaUrl('jellyfin', 'jellyfin/web/'), 'Jellyfin', 'Jellyfin - Media server'),
+        'radarr' => pmssLocalFrameDefinition($mediaUrl('radarr', 'radarr/'), 'Radarr', 'Radarr - Movie manager'),
+        'sonarr' => pmssLocalFrameDefinition($mediaUrl('sonarr', 'sonarr/'), 'Sonarr', 'Sonarr - TV manager'),
+        'prowlarr' => pmssLocalFrameDefinition($mediaUrl('prowlarr', 'prowlarr/'), 'Prowlarr', 'Prowlarr - Indexer manager'),
+        'lidarr' => pmssLocalFrameDefinition($mediaUrl('lidarr', 'lidarr/'), 'Lidarr', 'Lidarr - Music manager'),
+        'readarr' => pmssLocalFrameDefinition($mediaUrl('readarr', 'readarr/'), 'Readarr', 'Readarr - Book manager'),
+        'sabnzbd' => pmssLocalFrameDefinition($mediaUrl('sabnzbd', 'sabnzbd/'), 'SABnzbd', 'SABnzbd - Usenet downloader'),
+        'autobrr' => pmssLocalFrameDefinition($mediaUrl('autobrr', 'autobrr/'), 'Autobrr', 'Autobrr - Release automation'),
         'invidious' => pmssLocalFrameDefinition('apps/invidious/', 'Invidious', 'Invidious - Video frontend'),
     );
 }
@@ -268,7 +277,7 @@ function pmssLocalFrameProxyAppFramesRead($customDir = '../.lighttpd/custom.d', 
     }
     sort($files);
 
-    $definitions = pmssLocalFrameProxyAppDefinitions(pmssLocalFrameCurrentUserRead($homePath));
+    $definitions = pmssLocalFrameProxyAppDefinitions(pmssLocalFrameCurrentUserRead($homePath), $homePath);
     foreach ($files as $file) {
         if (!is_readable($file) || is_dir($file)) {
             continue;
@@ -305,7 +314,7 @@ function pmssLocalFrameProxyAppFramesRead($customDir = '../.lighttpd/custom.d', 
 function pmssLocalFrameInstalledAppFramesRead($homePath = '..')
 {
     $frames = array();
-    $definitions = pmssLocalFrameProxyAppDefinitions(pmssLocalFrameCurrentUserRead($homePath));
+    $definitions = pmssLocalFrameProxyAppDefinitions(pmssLocalFrameCurrentUserRead($homePath), $homePath);
     // A tab is shown only when the per-user enable flag is set — the SAME
     // signal the service watchdog uses to decide whether the backend runs.
     // A leftover config/port file from a disabled service must NOT surface a

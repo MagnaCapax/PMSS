@@ -44,7 +44,7 @@ BASH;
         foreach ([1, 2, 3] as $failedKey) {
             $shell = "#!/usr/bin/env bash\nset -euo pipefail\nFAILED_KEY=$failedKey\n"
                 .$this->pmssExtractShellFunctions($source, ['media_stack_app_key', 'media_stack_credentials_app_write'])."\n"
-                .'HOSTNAME=fixture.invalid USERNAME=fixtur01 count=0' ."\n"
+                .'HOSTNAME=fixture.invalid USERNAME=fixtur01 MEDIA_STACK_APP_BASE=/user-fixtur01/apps count=0' ."\n"
                 .'media_stack_credentials_key_set() { count=$((count + 1)); [[ "$count" != "$FAILED_KEY" ]]; }' ."\n"
                 .'if media_stack_credentials_app_write radarr fixtur01 fixture-secret; then echo accepted; else echo "refused:$count"; fi';
             $this->assertSame('refused:'.$failedKey, trim($this->pmssRunShellHarness($shell)));
@@ -60,11 +60,11 @@ BASH;
             $shell = "#!/usr/bin/env bash\nset -euo pipefail\nHOME=".escapeshellarg($home)."\n"
                 .$this->pmssExtractShellFunctions($source, ['media_stack_app_key', 'media_stack_credentials_key_set',
                     'media_stack_credentials_app_write'])."\n"
-                .'MEDIA_STACK_CREDENTIALS_FILE="$HOME/credentials" HOSTNAME=fixture.invalid USERNAME=fixtur01' ."\n"
+                .'MEDIA_STACK_CREDENTIALS_FILE="$HOME/credentials" HOSTNAME=fixture.invalid USERNAME=fixtur01 MEDIA_STACK_APP_BASE=/user-fixtur01/apps' ."\n"
                 .'media_stack_credentials_app_write radarr fixtur01 fixture-secret' ."\necho written\n";
             $this->assertSame('written', trim($this->pmssRunShellHarness($shell)));
             $contents = file_get_contents($home.'/credentials');
-            $this->assertStringContainsAllStrings(['RADARR_URL = https://fixture.invalid/public-fixtur01/radarr/',
+            $this->assertStringContainsAllStrings(['RADARR_URL = https://fixture.invalid/user-fixtur01/apps/radarr/',
                 'RADARR_USERNAME = fixtur01', 'RADARR_PASSWORD = fixture-secret'], $contents);
             if ($before !== '') $this->assertStringContainsString('SONARR_PASSWORD = retained-secret', $contents);
             $this->assertStringNotContainsString('previous-secret', $contents);

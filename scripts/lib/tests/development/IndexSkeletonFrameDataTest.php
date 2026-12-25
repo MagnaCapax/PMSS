@@ -467,6 +467,30 @@ class IndexSkeletonFrameDataTest extends TestCase
         $this->assertStringContainsAndOmitsStrings(["loadFrame('jellyfin', '/public-fixtur01/jellyfin/web/')"], ['<a href="#notebook"'], $html);
     }
 
+    public function testRemoteDisabledRenderOpensMovedMediaAppsUnderTheAccountPath(): void
+    {
+        $home = $this->pmssMakeUserWebHome('pmss-index-media-account-path-', 'fixtur01');
+        $this->pmssEnsureDir($home.'/.lighttpd/custom.d');
+        $lines = array();
+        foreach (array('sonarr', 'radarr', 'jellyfin') as $app) {
+            $lines[] = '$HTTP["url"] =~ "^/'.$app.'($|/)" {';
+            $lines[] = '}';
+            $lines[] = '$HTTP["url"] =~ "^/user-fixtur01/apps/'.$app.'($|/)" {';
+            $lines[] = '}';
+        }
+        $lines[] = '$HTTP["url"] =~ "^/lidarr($|/)" {';
+        $lines[] = '}';
+        $this->pmssWriteFile($home.'/.lighttpd/custom.d/media-stack.conf', implode("\n", $lines)."\n");
+
+        $html = $this->pmssRenderUserPanelIndexFromHome($home, array('PMSS_DISABLE_REMOTE_FRAMES' => '1'));
+
+        // Relative tab URLs resolve under /user-fixtur01/; an app routed only on the public path keeps it.
+        $this->assertStringContainsString("loadFrame('sonarr', 'apps/sonarr/')", $html);
+        $this->assertStringContainsString("loadFrame('radarr', 'apps/radarr/')", $html);
+        $this->assertStringContainsString("loadFrame('jellyfin', 'apps/jellyfin/web/')", $html);
+        $this->assertStringContainsString("loadFrame('lidarr', '/public-fixtur01/lidarr/')", $html);
+    }
+
     public function testCustomFrameParserIgnoresBlankLinesBeforeFieldAccess(): void
     {
         $home = $this->pmssMakeUserWebHome('pmss-index-custom-home-', 'fixtur01');

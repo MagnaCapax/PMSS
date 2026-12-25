@@ -639,6 +639,33 @@ class MediaStackPanelTest extends TestCase
         $this->assertSame('/home/fixtur01/.install-media-stack-web.pid', \pmssCustomerHomePath($home, '.install-media-stack-web.pid'));
     }
 
+    public function testBrowserUrlsFollowAccountPathRoutesAndOldRoutesGetANotice(): void
+    {
+        // Routes written by the current installer serve each app under /user-fixtur01/apps/.
+        $home = $this->mediaHomeCreate('pmss-media-account-path-');
+        $this->pmssWriteRelativeFile($home, '.config/jellyfin/config/network.xml', '<NetworkConfiguration />');
+        $this->pmssEnsureDir($home.'/.config/sonarr');
+        $this->pmssWriteRelativeFile($home, '.lighttpd/custom.d/media-stack.conf', implode("\n", array(
+            '$HTTP["url"] =~ "^/sonarr($|/)" {', '}',
+            '$HTTP["url"] =~ "^/user-fixtur01/apps/sonarr($|/)" {', '}',
+            '$HTTP["url"] =~ "^/user-fixtur01/apps/jellyfin($|/)" {', '}',
+        ))."\n");
+        $status = \pmssMediaStackPanelStatusRead($home, 'fixtur01', 'seedbox.example');
+        $this->assertSame('https://seedbox.example/user-fixtur01/apps/sonarr/', $status['urls']['Sonarr']);
+        $this->assertSame('https://seedbox.example/user-fixtur01/apps/jellyfin/web/', $status['urls']['Jellyfin']);
+        $this->assertStringNotContainsString('--move-app-paths', implode("\n", $status['details']));
+        $this->assertFalse(\pmssMediaStackPanelAppPathsMoveNeeded($home, 'fixtur01'));
+
+        // Routes from an earlier install keep the public path and show how to move.
+        $legacy = $this->mediaHomeCreate('pmss-media-public-path-');
+        $this->pmssWriteRelativeFile($legacy, '.config/jellyfin/config/network.xml', '<NetworkConfiguration />');
+        $this->pmssWriteRelativeFile($legacy, '.lighttpd/custom.d/media-stack.conf', '$HTTP["url"] =~ "^/jellyfin($|/)" {'."\n}\n");
+        $status = \pmssMediaStackPanelStatusRead($legacy, 'fixtur01', 'seedbox.example');
+        $this->assertSame('https://seedbox.example/public-fixtur01/jellyfin/web/', $status['urls']['Jellyfin']);
+        $this->assertTrue(\pmssMediaStackPanelAppPathsMoveNeeded($legacy, 'fixtur01'));
+        $this->assertStringContainsString('bash ~/install-media-stack.sh --move-app-paths', implode("\n", $status['details']));
+    }
+
     private function mediaStackCgroupV2Fixture(int $limitBytes): array
     {
         $root = $this->pmssMakeTempDir('pmss-media-cgroup-v2-');

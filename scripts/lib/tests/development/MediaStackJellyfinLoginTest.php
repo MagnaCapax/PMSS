@@ -77,7 +77,7 @@ BASH;
             }
             $shell = "#!/usr/bin/env bash\nset -euo pipefail\nHOME=".escapeshellarg($home)."\n"
                 .$this->pmssExtractShellFunction($source, 'media_stack_credentials_file_write')."\n"
-                .'MEDIA_STACK_CREDENTIALS_FILE="$HOME/credentials" HOSTNAME=fixture.invalid USERNAME=fixtur01 JELLYFIN_INSTALL_ENABLED=0' ."\n"
+                .'MEDIA_STACK_CREDENTIALS_FILE="$HOME/credentials" HOSTNAME=fixture.invalid USERNAME=fixtur01 MEDIA_STACK_APP_BASE=/user-fixtur01/apps JELLYFIN_INSTALL_ENABLED=0' ."\n"
                 .'SABNZBD_AUTH_USERNAME=fixtur01 MEDIA_STACK_AUTH_USERNAME=fixtur01 SABNZBD_PASSWORD=fixture-secret RADARR_PASSWORD=fixture-secret' ."\n"
                 .'SONARR_PASSWORD=fixture-secret PROWLARR_PASSWORD=fixture-secret AUTOBRR_PASSWORD=fixture-secret' ."\n"
                 ."media_stack_credentials_file_write\necho written\n";

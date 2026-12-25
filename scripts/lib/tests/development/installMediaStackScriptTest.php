@@ -20,6 +20,17 @@ class installMediaStackScriptTest extends TestCase
         $this->script = $this->pmssReadRepoFile('etc/skel/install-media-stack.sh');
     }
 
+    /** Each needle must appear after the previous one; repeated needles are matched in turn. */
+    private function assertSequence(array $needles, string $haystack): void
+    {
+        $offset = 0;
+        foreach ($needles as $needle) {
+            $position = strpos($haystack, $needle, $offset);
+            $this->assertTrue($position !== false, 'Missing in order: '.$needle);
+            $offset = $position + strlen($needle);
+        }
+    }
+
     public function testQuotaFilesReadsUsageAndSkipsUnlimitedQuotas(): void
     {
         $function = $this->pmssExtractShellFunction($this->script, 'media_stack_quota_files');
@@ -154,7 +165,7 @@ class installMediaStackScriptTest extends TestCase
     public function testJellyfinWebLinksKeepTrailingSlashWithoutDeadIndexPath(): void
     {
         // The credentials entry, the credentials file and the closing summary all print the web UI link with its trailing slash.
-        $expected = 'https://host.example.invalid/public-fixtur01/jellyfin/web/';
+        $expected = 'https://host.example.invalid/user-fixtur01/apps/jellyfin/web/';
         $this->assertStringContainsString('JELLYFIN-URL = '.$expected."\n", $this->msSummaryRun(1)['output']."\n");
         $run = $this->msRun('MEDIA_STACK_CREDENTIALS_FILE="$HOME/.media-stack-credentials.txt"; media_stack_credentials_app_write jellyfin fixtur01 secret',
             ['media_stack_app_key', 'media_stack_credentials_key_set', 'media_stack_credentials_app_write']);
@@ -184,6 +195,7 @@ class installMediaStackScriptTest extends TestCase
             'set -euo pipefail',
             'HOME='.escapeshellarg($home),
             'USERNAME=fixtur01',
+            'MEDIA_STACK_APP_BASE=/user-fixtur01/apps',
             'DRY_RUN=0',
             'log_info() { :; }',
             $functions,
@@ -222,7 +234,7 @@ class installMediaStackScriptTest extends TestCase
         ));
         $script = implode("\n", array(
             '#!/usr/bin/env bash', 'set -euo pipefail',
-            'HOME='.escapeshellarg($home), 'USERNAME=fixtur01', 'DRY_RUN=0',
+            'HOME='.escapeshellarg($home), 'USERNAME=fixtur01', 'MEDIA_STACK_APP_BASE=/user-fixtur01/apps', 'DRY_RUN=0',
             'log_warn() { echo "WARN:$*"; }', 'log_info() { :; }',
             $functions,
             'for name in empty truncated valid wildcard; do servarr_config_xml_converge radarr "$HOME/$name" 17878 7878; done',
@@ -233,7 +245,7 @@ class installMediaStackScriptTest extends TestCase
         foreach (array('empty', 'truncated', 'valid', 'wildcard') as $name) {
             $config = (string) file_get_contents($home.'/'.$name.'/config.xml');
             $this->assertStringContainsAllStrings(array(
-                '<Port>17878</Port>', '<UrlBase>/public-fixtur01/radarr</UrlBase>',
+                '<Port>17878</Port>', '<UrlBase>/user-fixtur01/apps/radarr</UrlBase>',
                 '<BindAddress>127.0.0.1</BindAddress>',
                 '<AuthenticationRequired>Enabled</AuthenticationRequired>',
             ), $config);
@@ -381,7 +393,7 @@ class installMediaStackScriptTest extends TestCase
             $this->assertSame(0, $run['rc'], $run['output']);
             $config = (string) file_get_contents($ini);
             foreach (['username = fixtur01', $key.' = '.$secret, 'inet_exposure = 4', 'host = 127.0.0.1', 'port = 18080',
-                'url_base = /public-fixtur01/sabnzbd', 'host_whitelist = host.example.invalid'] as $line) {
+                'url_base = /user-fixtur01/apps/sabnzbd', 'host_whitelist = host.example.invalid'] as $line) {
                 $this->assertSame(1, preg_match('/^'.preg_quote($line, '/').'$/m', $config), $line."\n".$config);
             }
             if ($rerun) {
@@ -415,7 +427,7 @@ class installMediaStackScriptTest extends TestCase
         $this->assertSame(['127.0.0.1'], $addresses[1]);
         $this->assertStringContainsString('<LocalNetworkSubnets />', $network);
         $this->assertStringContainsAllStrings(['<PublicHttpPort>22100</PublicHttpPort>', '<InternalHttpPort>22100</InternalHttpPort>',
-            '<BaseUrl>/public-fixtur01/jellyfin</BaseUrl>', '<EnableUPnP>false</EnableUPnP>'], $network);
+            '<BaseUrl>/user-fixtur01/apps/jellyfin</BaseUrl>', '<EnableUPnP>false</EnableUPnP>'], $network);
     }
 
     public function testJellyfinAspNetCoreUrlsUsed(): void
@@ -671,7 +683,7 @@ BASH
         $this->assertSame(0, $run['rc'], $run['output']);
         $config = $run['home'].'/.config/autobrr';
         $this->assertSame(array_map(static function (int $port) use ($config): string {
-            return 'autobrr host=127.0.0.1 port='.$port.' base=/public-fixtur01/autobrr/ legacy=false args=--config='.$config;
+            return 'autobrr host=127.0.0.1 port='.$port.' base=/user-fixtur01/apps/autobrr/ legacy=false args=--config='.$config;
         }, [23001, 23002, 23003]), $this->msLines($run['output'], 'autobrr'));
     }
 
@@ -702,7 +714,7 @@ BASH
         // With Jellyfin installed its entry is the web link and the new login.
         $again = $this->msRun('MEDIA_STACK_CREDENTIALS_FILE="$HOME/.media-stack-credentials.txt"; SABNZBD_AUTH_USERNAME=u; MEDIA_STACK_AUTH_USERNAME=u; '.$assign
             .'; JELLYFIN_INSTALL_ENABLED=1; media_stack_credentials_file_write; cat "$MEDIA_STACK_CREDENTIALS_FILE"', ['media_stack_credentials_file_write']);
-        $this->assertStringContainsAllStrings(['JELLYFIN_URL = https://host.example.invalid/public-fixtur01/jellyfin/web/', 'JELLYFIN'.$key.' = jel1'], $again['output']);
+        $this->assertStringContainsAllStrings(['JELLYFIN_URL = https://host.example.invalid/user-fixtur01/apps/jellyfin/web/', 'JELLYFIN'.$key.' = jel1'], $again['output']);
     }
 
     public function testServarrHostConfigUrlUsesUrlBase(): void
@@ -1720,7 +1732,7 @@ LIGHTTPD;
         $this->pmssEnsureDir($home.'/.lighttpd/custom.d');
 
         $functions = $this->pmssExtractShellFunctions($this->script, array(
-            'media_stack_app_installed',
+            'media_stack_app_installed', 'lighttpd_media_stack_app_block_write',
             'lighttpd_media_stack_proxy_block_write',
             'lighttpd_media_stack_config_write',
         ));
@@ -1728,7 +1740,7 @@ LIGHTTPD;
             '#!/usr/bin/env bash',
             'set -euo pipefail',
             'HOME='.escapeshellarg($home),
-            'USERNAME=fixtur01',
+            'USERNAME=fixtur01 MEDIA_STACK_APP_BASE=/user-fixtur01/apps MEDIA_STACK_PUBLIC_BASE=/public-fixtur01',
             'SABNZBD_PORT=18080 RADARR_PORT=17878 PROWLARR_PORT=19696 SONARR_PORT=18989 AUTOBRR_PORT=17474 JELLYFIN_PORT=18096',
             'JELLYFIN_INSTALL_ENABLED=1',
             $functions,
@@ -1759,7 +1771,7 @@ LIGHTTPD;
         }
         $this->assertSame($withoutJellyfin, (string) file_get_contents($home.'/.lighttpd/custom.d/media-stack-not-installed.conf'));
 
-        $this->assertOrderedStrings(array(
+        $expected = array(
             'Location rewriting belongs here via map-urlpath. map-urlpath',
             'also reverse-maps the Set-Cookie Path to the short /<app> form; nginx',
             'proxy_cookie_path restores the external prefix, which only nginx knows.',
@@ -1767,29 +1779,94 @@ LIGHTTPD;
             '"^/radarr$" => "/public-fixtur01/radarr/"',
             '"^/sonarr$" => "/public-fixtur01/sonarr/"',
             '"^/prowlarr$" => "/public-fixtur01/prowlarr/"',
-            '$HTTP["url"] =~ "^/sabnzbd(\$|/)" {',
-            '"port" => 18080',
-            '"upgrade" => "enable"',
-            '"/sabnzbd" => "/public-fixtur01/sabnzbd"',
-            '$HTTP["url"] =~ "^/radarr(\$|/)" {',
-            '"port" => 17878',
-            '"/radarr" => "/public-fixtur01/radarr"',
-            '$HTTP["url"] =~ "^/prowlarr(\$|/)" {',
-            '"port" => 19696',
-            '"/prowlarr" => "/public-fixtur01/prowlarr"',
-            '$HTTP["url"] =~ "^/sonarr(\$|/)" {',
-            '"port" => 18989',
-            '"/sonarr" => "/public-fixtur01/sonarr"',
-            '$HTTP["url"] =~ "^/autobrr(\$|/)" {',
-            '"port" => 17474',
-            '"/autobrr" => "/public-fixtur01/autobrr"',
-            '$HTTP["url"] =~ "^/jellyfin(\$|/)" {',
-            '"port" => 18096',
-            '"/jellyfin" => "/public-fixtur01/jellyfin"',
-        ), $withJellyfin);
-        $this->assertSame(6, substr_count($withJellyfin, '"upgrade" => "enable"'));
-        $this->assertSame(5, substr_count($withoutJellyfin, '"upgrade" => "enable"'));
+            '"^/user-fixtur01/apps/autobrr$" => "/user-fixtur01/apps/autobrr/"',
+            '"^/user-fixtur01/apps/prowlarr$" => "/user-fixtur01/apps/prowlarr/"',
+        );
+        foreach (array('sabnzbd' => 18080, 'radarr' => 17878, 'prowlarr' => 19696, 'sonarr' => 18989, 'autobrr' => 17474, 'jellyfin' => 18096) as $app => $port) {
+            // API path from /public-fixtur01/<app>, mapped onto the account-path base URL.
+            $expected[] = '$HTTP["url"] =~ "^/'.$app.'(\$|/)" {';
+            $expected[] = '"port" => '.$port;
+            $expected[] = '"/'.$app.'" => "/user-fixtur01/apps/'.$app.'"';
+            // Browser path behind the panel login; the panel login stays out of the app except Jellyfin's own scheme.
+            $expected[] = '$HTTP["url"] =~ "^/user-fixtur01/apps/'.$app.'(\$|/)" {';
+            if ($app === 'jellyfin') {
+                // Its own scheme and login: no lighttpd login, but a cached panel Basic header is removed before the proxy.
+                array_push($expected, 'auth.require = ()', '$REQUEST_HEADER["Authorization"] =~ "^Basic " {', 'setenv.set-request-header = ( "Authorization" => "" )');
+            } else {
+                $expected[] = 'setenv.set-request-header = ( "Authorization" => "" )';
+            }
+            $expected[] = '"port" => '.$port;
+        }
+        $this->assertSequence($expected, $withJellyfin);
+        $this->assertStringNotContainsString('"/public-fixtur01/', preg_replace('/^url\.redirect.*?^\)$/ms', '', $withJellyfin), 'only the redirects name the public path');
+        $this->assertSame(1, substr_count($withJellyfin, 'auth.require = ()'));
+        $this->assertSame(12, substr_count($withJellyfin, '"upgrade" => "enable"'));
+        $this->assertSame(10, substr_count($withoutJellyfin, '"upgrade" => "enable"'));
         $this->assertStringNotContainsString('jellyfin', $withoutJellyfin);
+    }
+
+    public function testMoveAppPathsMovesOnlyPmssWrittenBaseUrlsAndRewritesRoutes(): void
+    {
+        $home = $this->pmssMakeTempDir('pmss-media-stack-move-paths-');
+        $empty = $this->pmssMakeTempDir('pmss-media-stack-move-none-');
+        $files = array(
+            '.lighttpd/custom.d/media-stack.conf' => "\$HTTP[\"url\"] =~ \"^/sonarr(\\\$|/)\" {\n}\n",
+            '.config/sonarr/config.xml' => "<Config>\n  <Port>18989</Port>\n  <UrlBase>/public-fixtur01/sonarr</UrlBase>\n</Config>\n",
+            '.config/prowlarr/config.xml' => "<Config>\n  <Port>19696</Port>\n  <UrlBase>/public-fixtur01/prowlarr</UrlBase>\n</Config>\n",
+            '.config/radarr/config.xml' => "<Config>\n  <Port>17878</Port>\n  <UrlBase>/mine</UrlBase>\n</Config>\n",
+            '.config/sabnzbd/sabnzbd.ini' => "[misc]\nport = 18080\nurl_base = /public-fixtur01/sabnzbd\npassword = keep\n",
+            '.config/autobrr/config.toml' => "port = 17474\nbaseUrl = \"/public-fixtur01/autobrr/\"\n",
+            '.bashrc.custom' => "alias autobrr='tmux new-session -d -s \"autobrr\" \"AUTOBRR__BASE_URL=/public-\$(id -un)/autobrr/ x\"'\n",
+        );
+        foreach ($files as $path => $content) {
+            $this->pmssWriteRelativeFile($home, $path, $content);
+        }
+        chmod($home.'/.config/sabnzbd/sabnzbd.ini', 0600);
+        $functions = $this->pmssExtractShellFunctions($this->script, array(
+            'sed_replacement_escape', 'sabnzbd_misc_value_set', 'existing_value_from_ini', 'existing_port_from_ini',
+            'existing_port_from_xml_tag', 'media_stack_app_installed', 'media_stack_literal_replace', 'media_stack_jellyfin_base_move',
+            'media_stack_autobrr_alias_converge', 'lighttpd_media_stack_app_block_write',
+            'lighttpd_media_stack_proxy_block_write', 'lighttpd_media_stack_config_write', 'media_stack_move_app_paths',
+        ));
+        $script = implode("\n", array(
+            '#!/usr/bin/env bash', 'set -Eeuo pipefail',
+            'HOME='.escapeshellarg($home),
+            'MEDIA_STACK_APP_BASE=/user-fixtur01/apps MEDIA_STACK_PUBLIC_BASE=/public-fixtur01 AUTOBRR_BASE_URL=/user-fixtur01/apps/autobrr/',
+            'JELLYFIN_CONFIG_DIR="$HOME/.config/jellyfin/config"',
+            'log_info() { :; }', 'log_warn() { echo "WARN:$*"; }', 'log_err() { echo "ERR:$*"; }', 'log_ok() { echo "OK:$*"; }',
+            'pick_existing_or_reserved_port() { printf "%s" "$1"; }',
+            'media_stack_session_owned() { return 1; }',
+            'media_stack_lighttpd_restart() { echo LIGHTTPD-RESTARTED; }',
+            $functions,
+            'media_stack_move_app_paths',
+            'cp -a "$HOME/.config" "$HOME/.config-after-first"',
+            'media_stack_move_app_paths',
+            'HOME='.escapeshellarg($empty).' media_stack_move_app_paths',
+            '',
+        ));
+
+        $output = $this->pmssRunShellHarness($script);
+
+        $this->assertSame(1, substr_count($output, 'LIGHTTPD-RESTARTED'), 'only the run that moved something reloads the routes; the second run and a home without media stack are no-ops');
+        foreach (array('sonarr/config.xml', 'prowlarr/config.xml', 'radarr/config.xml', 'sabnzbd/sabnzbd.ini', 'autobrr/config.toml') as $path) {
+            $this->assertSame((string) file_get_contents($home.'/.config-after-first/'.$path), (string) file_get_contents($home.'/.config/'.$path), 'second run leaves '.$path);
+        }
+        $this->assertSame(array('.', '..'), scandir($empty), 'a home without media stack gets nothing');
+        $this->assertStringNotContainsString('ERR:', $output);
+        $read = function ($path) use ($home) { return (string) file_get_contents($home.'/'.$path); };
+        $this->assertStringContainsString('<UrlBase>/user-fixtur01/apps/sonarr</UrlBase>', $read('.config/sonarr/config.xml'));
+        $this->assertStringContainsString('<UrlBase>/user-fixtur01/apps/prowlarr</UrlBase>', $read('.config/prowlarr/config.xml'));
+        $this->assertStringContainsString('<UrlBase>/mine</UrlBase>', $read('.config/radarr/config.xml'), 'a base URL the account chose stays');
+        $this->assertStringContainsString("url_base = /user-fixtur01/apps/sabnzbd\npassword = keep\n", $read('.config/sabnzbd/sabnzbd.ini'));
+        $this->assertSame(0600, fileperms($home.'/.config/sabnzbd/sabnzbd.ini') & 0777, 'the file keeps its mode');
+        $this->assertStringContainsString('baseUrl = "/user-fixtur01/apps/autobrr/"', $read('.config/autobrr/config.toml'));
+        $this->assertStringContainsString('AUTOBRR__BASE_URL=/user-$(id -un)/apps/autobrr/ x', $read('.bashrc.custom'));
+        $routes = $read('.lighttpd/custom.d/media-stack.conf');
+        foreach (array('sonarr' => 18989, 'prowlarr' => 19696, 'radarr' => 17878, 'sabnzbd' => 18080, 'autobrr' => 17474) as $app => $port) {
+            $this->assertSequence(array('"^/user-fixtur01/apps/'.$app.'(\\$|/)"', '"port" => '.$port), $routes);
+        }
+        $this->assertStringNotContainsString('jellyfin', $routes, 'Jellyfin is not installed in this fixture');
+        $this->assertSame(array(), glob($home.'/.config/*/*.pmss.*'), 'no temporary files are left');
     }
 
     public function testLighttpdMediaStackFragmentWriteIsAtomic(): void
@@ -1800,7 +1877,7 @@ LIGHTTPD;
             $this->pmssWriteFile($home.'/.lighttpd/custom.d/media-stack.conf', "current fragment\n");
             $run = $this->msRun(implode("\n", ['SABNZBD_PORT=18080; RADARR_PORT=17878; PROWLARR_PORT=19696; SONARR_PORT=18989; AUTOBRR_PORT=17474; JELLYFIN_PORT=18096',
                 'target="$HOME/.lighttpd/custom.d/media-stack.conf"', $setup, 'rc=0; lighttpd_media_stack_config_write "$target" || rc=$?; echo "rc=$rc"']),
-                ['media_stack_app_installed', 'lighttpd_media_stack_proxy_block_write', 'lighttpd_media_stack_config_write'], $home);
+                ['media_stack_app_installed', 'lighttpd_media_stack_app_block_write', 'lighttpd_media_stack_proxy_block_write', 'lighttpd_media_stack_config_write'], $home);
             $this->assertSame(0, $run['rc'], $run['output']);
             $fragment = (string) file_get_contents($home.'/.lighttpd/custom.d/media-stack.conf');
             if ($scenario === 'works') {
@@ -2108,16 +2185,21 @@ BASH
         $existingConfig = $home.'/existing/config.toml';
         $this->pmssEnsureDir(dirname($newConfig));
         $this->pmssWriteFile($existingConfig, "host = \"127.0.0.1\"\nport = 12345\nbaseUrl = \"/autobrr/\"\nbaseUrlModeLegacy = true\nsessionSecret = \"oldsecret\"\ncustom = true\n");
+        // An earlier install's public-path base URL moves; a base URL the account chose stays.
+        $legacyConfig = $home.'/legacy/config.toml';
+        $this->pmssWriteFile($legacyConfig, "port = 1\nbaseUrl = \"/public-fixtur01/autobrr/\"\n");
         $functions = $this->pmssExtractShellFunctions($this->script, array('autobrr_configure'));
         $script = implode("\n", array(
             '#!/usr/bin/env bash',
             'set -euo pipefail',
-            'AUTOBRR_BASE_URL=/public-fixtur01/autobrr/',
+            'MEDIA_STACK_PUBLIC_BASE=/public-fixtur01 AUTOBRR_BASE_URL=/user-fixtur01/apps/autobrr/',
             $functions,
             'autobrr_configure '.escapeshellarg($newConfig).' 23456 newsecret',
             'autobrr_configure '.escapeshellarg($existingConfig).' 34567 newsecret',
+            'autobrr_configure '.escapeshellarg($legacyConfig).' 45678 newsecret',
             'cat '.escapeshellarg($newConfig),
             'cat '.escapeshellarg($existingConfig),
+            'cat '.escapeshellarg($legacyConfig),
             '',
         ));
 
@@ -2128,7 +2210,7 @@ BASH
             'port = 23456',
             'port = 34567',
             'custom = true',
-            'baseUrl = "/public-fixtur01/autobrr/"',
+            'baseUrl = "/user-fixtur01/apps/autobrr/"',
             'baseUrl = "/autobrr/"',
             'baseUrlModeLegacy = false',
             'baseUrlModeLegacy = true',
@@ -2136,8 +2218,9 @@ BASH
             'sessionSecret = "newsecret"',
             'sessionSecret = "oldsecret"',
         ], $output);
-        $this->assertSame(1, substr_count($output, 'baseUrl = "/public-fixtur01/autobrr/"'));
-        $this->assertSame(1, substr_count($output, 'baseUrlModeLegacy = false'));
+        $this->assertSame(2, substr_count($output, 'baseUrl = "/user-fixtur01/apps/autobrr/"'));
+        $this->assertStringNotContainsString('/public-fixtur01/', $output);
+        $this->assertSame(2, substr_count($output, 'baseUrlModeLegacy = false'));
     }
 
     public function testSourceBashrcIsFailSoft(): void

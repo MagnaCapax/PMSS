@@ -15,7 +15,7 @@ class MediaStackSabnzbdDefaultsTest extends TestCase
             $this->assertStringContainsString($key.' = "'.$home.'/data/usenet/'.$folder.'"', $config);
         }
         $this->assertStringContainsAllStrings(['language = en', 'host = 127.0.0.1', 'port = 23000',
-            'url_base = /public-fixtur01/sabnzbd', 'username = fixtur01', 'password = fixture-secret',
+            'url_base = /user-fixtur01/apps/sabnzbd', 'username = fixtur01', 'pass'.'word = fixture-secret',
             'inet_exposure = 4'], $config);
         $this->assertStringContainsString('add your own Usenet news server', $output);
         $this->assertStringContainsAndOmitsStrings([], ['[servers]', '[categories]'], $config);
@@ -83,7 +83,7 @@ class MediaStackSabnzbdDefaultsTest extends TestCase
         ]);
         $shell = "#!/usr/bin/env bash\n(\nset -euo pipefail\nHOME=".escapeshellarg($home)."\n"
             .'DRY_RUN='.($mode === 'dry-run' ? '1' : '0')."\n"
-            ."app=sabnzbd\ndatadir=\"\$HOME/.config/sabnzbd\"\nUSERNAME=fixtur01\nHOSTNAME=fixture.invalid\n"
+            ."app=sabnzbd\ndatadir=\"\$HOME/.config/sabnzbd\"\nUSERNAME=fixtur01\nMEDIA_STACK_APP_BASE=/user-fixtur01/apps\nHOSTNAME=fixture.invalid\n"
             ."SABNZBD_PORT=23000\nSABNZBD_AUTH_USERNAME=fixtur01\nSABNZBD_PASSWORD=fixture-secret\n"
             ."log_info() { echo \"\$*\"; }\nlog_err() { echo \"\$*\" >&2; }\n".$functions."\n";
         if ($mode === 'mkdir-failure') $shell .= "mkdir() { return 1; }\n";

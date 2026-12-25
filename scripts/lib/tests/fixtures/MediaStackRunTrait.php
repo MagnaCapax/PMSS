@@ -24,7 +24,7 @@ trait MediaStackRunTrait
         $harness = $this->pmssMakeTempDir('pmss-media-run-').'/run.sh';
         $this->pmssWriteExecutableFile($harness, implode("\n", [
             '#!/usr/bin/env bash', 'set -euo pipefail',
-            'HOME='.escapeshellarg($home).'; USERNAME=fixtur01; HOSTNAME=host.example.invalid; DRY_RUN=0',
+            'HOME='.escapeshellarg($home).'; USERNAME=fixtur01; HOSTNAME=host.example.invalid; DRY_RUN=0; MEDIA_STACK_APP_BASE=/user-fixtur01/apps; MEDIA_STACK_PUBLIC_BASE=/public-fixtur01',
             'log_step() { :; }; log_info() { echo "INFO:$*"; }; log_ok() { echo "OK:$*"; }; log_warn() { echo "WARN:$*"; }; log_err() { echo "ERR:$*"; }',
             'nice() { shift 2; "$@"; }; ionice() { shift 4; "$@"; }',
             $functions === [] ? '' : $this->pmssExtractShellFunctions($this->script, $functions),
@@ -103,7 +103,7 @@ trait MediaStackRunTrait
         $run = $this->msRun(implode("\n", [
             'export PATH="$HOME/stub:$PATH"',
             'DOTNET_ROOT_PATH="$HOME/.bin/dotnet"; JELLYFIN_CONFIG_DIR="$HOME/.config/jellyfin/config"; JELLYFIN_DATA_DIR="$HOME/.config/jellyfin/data"; JELLYFIN_LOG_DIR="$HOME/.config/jellyfin/log"',
-            'JELLYFIN_INSTALL_ENABLED=1; JELLYFIN_MIN_FFMPEG_VERSION=4.4; AUTOBRR_BASE_URL=/public-fixtur01/autobrr/',
+            'JELLYFIN_INSTALL_ENABLED=1; JELLYFIN_MIN_FFMPEG_VERSION=4.4; AUTOBRR_BASE_URL=/user-fixtur01/apps/autobrr/',
             'MEDIA_STACK_APP_START_WAIT=1; PMSS_MEDIA_STACK_SEED_PRIVATE=1; MEDIA_STACK_AUTH_USERNAME=fixtur01; OVR_JELLYFIN_FFMPEG=',
             'tmux() { /bin/bash -c "${@: -1}"; }',
             'media_stack_session_kill_owned() { :; }; media_stack_auth_seed_cleanup() { :; }; media_stack_wait_http_ok() { return 1; }; media_stack_log_has() { return 1; }',

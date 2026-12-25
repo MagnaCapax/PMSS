@@ -3,7 +3,8 @@
 # PMSS: User-Local Media Stack Installer for Pulsed Media Seedboxes
 #
 # Installs Autobrr, Radarr, Sonarr, Prowlarr, Jellyfin, SABnzbd, Cloudplow in ~/.bin
-# with tmux management, lighttpd proxy under /public-$USER/<app>,
+# with tmux management, lighttpd proxy under /user-$USER/apps/<app> (browser)
+# and /public-$USER/<app> (API clients),
 # randomized ports, localhost binding for security in shared env.
 #
 # Based on 2022 script by u/Polawo; updated Nov 2025 for .NET 8, v4+ apps, Debian 11+ compat.
@@ -19,7 +20,8 @@
 # MAY CONFLICT WITH GLOBAL /opt INSTALLS—USE AT OWN RISK.
 # RANDOM PORTS USED FOR SHARED ENV; APPS BIND TO LOCALHOST ONLY.
 # SECURITY MODEL
-# All apps are reverse-proxied under /public-<user>/<app> which has NO
+# Browser UIs are served under /user-<user>/apps/<app> behind the panel login.
+# API clients use /public-<user>/<app>, which has NO
 # proxy-level authentication. The installer configures app-level auth by
 # default and writes generated credentials to ~/.media-stack-credentials.txt.
 #
@@ -42,7 +44,7 @@ PMSS_MEDIA_STACK_SKIP_UPDATE=0
 for pmss_media_stack_arg in "$@"; do
 	case "$pmss_media_stack_arg" in
 	--self-update) PMSS_MEDIA_STACK_SELF_UPDATE=1 ;;
-	--skip-update | --uninstall | --start-stopped | --start-app=* | --stop-app=* | --secure-app=*) PMSS_MEDIA_STACK_SKIP_UPDATE=1 ;;
+	--skip-update | --uninstall | --start-stopped | --start-app=* | --stop-app=* | --secure-app=* | --move-app-paths) PMSS_MEDIA_STACK_SKIP_UPDATE=1 ;;
 	esac
 done
 unset pmss_media_stack_arg
@@ -106,7 +108,12 @@ MEDIA_STACK_BASE_SESSIONS=(sonarr radarr prowlarr sabnzbd cloudplow autobrr)
 MEDIA_STACK_STOP_SESSIONS=(sabnzbd radarr prowlarr sonarr cloudplow autobrr)
 MEDIA_STACK_CREDENTIALS_FILE="$HOME/.media-stack-credentials.txt"
 PMSS_MEDIA_STACK_SEED_PRIVATE=0
-AUTOBRR_BASE_URL="/public-$(id -un)/autobrr/"
+# Browser UIs live under the account's own panel path; /public-<user>/<app> keeps
+# answering API clients and is mapped onto the same app.
+MEDIA_STACK_APP_BASE="/user-$(id -un)/apps"
+MEDIA_STACK_PUBLIC_BASE="/public-$(id -un)"
+AUTOBRR_BASE_URL="${MEDIA_STACK_APP_BASE}/autobrr/"
+MOVE_APP_PATHS=0
 
 # Overrides (initialized empty)
 OVR_SONARR_URL=""
@@ -161,6 +168,8 @@ Modes:
   --start-app=APP             Start one installed app whose session is absent
   --stop-app=APP              Stop only the named app's tmux session
   --secure-app=APP            Apply PMSS default auth to one installed app
+  --move-app-paths            Move installed app web UIs to /user-<you>/apps/<app>/
+                              (no downloads; restarts the apps that run)
   --uninstall                 Stop media-stack sessions and remove PMSS-managed files
   --self-update               Fetch and re-exec the latest installer from GitHub
                               before running (default off; the local copy, kept
@@ -187,6 +196,7 @@ for arg in "$@"; do
 		APP_ACTION_REQUESTED=1
 		;;
 	--secure-app=*) SECURE_APP=${arg#*=} ;;
+	--move-app-paths) MOVE_APP_PATHS=1 ;;
 	--uninstall) UNINSTALL=1 ;;
 	--verify-only)
 		VERIFY_ONLY=1
@@ -779,6 +789,8 @@ EOF
 	if ! grep -qE '^[[:space:]]*baseUrl[[:space:]]*=' "$config_file"; then
 		printf 'baseUrl = "%s"\n' "$AUTOBRR_BASE_URL" >>"$config_file"
 	fi
+	# Earlier installs used the public path as the base URL; only that value is moved.
+	sed -i -E "s|^([[:space:]]*baseUrl[[:space:]]*=[[:space:]]*)\"${MEDIA_STACK_PUBLIC_BASE}/autobrr/\"|\1\"${AUTOBRR_BASE_URL}\"|" "$config_file"
 	if ! grep -qE '^[[:space:]]*baseUrlModeLegacy[[:space:]]*=' "$config_file"; then
 		printf 'baseUrlModeLegacy = false\n' >>"$config_file"
 	fi
@@ -967,13 +979,13 @@ servarr_config_xml_converge() {
 EOF
 		fi
 		sed -i -E "s|<Port>[^<]*</Port>|<Port>${port}</Port>|g" "$datadir/config.xml"
-		sed -i -E "s|<UrlBase>[^<]*</UrlBase>|<UrlBase>/public-${USERNAME}/${app}</UrlBase>|g" "$datadir/config.xml"
+		sed -i -E "s|<UrlBase>[^<]*</UrlBase>|<UrlBase>${MEDIA_STACK_APP_BASE}/${app}</UrlBase>|g" "$datadir/config.xml"
 		sed -i -E "s|<BindAddress>[^<]*</BindAddress>|<BindAddress>127.0.0.1</BindAddress>|g" "$datadir/config.xml"
 		servarr_config_xml_tag_converge "$datadir/config.xml" AuthenticationRequired Enabled
 		servarr_config_xml_tag_converge "$datadir/config.xml" UpdateMechanism Script
 		servarr_config_xml_tag_converge "$datadir/config.xml" UpdateAutomatically False
 	else
-		log_info "[dry-run] would configure ${app^^} (port=${port}, url_base=/public-${USERNAME}/${app})"
+		log_info "[dry-run] would configure ${app^^} (port=${port}, url_base=${MEDIA_STACK_APP_BASE}/${app})"
 	fi
 	echo "${app^^} configured"
 	echo ""
@@ -1225,9 +1237,39 @@ prepare_lighttpd_media_stack_paths() {
 	fi
 }
 
+# Browser path: behind the panel login, which stays out of the app. Jellyfin keeps its own
+# Authorization scheme and login, so lighttpd does not ask for the panel login there; nginx asks
+# for the account's login before it serves a page, and a cached panel Basic header is removed
+# before the proxy so it never reaches Jellyfin (the shape of the other route with its own login).
+lighttpd_media_stack_app_block_write() {
+	local app="$1" port="$2" auth_line='  setenv.set-request-header = ( "Authorization" => "" )'
+
+	if [[ "$app" == "jellyfin" ]]; then
+		auth_line=$'  auth.require = ()\n  $REQUEST_HEADER["Authorization"] =~ "^Basic " {\n    setenv.set-request-header = ( "Authorization" => "" )\n  }'
+	fi
+	cat <<-EOF
+		\$HTTP["url"] =~ "^${MEDIA_STACK_APP_BASE}/${app}(\\\$|/)" {
+		${auth_line}
+			  proxy.server = ( "" => ( (
+			    "host" => "127.0.0.1",
+			    "port" => ${port}
+			  ) ) ),
+			  proxy.forwarded = (
+			    "for" => 1,
+			    "host" => 1,
+			    "by" => 1
+			  ),
+			  proxy.header = (
+			    "upgrade" => "enable"
+			  )
+			}
+	EOF
+}
+
+# API path: /public-<user>/<app> and /~<user>/<app> arrive here as /<app>.
 lighttpd_media_stack_proxy_block_write() {
 	local app="$1" port="$2"
-	local map_target="${3-/public-${USERNAME}/${app}}"
+	local map_target="${3-${MEDIA_STACK_APP_BASE}/${app}}"
 
 	cat <<-EOF
 		\$HTTP["url"] =~ "^/${app}(\\\$|/)" {
@@ -1253,35 +1295,40 @@ lighttpd_media_stack_proxy_block_write() {
 lighttpd_media_stack_config_write() {
 	local target="$1"
 	local temp_target="${target}.pmss.$$"
+	local proxies=("sabnzbd|$SABNZBD_PORT" "radarr|$RADARR_PORT" "prowlarr|$PROWLARR_PORT" "sonarr|$SONARR_PORT" "autobrr|$AUTOBRR_PORT")
 
+	# Match watchdog install markers so a skipped reinstall keeps Jellyfin reachable.
+	if media_stack_app_installed jellyfin || [[ -d "$HOME/.config/jellyfin" ]]; then
+		proxies+=("jellyfin|$JELLYFIN_PORT")
+	fi
 	{
 		cat <<EOF
 # PMSS-managed media stack proxy fragment.
+# Browser UIs: ${MEDIA_STACK_APP_BASE}/<app>/ (each app's base URL). API clients:
+# ${MEDIA_STACK_PUBLIC_BASE}/<app>/, mapped onto the same base URL.
 # Keep ARR base paths canonical so missing-slash requests
 # redirect to proxy-managed app roots.
 # App-specific Location rewriting belongs here via map-urlpath. map-urlpath
 # also reverse-maps the Set-Cookie Path to the short /<app> form; nginx
 # proxy_cookie_path restores the external prefix, which only nginx knows.
 url.redirect += (
-  "^/autobrr$" => "/public-${USERNAME}/autobrr/",
-  "^/radarr$" => "/public-${USERNAME}/radarr/",
-  "^/sonarr$" => "/public-${USERNAME}/sonarr/",
-  "^/prowlarr$" => "/public-${USERNAME}/prowlarr/"
+  "^/autobrr$" => "${MEDIA_STACK_PUBLIC_BASE}/autobrr/",
+  "^/radarr$" => "${MEDIA_STACK_PUBLIC_BASE}/radarr/",
+  "^/sonarr$" => "${MEDIA_STACK_PUBLIC_BASE}/sonarr/",
+  "^/prowlarr$" => "${MEDIA_STACK_PUBLIC_BASE}/prowlarr/",
+  "^${MEDIA_STACK_APP_BASE}/autobrr$" => "${MEDIA_STACK_APP_BASE}/autobrr/",
+  "^${MEDIA_STACK_APP_BASE}/radarr$" => "${MEDIA_STACK_APP_BASE}/radarr/",
+  "^${MEDIA_STACK_APP_BASE}/sonarr$" => "${MEDIA_STACK_APP_BASE}/sonarr/",
+  "^${MEDIA_STACK_APP_BASE}/prowlarr$" => "${MEDIA_STACK_APP_BASE}/prowlarr/"
 )
-
 EOF
-		for proxy in "sabnzbd|$SABNZBD_PORT" "radarr|$RADARR_PORT" "prowlarr|$PROWLARR_PORT" "sonarr|$SONARR_PORT"; do
+		for proxy in "${proxies[@]}"; do
 			IFS='|' read -r app port <<<"$proxy"
-			[[ "$app" == "sabnzbd" ]] || echo ""
-			lighttpd_media_stack_proxy_block_write "$app" "$port"
-		done
-		echo ""
-		lighttpd_media_stack_proxy_block_write "autobrr" "$AUTOBRR_PORT"
-		# Match watchdog install markers so a skipped reinstall keeps Jellyfin reachable.
-		if media_stack_app_installed jellyfin || [[ -d "$HOME/.config/jellyfin" ]]; then
 			echo ""
-			lighttpd_media_stack_proxy_block_write "jellyfin" "$JELLYFIN_PORT"
-		fi
+			lighttpd_media_stack_proxy_block_write "$app" "$port"
+			echo ""
+			lighttpd_media_stack_app_block_write "$app" "$port"
+		done
 	} >"$temp_target" || {
 		rm -f "$temp_target"
 		return 1
@@ -1315,7 +1362,7 @@ lighttpd_media_stack_ports_reconcile() {
 		# Unconfigured or malformed apps cannot supply a replacement proxy port.
 		media_stack_port_is_valid "$port" || continue
 		# shellcheck disable=SC2016 # Reason: the single-quoted sed script keeps \$ and \( literal for sed; the shell must not expand them.
-		if ! sed -i -E '/^\$HTTP\["url"\] =~ "\^\/'"$app"'\(/,/^[[:space:]]*}/ s/("port"[[:space:]]*=>[[:space:]]*)[0-9]+/\1'"$port"'/' "$temp_target"; then
+		if ! sed -i -E '/^\$HTTP\["url"\] =~ "\^(\/user-[^\/]+\/apps)?\/'"$app"'\(/,/^[[:space:]]*}/ s/("port"[[:space:]]*=>[[:space:]]*)[0-9]+/\1'"$port"'/' "$temp_target"; then
 			rm -f "$temp_target"
 			return 1
 		fi
@@ -1718,7 +1765,7 @@ if [[ $UNINSTALL -eq 1 ]]; then
 	exit 0
 fi
 
-if [[ -z "$SECURE_APP" ]]; then
+if [[ -z "$SECURE_APP" && $MOVE_APP_PATHS -eq 0 ]]; then
 	# Check required dependencies early
 	log_step "Checking dependencies..."
 	MISSING_CMDS=()
@@ -2055,23 +2102,23 @@ media_stack_credentials_file_write() {
 	{
 		printf '# PMSS media stack credentials\n'
 		printf '# This file is owner-readable only; app auth is separate from the public proxy.\n'
-		printf 'SABNZBD_URL = https://%s/public-%s/sabnzbd/\n' "$HOSTNAME" "$USERNAME"
+		printf 'SABNZBD_URL = https://%s%s/sabnzbd/\n' "$HOSTNAME" "$MEDIA_STACK_APP_BASE"
 		printf 'SABNZBD_USERNAME = %s\n' "$SABNZBD_AUTH_USERNAME"
 		printf 'SABNZBD_PASSWORD = %s\n' "$SABNZBD_PASSWORD"
-		printf 'RADARR_URL = https://%s/public-%s/radarr/\n' "$HOSTNAME" "$USERNAME"
+		printf 'RADARR_URL = https://%s%s/radarr/\n' "$HOSTNAME" "$MEDIA_STACK_APP_BASE"
 		printf 'RADARR_USERNAME = %s\n' "$MEDIA_STACK_AUTH_USERNAME"
 		printf 'RADARR_PASSWORD = %s\n' "$RADARR_PASSWORD"
-		printf 'SONARR_URL = https://%s/public-%s/sonarr/\n' "$HOSTNAME" "$USERNAME"
+		printf 'SONARR_URL = https://%s%s/sonarr/\n' "$HOSTNAME" "$MEDIA_STACK_APP_BASE"
 		printf 'SONARR_USERNAME = %s\n' "$MEDIA_STACK_AUTH_USERNAME"
 		printf 'SONARR_PASSWORD = %s\n' "$SONARR_PASSWORD"
-		printf 'PROWLARR_URL = https://%s/public-%s/prowlarr/\n' "$HOSTNAME" "$USERNAME"
+		printf 'PROWLARR_URL = https://%s%s/prowlarr/\n' "$HOSTNAME" "$MEDIA_STACK_APP_BASE"
 		printf 'PROWLARR_USERNAME = %s\n' "$MEDIA_STACK_AUTH_USERNAME"
 		printf 'PROWLARR_PASSWORD = %s\n' "$PROWLARR_PASSWORD"
-		printf 'AUTOBRR_URL = https://%s/public-%s/autobrr/\n' "$HOSTNAME" "$USERNAME"
+		printf 'AUTOBRR_URL = https://%s%s/autobrr/\n' "$HOSTNAME" "$MEDIA_STACK_APP_BASE"
 		printf 'AUTOBRR_USERNAME = %s\n' "$MEDIA_STACK_AUTH_USERNAME"
 		printf 'AUTOBRR_PASSWORD = %s\n' "$AUTOBRR_PASSWORD"
 		if [[ "$JELLYFIN_INSTALL_ENABLED" -eq 1 ]]; then
-			printf 'JELLYFIN_URL = https://%s/public-%s/jellyfin/web/\n' "$HOSTNAME" "$USERNAME"
+			printf 'JELLYFIN_URL = https://%s%s/jellyfin/web/\n' "$HOSTNAME" "$MEDIA_STACK_APP_BASE"
 			printf 'JELLYFIN_USERNAME = %s\n' "$MEDIA_STACK_AUTH_USERNAME"
 			printf 'JELLYFIN_PASSWORD = %s\n' "$JELLYFIN_PASSWORD"
 		elif [[ -f "$MEDIA_STACK_CREDENTIALS_FILE" && ! -L "$MEDIA_STACK_CREDENTIALS_FILE" ]]; then
@@ -2749,7 +2796,7 @@ media_stack_credentials_app_write() {
 		;;
 	esac
 
-	media_stack_credentials_key_set "${app_key}_URL" "https://${HOSTNAME}/public-${USERNAME}/${url_path}" &&
+	media_stack_credentials_key_set "${app_key}_URL" "https://${HOSTNAME}${MEDIA_STACK_APP_BASE}/${url_path}" &&
 		media_stack_credentials_key_set "${app_key}_USERNAME" "$username" &&
 		media_stack_credentials_key_set "${app_key}_PASSWORD" "$password"
 }
@@ -2872,7 +2919,7 @@ media_stack_secure_jellyfin() {
 	if [[ ! -f "$syscfg" ]]; then
 		printf '%s\n%s\n' '<ServerConfiguration>' '</ServerConfiguration>' >"$syscfg"
 	fi
-	jellyfin_xml_tag_set "$syscfg" ServerConfiguration BaseUrl "/public-${USERNAME}/${app}"
+	jellyfin_xml_tag_set "$syscfg" ServerConfiguration BaseUrl "${MEDIA_STACK_APP_BASE}/${app}"
 	jellyfin_encoding_ffmpeg_set
 
 	media_stack_stop_app_for_auth "$app"
@@ -2920,10 +2967,128 @@ media_stack_secure_app() {
 	esac
 }
 
+# Restart the account's lighttpd so it reads the media-stack routes.
+media_stack_lighttpd_restart() {
+	pkill -9 -u "$USERNAME" lighttpd >/dev/null 2>&1 || true
+	pkill -9 -u "$USERNAME" php-cgi >/dev/null 2>&1 || true
+	if command -v lighttpd >/dev/null 2>&1 && [[ -f "$HOME/.lighttpd.conf" ]]; then
+		if ! lighttpd -f "$HOME/.lighttpd.conf" >/dev/null 2>&1; then
+			log_warn "Direct lighttpd restart failed; watchdog may retry."
+		fi
+	else
+		echo "It may take 1-2 minutes to restart lighttpd"
+	fi
+}
+
+# Replace one literal string in an account file, keeping the file's inode and mode.
+media_stack_literal_replace() {
+	local file="$1" old="$2" new="$3" tmp
+	[[ -f "$file" && ! -L "$file" ]] && grep -qF -- "$old" "$file" || return 1
+	tmp=$(mktemp "${file}.pmss.XXXXXX") || return 1
+	if awk -v old="$old" -v new="$new" '{
+		out = ""
+		while ((i = index($0, old)) > 0) { out = out substr($0, 1, i - 1) new; $0 = substr($0, i + length(old)) }
+		print out $0
+	}' "$file" >"$tmp" && cat "$tmp" >"$file"; then
+		rm -f "$tmp"
+		return 0
+	fi
+	rm -f "$tmp"
+	return 1
+}
+
+# Earlier installs started Autobrr with the public path as its base URL.
+media_stack_autobrr_alias_converge() {
+	# shellcheck disable=SC2016
+	media_stack_literal_replace "$HOME/.bashrc.custom" 'AUTOBRR__BASE_URL=/public-$(id -un)/autobrr/' \
+		'AUTOBRR__BASE_URL=/user-$(id -un)/apps/autobrr/' || true
+}
+
+# Move the Jellyfin base URL PMSS wrote earlier; fails when neither file holds it.
+media_stack_jellyfin_base_move() {
+	local config rc=1
+	for config in "$JELLYFIN_CONFIG_DIR/network.xml" "$JELLYFIN_CONFIG_DIR/system.xml"; do
+		media_stack_literal_replace "$config" "<BaseUrl>${MEDIA_STACK_PUBLIC_BASE}/jellyfin</BaseUrl>" \
+			"<BaseUrl>${MEDIA_STACK_APP_BASE}/jellyfin</BaseUrl>" && rc=0
+	done
+	return "$rc"
+}
+
+# Move base URLs PMSS wrote earlier from /public-<user>/<app> to /user-<user>/apps/<app>
+# Values the account set itself are left alone. Running apps whose base URL
+# changed are restarted, then the routes are rewritten and lighttpd reloads them.
+media_stack_move_app_paths() {
+	local app moved=() config
+	USERNAME=$(whoami)
+	HOSTNAME=$(hostname)
+	if [[ ! -f "$HOME/.lighttpd/custom.d/media-stack.conf" || -L "$HOME/.lighttpd/custom.d/media-stack.conf" ]]; then
+		log_info "No PMSS media-stack routes in ~/.lighttpd/custom.d; nothing to move"
+		return 0
+	fi
+	# Routes already written for the account path: nothing to move, nothing to restart.
+	if grep -qF "\"^${MEDIA_STACK_APP_BASE}/" "$HOME/.lighttpd/custom.d/media-stack.conf"; then
+		log_info "Media-stack app pages already use ${MEDIA_STACK_APP_BASE}/<app>/; nothing to move"
+		return 0
+	fi
+	for app in sonarr radarr prowlarr; do
+		media_stack_literal_replace "$HOME/.config/${app}/config.xml" "<UrlBase>${MEDIA_STACK_PUBLIC_BASE}/${app}</UrlBase>" \
+			"<UrlBase>${MEDIA_STACK_APP_BASE}/${app}</UrlBase>" && moved+=("$app")
+	done
+	config="$HOME/.config/sabnzbd/sabnzbd.ini"
+	if [[ -f "$config" && ! -L "$config" && "$(existing_value_from_ini "$config" url_base)" == "${MEDIA_STACK_PUBLIC_BASE}/sabnzbd" ]]; then
+		sabnzbd_misc_value_set "$config" url_base "${MEDIA_STACK_APP_BASE}/sabnzbd" && moved+=(sabnzbd)
+	fi
+	media_stack_jellyfin_base_move && moved+=(jellyfin)
+	media_stack_literal_replace "$HOME/.config/autobrr/config.toml" "\"${MEDIA_STACK_PUBLIC_BASE}/autobrr/\"" \
+		"\"${AUTOBRR_BASE_URL}\"" && moved+=(autobrr)
+	media_stack_autobrr_alias_converge
+	# A move that failed after changing base URLs left them on the account path: a retry finds
+	# nothing to replace, so restart every app that now uses the account path, not only this run's.
+	for app in sonarr radarr prowlarr; do
+		grep -qsF "<UrlBase>${MEDIA_STACK_APP_BASE}/${app}</UrlBase>" "$HOME/.config/${app}/config.xml" && moved+=("$app")
+	done
+	config="$HOME/.config/sabnzbd/sabnzbd.ini"
+	if [[ -f "$config" && ! -L "$config" && "$(existing_value_from_ini "$config" url_base)" == "${MEDIA_STACK_APP_BASE}/sabnzbd" ]]; then
+		moved+=(sabnzbd)
+	fi
+	grep -qsF "<BaseUrl>${MEDIA_STACK_APP_BASE}/jellyfin</BaseUrl>" "$JELLYFIN_CONFIG_DIR/network.xml" "$JELLYFIN_CONFIG_DIR/system.xml" && moved+=(jellyfin)
+	grep -qsF "\"${AUTOBRR_BASE_URL}\"" "$HOME/.config/autobrr/config.toml" && moved+=(autobrr)
+
+	SABNZBD_PORT="$(pick_existing_or_reserved_port "$(existing_port_from_ini "$HOME/.config/sabnzbd/sabnzbd.ini" "port")" sabnzbd)"
+	RADARR_PORT="$(pick_existing_or_reserved_port "$(existing_port_from_xml_tag "$HOME/.config/radarr/config.xml" "Port")" radarr)"
+	PROWLARR_PORT="$(pick_existing_or_reserved_port "$(existing_port_from_xml_tag "$HOME/.config/prowlarr/config.xml" "Port")" prowlarr)"
+	SONARR_PORT="$(pick_existing_or_reserved_port "$(existing_port_from_xml_tag "$HOME/.config/sonarr/config.xml" "Port")" sonarr)"
+	AUTOBRR_PORT="$(pick_existing_or_reserved_port "$(existing_port_from_ini "$HOME/.config/autobrr/config.toml" "port")" autobrr)"
+	if media_stack_app_installed jellyfin || [[ -d "$HOME/.config/jellyfin" ]]; then
+		JELLYFIN_PORT=$(existing_port_from_xml_tag "$JELLYFIN_CONFIG_DIR/network.xml" InternalHttpPort)
+		JELLYFIN_PORT="${JELLYFIN_PORT:-$(existing_port_from_xml_tag "$JELLYFIN_CONFIG_DIR/network.xml" "PublicHttpPort")}"
+		JELLYFIN_PORT="$(pick_existing_or_reserved_port "$JELLYFIN_PORT" jellyfin)"
+	fi
+	lighttpd_media_stack_config_write "$HOME/.lighttpd/custom.d/media-stack.conf" || {
+		log_err "Could not rewrite ~/.lighttpd/custom.d/media-stack.conf"
+		return 1
+	}
+	chmod 640 "$HOME/.lighttpd/custom.d/media-stack.conf" 2>/dev/null || true
+
+	for app in $(printf '%s\n' "${moved[@]}" | sort -u); do
+		media_stack_session_owned "$app" || continue
+		media_stack_session_kill_owned "$app"
+		START_APP="$app" media_stack_start_stopped || log_warn "Restart $app to use its new address"
+	done
+	media_stack_lighttpd_restart
+	log_ok "App web pages are now under https://${HOSTNAME}${MEDIA_STACK_APP_BASE}/<app>/"
+}
+
 if [[ -n "$SECURE_APP" ]]; then
 	secure_rc=0
 	media_stack_secure_app "$SECURE_APP" || secure_rc=$?
 	exit "$secure_rc"
+fi
+
+if [[ $MOVE_APP_PATHS -eq 1 ]]; then
+	# stdin may be this script itself (update.php feeds it to bash -s): nothing the move starts may read it.
+	media_stack_move_app_paths </dev/null
+	exit $?
 fi
 
 SABNZBD_PORT=$(pick_existing_or_reserved_port "$(existing_port_from_ini "$HOME/.config/sabnzbd/sabnzbd.ini" "port")" sabnzbd)
@@ -3029,7 +3194,7 @@ inet_exposure = 4
 EOF
 		log_info "SABnzbd first run: English and local host settings are prefilled; add your own Usenet news server in the wizard."
 	fi
-	sabnzbd_misc_value_set "$datadir/${app}.ini" url_base "/public-${USERNAME}/${app}"
+	sabnzbd_misc_value_set "$datadir/${app}.ini" url_base "${MEDIA_STACK_APP_BASE}/${app}"
 	sabnzbd_misc_value_set "$datadir/${app}.ini" port "$SABNZBD_PORT"
 	sabnzbd_misc_value_set "$datadir/${app}.ini" host "127.0.0.1"
 	sabnzbd_misc_value_set "$datadir/${app}.ini" host_whitelist "$HOSTNAME"
@@ -3044,7 +3209,7 @@ EOF
 		exit 1
 	fi
 else
-	log_info "[dry-run] would configure ${app^^} (port=${SABNZBD_PORT}, url_base=/public-${USERNAME}/${app})"
+	log_info "[dry-run] would configure ${app^^} (port=${SABNZBD_PORT}, url_base=${MEDIA_STACK_APP_BASE}/${app})"
 fi
 echo "${app^^} configured"
 echo ""
@@ -3224,7 +3389,7 @@ EOF
 		sed -i -E "s|(<InternalHttpPort>)[^<]*(</InternalHttpPort>)|\1$JELLYFIN_PORT\2|g" "$configdir/network.xml"
 		sed -i -E "s|(<EnableRemoteAccess>)[^<]*(</EnableRemoteAccess>)|\1false\2|g" "$configdir/network.xml"
 		sed -i -E "s|<BaseUrl />|<BaseUrl></BaseUrl>|g" "$configdir/network.xml"
-		sed -i -E "s|(<BaseUrl>)[^<]*(</BaseUrl>)|\1/public-${USERNAME}/${app}\2|g" "$configdir/network.xml"
+		sed -i -E "s|(<BaseUrl>)[^<]*(</BaseUrl>)|\1${MEDIA_STACK_APP_BASE}/${app}\2|g" "$configdir/network.xml"
 		syscfg="$configdir/system.xml"
 		if [ ! -f "$syscfg" ]; then
 			cat >"$syscfg" <<SYSXML
@@ -3233,10 +3398,10 @@ EOF
 SYSXML
 			echo "</ServerConfiguration>" >>"$syscfg"
 		fi
-		jellyfin_xml_tag_set "$syscfg" ServerConfiguration BaseUrl "/public-${USERNAME}/${app}"
+		jellyfin_xml_tag_set "$syscfg" ServerConfiguration BaseUrl "${MEDIA_STACK_APP_BASE}/${app}"
 		jellyfin_encoding_ffmpeg_set
 	else
-		log_info "[dry-run] would configure ${app^^} (port=${JELLYFIN_PORT}, url_base=/public-${USERNAME}/${app})"
+		log_info "[dry-run] would configure ${app^^} (port=${JELLYFIN_PORT}, url_base=${MEDIA_STACK_APP_BASE}/${app})"
 		if [[ -n "$OVR_JELLYFIN_FFMPEG" ]]; then
 			log_info "[dry-run] would set Jellyfin EncoderAppPath to '$OVR_JELLYFIN_FFMPEG' in $configdir/encoding.xml"
 		fi
@@ -3284,7 +3449,7 @@ fi
 
 # shellcheck disable=SC2016
 append_to_bashrc_custom_if_missing '# PMSS Media stack aliases (updated Nov 2025)
-alias autobrr='\''tmux new-session -d -s "autobrr" "AUTOBRR__HOST=127.0.0.1 AUTOBRR__BASE_URL=/public-$(id -un)/autobrr/ AUTOBRR__BASE_URL_MODE_LEGACY=false \"$HOME/.bin/autobrr/autobrr\" --config=\"$HOME/.config/autobrr\" 2>&1 | tee -a \"$HOME/.config/autobrr/autobrr.log\""'\''
+alias autobrr='\''tmux new-session -d -s "autobrr" "AUTOBRR__HOST=127.0.0.1 AUTOBRR__BASE_URL=/user-$(id -un)/apps/autobrr/ AUTOBRR__BASE_URL_MODE_LEGACY=false \"$HOME/.bin/autobrr/autobrr\" --config=\"$HOME/.config/autobrr\" 2>&1 | tee -a \"$HOME/.config/autobrr/autobrr.log\""'\''
 alias sonarr='\''tmux new-session -d -s "sonarr" "export DOTNET_ROOT=\"$HOME/.bin/dotnet\"; \"$HOME/.bin/dotnet/dotnet\" \"$HOME/.bin/Sonarr/Sonarr.dll\" --data=\"$HOME/.config/sonarr\""'\''
 alias radarr='\''tmux new-session -d -s "radarr" "export DOTNET_ROOT=\"$HOME/.bin/dotnet\"; \"$HOME/.bin/dotnet/dotnet\" \"$HOME/.bin/Radarr/Radarr.dll\" --nobrowser --data=\"$HOME/.config/radarr\""'\''
 alias prowlarr='\''tmux new-session -d -s "prowlarr" "export DOTNET_ROOT=\"$HOME/.bin/dotnet\"; \"$HOME/.bin/dotnet/dotnet\" \"$HOME/.bin/Prowlarr/Prowlarr.dll\" --nobrowser --data=\"$HOME/.config/prowlarr\""'\''
@@ -3295,6 +3460,12 @@ alias sabnzbd='\''tmux new-session -d -s "sabnzbd" ". $HOME/.bin/sabnzbd/bin/act
 # Lighttpd config (use $HOSTNAME)
 if [[ $DRY_RUN -eq 0 ]]; then
 	prepare_lighttpd_media_stack_paths
+	media_stack_autobrr_alias_converge
+	# A skipped Jellyfin keeps its routes, so its base URL moves with them.
+	if [[ "$JELLYFIN_INSTALL_ENABLED" -eq 0 ]] && media_stack_jellyfin_base_move && media_stack_session_owned jellyfin; then
+		media_stack_session_kill_owned jellyfin
+		START_APP=jellyfin media_stack_start_stopped || log_warn "Restart jellyfin to use its new address"
+	fi
 	lighttpd_media_stack_config_write "$HOME/.lighttpd/custom.d/media-stack.conf"
 	chmod 640 "$HOME/.lighttpd/custom.d/media-stack.conf" 2>/dev/null || true
 else
@@ -3336,10 +3507,11 @@ echo "To start application manually use appname as command"
 echo "e.g for SONARR use 'sonarr'"
 echo ""
 for app in radarr sonarr prowlarr sabnzbd autobrr; do
-	echo "${app^^}-URL = https://${HOSTNAME}/public-${USERNAME}/${app}/"
+	echo "${app^^}-URL = https://${HOSTNAME}${MEDIA_STACK_APP_BASE}/${app}/"
 done
+echo "API-URL (for other apps and clients) = https://${HOSTNAME}${MEDIA_STACK_PUBLIC_BASE}/<app>/"
 if [[ "$JELLYFIN_INSTALL_ENABLED" -eq 1 ]]; then
-	echo "JELLYFIN-URL = https://${HOSTNAME}/public-${USERNAME}/jellyfin/web/"
+	echo "JELLYFIN-URL = https://${HOSTNAME}${MEDIA_STACK_APP_BASE}/jellyfin/web/"
 	echo "JELLYFIN-LOCAL-URL = http://127.0.0.1:${JELLYFIN_PORT}"
 	echo "JELLYFIN-MEDIA-PATH = $HOME/data"
 	echo "JELLYFIN-LIBRARY-GUIDANCE = Jellyfin cannot list /home on PMSS; type the full path above into the folder field instead of selecting /home."
@@ -3362,15 +3534,7 @@ echo "To kill all applications use 'tmux kill-server'"
 echo ""
 log_step "Restarting lighttpd"
 if [[ $DRY_RUN -eq 0 ]]; then
-	pkill -9 -u "$USERNAME" lighttpd >/dev/null 2>&1 || true
-	pkill -9 -u "$USERNAME" php-cgi >/dev/null 2>&1 || true
-	if command -v lighttpd >/dev/null 2>&1 && [[ -f "$HOME/.lighttpd.conf" ]]; then
-		if ! lighttpd -f "$HOME/.lighttpd.conf" >/dev/null 2>&1; then
-			log_warn "Direct lighttpd restart failed; watchdog may retry."
-		fi
-	else
-		echo "It may take 1-2 minutes to restart lighttpd"
-	fi
+	media_stack_lighttpd_restart
 else
 	log_info "[dry-run] would restart lighttpd/php-cgi"
 fi
@@ -3382,7 +3546,8 @@ if [[ "$JELLYFIN_INSTALL_ENABLED" -eq 1 ]]; then
 else
 	echo "Jellyfin was skipped: $JELLYFIN_SKIP_REASON"
 fi
-echo "The /public-${USERNAME}/ paths are intentionally public at proxy level."
+echo "Open the apps in a browser at ${MEDIA_STACK_APP_BASE}/<app>/ (your panel login, then the app login)."
+echo "API clients keep using ${MEDIA_STACK_PUBLIC_BASE}/<app>/, which has no proxy-level login."
 echo "Use the app-level credentials in $MEDIA_STACK_CREDENTIALS_FILE."
 echo "======================================================="
 echo ""
