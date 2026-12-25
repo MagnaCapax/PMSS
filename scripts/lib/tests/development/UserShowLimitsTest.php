@@ -116,6 +116,17 @@ final class UserShowLimitsTest extends TestCase
         }
     }
 
+    public function testHelpOffersAQuotedQuestionWithoutCollectingAccountData(): void
+    {
+        foreach (['-h', '--help'] as $option) {
+            list($exit, $help) = $this->pmssCaptureStdout(function () use ($option) {
+                return \pmssUserShowLimitsMain(['userShowLimits', $option], ['euid' => 1000]);
+            });
+            $this->assertSame(0, $exit);
+            $this->assertStringContainsAllStrings(['--json', '--jsonl', 'pikkumies "Explain my disk quota"'], $help);
+        }
+    }
+
     public function testJsonModesAndControlCharacters(): void
     {
         $o = $this->fixture();

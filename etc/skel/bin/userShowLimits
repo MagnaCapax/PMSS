@@ -361,11 +361,15 @@ function pmssUserShowLimitsMain(array $argv, array $overrides = array())
 {
     if (!pmssUserShowLimitsRootCheck($overrides['euid'] ?? posix_geteuid())) return 1;
     $option = $argv[1] ?? '';
+    $usage = "Usage: userShowLimits [--json|--jsonl|--help]\n";
     if (count($argv) > 2 || !in_array($option, array('', '--json', '--jsonl', '--help', '-h'), true)) {
-        fwrite(STDERR, "Usage: userShowLimits [--json|--jsonl|--help]\n");
+        fwrite(STDERR, $usage);
         return 2;
     }
-    if ($option === '--help' || $option === '-h') { echo "Usage: userShowLimits [--json|--jsonl|--help]\n"; return 0; }
+    if ($option === '--help' || $option === '-h') {
+        echo $usage, "AI help (if installed)\n  pikkumies \"Explain my disk quota\"\n";
+        return 0;
+    }
     $data = pmssUserShowLimitsCollect($overrides, $option === '');
     if ($option === '--json') echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR)."\n";
     elseif ($option === '--jsonl') {
