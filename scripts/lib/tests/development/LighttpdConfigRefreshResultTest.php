@@ -155,12 +155,49 @@ class LighttpdConfigRefreshResultTest extends EntrypointFixtureTestCase
         }
     }
 
-    private function refreshFixture(string $kind, array $arguments = [], string $relief = 'missing'): array
+    /** The watchdog's route retry renders with --keep-identical: an identical main config is not published again (ADR 0407). */
+    public function testKeepIdenticalPublishesOnlyWhenTheMainConfigDiffers(): void
+    {
+        $rendered = $this->refreshFixture('ready')['config'];
+        $this->assertTrue(is_string($rendered) && $rendered !== '');
+        $keep = ['--keep-identical'];
+        $same = $this->refreshFixture('ready', $keep, 'missing', $rendered);
+        $this->pmssAssertArraySubsetSame(['rc' => 0, 'writes' => [], 'config' => $rendered], $same, 'identical config: ');
+        // The rest of the refresh still runs for the account.
+        $this->assertStringContainsString('lighttpd configured (port=31234', $same['output']);
+        $this->assertTrue(in_array('php.ini', $same['auxiliary'], true));
+        // The default invocation, which the update and addUser use, publishes it again: its restart vehicle (ADR 0314).
+        $this->pmssAssertArraySubsetSame(['rc' => 0, 'writes' => [['root', 0644]]], $this->refreshFixture('ready', [], 'missing', $rendered), 'no flag: ');
+        $this->pmssAssertArraySubsetSame(['rc' => 0, 'writes' => [['root', 0644]]], $this->refreshFixture('ready', ['--strict'], 'missing', $rendered), '--strict alone: ');
+        // Any difference publishes: other bytes, another mode.
+        foreach ([[$rendered."# drift\n", 0644], [substr($rendered, 0, -1), 0644], [$rendered, 0600], [$rendered, 0664], [$rendered, 0640]] as $index => [$seed, $mode]) {
+            $result = $this->refreshFixture('ready', $keep, 'missing', $seed, $mode);
+            $this->pmssAssertArraySubsetSame(['rc' => 0, 'writes' => [['root', 0644]], 'config' => $rendered], $result, 'case '.$index.': ');
+        }
+    }
+
+    /** The flag may stand before or after the account; an unknown flag still refuses before any account is configured. */
+    public function testKeepIdenticalFlagIsAcceptedAnywhereAndUnknownFlagsStillFail(): void
+    {
+        foreach ([['--keep-identical', 'fixtur01'], ['fixtur01', '--keep-identical'], ['--strict', '--keep-identical', 'fixtur01']] as $arguments) {
+            $this->pmssAssertArraySubsetSame(['rc' => 0, 'attempted' => ['fixtur01']], $this->refreshFixture('ready', $arguments), implode(' ', $arguments).': ');
+        }
+        foreach ([['--keep-identical', '--unknown'], ['--keep-identical', 'fixtur01', 'fixtur02']] as $arguments) {
+            $this->pmssAssertArraySubsetSame(['rc' => 1, 'attempted' => [], 'writes' => []], $this->refreshFixture('ready', $arguments), implode(' ', $arguments).': ');
+        }
+    }
+
+    /** $seed is written as ~/.lighttpd.conf (mode $seedMode) before the run, to stand for the file an earlier render published. */
+    private function refreshFixture(string $kind, array $arguments = [], string $relief = 'missing', ?string $seed = null, int $seedMode = 0644): array
     {
         $home = $this->pmssMakeTempDir('pmss-lighttpd-refresh-');
         mkdir($home.'/www', 0755);
         mkdir($home.'/elsewhere', 0700);
         $this->pmssWriteFile($home.'/.rtorrent.rc', 'fixture');
+        if ($seed !== null) {
+            $this->pmssWriteFile($home.'/.lighttpd.conf', $seed);
+            chmod($home.'/.lighttpd.conf', $seedMode);
+        }
         if ($kind === 'socket-ready' || $kind === 'socket-failed') {
             $this->pmssWriteFile($home.'/mod_magnet.so', 'fixture module');
             $this->pmssEnsureDir($home.'/.lighttpd');
@@ -219,6 +256,13 @@ function pmssWriteUserFile($path, $content, $owner, $mode) {
     $GLOBALS['writes'][] = [$owner, $mode];
     if ($GLOBALS['kind'] === 'config-write') return false;
     return \file_put_contents($GLOBALS['home'].'/.lighttpd.conf', $content) === strlen($content);
+}
+// The suite runs unprivileged, so a root-owned file cannot exist here: read the fixture file as its own owner and report
+// group 0. The real owner, group, mode and link checks are run on real files in LighttpdKeepIdenticalConfigTest.
+function pmssReadRegularFileContentsVerified($path, $uid = null, $max = 4096, &$meta = null) {
+    $held = \pmssReadRegularFileContentsVerified(\str_replace('/home/fixtur01', $GLOBALS['home'], $path), $uid === 0 ? \posix_getuid() : $uid, $max, $meta);
+    if (\is_array($meta)) $meta['gid'] = 0;
+    return $held;
 }
 function pmssEnsureWebdavLockDatabase($user, $home) { if ($user === 'fixtur01') $GLOBALS['auxiliary'][] = 'webdav'; }
 function pmssMediaStackPortsEnsure($user, $home) { if ($user === 'fixtur01') $GLOBALS['auxiliary'][] = 'media-ports'; return []; }

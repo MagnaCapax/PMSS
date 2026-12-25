@@ -53,6 +53,7 @@ function pmssLighttpdProxyRouteStale(string $user, string $home, array $targets,
  * Runs after the lighttpd backoff gate, through the shared 60 s runner. The renderer writes or removes the
  * fragments and the existing restart check picks the change up. Drift a render could not resolve is retried
  * at most once per 600 s, recorded only then, so a route that really moved is corrected on the next pass.
+ * The render keeps an identical main config (ADR 0407), so a retry that changes nothing restarts nothing.
  */
 function pmssLighttpdProxyRouteConverge(string $user, string $home, array $ops = []): void
 {
@@ -68,7 +69,9 @@ function pmssLighttpdProxyRouteConverge(string $user, string $home, array $ops =
     $now = $ops['now'] ?? time();
     $last = pmssReadRegularFileContentsVerified($stamp, null, 32);
     if (is_string($last) && ctype_digit($last) && (int) $last > $now - 600) return;
-    $result = ($ops['refresh'] ?? 'pmssLighttpdWatchdogConfigRefresh')($user);
+    // Keep an identical main config as it is (ADR 0407): a retry that cannot resolve the drift (a fragment write
+    // the account is refused) must not move the config's mtime, or lighttpd restarts every pass for nothing.
+    $result = ($ops['refresh'] ?? 'pmssLighttpdWatchdogConfigRefresh')($user, false, true);
     // A timed-out render starts the runner's own backoff for this account.
     if (!empty($result['timed_out']) || (($result['rc'] ?? 1) === 0 && $decide() === [])) return;
     if (pmssFileWriteComplete($stamp, (string) $now, LOCK_EX)) @chmod($stamp, 0600);

@@ -9,6 +9,8 @@
  * memory_limit with safe clamps.
  * Use [--strict] [username] to report incomplete refreshes to the updater;
  * default invocations retain the legacy success result after user selection.
+ * [--keep-identical] leaves ~/.lighttpd.conf untouched when it already holds the rendered bytes (root:root 0644),
+ * so a render that changes nothing does not make the account's lighttpd restart.
  *
  * @license GPL-3.0-only
  * @author PMSS Team
@@ -38,9 +40,11 @@ function pmssUserConfigLighttpdMain(array $argv): int
 
     $arguments = array_slice($argv, 1);
     $strict = in_array('--strict', $arguments, true);
-    $arguments = array_values(array_filter($arguments, static function ($argument): bool { return $argument !== '--strict'; }));
+    // Only the watchdog's route retry asks for it (ADR 0407); every other caller keeps the unconditional publish.
+    $keepIdentical = in_array('--keep-identical', $arguments, true);
+    $arguments = array_values(array_filter($arguments, static function ($argument): bool { return $argument !== '--strict' && $argument !== '--keep-identical'; }));
     if (count($arguments) > 1) {
-        return pmssCliReturnWithStderr("Usage: userConfigLighttpd.php [--strict] [username]\n");
+        return pmssCliReturnWithStderr("Usage: userConfigLighttpd.php [--strict] [--keep-identical] [username]\n");
     }
     $selection = pmssManagedUsersSelectFromCommand('/scripts/listUsers.php', (string) ($arguments[0] ?? ''), array('emitEmptyMessage' => true, 'emptyToStderr' => true, 'notFoundMessage' => "Username not found\n"));
     if ($selection['exitCode'] !== 0 || $selection['users'] === array()) return $selection['exitCode'];
@@ -89,7 +93,7 @@ function pmssUserConfigLighttpdMain(array $argv): int
     $exitCode = 0;
     foreach ($users as $thisUser) {
         // Always finish the selection; only opt-in callers retry incomplete accounts.
-        if (!pmssUserConfigLighttpdConfigureUser($thisUser, $portsDirectory, $template, $deflateEnabled, $policyDefaults) && $strict) {
+        if (!pmssUserConfigLighttpdConfigureUser($thisUser, $portsDirectory, $template, $deflateEnabled, $policyDefaults, $keepIdentical) && $strict) {
             $exitCode = 1;
         }
     }

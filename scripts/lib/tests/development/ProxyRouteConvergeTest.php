@@ -122,6 +122,20 @@ final class ProxyRouteConvergeTest extends TestCase
         $this->assertSame(2, $renders);
     }
 
+    /** Every render of the retry asks to keep an identical main config, so a retry that changes nothing restarts nothing (ADR 0407). */
+    public function testEveryRenderAsksToKeepAnIdenticalMainConfig(): void
+    {
+        [$home, $runtime] = $this->fixture();
+        $asked = [];
+        $ops = ['targets' => function (): array { return $this->targets(['deluge' => 24100]); }, 'holder' => static function (): string { return 'own'; },
+            'refresh' => static function (...$arguments) use (&$asked): array { $asked[] = $arguments; return ['rc' => 0, 'timed_out' => false]; },
+            'conflict' => static function (): bool { return false; }];
+        $this->pmssWithEnv(['PMSS_RUNTIME_DIR' => $runtime], function () use ($home, $ops): void {
+            foreach ([1000, 1600] as $now) \pmssLighttpdProxyRouteConverge('fixtur01', $home, ['now' => $now] + $ops);
+        });
+        $this->assertSame([['fixtur01', false, true], ['fixtur01', false, true]], $asked);
+    }
+
     /** A timed-out render writes no stamp of its own, and the account's active backoff skips every later pass. */
     public function testTimedOutRenderWritesNoStampAndAnActiveBackoffSkipsTheAccount(): void
     {

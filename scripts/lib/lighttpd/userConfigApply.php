@@ -39,12 +39,31 @@ function pmssLighttpdUserConfigLoad(string $thisUser, ?UserConfigStore $store = 
     return is_array($payload) ? $payload : [];
 }
 
+/**
+ * True when $path already is the managed main config: a single regular file of this owner and group, mode 0644, holding
+ * exactly $config. Read through the verified reader, so the answer comes from the opened inode: a link, a hard link, a
+ * file the account made or a different mode or group never matches. Publishing it again would only move its mtime.
+ * The default owner and group are root, which publish the managed config as (ADR-0032).
+ */
+function pmssLighttpdConfigPublished(string $path, string $config, int $owner = 0, int $group = 0): bool
+{
+    $inode = null;
+    $held = pmssReadRegularFileContentsVerified($path, $owner, strlen($config) + 1, $inode);
+    return $held === $config && is_array($inode) && ($inode['gid'] ?? null) === $group && (($inode['mode'] ?? 0) & 07777) === 0644;
+}
+
+/**
+ * Render and install one account's lighttpd configuration.
+ * $keepIdentical leaves ~/.lighttpd.conf alone when it already holds the rendered bytes (ADR 0407): the watchdog's
+ * route retry renders again while a route stays unresolved, and an identical publish would restart lighttpd for nothing.
+ */
 function pmssUserConfigLighttpdConfigureUser(
     string $thisUser,
     string $portsDirectory,
     $template,
     bool $deflateEnabled,
-    array $policyDefaults
+    array $policyDefaults,
+    bool $keepIdentical = false
 ): bool
 {
     if (!pmssValidateUsername($thisUser)) {
@@ -144,7 +163,8 @@ function pmssUserConfigLighttpdConfigureUser(
     // ~/.lighttpd/custom.d/). Only root-context callers (addUser, checkLighttpdInstances
     // cron, userConfigLighttpd) write this — the user-context port-ensure paths write the
     // client configs (qBittorrent.conf/deluge web.conf), never this file.
-    if (!pmssWriteUserFile($homeDir.'/.lighttpd.conf', $thisUserConfig, 'root', 0644)) {
+    if (!($keepIdentical && pmssLighttpdConfigPublished($homeDir.'/.lighttpd.conf', $thisUserConfig))
+        && !pmssWriteUserFile($homeDir.'/.lighttpd.conf', $thisUserConfig, 'root', 0644)) {
         fwrite(STDERR, "[user:{$thisUser}] Failed to write .lighttpd.conf; skipping user\n");
         return false;
     }
