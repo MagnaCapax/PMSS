@@ -407,13 +407,18 @@ in the fixture (ADR 0288). RAID parser review also found skipped RAID10 headers,
 missed native member-summary lines and activity leaking across unparsed array headers;
 regressions now cover their association (ADR 0265). Correct contracts for WireGuard,
 counter persistence, ownership scans and test helpers; remove unused closure captures.
-Remaining dynamic constants, caller-scope includes and exported/evaluated test functions
-must stay visible until their analysis model is improved. Do not replace them with dummy
-values or remove meaningful tests to obtain a zero count.
+Retained reports: runtime-defined/subclass constants; caller-scope includes; evaluated
+fixtures; correlated guards/finally or callback state; same-name customer/operator APIs
+with different signatures; deliberate void-result and stub-contract assertions.
+Keep these visible until their analysis model improves; no dummy values or deleted tests.
 
 Qualification: PHP 7.3 lints and focused tests; runtime regressions fail against old code.
 The full PHP 8.2 local run exercised 8,542 tests: all 50 failures reproduced on clean main,
 with 83 skips; the two new wrapper tests pass separately. CI covers the provisioned runner.
+Namespace-enabled CI (ff2a0a15) exposed 18 failures, mostly SNMP/ODBC extension startup
+writes/output in MiniMachine; its media fixture also depends on the runner's installed tools.
+Main's separate 5bdcfcdb rollback restores namespace skips, not proof those cases pass.
+Requalify them with an isolated PHP configuration and the unchanged dry-run assertions.
 
 
 `RuntimeCommandPipesSafetyTest` injects close exceptions and errors with memory
