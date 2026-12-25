@@ -20,7 +20,7 @@ function pmssUserConfigPayloadNormalise(array $payload): array
     unset($payload['billingId']);
 
     foreach (['ramMiB', 'rtorrentPort', 'quota', 'quotaBurst', 'billingServiceId', 'billingClientId', 'trafficLimit',
-        'trafficCapMbit', 'bonusPercent', 'bonusTrafficGiB', 'uploadThrottleKib',
+        'trafficCapMbit', 'bonusPercent', 'bonusTrafficGiB', 'uploadThrottleKib', 'swapMaxMiB',
         'CPUWeight', 'IOWeight', 'IOReadIOPS', 'IOWriteIOPS', 'ioLatencyMs'] as $key) {
         if (array_key_exists($key, $payload) && $payload[$key] !== null && $payload[$key] !== '' && is_numeric($payload[$key])) {
             $payload[$key] = (int)$payload[$key];

@@ -23,6 +23,7 @@ class DryRunCoverageTest extends TestCase
         'scripts/cron/cgroupBfqWeightApply.php' => ['DryRunCronCommandsMachineTest', 'testDirectBfqWeightDryRunPlansAndWritesNothing'],
         'scripts/cron/cgroupBonusCpuWeightApply.php' => ['DryRunCronCommandsMachineTest', 'testBonusCpuWeightDryRunOnlyAsksTheSliceAndTheRealRunSetsIt'],
         'scripts/cron/cgroupUserSliceMemswApply.php' => ['DryRunCronCommandsMachineTest', 'testUserSliceMemswDryRunPlansTheLimitsAndWritesNothing'],
+        'scripts/cron/cgroupAccountMemswApply.php' => ['DryRunCronCommandsMachineTest', 'testAccountMemswDryRunPlansTheBoundAndWritesNothing'],
         'scripts/lib/cgroup/cliInput.php' => ['DryRunCronCommandsMachineTest', 'testUserConfigCgroupDryRunPrintsThePlanAndSetsNothing'],
         'scripts/lib/cgroup/cliDisplay.php' => ['DryRunCronCommandsMachineTest', 'testUserConfigCgroupDryRunPrintsThePlanAndSetsNothing'],
         'scripts/cron/cgroupIopsLimitApply.php' => ['DryRunIopsCronMachineTest', 'testIopsCronDryRunPrintsThePlanAndWritesNothingAndTheRealRunWritesTheCaps'],

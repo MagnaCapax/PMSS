@@ -204,6 +204,7 @@
 # forever on every host. Same retention as the check*.log watchdog history above.
 /var/log/pmss/backupEtc.log
 /var/log/pmss/certbotRenewalCheck.log
+/var/log/pmss/cgroupAccountMemswApply.log
 /var/log/pmss/cgroupBfqWeightApply.log
 /var/log/pmss/cgroupBonusCpuWeightApply.log
 /var/log/pmss/cgroupIopsLimitApply.log

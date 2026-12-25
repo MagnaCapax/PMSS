@@ -38,6 +38,7 @@ PHP));
             [$docker, $linger, $rc, $quota, $stdout] = $case;
             $events = [['Configuring cgroups', $baseCommand.($quota === null ? '' : " '--cpu-quota-percent=".$quota."'")]];
             if ($rc !== 0) $events[] = ['failure', 'fixtur01', 7];
+            $events[] = ['Applying per-account swap bound', "php '/scripts/cron/cgroupAccountMemswApply.php' '--user=fixtur01'"];
             $events = array_merge($events, ['docker', 'linger']);
             if ($docker || $linger) $events[] = ['Enabling linger for user', "loginctl enable-linger 'fixtur01'"];
             if ($docker) {

@@ -1,7 +1,7 @@
 <?php
 // PMSS cgroup policy (defaults). Return a PHP array.
 // Minimalistic defaults for seedboxes: low CPU/IO weights, modest process cap, small memory limits.
-// Every host runs these values; there is no per-host override (ADR 0233).
+// Every host runs these values; there is no per-host override (ADR 0233), except the swap keys below (ADR 0394).
 // Guardrails still apply in code: MemoryHigh >= 250MiB; MemoryMax <= 95% of system RAM.
 return [
     'cgroup' => [
@@ -60,6 +60,17 @@ return [
     // Memory controls (MiB)
     'memoryHighMiB'    => 500,    // soft throttle at 500 MiB (min enforced as 250)
     'memoryMaxMiB'     => 750,    // hard cap ~+50% over High (still capped at 95% of system RAM)
+
+    // Per-account cgroup-v1 swap headroom above MemoryMax, sized from sold RAM (ramMiB).
+    // Default = min(SwapTotal, clamp(swapFloorMiB, RAM / swapDivider, swapCeilMiB)).
+    // Per account: userConfig.php USER --swap-max-mib=MIB|infinity|auto.
+    // Per-server override: a root-owned file named by the key under /etc/seedbox/config/ holding one
+    // value (e.g. swapDivider containing 4); never shipped, kept across updates. Invalid values are
+    // logged (memsw.policy_invalid) and the value below applies. See docs/cgroup.md.
+    'swapEnabled'      => true,   // false: no per-account swap bound (accounts' memsw unlimited)
+    'swapDivider'      => 8,
+    'swapFloorMiB'     => 500,
+    'swapCeilMiB'      => 12288,
 
     // Optional per-user file descriptor caps for the systemd user manager.
     // This path is implemented: when both values are valid integers, PMSS

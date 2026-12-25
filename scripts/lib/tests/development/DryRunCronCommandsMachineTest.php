@@ -122,6 +122,55 @@ class DryRunCronCommandsMachineTest extends TestCase
         $this->assertTrue((int) $real->read(self::MEMSW) >= 4294967296 && (int) $real->read(self::MEMORY) === 4294967296, 'limits after the real run');
     }
 
+    public function testAccountMemswDryRunPlansTheBoundAndWritesNothing(): void
+    {
+        $account = '/sys/fs/cgroup/memory/user.slice/user-1001.slice/';
+        $host = function () use ($account): MiniMachine {
+            $m = $this->host();
+            $m->put('/etc/seedbox/config/users/fixtur01.json', "{\"ramMiB\": 1024}\n");
+            $m->put($account.'memory.limit_in_bytes', "4294967296\n");
+            $m->put($account.'memory.memsw.limit_in_bytes', "9223372036854771712\n");
+            $m->put($account.'memory.memsw.usage_in_bytes', "104857600\n");
+            return $m;
+        };
+        $dry = $host();
+        $real = $host();
+        $run = $dry->run(['php', '/scripts/cron/cgroupAccountMemswApply.php', '--dry-run']);
+        $this->assertSame(0, $run['rc'], 'exit code: '.$run['output']);
+        $this->assertStringContainsString('"event":"memsw.bound"', $run['output'], 'the plan');
+        $this->assertStringContainsString('"dryRun":true', $run['output'], 'the dry run did not reach its end');
+        $this->assertSame(['added '.self::LOCKS.'/pmss-cgroupAccountMemswApply.lock'], $run['changes'], 'what the dry run changed: '.json_encode($run['changes']));
+        $this->assertSame("9223372036854771712\n", $dry->read($account.'memory.memsw.limit_in_bytes'));
+        $done = $real->run(['php', '/scripts/cron/cgroupAccountMemswApply.php']);
+        $this->assertSame(0, $done['rc'], 'the real run: '.$done['output']);
+        $this->assertTrue(in_array('content '.$account.'memory.memsw.limit_in_bytes', $done['changes'], true), 'the real run bounds the account: '.json_encode($done['changes']));
+        $this->assertTrue((int) $real->read($account.'memory.memsw.limit_in_bytes') >= 4294967296, 'memory plus swap is never below the RAM limit');
+        $this->assertSame("4294967296\n", $real->read($account.'memory.limit_in_bytes'), 'the RAM limit is not touched');
+    }
+
+    public function testAccountMemswAsksSystemdOnceWhenTheManagerDoesNotAnswer(): void
+    {
+        $m = $this->host();
+        $m->put('/etc/passwd', (string) $m->read('/etc/passwd')."fixtur02:x:1002:1002::/home/fixtur02:/bin/bash\n");
+        foreach ([['fixtur01', 1001], ['fixtur02', 1002]] as [$user, $uid]) {
+            $slice = '/sys/fs/cgroup/memory/user.slice/user-'.$uid.'.slice/';
+            $m->put('/etc/seedbox/config/users/'.$user.'.json', "{\"ramMiB\": 1024}\n");
+            $m->put($slice.'memory.limit_in_bytes', "1073741824\n");
+            $m->put($slice.'memory.memsw.limit_in_bytes', "9223372036854771712\n");
+            $m->put($slice.'memory.memsw.usage_in_bytes', "104857600\n");
+        }
+        // Exit code 124 is what a systemctl call ends with when its deadline passes.
+        $m->standIn('systemctl', 124, '');
+        $run = $m->run(['php', '/scripts/cron/cgroupAccountMemswApply.php']);
+        $this->assertSame(0, $run['rc'], 'exit code: '.$run['output']);
+        $asked = array_values(array_filter($run['calls'], static function (array $call): bool { return ($call[0] ?? '') === 'systemctl'; }));
+        $this->assertSame(1, count($asked), 'one deadline ends every later systemd read of the run: '.json_encode($run['calls']));
+        $this->assertStringContainsString('"event":"memsw.run"', $run['output']);
+        foreach ([1001, 1002] as $uid) {
+            $this->assertTrue((int) $m->read('/sys/fs/cgroup/memory/user.slice/user-'.$uid.'.slice/memory.memsw.limit_in_bytes') >= 1073741824, 'sized from the live limit');
+        }
+    }
+
     public function testUserConfigCgroupDryRunPrintsThePlanAndSetsNothing(): void
     {
         $argv = ['php', '/scripts/util/userConfigCgroup.php', 'fixtur01', '--apply', '--cpu-weight=320'];

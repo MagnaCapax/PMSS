@@ -70,6 +70,7 @@ function pmssUserConfigCliUsage(): string
             pmssCliHelpLine('--welcome-message=HTML', 'Set or clear ~/.config/welcome-message.html.'),
             pmssCliHelpLine('--docker-enabled=true|false', 'Persist the rootless Docker policy for this user.'),
             pmssCliHelpLine('--lighttpd-min-threads=THREADS', 'Persist a php-cgi worker floor (capped at 48); 0 restores CPU-derived sizing.'),
+            pmssCliHelpLine('--swap-max-mib=MIB|infinity|auto', 'Swap headroom above the RAM limit (cgroup v1); auto = host default min(swap, clamp(500 MiB, RAM/divider, 12 GiB)).'),
             pmssCliHelpLine('-h, --help', 'Show this help and exit.'),
         ]),
         'Examples' => [

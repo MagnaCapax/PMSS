@@ -85,3 +85,19 @@ function pmssUserConfigCliParseUploadThrottleOption($rawOption, string $negative
     }
     return $value;
 }
+
+/**
+ * Parse --swap-max-mib: a whole number of MiB, "infinity" or "auto"; null when absent.
+ * "auto" clears a stored override so the host default applies.
+ */
+function pmssUserConfigCliParseSwapMaxOption($rawOption): ?string
+{
+    if ($rawOption === null) {
+        return null;
+    }
+    $value = is_string($rawOption) ? strtolower(trim($rawOption)) : '';
+    if ($value === 'auto' || $value === 'infinity' || preg_match('/^[0-9]{1,9}$/D', $value) === 1) {
+        return $value === 'auto' || $value === 'infinity' ? $value : (string) (int) $value;
+    }
+    throw new InvalidArgumentException('--swap-max-mib requires MiB, infinity or auto');
+}

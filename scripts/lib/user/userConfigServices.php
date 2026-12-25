@@ -58,6 +58,11 @@ function pmssUserConfigApplyCgroupAndDocker(array $user, $store): void
 
     $cgroupRc = runStep('Configuring cgroups', pmssBuildCommand('php', $args));
     if ($cgroupRc !== 0) pmssUserConfigCgroupApplyFailureLog($user['name'], $cgroupRc);
+    // cgroup v1 refuses a RAM limit above the memory+swap limit: this pass repairs a raise systemd could not write
+    // and sizes the bound from the new RAM or swapMaxMiB at once; its cron repeats it every five minutes.
+    if (runStep('Applying per-account swap bound', pmssBuildCommand('php', ['/scripts/cron/cgroupAccountMemswApply.php', '--user='.$user['name']])) !== 0) {
+        fwrite(STDERR, 'Warning: swap bound apply failed for '.pmssLogSafeLabel($user['name'])."; cgroupAccountMemswApply.php retries every 5 minutes\n");
+    }
 
     $dockerEnabled = pmssUserDockerEnabled($user['name'], $store);
     $lingerEnabled = pmssUserLingerEnabled($user['name'], $store);

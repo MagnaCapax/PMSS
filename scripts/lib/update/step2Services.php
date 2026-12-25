@@ -8,6 +8,8 @@ pmssRunProfiledCallableBatch([
 ]);
 // ADR 0298: systemd writes only the memory limit on cgroup v1; put swap inside the same user.slice bound.
 runStep('Bounding user.slice memory plus swap', '/scripts/cron/cgroupUserSliceMemswApply.php');
+// ADR 0394: each account's own memory plus swap limit, on top of its RAM limit.
+runStep('Bounding per-account memory plus swap', '/scripts/cron/cgroupAccountMemswApply.php');
 pmssRunProfiledCallable('Ensuring Intel render-node access', 'pmssEnsureIntelRenderNodeAccess', ['logmsg'], PMSS_UPDATE_STEP_CLASS_SOFT_FAIL);
 pmssRunProfiledCallable('Ensuring Intel render-group membership', 'pmssEnsureIntelRenderGroupMembers', ['logmsg'], PMSS_UPDATE_STEP_CLASS_SOFT_FAIL);
 pmssRunProfiledCallable('Ensuring Intel render-node denies', 'pmssEnsureIntelRenderNodeDenies', ['logmsg'], PMSS_UPDATE_STEP_CLASS_SOFT_FAIL);

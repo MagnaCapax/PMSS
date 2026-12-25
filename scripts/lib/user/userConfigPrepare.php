@@ -5,7 +5,7 @@
 function pmssUserConfigPrepare(?array $argv): array
 {
     $usage = pmssUserConfigCliUsage()."\nIntel iGPU access:\n  --gpu-enabled=true|false  Persist Intel iGPU access (default: true).\n";
-    $parsed = pmssParseCliTokens(pmssCliArgv($argv ?? null), array_merge(['upload-throttle-kib', 'welcome-message', 'docker-enabled', 'bonus-quota-gib', 'gpu-enabled', 'lighttpd-min-threads'], pmssUserConfigCliResourceOptionNames()));
+    $parsed = pmssParseCliTokens(pmssCliArgv($argv ?? null), array_merge(['upload-throttle-kib', 'welcome-message', 'docker-enabled', 'bonus-quota-gib', 'gpu-enabled', 'lighttpd-min-threads', 'swap-max-mib'], pmssUserConfigCliResourceOptionNames()));
     $args = array_merge([''], $parsed['arguments']);
     if (pmssCliOption($parsed, 'help', 'h', false) !== false) {
         echo $usage."\n";
@@ -23,6 +23,7 @@ function pmssUserConfigPrepare(?array $argv): array
     try {
         $bonusQuotaGiB = pmssAddUserBonusQuotaGiBParse(pmssCliOption($parsed, 'bonus-quota-gib'));
         $lighttpdMinThreads = pmssUserConfigParseLighttpdMinThreadsOption(pmssCliOption($parsed, 'lighttpd-min-threads'));
+        $swapMaxMiB = pmssUserConfigCliParseSwapMaxOption(pmssCliOption($parsed, 'swap-max-mib'));
     } catch (InvalidArgumentException $exception) {
         pmssCliExitWithStderr($exception->getMessage()."\n", 1);
     }
@@ -32,6 +33,7 @@ function pmssUserConfigPrepare(?array $argv): array
         || $gpuEnabled !== null
         || $bonusQuotaGiB !== null
         || $lighttpdMinThreads !== null
+        || $swapMaxMiB !== null
         || count($explicitResourceOverrides) > 0;
     $configMode = pmssUserConfigInvocationMode($args, $welcomeMessage !== null, $namedConfigChange);
     if ($configMode === '') {
@@ -84,6 +86,11 @@ function pmssUserConfigPrepare(?array $argv): array
 
     $payload = pmssUserConfigPayloadBuild($store, $existing, $user, array_fill_keys(array_keys($explicitResourceOverrides), true), $dockerEnabled, $gpuEnabled);
     if ($lighttpdMinThreads !== null) $payload['lighttpdMinThreads'] = $lighttpdMinThreads;
+    // Per-account swap bound override; "auto" returns the account to the host default.
+    if ($swapMaxMiB !== null) {
+        if ($swapMaxMiB === 'auto') unset($payload['swapMaxMiB']);
+        else $payload['swapMaxMiB'] = $swapMaxMiB === 'infinity' ? 'infinity' : (int) $swapMaxMiB;
+    }
     if ($welcomeMessage !== null) {
         if (!pmssWelcomeUserMessageSet($user['name'], $expectedHome, $welcomeMessage)) {
             fwrite(STDERR, "Warning: failed to persist welcome message for {$user['name']}\n");
