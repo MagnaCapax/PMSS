@@ -104,7 +104,8 @@ function pmssLighttpdRenderUserConfig(
     int $qbittorrentPort,
     array $resources,
     array $panelSessionLogin = [],
-    ?bool $transmissionSelected = null
+    ?bool $transmissionSelected = null,
+    array $pikkumiesSocket = []
 ): string {
     if ($transmissionSelected === null) {
         $transmissionSelected = !(defined('PMSS_TEST_MODE') && PMSS_TEST_MODE)
@@ -134,7 +135,17 @@ function pmssLighttpdRenderUserConfig(
         $config = preg_replace('/^(\s*server\.stream-response-body\s*=\s*)2\b/m', '${1}1', $config, 1);
     }
     $config = pmssLighttpdPanelSessionConfigApply($config, $user, $panelSessionLogin);
-    $config .= pmssLighttpdPikkumiesUiBlock($user);
+    $socketGate = '';
+    // A narrower magnet assignment would override the full panel-session gate.
+    if (pmssUsernameIsValid($user) && pmssLighttpdPanelSessionLoginShouldEmit($pikkumiesSocket)
+        && strpos($config, 'magnet.attract-raw-url-to') === false) {
+        $withModule = pmssLighttpdPanelSessionModulesEnsure($config);
+        if (strpos($withModule, '"mod_magnet"') !== false) {
+            $config = $withModule;
+            $socketGate = $pikkumiesSocket['gatePath'];
+        }
+    }
+    $config .= pmssLighttpdPikkumiesUiBlock($user, $socketGate);
     $config .= pmssLighttpdPikkumiesHermesBlock($user);
     // Route before installation, so account creation and Configure can verify host readiness.
     $reservation = '/etc/seedbox/runtime/ports/media-stack-hermes-'.$user;

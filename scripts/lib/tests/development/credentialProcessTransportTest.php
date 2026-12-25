@@ -162,7 +162,7 @@ STUBS;
         $source = preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
         $stubs = 'namespace ChangePwFixture; class userFilesystem { public static function requireCliUserHome($user, ...$rest) { return ["username" => $user, "homeDir" => "/home/".$user]; } } '
             .'function record($entry) { \file_put_contents(\getenv("FIXTURE_RECORD"), \json_encode($entry)."\n", FILE_APPEND); } '
-            .'function pmssRequireHomeMounted($context) {} function pmssChangePwBcryptSupported() { return true; } function is_dir($path) { return '.($toTheEnd ? 'true' : 'false').'; } '
+            .'function pmssRequireHomeMounted($context) {} function pmssChangePwBcryptSupported() { return true; } function pmssAccountPathRun($user, $home, $paths, $command) { return true; } function is_dir($path) { return '.($toTheEnd ? 'true' : 'false').'; } '
             .'function is_file($path) { return false; } '
             .'function pmssChangePwShadowUpdate($user, $password, $bcrypt, &$output) { record([$user, $password]); $output = []; return [0, "fixture-hash"]; } '
             .'function pmssUserHtpasswdHashWrite($file, $user, $hash, $owner) { record(["htpasswd"]); return true; } '

@@ -124,6 +124,15 @@ if ($htpasswdReturnCode !== 0) {
     exit(1);
 }
 
+// Revoke socket cookies as the account, even before its new UI helpers are delivered.
+$socketRecord = $homeDir.'/.lighttpd/pikkumies-socket';
+// Use the account-file runner: revocation needs no PTY (nor a mounted /dev/pts).
+if (!pmssAccountPathRun($username, $homeDir, [$socketRecord],
+    'test ! -L '.escapeshellarg($homeDir.'/.lighttpd').' && rm -f -- '
+    .escapeshellarg($socketRecord))) {
+    fwrite(STDERR, "Socket admission revocation failed for {$username}\n");
+}
+
 // A panel password change also invalidates vanilla Hermes browser sessions.
 $hermesInstaller = $homeDir.'/bin/install-hermes';
 if (is_file($hermesInstaller) && !is_link($hermesInstaller) && is_executable($hermesInstaller)) {

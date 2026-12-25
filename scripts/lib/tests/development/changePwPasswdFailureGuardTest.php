@@ -229,6 +229,7 @@ function system($command) { record('shell', $command); }
 function is_dir($path) { return true; }
 function is_file($path) { return false; }
 function pmssRequireHomeMounted($name) {}
+function pmssAccountPathRun($user, $home, $paths, $command) { return true; }
 function pmssChangePwPasswordReadLine($stream) { return $GLOBALS['case']['stdin'] ?? null; }
 function pmssAccountPasswordGenerate() { return 'generated-pw'; }
 function pmssChangePwBcryptSupported() { return $GLOBALS['case']['bcrypt'] ?? true; }

@@ -495,5 +495,10 @@ if (!pmssPikkumiesOpenStart($binary, $local, $socket, $panelOrigin, $panelOrigin
 }
 $token = pmssPikkumiesOpenTokenMint($local.'/ui/tokens');
 if ($token === '') { pmssPikkumiesOpenPage('error', $started); return; }
+// Old/incomplete skeleton deliveries and record failures retain the Basic path.
+if (is_file(__DIR__.'/pikkumiesSocket.php')) {
+    require_once __DIR__.'/pikkumiesSocket.php';
+    pmssPikkumiesSocketIssue($home, $name);
+}
 header('Cache-Control: no-store');
 header('Location: '.$origin.'?session=pm1#token='.$token, true, 302);

@@ -26,19 +26,18 @@ function pmssLighttpdPanelSessionGateFileUsable(string $path): bool
     return pmssRegularFilePathIsReadable($path);
 }
 
-function pmssLighttpdPanelSessionGateDeploy(string $user, string $homeDir): bool
+function pmssLighttpdPanelSessionGateDeploy(string $user, string $homeDir, string $source = PMSS_LIGHTTPD_PANEL_SESSION_GATE_SOURCE): bool
 {
     if (!pmssUsernameIsValid($user) || !is_dir($homeDir) || is_link($homeDir)) {
         return false;
     }
 
-    $source = PMSS_LIGHTTPD_PANEL_SESSION_GATE_SOURCE;
     $content = pmssReadRegularFileContents($source);
     if ($content === null || $content === '') {
         return false;
     }
 
-    $target = pmssLighttpdPanelSessionGatePath($homeDir);
+    $target = rtrim($homeDir, '/').'/.lighttpd/'.basename($source);
     return pmssReplaceAccountFileWithLegacyFallback($user, $homeDir, $target, $content, 0600)
         && pmssLighttpdPanelSessionGateFileUsable($target);
 }

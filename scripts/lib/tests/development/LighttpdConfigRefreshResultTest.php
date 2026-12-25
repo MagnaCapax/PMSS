@@ -33,6 +33,21 @@ class LighttpdConfigRefreshResultTest extends EntrypointFixtureTestCase
         }
     }
 
+    public function testConfigGenerationDeploysTheSocketGateAndFallsBackWhenDeploymentFails(): void
+    {
+        foreach (['socket-ready' => true, 'socket-failed' => false] as $kind => $emits) {
+            $result = $this->refreshFixture($kind);
+            $this->assertSame(0, $result['rc'], $result['output']);
+            if ($emits) {
+                $this->assertOrderedStrings(['"mod_magnet",', '"mod_auth",'], $result['config']);
+                $this->assertStringContainsAllStrings(['$HTTP["url"] == "/user-fixtur01/pikkumies/ws"',
+                    'auth.extern-authn = "enable"', '/.lighttpd/pikkumiesSocketGate.lua'], $result['config']);
+            } else {
+                $this->assertSame($this->refreshFixture('ready')['config'], $result['config']);
+            }
+        }
+    }
+
     public function testWebdavReliefRetiresByNameOnlyAfterDirectoryPreparation(): void
     {
         foreach (['file', 'link', 'dangling', 'directory', 'missing'] as $relief) {
@@ -146,6 +161,11 @@ class LighttpdConfigRefreshResultTest extends EntrypointFixtureTestCase
         mkdir($home.'/www', 0755);
         mkdir($home.'/elsewhere', 0700);
         $this->pmssWriteFile($home.'/.rtorrent.rc', 'fixture');
+        if ($kind === 'socket-ready' || $kind === 'socket-failed') {
+            $this->pmssWriteFile($home.'/mod_magnet.so', 'fixture module');
+            $this->pmssEnsureDir($home.'/.lighttpd');
+            if ($kind === 'socket-failed') symlink($home.'/mod_magnet.so', $home.'/.lighttpd/pikkumiesSocketGate.lua');
+        }
         if (in_array($kind, ['public-link', 'public-relative', 'dangling-public', 'lighttpd-link'], true)) {
             // public-relative is the customer-made shape seen live: www/public -> ../public (a real directory).
             symlink($kind === 'dangling-public' ? $home.'/missing' : ($kind === 'public-relative' ? '../elsewhere' : $home.'/elsewhere'),
@@ -189,6 +209,11 @@ function pmssLighttpdResourcePlan($props, $defaults, $config) {
 }
 function pmssUserPanelSessionLoginEnabledFromPayload($config) { return false; }
 function pmssLighttpdPanelSessionLoginOptions(...$args) { return []; }
+function pmssLighttpdPikkumiesSocketPrepare($user, $home, $ready) {
+    // Keep the new dependency inside the private home; other cases model an unavailable module.
+    if ($user !== 'fixtur01' || !in_array($GLOBALS['kind'], ['socket-ready', 'socket-failed'], true)) return [];
+    return \pmssLighttpdPikkumiesSocketPrepare($user, $GLOBALS['home'], $ready, [$GLOBALS['home'].'/mod_magnet.so']);
+}
 function pmssWriteUserFile($path, $content, $owner, $mode) {
     if (strpos($path, '/fixtur02/') !== false) return true;
     $GLOBALS['writes'][] = [$owner, $mode];

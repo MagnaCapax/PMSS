@@ -1,11 +1,24 @@
 <?php
 /** Panel-authenticated mount for the account's simplified UI. */
 
-function pmssLighttpdPikkumiesUiBlock(string $user): string
+require_once __DIR__.'/panelSessionLogin.php';
+
+/** Deploy before rendering; a failed refresh must not trust a stale gate. */
+function pmssLighttpdPikkumiesSocketPrepare(string $user, string $homeDir, bool $directoriesReady, ?array $modulePaths = null): array
+{
+    $source = __DIR__.'/pikkumiesSocketGate.lua';
+    return [
+        'enabled' => $directoriesReady && pmssLighttpdPanelSessionGateDeploy($user, $homeDir, $source),
+        'moduleLoadable' => pmssLighttpdPanelSessionMagnetModuleLoadable($modulePaths),
+        'gatePath' => rtrim($homeDir, '/').'/.lighttpd/'.basename($source),
+    ];
+}
+
+function pmssLighttpdPikkumiesUiBlock(string $user, string $gatePath = ''): string
 {
     if (preg_match('/^[a-z][a-z0-9]{0,7}$/D', $user) !== 1) return '';
     $socket = '/home/'.$user.'/.mcxPikkumies/pikkumies/local/ui/ui.sock';
-    return <<<LIGHTTPD
+    $block = <<<LIGHTTPD
 
 # The existing panel zone authenticates before Authorization is cleared.
 \$HTTP["url"] =~ "^/user-{$user}/pikkumies/" {
@@ -16,6 +29,19 @@ function pmssLighttpdPikkumiesUiBlock(string $user): string
     server.max-write-idle = 3600
 }
 LIGHTTPD;
+    if ($gatePath !== '') {
+        $gatePathConfig = pmssLighttpdPanelSessionConfigString($gatePath);
+        $block .= <<<LIGHTTPD
+
+
+# Accept-only socket cookie; the panel's existing Basic zone still applies.
+\$HTTP["url"] == "/user-{$user}/pikkumies/ws" {
+    auth.extern-authn = "enable"
+    magnet.attract-raw-url-to = ( {$gatePathConfig} )
+}
+LIGHTTPD;
+    }
+    return $block;
 }
 
 /** The panel reaches only the account's separate Pikkumies Hermes relay. */

@@ -23,7 +23,7 @@ Add panel session-cookie login as a per-user opt-in capability, disabled by
 default through the `panelSessionLogin` key in
 `/etc/seedbox/config/users/<user>.json`.
 
-The generated lighttpd config changes only when all three gates pass:
+The full panel-session block is emitted only when all three gates pass:
 
 1. The user's `panelSessionLogin` flag is true.
 2. `mod_magnet` is loadable on the host.
@@ -68,11 +68,20 @@ stops the account's agent web UIs. The login page is public and shows the live
 session's CSRF token, so that token alone is no proof of a session.
 
 ## Invariants
-- **Off by default is byte-identical:** absent/false `panelSessionLogin` must
-  render the same per-user lighttpd config bytes as before this ADR.
-- **Conditional magnet emit:** `mod_magnet`, `auth.extern-authn`, and
-  `magnet.attract-raw-url-to` are emitted only when the user opted in, the module
-  is present, and the deployed Lua gate exists.
+- **Full panel login stays opt-in:** absent/false `panelSessionLogin` keeps the
+  Basic panel zone. Amended 2026-12-25 (GH #1326, ADR 0404): accounts mounting
+  Pikkumies also load `mod_magnet` and add an exact `/user-<user>/pikkumies/ws`
+  accept-only cookie block when its separate gate deploys and the module is
+  loadable. Browser scripts cannot set the upgrade's Basic header; the zone
+  itself must remain intact. Without those prerequisites, config bytes remain
+  identical to the earlier Basic-only render.
+  The socket record holds the id itself in an account-owned 0600 file, like
+  the panel-session record: lighttpd 1.4.59 has no `lighty.c` hashing helpers.
+  Its gate compares all 64 bytes in pure Lua after checking lengths (ADR 0404).
+- **Conditional magnet emit:** the full panel-session block still requires
+  opt-in, a loadable module and its deployed gate. The scoped socket block has
+  its own deployment prerequisite and never emits alongside the full block,
+  where a second `magnet.attract-raw-url-to` would override the session gate.
 - **Deploy before reference:** the renderer references only the per-user deployed
   Lua path, and directory preparation copies that file before rendering can emit
   the magnet directive.
@@ -157,7 +166,8 @@ Existing CSRF, cookie, session-file mode and account/service separation guards
 remain in their current callers.
 
 ## Consequences
-- Positive: existing users see no config change until explicitly opted in.
+- Positive: the full panel login remains opt-in; the exact socket-cookie block
+  is the bounded exception described above and does not change `auth.require`.
 - Positive: browser login improves without moving auth policy into nginx or PHP
   alone; static assets and proxied apps are still gated before handlers run.
 - Positive: Phase-1-lag hosts without `lighttpd-mod-magnet` keep valid Basic-only

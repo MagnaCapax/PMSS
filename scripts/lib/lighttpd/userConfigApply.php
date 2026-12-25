@@ -123,6 +123,7 @@ function pmssUserConfigLighttpdConfigureUser(
         fwrite(STDERR, "[user:{$thisUser}] panelSessionLogin enabled but Lua gate deployment failed; using Basic-only config\n");
     }
     $panelSessionLogin = pmssLighttpdPanelSessionLoginOptions($thisUser, $homeDir, $panelSessionLoginEnabled);
+    $pikkumiesSocket = pmssLighttpdPikkumiesSocketPrepare($thisUser, $homeDir, $directoriesReady);
     $panelSessionFallbackReason = pmssLighttpdPanelSessionLoginFallbackReason($panelSessionLogin);
     if ($panelSessionFallbackReason !== '') {
         fwrite(STDERR, "[user:{$thisUser}] panelSessionLogin enabled but {$panelSessionFallbackReason}; using Basic-only config\n");
@@ -135,7 +136,8 @@ function pmssUserConfigLighttpdConfigureUser(
         $qbittorrentPort,
         $resources,
         $panelSessionLogin,
-        $targets['transmission'] !== null ? false : null
+        $targets['transmission'] !== null ? false : null,
+        $pikkumiesSocket
     );
     // Managed authoritative config (ADR-0032): root-owned + world-readable (0644) so the
     // per-user lighttpd can read it but the user cannot edit it (edits belong in

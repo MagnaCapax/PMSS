@@ -188,6 +188,10 @@ existing Hermes panel location, including its request rules, WebSocket handling,
 redirect and cookie-path normalization. UI B retains the dashboard cron-action
 restriction. UI A receives the bare panel origin as allowed origin and frame
 ancestor; status returns the full account route with a trailing slash.
+UI A's exact `/user-<u>/pikkumies/ws` also accepts an eight-hour path-scoped cookie issued behind panel sign-in, inside the unchanged auth zone with Basic fallback (ADR 0404).
+Its record stores the id itself in an account-owned 0600 file, matching the
+existing panel-session trust boundary. lighttpd 1.4.59 has no `lighty.c` hashing
+helpers, so the socket gate compares the full 64-character id in pure Lua.
 
 The UI A launcher records allowed origin, frame ancestor, launcher URL and the
 Agentboard symlink target in `L/ui/launch-config.json` (0600). A missing or changed

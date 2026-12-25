@@ -95,6 +95,8 @@ function pmssPikkumiesHermesRotate(array $paths): bool
 /** Stop only the account's pinned simplified UI processes on logout. */
 function pmssPikkumiesSimplifiedStop(array $paths): void
 {
+    // Revoke socket admission even when the UI has already stopped or has no PID.
+    if (!is_link($paths['home'].'/.lighttpd')) @unlink($paths['home'].'/.lighttpd/pikkumies-socket');
     $ui = dirname($paths['base']);
     foreach (glob($ui.'/ui-*/ui.pid') ?: array() as $file) {
         if (!is_file($file) || is_link($file)) continue;

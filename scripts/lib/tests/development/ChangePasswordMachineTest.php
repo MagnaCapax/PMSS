@@ -21,6 +21,7 @@ class ChangePasswordMachineTest extends TestCase
             $m->account($name, $uid);
             $m->put('/home/'.$name.'/.lighttpd/.htpasswd', $name.':'.password_hash('dummy-old-password-'.$uid, PASSWORD_BCRYPT)."\nextra:dummyhash\n", 0640);
             $m->put('/home/'.$name.'/data/payload', 'payload');
+            $m->put('/home/'.$name.'/.lighttpd/pikkumies-socket', bin2hex(random_bytes(32)).'='.time()."\n", 0600);
             $m->owner('/home/'.$name, $uid, $uid, true);
         }
         $m->mkdir('/var/log/pmss');
@@ -50,6 +51,8 @@ class ChangePasswordMachineTest extends TestCase
         $m = $this->machine();
         $other = [$this->shadowLine($m, 'fixtur02'), $m->read('/home/fixtur02/.lighttpd/.htpasswd'), $this->shadowLine($m, 'root')];
         $before = $this->shadowLine($m, 'fixtur01');
+        $otherSocket = $m->read('/home/fixtur02/.lighttpd/pikkumies-socket');
+        $this->assertTrue(is_string($otherSocket) && $otherSocket !== '');
         $run = $m->run(['php', '/scripts/changePw.php', 'fixtur01', self::NEW_PASSWORD]);
         $this->assertSame(0, $run['rc'], 'exit code: '.$run['output']);
         $this->assertStringContainsString('fixtur01', $run['output'], 'the command did not reach its end');
@@ -61,6 +64,9 @@ class ChangePasswordMachineTest extends TestCase
         $this->assertStringContainsString("extra:dummyhash\n", $htpasswd, 'another entry of the file was lost');
         $this->assertSame($other, [$this->shadowLine($m, 'fixtur02'), $m->read('/home/fixtur02/.lighttpd/.htpasswd'), $this->shadowLine($m, 'root')], 'another account changed');
         $this->assertSame('payload', $m->read('/home/fixtur01/data/payload'));
+        $this->assertSame(null, $m->read('/home/fixtur01/.lighttpd/pikkumies-socket'), 'password change revokes socket admission');
+        $this->assertTrue(in_array('removed /home/fixtur01/.lighttpd/pikkumies-socket 1001:1001', $run['changes'], true), 'the record was removed, not merely made unreadable');
+        $this->assertSame($otherSocket, $m->read('/home/fixtur02/.lighttpd/pikkumies-socket'), 'another account keeps its exact socket record');
         $this->assertSame([], $this->touching($run['changes'], 'fixtur02'), 'the other account\'s files changed');
     }
 
