@@ -63,6 +63,29 @@ PHP
 		}
 JS
         ],
+        // Correct the multi-selection labels before routing its setter on every rTorrent version.
+        ['plugins/history/init.js',
+            "\t\t\t\t\t\t[ theUILang.turnNotifyOn, \"theWebUI.setPushbullet('1')\" ],\n"
+                ."\t\t\t\t\t \t[ theUILang.turnNotifyOff, \"theWebUI.setPushbullet('')\" ]",
+            "\t\t\t\t\t\t[ theUILang.turnNotifyOn, \"theWebUI.setPushbullet('')\" ],\n"
+                ."\t\t\t\t\t \t[ theUILang.turnNotifyOff, \"theWebUI.setPushbullet('1')\" ]"],
+        ['plugins/history/init.js', <<<'JS'
+		for( var i = 0; i < this.hashes.length; i++ )
+		{
+			var cmd = new rXMLRPCCommand( "d.set_custom" );
+			cmd.addParameter( "string", this.hashes[i] );
+			cmd.addParameter( "string", 'x-pushbullet' );
+			cmd.addParameter( "string", this.vs[i] );
+			this.commands.push( cmd );
+		}
+JS
+        , <<<'JS'
+		this.mountPoint = "../rutorrentHistoryNotify.php";
+		this.contentType = "application/x-www-form-urlencoded";
+		this.dataType = "json";
+		this.content = "v="+encodeURIComponent(this.vs[0])+"&hashes="+encodeURIComponent(this.hashes.join(','));
+JS
+        ],
         // Disable the dead default checker; preserve accounts that chose another provider.
         ['plugins/check_port/conf.php', '$useWebsite = "yougetsignal";', '$useWebsite = false;'],
     ], pmssUserRutorrentJsonEncodePatches(), pmssUserRutorrentEraseDataActionPatches()) as [$path, $legacy, $patched]) {

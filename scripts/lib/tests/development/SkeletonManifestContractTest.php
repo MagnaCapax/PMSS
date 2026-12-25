@@ -29,7 +29,7 @@ bin/pmssSupport/supportCommand.php bin/support bin/createWebPublicCerts bin/user
 www/scriptsIncFormat.php www/scriptsIncFiles.php www/scriptsIncFrontend.php www/scriptsIncBonus.php
 www/scriptsIncCgroup.php www/scriptsIncBackup.php www/scriptsIncRestoreTar.php www/scriptsIncRestore.php
 www/scriptsIncAppProcess.php www/scriptsIncAppsHtml.php www/scriptsIncAppsStatus.php www/scriptsIncActionJs.php
-www/scriptsInc.php www/rutorrentSchedulerIgnore.php .scriptsInc.php radarr-sonarr.txt www/console.php www/pikkumiesOpen.php www/pikkumiesPanel.php
+www/scriptsInc.php www/rutorrentSchedulerIgnore.php www/rutorrentHistoryNotify.php .scriptsInc.php radarr-sonarr.txt www/console.php www/pikkumiesOpen.php www/pikkumiesPanel.php
 www/pikkumiesBar.html www/apps.php www/configureWordPress.php www/configure.php www/configureFileWrite.php www/configureSettings.php
 www/configureAppOwnerSettings.php www/hermesAgent.php www/hermesLogin.php www/configureTorrentClientsProcess.php
 www/configureTorrentClientsStart.php www/configureTorrentClients.php www/configureTorrentClientsCard.php
