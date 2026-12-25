@@ -301,10 +301,12 @@ for num in "${issue_numbers[@]}"; do
 		continue
 	fi
 	# A single read keeps the review scope and any subsequent QA evidence together.
-	if ! gh issue view "$num" --json comments 2>/dev/null |
-		php "$HERE/lib/issue-comments.php" "$ISSUE_NONCE" "$MAX_ISSUE_BODY" "$issue_tmp" >>"$issue_tmp"; then
+	if ! review=$(gh issue view "$num" --json comments 2>/dev/null | php "$HERE/lib/issue-comments.php" "$ISSUE_NONCE" "$MAX_ISSUE_BODY" "$issue_tmp"); then
 		echo "[agentic-issues] SKIP #$num (failed to read review comments)" >&1
 		continue
+	fi
+	if [[ -n "$review" ]]; then
+		printf '%s\n' "$review" >>"$issue_tmp"
 	fi
 
 	issue_size=$(wc -c <"$issue_tmp" | tr -d ' ')
