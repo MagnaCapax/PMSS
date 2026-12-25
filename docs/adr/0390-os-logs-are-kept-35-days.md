@@ -16,7 +16,7 @@ three production Debian 12 hosts on 2026-12-25:
 
 - The shared stanza of `template.logrotate.rsyslog` (syslog, kern.log, daemon.log, user.log, cron.log,
   mail.*, debug, messages) is `daily`, `rotate 7`: eight generations. The oldest syslog and kern.log
-  generation began eight days back on all three hosts.
+  generation began seven to eight days back on the three hosts.
 - That is shorter than what Debian ships. Debian's own stanza (rsyslog 8.2302.0-1+deb12u1,
   `debian/rsyslog.logrotate`) rotates syslog, mail.log, kern.log, auth.log, user.log and cron.log weekly
   and keeps four: four to five weeks. The commit that added the managed template (7757976f0, #695,
