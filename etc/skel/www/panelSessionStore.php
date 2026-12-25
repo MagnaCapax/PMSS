@@ -115,8 +115,8 @@ function pmssPanelSessionCsrfEnsure(array $paths, ?int $now = null): string
     if ($csrf !== '') return $csrf;
 
     $session['csrf'] = pmssPanelSessionToken();
-    $session['created'] = $now;
-    $session['seen'] = $now;
+    // Preparing a form is not activity by the signed-in owner.
+    if (empty($session['id'])) $session['created'] = $session['seen'] = $now;
     pmssPanelSessionWrite($paths, $session);
     return (string) $session['csrf'];
 }
@@ -130,8 +130,10 @@ function pmssPanelSessionFailedIncrement(array $paths, ?int $now = null): int
     if (pmssPanelSessionHexOrEmpty($session['csrf'] ?? '') === '') {
         $session['csrf'] = pmssPanelSessionToken();
     }
-    $session['created'] = pmssPanelSessionIntOrZero($session['created'] ?? $now) ?: $now;
-    $session['seen'] = $now;
+    if (empty($session['id'])) {
+        $session['created'] = pmssPanelSessionIntOrZero($session['created'] ?? $now) ?: $now;
+        $session['seen'] = $now;
+    }
     $session['failed'] = min(1000000, pmssPanelSessionIntOrZero($session['failed'] ?? 0) + 1);
     pmssPanelSessionWrite($paths, $session);
 

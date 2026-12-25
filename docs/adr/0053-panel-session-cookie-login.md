@@ -76,6 +76,9 @@ session's CSRF token, so that token alone is no proof of a session.
 - **Deploy before reference:** the renderer references only the per-user deployed
   Lua path, and directory preparation copies that file before rendering can emit
   the magnet directive.
+- **Session lifetime:** issuing a form token or recording a rejected login must
+  preserve an existing session's creation and last-seen times. Only a successful
+  login starts a new lifetime. The gate records accepted cookie requests.
 
 ## Security Analysis
 The primary credential remains the existing account password hash in htpasswd;

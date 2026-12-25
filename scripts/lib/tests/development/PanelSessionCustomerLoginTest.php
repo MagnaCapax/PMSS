@@ -192,6 +192,38 @@ class PanelSessionCustomerLoginTest extends TestCase
         return [$session['id'], $session['csrf']];
     }
 
+    public function testRejectedLoginsNeverCountAsActivityForAnExistingSession(): void
+    {
+        $paths = $this->fixturePaths();
+        $this->writeHtpasswd($paths);
+        $now = 1700000000;
+        foreach ([60, 1800, 1801] as $age) {
+            [$id, $csrf] = $this->liveSession($paths, $now - 3600, $now - $age);
+            foreach ([403 => [], 401 => ['csrf' => $csrf, 'password' => 'wrong']] as $status => $request) {
+                $result = \pmssPanelSessionLoginAttempt($request, $paths, 'fixtur01', $now);
+                $this->assertSame($status, $result['status']);
+                $session = \pmssPanelSessionRead($paths);
+                $this->pmssAssertArraySubsetSame(['id' => $id, 'created' => $now - 3600, 'seen' => $now - $age], $session);
+                $this->assertSame($age <= 1800, \pmssPanelSessionCookieValid($session, $id, $now));
+            }
+            $this->assertSame(2, $session['failed']);
+        }
+    }
+
+    public function testReplacingMissingFormTokenDoesNotStartANewLifetime(): void
+    {
+        $paths = $this->fixturePaths();
+        $now = 1700000000;
+        $id = str_repeat('a', 64);
+        foreach ([[$now - 30000, $now], [$now - 4000, $now - 1801], [0, 0]] as [$created, $seen]) {
+            $this->assertTrue(\pmssPanelSessionWrite($paths, compact('id', 'created', 'seen')));
+            $token = \pmssPanelSessionCsrfEnsure($paths, $now);
+            $session = \pmssPanelSessionRead($paths);
+            $this->assertTrue(\pmssPanelSessionCsrfValid($session, $token));
+            $this->assertFalse(\pmssPanelSessionCookieValid($session, $id, $now));
+        }
+    }
+
     public function testLogoutWithoutLiveSessionCookieChangesNothing(): void
     {
         // The login page is public and shows the live session's CSRF token, so the token alone proves nothing.
