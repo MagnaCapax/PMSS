@@ -109,6 +109,76 @@ class UserMaintenanceFlowCharacterizationTest extends LibraryFixtureTestCase
         $this->pmssAssertArraySubsetSame(['thrown' => ['Error', 'fixture fault'], 'summary' => null, 'json' => null], $result);
     }
 
+    /** Update step 2 holds root cron off, so an account whose refresh threw or returned false still gets the lighttpd check cron would have run. */
+    public function testAbortedEnvironmentStepStillChecksLighttpdAndKeepsTheSkip(): void
+    {
+        $ofFixtur01 = static function (array $rows): array {
+            return array_values(array_filter($rows, static function ($row): bool { return ($row[1] ?? '') === 'fixtur01'; }));
+        };
+        $result = $this->trace(['users' => ['fixtur01', 'fixtur02'], 'fault' => 'environment']);
+        $this->assertSame(['total' => 2, 'processed' => 1, 'skipped' => 1, 'skip_reasons' => ['fixtur01: Error: fixture fault']], $result['summary']);
+        $this->assertSame([['post', 'fixtur01', 'Checking lighttpd instance', "/scripts/cron/checkLighttpdInstances.php 'fixtur01'", [75]]],
+            $ofFixtur01($this->events($result, 'post')));
+        foreach (['docker', 'marker'] as $event) $this->assertSame([], $ofFixtur01($this->events($result, $event)), $event);
+        $this->assertTrue(in_array(['marker', 'fixtur02'], $result['events'], true));
+
+        // A check that itself fails must not replace the reason the account was skipped for.
+        $result = $this->trace(['fault' => 'environment', 'post_throw' => true]);
+        $this->assertSame(['fixtur01: Error: fixture fault'], $result['summary']['skip_reasons']);
+
+        // Only the lighttpd check is cron's job: without that helper nothing runs.
+        $this->assertSame([], $this->events($this->trace(['fault' => 'environment', 'helpers' => ['/scripts/util/checkUserHtpasswd.php']]), 'post'));
+        // A refresh that returned false (web root not reconciled, suspended) is checked too, keeps its reason and stops before docker and the marker.
+        foreach (['web-root-reconcile-failed', 'suspended'] as $reason) {
+            $result = $this->trace(['environment_ok' => false, 'reason' => $reason]);
+            $this->assertSame([['post', 'fixtur01', 'Checking lighttpd instance', "/scripts/cron/checkLighttpdInstances.php 'fixtur01'", [75]]], $this->events($result, 'post'), $reason);
+            $this->assertSame(['fixtur01: UserMaintenanceFlowFixture\\RuntimeException: user environment convergence failed: '.$reason], $result['summary']['skip_reasons']);
+            foreach (['docker', 'marker'] as $event) $this->assertSame([], $this->events($result, $event), $event);
+        }
+    }
+
+    /**
+     * A lighttpd still down after its account's turn is checked again, at most once per 900 s of the run, while the queue goes on:
+     * root cron is off until it ends. Eight accounts, the clock moves tick seconds per account turn.
+     */
+    public function testLighttpdThatStaysDownIsCheckedAgainOncePerIntervalWhileTheQueueRuns(): void
+    {
+        $users = ['fixtur01', 'fixtur02', 'fixtur03', 'fixtur04', 'fixtur05', 'fixtur06', 'fixtur07', 'fixtur08'];
+        // Account turn at which each check of $account ran: the last account that had started when it fired.
+        $checkTurns = function (array $result, string $account): array {
+            $turns = [];
+            $current = '';
+            foreach ($result['events'] as $row) {
+                if ($row[0] === 'resume') $current = $row[1];
+                if ($row[0] === 'post' && $row[1] === $account && $row[2] === 'Checking lighttpd instance') $turns[] = $current;
+            }
+            return $turns;
+        };
+        // Stays down: its own check in its turn, then one retry whenever 900 s of the run have passed, before the next account starts.
+        $down = $this->trace(['users' => $users, 'tick' => 500, 'down' => ['fixtur01', 'fixtur02', 'fixtur03'], 'parked' => ['fixtur02']]);
+        $this->assertSame(['fixtur01', 'fixtur03', 'fixtur05', 'fixtur07'], $checkTurns($down, 'fixtur01'));
+        // Another account's start-up failure shares the schedule; a parked account and a running one are never retried.
+        $this->assertSame(['fixtur03', 'fixtur05', 'fixtur07'], array_slice($checkTurns($down, 'fixtur03'), 0, 3));
+        $this->assertSame(['fixtur02'], $checkTurns($down, 'fixtur02'));
+        $this->assertSame(['fixtur04'], $checkTurns($down, 'fixtur04'));
+        $this->assertSame(8, $down['summary']['processed']);
+        // Up after the second retry: no further check.
+        $healed = $this->trace(['users' => $users, 'tick' => 500, 'down' => ['fixtur01'], 'heals_after' => ['fixtur01' => 3]]);
+        $this->assertSame(['fixtur01', 'fixtur03', 'fixtur05'], $checkTurns($healed, 'fixtur01'));
+        // An account whose refresh aborted and whose lighttpd is down is retried the same way.
+        $aborted = $this->trace(['users' => $users, 'tick' => 500, 'down' => ['fixtur01'], 'fault' => 'environment']);
+        $this->assertSame(['fixtur01', 'fixtur03', 'fixtur05', 'fixtur07'], $checkTurns($aborted, 'fixtur01'));
+        $this->assertSame(1, $aborted['summary']['skipped']);
+        // Less than 900 s of queue: nothing to retry yet.
+        $this->assertSame(['fixtur01'], $checkTurns($this->trace(['users' => $users, 'tick' => 100, 'down' => ['fixtur01']]), 'fixtur01'));
+        // A probe that throws never stops the queue and never starts a retry.
+        $probe = $this->trace(['users' => $users, 'tick' => 500, 'down' => ['fixtur01'], 'probe_throws' => true]);
+        $this->assertSame(8, $probe['summary']['processed']);
+        $this->assertSame(['fixtur01'], $checkTurns($probe, 'fixtur01'));
+        // Nothing noted when every lighttpd runs.
+        $this->assertSame(['fixtur01'], $checkTurns($this->trace(['users' => $users, 'tick' => 500]), 'fixtur01'));
+    }
+
     public function testEnvironmentFailureReasonsRetainOriginalBytesAndStopBeforeDocker(): void
     {
         foreach ([null, '', '  ', 'home-missing', ' home-missing '] as $reason) {
@@ -157,7 +227,7 @@ function getenv($key) { return !empty($GLOBALS['config']['docker_changed']) ? '1
 function pmssUserMaintenancePruneStaleLinger() { effect('prune', ''); return 3; }
 function pmssUserRefreshSignature($sha) { effect('signature', $sha); return 'signature-'.$sha; }
 function pmssValidateUsername($user) { return preg_match('/^fixtur[0-9]{2}$/', $user) === 1; }
-function pmssUserRefreshAlreadyDone($user, $signature) { effect('resume', $user); return in_array($user, $GLOBALS['config']['resumed'] ?? [], true); }
+function pmssUserRefreshAlreadyDone($user, $signature) { $GLOBALS['turns']++; effect('resume', $user); return in_array($user, $GLOBALS['config']['resumed'] ?? [], true); }
 function pmssUserCgroupSliceSelfHeal($user, $store) { effect('heal', $user); return $GLOBALS['config']['heal'] ?? true; }
 function pmssUserMaintenanceRepairLegacyCpuQuota($user) { effect('quota', $user); }
 function pmssUserLighttpdRefreshFailed($user, $value = null) {
@@ -172,6 +242,11 @@ function pmssEnsureLingerAndDocker($user) { effect('docker', $user); }
 function pmssBuildCommand($path, $args) { return $path.' '.escapeshellarg($args[0]); }
 function runUserStep($user, $label, $command, $skip) {
     effect('post', $user); $GLOBALS['events'][count($GLOBALS['events']) - 1] = ['post', $user, $label, $command, $skip];
+    if (!empty($GLOBALS['config']['post_throw'])) throw new \Error('post fault');
+    if (strpos($command, 'checkLighttpdInstances') !== false) {
+        $GLOBALS['checks'][$user] = ($GLOBALS['checks'][$user] ?? 0) + 1;
+        if ($GLOBALS['checks'][$user] >= ($GLOBALS['config']['heals_after'][$user] ?? PHP_INT_MAX)) $GLOBALS['healed'][] = $user;
+    }
     return $GLOBALS['config']['post_rc'] ?? 0;
 }
 function pmssUserLog($user, $message) {
@@ -190,6 +265,12 @@ function pmssCommandProfileRecord(...$args) {
     $GLOBALS['events'][count($GLOBALS['events']) - 1] = ['profile', $user, $args];
 }
 function pmssUserRefreshMarkDone($user, $signature) { effect('marker', $user); }
+// Lighttpd retry state: accounts in config[down] have no process until a lighttpd check has run heals_after[user] times.
+function pmssResolvePathFromEnv($key, $default) { return $default; }
+function pmssLighttpdWatchdogRetryAllowed($user, $homeRoot) { return !in_array($user, $GLOBALS['config']['parked'] ?? [], true); }
+function pmssUserWatchdogProcessRunning($user, $name) { if (!empty($GLOBALS['config']['probe_throws'])) throw new \Error('probe fault'); return !in_array($user, $GLOBALS['config']['down'] ?? [], true) || in_array($user, $GLOBALS['healed'], true); }
+// One account per tick seconds: the clock moves when an account starts its turn.
+function time() { return 1000000 + $GLOBALS['turns'] * ($GLOBALS['config']['tick'] ?? 0); }
 function pmssStreamIsTty($stream) { return $GLOBALS['config']['tty'] ?? false; }
 function pmssCliAnsiStyle($text, $color) { return '<'.$color.'>'.$text.'</'.$color.'>'; }
 function pmssLogWhitespaceCollapse($text) { return preg_replace('/\s+/', ' ', $text); }
@@ -197,7 +278,7 @@ function microtime($asFloat) { return (float) ++$GLOBALS['clock']; }
 function is_file($path) { return in_array($path, $GLOBALS['config']['helpers'] ?? ['/scripts/util/checkUserHtpasswd.php', '/scripts/cron/checkLighttpdInstances.php'], true); }
 PHP
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';$GLOBALS["config"] = '.var_export($config, true).';'
-            .'$GLOBALS["events"] = []; $GLOBALS["clock"] = 0; $GLOBALS["json"] = null;', ['users/maintenanceAccount.php']).<<<'PHP'
+            .'$GLOBALS["events"] = []; $GLOBALS["clock"] = 0; $GLOBALS["json"] = null; $GLOBALS["turns"] = 0; $GLOBALS["healed"] = []; $GLOBALS["checks"] = [];', ['users/maintenanceAccount.php']).<<<'PHP'
 [[$summary, $thrown], $output] = \pmssTestingStdoutCapture('pmssTestingOperationSnapshot', [__NAMESPACE__.'\\pmssUpdateAllUsers', ['index-sha']]);
 echo json_encode(['summary' => $summary, 'events' => $GLOBALS['events'], 'json' => $GLOBALS['json'], 'output' => $output, 'thrown' => $thrown]);
 PHP);

@@ -1243,6 +1243,7 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   - Calls `pmssUpdateUserEnvironment()` first, then applies linger/rootless-Docker wiring and optional post-refresh checks for each valid user.
   - Before marking a user refreshed, repairs stale per-user systemd drop-ins with bare sub-MiB `MemoryMax=<N>` values and matching suffixed `MemoryLimit=<N>M` siblings by appending the PMSS MiB suffix and reloading systemd.
   - Catches per-user throwables (including permission-step timeouts), logs warning, skips that user, and continues remaining users.
+  - After each account's turn, notes the account when its lighttpd should run (not parked, not disabled) and has no process; before each following account it runs that account's lighttpd instance check again once 900 s have passed since the note (`pmssUserMaintenanceLighttpdDownNote()`, `pmssUserMaintenanceLighttpdRetryDue()`, ADR 0405), until the lighttpd runs or the queue ends. The retry restores no root cron and starts no permission sweep.
 
 - pmssUpdateUserEnvironment(string $user, string $rutorrentIndexSha='', ?string &$reason=null): bool
   - Builds the minimal web-root context and reconciles the web root before
@@ -1460,7 +1461,7 @@ Sub-handlers:
 - pmssUserRefreshPermissions(array $ctx): void
   - Runs `userPermissions.php` with optional `ionice -c3` wrapper when available.
   - Applies a per-user timeout by temporarily setting `PMSS_COMMAND_TIMEOUT` for that command only. The base is `PMSS_USER_PERMISSIONS_TIMEOUT` (default 900s); `pmssUserPermissionsDeadline()` (`users/permissionsBudget.php`, ADR 0405) adds 5 ms per entry of the account's `repquota -u -n /home` inode count, never above 86400 s unless the base is higher; an unknown count keeps the base, and the count is logged to the account log.
-  - Throws `RuntimeException` when permission refresh times out so caller can skip that user and continue the queue.
+  - Throws `RuntimeException` when permission refresh times out so caller can skip that user and continue the queue. The skipped account still gets its lighttpd instance check (`pmssUserMaintenanceLighttpdCheckAfterAbort()`) before the exception reaches the queue.
   - The pass after a web-root restore (`pmssUserReconcileWebRoot()`, third argument `$updateFlow` true only from `pmssUpdateUserEnvironment()`) runs under the same size-derived deadline, with the effective `PMSS_COMMAND_TIMEOUT` as its base, or the 1200 s command default when that is 0 (a host with a leftover `PMSS_COMMAND_TIMEOUT=0` is not unbounded). The cron GUI watchdog calls it without the flag and keeps the plain command deadline.
   - Seeds absent `~/.rtorrent.rc.custom` files and refreshes known legacy hashes from skel through the atomic user-file writer (customer ownership, mode `0640`). Preserves customized files, symlinks and non-regular targets; dry runs leave files untouched.
 - pmssUserPatchWritableFile(string $path, callable $patcher): void

@@ -9,7 +9,7 @@
 require_once __DIR__.'/runtime/commands.php';
 pmssRequireRelativeFiles(__DIR__, [
     'systemPrep.php', 'users.php', '../pathSafety.php', '../users.php', '../userLifecycle.php',
-    '../user/userCgroupSliceHealth.php', '../user/directories.php',
+    '../user/userCgroupSliceHealth.php', '../user/directories.php', '../lighttpd/watchdogBackoffRetry.php',
 ]);
 require_once __DIR__.'/users/docker.php';
 require_once __DIR__.'/users/mediaStackPaths.php';
@@ -30,6 +30,8 @@ function pmssUpdateAllUsers(string $rutorrentIndexSha): array
     sort($users, SORT_NATURAL | SORT_FLAG_CASE);
     $summary = ['total' => count($users), 'processed' => 0, 'skipped' => 0, 'skip_reasons' => []];
     $incomplete = false;
+    // Accounts whose lighttpd was still down after their turn, retried while the queue runs (root cron is off until it ends).
+    $lighttpdDown = [];
     $refreshSignature = pmssUserRefreshSignature($rutorrentIndexSha);
     $dockerPackagesChanged = getenv('PMSS_DOCKER_PACKAGES_CHANGED') === '1';
     $userConfigStore = new UserConfigStore();
@@ -43,6 +45,7 @@ function pmssUpdateAllUsers(string $rutorrentIndexSha): array
     $phases = array_merge(['Environment (HTTP/ruTorrent/permissions + linger/systemd/rootless Docker)'], array_column($postChecks, 0));
 
     foreach ($users as $user) {
+        pmssUserMaintenanceLighttpdRetryDue($lighttpdDown, $postChecks, time());
         if (($userTrim = trim($user)) === '' || !pmssValidateUsername($userTrim)) {
             $summary['skipped']++;
             $reason = $userTrim === '' ? 'empty username entry' : 'invalid username';
@@ -90,6 +93,7 @@ function pmssUpdateAllUsers(string $rutorrentIndexSha): array
             pmssUserLog($userTrim, '[WARN] update-step2 user maintenance aborted: '.$reason);
             pmssCommandProfileRecord('updateUser '.$userTrim, '', 'ERR', 1, $userDuration, false, '', substr(pmssLogWhitespaceCollapse($reason), 0, 300));
         }
+        pmssUserMaintenanceLighttpdDownNote($lighttpdDown, $userTrim, time());
     }
 
     $summaryStatus = $summary['processed'] < $summary['total'] || $incomplete ? 'warn' : 'ok';
