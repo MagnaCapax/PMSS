@@ -100,6 +100,7 @@ function pmssQuotaHomeRecalculationInvalidate(?callable $runner = null, ?callabl
         return pmssCommandCapture(pmssLockChildClosePrefix().$command,
             PMSS_QUOTA_REPORT_TIMEOUT_SECONDS, false, 'quota state probe launch failed', 255);
     };
+    $enabled = null;
     foreach (['quotaon -p /home', 'mountpoint -q /home'] as $query) {
         $result = $probe($query);
         $rc = is_array($result) ? ($result['rc'] ?? null) : null;
@@ -121,7 +122,7 @@ function pmssQuotaHomeRecalculationInvalidate(?callable $runner = null, ?callabl
 
     // Do not remove a stamp replaced by a completed quotaFix during the probes.
     clearstatcache(true, $stampPath);
-    if ($stamp !== @stat($stampPath)) return false;
+    if ($enabled === null || $stamp !== @stat($stampPath)) return false;
     if (!@unlink($stampPath)) {
         $log('[quota] WARNING: unable to remove recalculation stamp after observing enforcement loss');
         return false;
