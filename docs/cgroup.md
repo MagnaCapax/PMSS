@@ -428,6 +428,14 @@ read counters cannot establish delivered work or held reads. These guards keep
 corrupt signed values, including the minimum integer, out of subtraction while
 preserving zero and valid positive counters and epochs.
 
+For a rotational virtio-blk `/home` disk or partition, the daily fleet record
+can identify a solid-state plan (ADR 0237). Check its `tier` and `ts` against
+the actual backing array. A current `M1000-SSD`, `M10G-SSD` or `M1000-NVMe`
+record selects `pressure.media=ssd`, `pressure.media_source=fleet-tier` and
+the SSD pool floor of 500. A VM does not inherit a dedicated NVMe pool from
+the plan name. A missing or expired record (over three days) leaves the
+guest on the HDD probe. No sysfs value is written.
+
 On solid-state `/home` (`ssd`, `nvme`) multiplier steps follow a band of
 `ssdLatencyLowX` (5) to `ssdLatencyHighX` (10) times a reference latency
 (ADR 0237). The reference is the higher of the service group's median weekly

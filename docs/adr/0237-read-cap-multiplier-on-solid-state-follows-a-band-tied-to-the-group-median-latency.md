@@ -79,3 +79,24 @@ A busy first sample after reboot may seed low and take about 85 minutes to reach
 the idle bound: a code-based possibility, not a measurement. Hardware acceptance
 must record the seed, multiplier trajectory, delivered reads and responsiveness,
 with and without a latency reference; see ADR 0230 for the recovery checks.
+
+## Amendment 2026-12-25 — Virtio guests (#1445)
+
+Four SSD guests and a hard-disk comparator reported the same rotational
+flag. Latency is a poor classifier. ADR 0238 records a cached 0.2 ms HDD
+median, while two SSD nodes above reached 2–5 ms at idle. Changing the
+guest queue at boot would also change unrelated kernel consumers.
+
+Reuse the daily root-published service tier (ADR 0227) already read for
+this band. For a rotational virtio-blk disk or partition directly backing
+`/home`, accept exactly `M1000-SSD`, `M10G-SSD`
+and `M1000-NVMe` as evidence for SSD steering. Use the same
+three-day lifetime as the group median. A guest shares the backing device,
+so even the NVMe tier alone cannot establish the NVMe pool of ADR 0367.
+An absent, stale, future or unknown tier keeps the original classification.
+This is a plan signal. It cannot detect a provisioning error within that tier.
+
+The effective class controls both the dynamic pool floor and steering.
+An SSD guest now needs the newest PSI sample (ADR 0177, #1449). A missing
+reference or latency selects pressure steering. The raw device observation,
+legacy derivation, account minima and stacked devices are unchanged.

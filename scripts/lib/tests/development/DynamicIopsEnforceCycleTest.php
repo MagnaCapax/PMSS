@@ -32,6 +32,41 @@ class DynamicIopsEnforceCycleTest extends TestCase
         }
     }
 
+    public function testVirtioSsdTierChangesBothPoolAndSteering(): void
+    {
+        $options = ['media' => 'hdd', 'capacity' => 100.0, 'pressure' => ['blend' => 15.0, 'latency_ms' => 0.5]];
+        foreach (['/dev/vda' => 'M1000-SSD', '/dev/vdaa2' => 'M10G-SSD'] as $device => $tier) {
+            $row = $this->enforceCycle($options + ['device' => $device,
+                'fleet' => ['tier' => $tier, 'ts' => 1800000000 - 259200, 'groupIopingMs' => 0.24]]);
+            $record = $row['logs']['PMSS_DYNAMIC_IOPS_LOG'][0];
+            $this->assertSame(['ssd', 'latency', 500, '8:0 1100'],
+                [$record['pressure']['media'], $record['steer'], (int) $record['host_read_iops'], $row['writes'][0][1]]);
+            $this->assertFalse(isset($record['probe']));
+        }
+        // A virtual disk gets SSD steering even on an NVMe plan. No raw namespace or latency is implied.
+        $guest = ['device' => '/dev/vdb1', 'capacity' => 100.0, 'fleet' => ['tier' => 'M1000-NVMe', 'ts' => 1800000000]];
+        $row = $this->enforceCycle($guest + ['pressure' => ['blend' => 15]]);
+        $record = $row['logs']['PMSS_DYNAMIC_IOPS_LOG'][0];
+        $this->assertSame(['fleet-tier', 'pressure', '8:0 1000'],
+            [$record['pressure']['media_source'], $record['steer'], $row['writes'][0][1]]);
+        $missing = $this->enforceCycle($guest + ['pressure' => ['blend' => null]]);
+        $this->assertSame('missing-pressure', $missing['logs']['PMSS_DYNAMIC_IOPS_LOG'][0]['fallback']);
+        $this->assertSame([], $missing['writes']);
+    }
+
+    public function testAmbiguousTierOrNonVirtioKeepsRotationalProbe(): void
+    {
+        $ssd = ['tier' => 'M1000-SSD', 'ts' => 1800000000];
+        foreach ([['/dev/sda', $ssd], ['/dev/md0', $ssd], ['/dev/dm-0', $ssd], ["/dev/vda\n", $ssd],
+            ['/dev/vda', null], ['/dev/vda', ['tier' => 'M1000'] + $ssd], ['/dev/vda', ['tier' => 'other-SSD'] + $ssd],
+            ['/dev/vda', ['ts' => 1799740799] + $ssd], ['/dev/vda', ['ts' => 1800000001] + $ssd],
+            ['/dev/vda', ['ts' => '1800000000'] + $ssd]] as [$device, $fleet]) {
+            $row = $this->enforceCycle(['device' => $device, 'fleet' => $fleet, 'media' => 'hdd', 'capacity' => 100.0]);
+            $record = $row['logs']['PMSS_DYNAMIC_IOPS_LOG'][0];
+            $this->assertSame(['hdd', 'probe', 200], [$record['pressure']['media'], $record['steer'], (int) $record['host_read_iops']]);
+        }
+    }
+
     public function testMdAndPlainHostsReachGuardedWriterAndPrivateAudit(): void
     {
         foreach ([false, true] as $md) {

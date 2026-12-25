@@ -20,6 +20,7 @@ trait DynamicIopsEnforceFixture
         $script = <<<'PHP'
 namespace DynamicIopsEnforceFixture;
 use \Throwable;
+function time() { return 1800000000; }
 function openlog(...$args) { return true; }
 function syslog($level, $message) { $GLOBALS['messages'][] = $message; return true; }
 function closelog() {
@@ -46,7 +47,7 @@ function pmssPathTargetIsSafe(...$args) { return false; }
 function pmssEnsureSafeDir(...$args) { return true; }
 function pmssAtomicJsonFileWrite($path, $state, $mode) { $GLOBALS['stateWrites'][] = [$path, $state, $mode]; return true; }
 function pmssCgroupPolicyLoad() { return $GLOBALS['policy']; }
-function pmssCgroupPolicyMountSourceResolve($mount) { return $GLOBALS['options']['md'] ? '/dev/md0' : '/dev/sda'; }
+function pmssCgroupPolicyMountSourceResolve($mount) { return $GLOBALS['options']['device'] ?? ($GLOBALS['options']['md'] ? '/dev/md0' : '/dev/sda'); }
 function pmssCgroupPolicyDeviceMajorMinorResolve($device) { return '8:0'; }
 function pmssCgroupPolicyHomeDeviceIsMdBacked($device) { return $GLOBALS['options']['md']; }
 function pmssCgroupPolicyHomeStorageClassResolve($device) { return $GLOBALS['options']['media'] ?? 'hdd'; }
@@ -54,7 +55,8 @@ function pmssIoCeilingPublishedReadIops($path) { return $GLOBALS['options']['cap
 function pmssJsonFileReadAssoc($path, $safe = false) {
     if (substr($path, -11) === 'broken.json') return null;
     if (substr($path, -12) === 'fixture.json') return $GLOBALS['options']['source'];
-    return ['computed_at' => gmdate('c')];
+    if (basename($path) === 'fleetCompare.json') return $GLOBALS['options']['fleet'] ?? null;
+    return ['computed_at' => gmdate('c', time())];
 }
 function pmssDynamicIopsPressure($samples, $now) {
     if ($GLOBALS['options']['throw'] ?? false) throw new \RuntimeException('fixture failure');

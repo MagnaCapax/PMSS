@@ -75,7 +75,8 @@ function pmssDynamicIopsShadowCycle(array $users, array $policy, ?array &$result
     $now = time();
     $device = pmssCgroupPolicyMountSourceResolve('/home');
     $md = pmssCgroupPolicyHomeDeviceIsMdBacked($device);
-    $class = $md ? null : pmssCgroupPolicyHomeStorageClassResolve($device);
+    $media = pmssCgroupPolicyHomeStorageClassResolve($device);
+    $class = $md ? null : $media;
     $statePath = pmssResolvePathFromEnv('PMSS_IO_CEILING_STATE_PATH', PMSS_IO_CEILING_STATE_PATH_DEFAULT);
     $state = pmssJsonFileReadAssoc($statePath, true);
     $stamp = is_string($state['computed_at'] ?? null) ? strtotime($state['computed_at']) : false;
@@ -93,9 +94,16 @@ function pmssDynamicIopsShadowCycle(array $users, array $policy, ?array &$result
     $then = $steer['time'] ?? null;
     $pressure['previous_multiplier'] = is_int($then) && $then < $now && $now - $then <= 900
         ? pmssFiniteNonNegativeFloat($steer['multiplier'] ?? null) : null;
-    $pressure['media'] = $class ?? pmssCgroupPolicyHomeStorageClassResolve($device) ?? 'hdd';
-    // Solid state steers against the group median or its own quiet floor (ADR 0237); a stale floor does not count.
+    // Virtio reports rotational=1 on both plan families. Only a current, known fleet tier can correct it.
     $fleetCompare = pmssJsonFileReadAssoc(pmssResolvePathFromEnv('PMSS_FLEET_COMPARE_PATH', '/var/lib/pmss/public/fleetCompare.json'), true);
+    $pressure['media'] = $media ?? 'hdd';
+    if ($media === 'hdd' && !$md && preg_match('~\A/dev/vd[a-z]+[0-9]*\z~', $device) === 1
+        && pmssDynamicIopsFleetCurrent($fleetCompare, $now)
+        && in_array($fleetCompare['tier'] ?? null, ['M1000-SSD', 'M10G-SSD', 'M1000-NVMe'], true)) {
+        $pressure['media'] = 'ssd';
+        $pressure['media_source'] = 'fleet-tier';
+    }
+    // Solid state steers against the group median or its own quiet floor (ADR 0237).
     $ownFloor = $passive !== null ? pmssFiniteNonNegativeFloat($state['ioping_floor_ms'] ?? null) : null;
     $pressure['latency_reference_ms'] = pmssDynamicIopsLatencyReference($fleetCompare, $ownFloor, $now);
     $allowed = !$md && pmssCgroupPolicyReadIopsDerivationAllowed($legacyPassive, pmssCgroupPolicyReadIopsClassFloor($class, $policy), count($users));

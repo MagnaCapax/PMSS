@@ -50,6 +50,13 @@ function pmssDynamicIopsPressure(iterable $samples, int $now): array
     return $pressure;
 }
 
+/** Both the plan and group latency expire together after three missed daily publications. */
+function pmssDynamicIopsFleetCurrent(?array $fleetCompare, int $now): bool
+{
+    $ts = $fleetCompare['ts'] ?? null;
+    return is_int($ts) && $ts > 0 && $ts <= $now && $ts >= $now - 3 * 86400;
+}
+
 /**
  * Solid-state latency reference (ADR 0237): the service group's median read latency, passed daily to
  * fleetCompare.php into fleetCompare.json and used for three days, or this disk's own quiet floor when that is higher.
@@ -57,8 +64,7 @@ function pmssDynamicIopsPressure(iterable $samples, int $now): array
  */
 function pmssDynamicIopsLatencyReference(?array $fleetCompare, ?float $ownFloor, int $now): ?float
 {
-    $ts = $fleetCompare['ts'] ?? null;
-    $group = is_int($ts) && $ts <= $now && $now - $ts <= 3 * 86400
+    $group = pmssDynamicIopsFleetCurrent($fleetCompare, $now)
         ? pmssFiniteNonNegativeFloat($fleetCompare['groupIopingMs'] ?? null) : null;
     $reference = null;
     foreach ([$group, pmssFiniteNonNegativeFloat($ownFloor)] as $value) {
