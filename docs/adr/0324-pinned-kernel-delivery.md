@@ -34,11 +34,11 @@ outside this change. Do not edit `GRUB_DEFAULT` or remove any kernel package.
 
 | Field | Pin |
 | --- | --- |
-| Package | `linux-image-7.3.4-zabbly+` |
-| Version | `7.3.4-amd64-202611110309-debian12` |
-| Release | `7.3.4-zabbly+` |
-| URL | `https://pulsedmedia.com/remote/pkg/linux-image-7.3.4-zabbly+_7.3.4-amd64-202611110309-debian12_amd64.deb` |
-| SHA-256 | `2716133e4ad7af4245a41245bd2957526b21a3bcc1c37cb365e2ec0c9311c963` |
+| Package | `linux-image-7.3.9-zabbly+` |
+| Version | `7.3.9-amd64-202612141742-debian12` |
+| Release | `7.3.9-zabbly+` |
+| URL | `https://pulsedmedia.com/remote/pkg/linux-image-7.3.9-zabbly+_7.3.9-amd64-202612141742-debian12_amd64.deb` |
+| SHA-256 | `0ec832dec031239ad88fc8c57ee3bc8c3ac7b0e3c4344190a342dbaec9935f40` |
 
 The pure planner returns one skip reason if the host is not Debian 12, the
 package is already installed at this version, the safety hold exists, or any
@@ -70,12 +70,12 @@ host will boot. Dry runs never publish boot defaults or check absent new files.
 ### First-boot BPF LSM
 ADR 0323's existing caller reads the **running** kernel's active LSM list and
 build config. Debian 6.1 already lists `bpf`, so that caller leaves GRUB alone
-when 7.3.4 is installed. The target kernel can have BPF-LSM built in but omitted
+when 7.3.9 is installed. The target kernel can have BPF-LSM built in but omitted
 from `CONFIG_LSM`; without preparation, ADR 0068's default-on socket privacy
 stage 2 would remain unloaded on its first boot.
 
 After installation, use the same planner in target-kernel mode with
-`/boot/config-7.3.4-zabbly+`. Skip the running-active-list check, require
+`/boot/config-7.3.9-zabbly+`. Skip the running-active-list check, require
 `CONFIG_BPF_LSM=y`, and append `bpf` to that config's `CONFIG_LSM` order.
 Retain exactly the existing explicit `lsm=` and legacy `security=` selection
 priority and malformed-input refusals. Publish `/etc/default/grub` through
@@ -133,3 +133,7 @@ A malicious build therefore threatens the whole host and all tenant isolation.
 - [ADR 0323: BPF-LSM boot defaults](0323-bpf-lsm-boot-defaults.md)
 - [ADR 0233: no host-local cgroup policy](0233-no-host-local-cgroup-policy.md)
 - [ADR 0068: socket-table privacy](0068-opt-in-tenant-socket-table-privacy.md)
+
+## Amendment 2026-12-25: pin moved to 7.3.9
+
+The pin moved from 7.3.4 to 7.3.9 on 2026-12-25: a reviewed build of the same vendor series, uploaded to the package mirror after verification against the vendor's signed index, whose kernel configuration differs from the previous image in two options. The table in Decision holds the new constants.
