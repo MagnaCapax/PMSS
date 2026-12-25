@@ -67,9 +67,16 @@ class PanelSessionGateExecutionTest extends TestCase
      *
      * @param array<string,string> $headers
      * @param string $session content of fixtur01's session record; '' = no record
-     * @param array{now?:int,during?:string,replacement?:string,readonly?:bool} $options during: 'unlink' (the record is
+     * The request headers are lighty.r.req_header as lighttpd 1.4.60 and later model it: one table that reads and writes,
+     * names matched without regard to case, and an empty or nil value removes the header; lighty.request is the same
+     * table. $options legacy gives lighttpd 1.4.59 and older instead: no lighty.r, and a lighty.request that only reads.
+     *
+     * @param array<string,string> $headers
+     * @param string $session content of fixtur01's session record; '' = no record
+     * @param array{now?:int,during?:string,replacement?:string,readonly?:bool,legacy?:bool,status?:bool,runs?:int} $options status: the server offers lighty.status counters; runs: requests served by the same process; during: 'unlink' (the record is
      *        signed out) or 'replace' (another request publishes $replacement under the same path)
-     * @return array{rc:string,remote_user:string,auth:string,location:string,final:?string,err:string}
+     * @return array{rc:string,remote_user:string,auth:string,location:string,final:?string,err:string,cookie:?string,header_writes:int}
+     *         cookie is the Cookie header as the app behind the panel would get it after the gate (null: none left)
      */
     private function runGate(string $luaBinary, string $path, array $headers, string $session = '', array $options = []): array
     {
@@ -82,7 +89,8 @@ class PanelSessionGateExecutionTest extends TestCase
 
         // Stub only what the gate reads; silence its log_event print() so stdout
         // carries just our markers. dofile() returns the chunk's `return` value.
-        $driver = "print = function() end\n"
+        $driver = "local notices = 0\n"
+            ."print = function(text) if tostring(text):find(\"cookie header update unavailable\", 1, true) then notices = notices + 1 end end\n"
             ."local NOW = ".(int) ($options['now'] ?? 1000000)."\n"
             ."os.time = function() return NOW end\n"
             ."local RECORD = \"/home/fixtur01/.lighttpd/panel-session\"\n"
@@ -127,18 +135,48 @@ class PanelSessionGateExecutionTest extends TestCase
             ."  return handle\n"
             ."end\n"
             ."local reqEnv = {}\n"
+            ."local store, writes = {\n".$requestLines."}, 0\n"
+            ."local function storedName(key)\n"
+            ."  for name in pairs(store) do if name:lower() == key:lower() then return name end end\n"
+            ."end\n"
+            ."local reqHeader = setmetatable({}, {\n"
+            ."  __index = function(_, key) local name = storedName(key) return name and store[name] or nil end,\n"
+            ."  __newindex = function(_, key, value)\n"
+            ."    writes = writes + 1\n"
+            ."    local name = storedName(key) or key\n"
+            ."    if value == nil or value == \"\" then store[name] = nil else store[name] = value end\n"
+            ."  end,\n"
+            ."})\n"
+            ."local legacy = ".(!empty($options['legacy']) ? 'true' : 'false')."\n"
             ."lighty = {\n"
             ."  req_env = reqEnv,\n"
-            ."  request = {\n".$requestLines."  },\n"
+            ."  request = legacy and store or reqHeader,\n"
+            ."  r = (not legacy) and { req_header = reqHeader, req_env = reqEnv } or nil,\n"
             ."  env = { [\"uri.path\"] = ".$this->luaQuote($path)." },\n"
             ."  header = {},\n"
             ."}\n"
-            ."local ok, rc = pcall(dofile, ".$this->luaQuote($gate).")\n"
+            .(!empty($options['status']) ? "lighty.status = {}\n" : '')
+            // One request is two runs of the same file when the first lets it go on: the raw-url hook decides, the physical-path hook
+            // then takes the cookie pair out. The request environment is fresh for every request; the process (and lighty.status) is not.
+            ."local ok, rc\n"
+            ."for _ = 1, ".max(1, (int) ($options['runs'] ?? 1))." do\n"
+            ."  for key in pairs(reqEnv) do reqEnv[key] = nil end\n"
+            ."  ok, rc = pcall(dofile, ".$this->luaQuote($gate).")\n"
+            ."  if ok and rc == nil and reqEnv[\"PMSS_PANEL_STRIP\"] == \"1\" then\n"
+            ."    local ok2, rc2 = pcall(dofile, ".$this->luaQuote($gate).")\n"
+            ."    if not ok2 then ok, rc = ok2, rc2 end\n"
+            ."  end\n"
+            ."end\n"
             ."if not ok then io.write(\"ERR=\"..tostring(rc)..\"\\n\") os.exit(0) end\n"
             ."io.write(\"RC=\"..tostring(rc)..\"\\n\")\n"
             ."io.write(\"REMOTE_USER=\"..tostring(reqEnv[\"REMOTE_USER\"])..\"\\n\")\n"
             ."io.write(\"AUTH=\"..tostring(reqEnv[\"PMSS_PANEL_AUTH\"])..\"\\n\")\n"
             ."io.write(\"LOCATION=\"..tostring(lighty.header[\"Location\"])..\"\\n\")\n"
+            // The Cookie header the app behind the panel would receive, hex-encoded, and how often the gate wrote a header.
+            ."local cookieName = storedName(\"Cookie\")\n"
+            ."io.write(\"COOKIE=\"..(cookieName and (store[cookieName]:gsub(\".\", function(c) return string.format(\"%02x\", c:byte()) end)) or \"ABSENT\")..\"\\n\")\n"
+            ."io.write(\"WRITES=\"..writes..\"\\n\")\n"
+            ."io.write(\"NOTICES=\"..notices..\"\\n\")\n"
             // The record's bytes at the end, hex-encoded so its newlines survive the line protocol.
             ."local final = files[RECORD]\n"
             ."io.write(\"FINAL=\"..(final and (final.content:gsub(\".\", function(c) return string.format(\"%02x\", c:byte()) end)) or \"ABSENT\")..\"\\n\")\n";
@@ -150,7 +188,7 @@ class PanelSessionGateExecutionTest extends TestCase
         // options['limit'] bounds the run in seconds: a gate that does not finish leaves no output, so its result stays empty.
         $limit = !empty($options['limit']) ? 'timeout '.(int) $options['limit'].' ' : '';
         $output = (string) @shell_exec($limit.$luaBinary.' '.escapeshellarg($driverPath).' 2>&1');
-        $result = ['rc' => '', 'remote_user' => '', 'auth' => '', 'location' => '', 'final' => null, 'err' => ''];
+        $result = ['rc' => '', 'remote_user' => '', 'auth' => '', 'location' => '', 'final' => null, 'err' => '', 'cookie' => null, 'header_writes' => 0, 'notices' => 0];
         foreach (preg_split('/\r?\n/', $output) ?: [] as $line) {
             if (strpos($line, 'RC=') === 0) {
                 $result['rc'] = substr($line, 3);
@@ -162,6 +200,12 @@ class PanelSessionGateExecutionTest extends TestCase
                 $result['location'] = substr($line, 9);
             } elseif (strpos($line, 'FINAL=') === 0 && substr($line, 6) !== 'ABSENT') {
                 $result['final'] = (string) hex2bin(substr($line, 6));
+            } elseif (strpos($line, 'COOKIE=') === 0 && substr($line, 7) !== 'ABSENT') {
+                $result['cookie'] = (string) hex2bin(substr($line, 7));
+            } elseif (strpos($line, 'WRITES=') === 0) {
+                $result['header_writes'] = (int) substr($line, 7);
+            } elseif (strpos($line, 'NOTICES=') === 0) {
+                $result['notices'] = (int) substr($line, 8);
             } elseif (strpos($line, 'ERR=') === 0) {
                 $result['err'] = substr($line, 4);
             }
@@ -346,6 +390,113 @@ class PanelSessionGateExecutionTest extends TestCase
 
         $this->assertSame(['nil', 'nil', $record], [$result['rc'], $result['remote_user'], $result['final']]);
     }
+    /**
+     * An app behind the panel never gets the panel's session cookie, whatever the verdict on the session: the pair is taken out
+     * of the Cookie header in the second run of the gate, and every other cookie stays in the order the browser sent it. The
+     * route conditions on the Cookie header (the app routes' sign-in redirect and Bearer refusal) are evaluated between the two
+     * runs, so they still see the pair (PanelLoginAppRoutesLiveTest).
+     */
+    public function testGateNeverForwardsTheSessionCookie(): void
+    {
+        $lua = $this->luaOrSkip();
+
+        $now = 1700000000;
+        $id = str_repeat('a1', 32);
+        $other = str_repeat('b2', 32);
+        $live = $this->record($id, $now - 10, $now - 5);
+        // name => [Cookie header the browser sent, what the app receives (null: no Cookie header at all)]
+        $cases = [
+            'in the middle' => ["theme=dark; pmss_panel_session=$id; lang=fi", 'theme=dark; lang=fi'],
+            'first' => ["pmss_panel_session=$id; theme=dark; lang=fi", 'theme=dark; lang=fi'],
+            'last' => ["theme=dark; lang=fi; pmss_panel_session=$id", 'theme=dark; lang=fi'],
+            'only' => ["pmss_panel_session=$id", null],
+            'no space after the semicolon' => ["theme=dark;pmss_panel_session=$id;lang=fi", 'theme=dark; lang=fi'],
+            'sent twice' => ["pmss_panel_session=$id; theme=dark; pmss_panel_session=$other", 'theme=dark'],
+            'cookies of other names that share its letters stay' => ["pmss_panel_session_old=1; xpmss_panel_session=2; PMSS_PANEL_SESSION=3; pmss_panel_session=$id; pmss_panel=4",
+                'pmss_panel_session_old=1; xpmss_panel_session=2; PMSS_PANEL_SESSION=3; pmss_panel=4'],
+            'a value with an equals sign stays' => ["token=a=b==; pmss_panel_session=$id", 'token=a=b=='],
+        ];
+        foreach ($cases as $name => [$sent, $received]) {
+            $result = $this->runGate($lua, '/user-fixtur01/slskd/api/state', ['Cookie' => $sent], $live, ['now' => $now]);
+            $this->assertSame('', $result['err'], $name);
+            $this->assertSame(['nil', 'fixtur01', 'cookie', $received], [$result['rc'], $result['remote_user'], $result['auth'], $result['cookie']],
+                $name.': the session is accepted and the app gets no session cookie');
+            $this->assertTrue(strpos((string) $result['cookie'], $id) === false && strpos((string) $result['cookie'], $other) === false, $name.': no session value left');
+        }
+
+        // A cookie the gate does not accept (another id, expired, no record, not a session id at all) is not passed on either.
+        $refused = [
+            'another id' => [$live, $other],
+            'expired' => [$this->record($id, $now - 40000, $now - 5000), $id],
+            'no record' => ['', $id],
+            'not a session id' => [$live, 'deleted'],
+        ];
+        foreach ($refused as $name => [$session, $value]) {
+            foreach ([[], ['Authorization' => 'Basic Zm9vOmJhcg=='], ['Accept' => 'text/html']] as $extra) {
+                $result = $this->runGate($lua, '/user-fixtur01/slskd/api/state', ['Cookie' => "theme=dark; pmss_panel_session=$value"] + $extra, $session, ['now' => $now]);
+                $this->assertSame('nil', $result['remote_user'], $name.': no session');
+                // A request the gate answers itself (a redirect, a refusal) never goes on to an app; one that goes on carries no session cookie.
+                if ($result['rc'] === 'nil') {
+                    $this->assertSame('theme=dark', $result['cookie'], $name.' '.json_encode(array_keys($extra)).': the app gets no session cookie');
+                }
+            }
+        }
+        // The gate does not recognise a name with spaces around it as the panel's cookie, but the app must not get its value either.
+        $result = $this->runGate($lua, '/user-fixtur01/slskd/', ['Cookie' => "theme=dark;  pmss_panel_session =$id ; lang=fi"], $live, ['now' => $now]);
+        $this->assertSame('theme=dark; lang=fi', $result['cookie']);
+
+        // The panel's own two pages read the cookie, so they get it as sent.
+        foreach (['panelSessionLogin.php', 'panelSessionLogout.php'] as $page) {
+            $result = $this->runGate($lua, '/user-fixtur01/'.$page, ['Cookie' => "theme=dark; pmss_panel_session=$id"], $live, ['now' => $now]);
+            $this->assertSame(["theme=dark; pmss_panel_session=$id", 0], [$result['cookie'], $result['header_writes']], $page);
+        }
+    }
+
+    /** A request without the panel's cookie, or off the panel's path, is passed on exactly as it came: no header is written. */
+    public function testGateLeavesTheCookieHeaderAloneWhenThereIsNoPanelCookie(): void
+    {
+        $lua = $this->luaOrSkip();
+
+        $id = str_repeat('a1', 32);
+        $record = $this->record($id, 1699999990, 1699999995);
+        foreach (['theme=dark;lang=fi ;  x=1', 'pmss_panel_session_old=1; xpmss_panel_session=2'] as $header) {
+            foreach (['/user-fixtur01/slskd/', '/user-fixtur01/', '/webdav-fixtur01/file', '/user-Bad/'] as $path) {
+                $result = $this->runGate($lua, $path, ['Cookie' => $header], $record, ['now' => 1700000000]);
+                $this->assertSame([$header, 0], [$result['cookie'], $result['header_writes']], $path.' '.$header);
+            }
+        }
+        $result = $this->runGate($lua, '/user-fixtur01/slskd/', ['Accept' => 'text/html'], '', ['now' => 1700000000]);
+        $this->assertSame([null, 0], [$result['cookie'], $result['header_writes']], 'no Cookie header stays none');
+
+        // Off the panel's path the gate does nothing at all, even when the panel's cookie is there.
+        $result = $this->runGate($lua, '/webdav-fixtur01/file', ['Cookie' => "pmss_panel_session=$id"], '', ['now' => 1700000000]);
+        $this->assertSame(["pmss_panel_session=$id", 0], [$result['cookie'], $result['header_writes']]);
+    }
+
+    /**
+     * lighttpd before 1.4.60 cannot change a request header from a script. There the gate works as it always did, the
+     * cookie stays in the request, and the log says so once per server process (never once per request).
+     */
+    public function testGateWithoutAWritableHeaderWorksAsBeforeAndSaysSoOncePerProcess(): void
+    {
+        $lua = $this->luaOrSkip();
+
+        $now = 1700000000;
+        $id = str_repeat('a1', 32);
+        $live = $this->record($id, $now - 10, $now - 5);
+        $sent = "theme=dark; pmss_panel_session=$id";
+        $result = $this->runGate($lua, '/user-fixtur01/slskd/api/state', ['Cookie' => $sent], $live, ['now' => $now, 'legacy' => true, 'status' => true, 'runs' => 3]);
+        $this->assertSame('', $result['err']);
+        $this->assertSame(['nil', 'fixtur01', 'cookie', $sent, 0, 1], [$result['rc'], $result['remote_user'], $result['auth'], $result['cookie'], $result['header_writes'], $result['notices']],
+            'the session is accepted, the request is unchanged, one notice for three requests');
+        // Without status counters there is no memory across requests, so the gate stays quiet instead of logging every request.
+        $result = $this->runGate($lua, '/user-fixtur01/slskd/api/state', ['Cookie' => $sent], $live, ['now' => $now, 'legacy' => true, 'runs' => 3]);
+        $this->assertSame(['nil', $sent, 0], [$result['rc'], $result['cookie'], $result['notices']]);
+        // No cookie in the request, nothing to say.
+        $result = $this->runGate($lua, '/user-fixtur01/slskd/api/state', ['Authorization' => 'Basic Zm9vOmJhcg=='], '', ['now' => $now, 'legacy' => true, 'status' => true]);
+        $this->assertSame(0, $result['notices']);
+    }
+
     /**
      * A Cookie header is client input: the gate reads it in one pass, so a header made of a very long run of spaces is
      * answered as quickly as a short one. The limit is generous for a linear read and far below what a pattern that

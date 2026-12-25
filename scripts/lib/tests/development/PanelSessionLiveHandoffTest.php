@@ -49,7 +49,8 @@ class PanelSessionLiveHandoffTest extends WebServerTestCase
         $rendered = \pmssLighttpdRenderUserConfig($this->pmssReadRepoFile('etc/seedbox/config/template.lighttpd'),
             'testuser', 31234, 32345, 33456, ['maxProcs' => 2, 'children' => 6], [], false);
         $this->assertSame(1, preg_match('/^auth\.require = \(.*?^\)$/ms', $rendered, $auth));
-        $base = "server.modules = (\n\"mod_auth\",\n\"mod_authn_file\",\n)\n"
+        $base = "server.modules = (\n\"mod_auth\",\n\"mod_authn_file\",\n\"mod_rewrite\",\n)\n"
+            .'url.rewrite-repeat = ( "^/user-testuser/moved\\.html$" => "/user-testuser/index.html" )'."\n"
             .'server.bind = "127.0.0.1"'."\n".'server.document-root = "'.$dir.'/www"'."\n"
             .'server.errorlog = "'.$dir.'/error.log"'."\n".'index-file.names = ( "index.html" )'."\n"
             .'auth.backend = "htpasswd"'."\n".'auth.backend.htpasswd.userfile = "'.$dir.'/htpasswd"'."\n".$auth[0]."\n";
@@ -100,6 +101,10 @@ class PanelSessionLiveHandoffTest extends WebServerTestCase
                 }
                 if ($variant === 'generated') {
                     $this->assertSame('401', $this->request($fixture, '/webdav-testuser/', 'valid', '', false), 'WebDAV stays Basic-only');
+                    // lighttpd runs a request again from the start after a rewrite and after it picks a directory's index file: the signed-in browser still gets through.
+                    $this->assertSame('200', $this->request($fixture, '/user-testuser/moved.html', 'valid', '', true), 'a signed-in rewritten request still reaches its target');
+                    $this->assertSame('200', $this->request($fixture, '/user-testuser/', 'valid', '', true), 'a signed-in directory request still reaches its index file');
+                    $this->assertSame($marker, (string) file_get_contents($fixture['dir'].'/body'));
                     $this->assertCookieRefreshRewritesOnlyTheSeenDigitsInPlace($fixture);
                 }
             });

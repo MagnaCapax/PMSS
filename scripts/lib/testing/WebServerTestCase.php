@@ -20,6 +20,13 @@ abstract class WebServerTestCase extends TestCase
         }
     }
 
+    /** The version of the lighttpd at $binary, such as 1.4.69 ('' when it does not say). */
+    protected function pmssLighttpdVersion(string $binary): string
+    {
+        exec(escapeshellarg($binary).' -v 2>&1', $lines);
+        return preg_match('~lighttpd/(\d+\.\d+\.\d+)~', implode(' ', $lines), $match) === 1 ? $match[1] : '';
+    }
+
     /** Keep every nginx temporary request/response path inside the private fixture directory. */
     protected function pmssNginxFixtureTempPaths(string $dir): string
     {

@@ -37,24 +37,30 @@ class PanelLoginAppRoutesLiveTest extends WebServerTestCase
     public function testSessionAccountLetsABearerAppWorkBehindTheSession(): void
     {
         $this->runVariant(true, [
-            ['valid session plus Bearer reaches the app with its token', '/user-testuser/scryer/api/ping', ['cookie' => 'valid', 'bearer' => self::APP_TOKEN], '200', true, 'Bearer '.self::APP_TOKEN, false],
-            ['slskd works the same', '/user-testuser/slskd/api/ping', ['cookie' => 'valid', 'bearer' => self::APP_TOKEN], '200', true, 'Bearer '.self::APP_TOKEN, false],
-            ['valid session alone passes the gate', '/user-testuser/scryer/api/ping', ['cookie' => 'valid'], '200', true, '', false],
+            // The eighth value is the Cookie header the app itself receives: the browser's other cookies as sent, the panel's own with its value replaced.
+            ['valid session plus Bearer reaches the app with its token', '/user-testuser/scryer/api/ping', ['cookie' => 'valid', 'bearer' => self::APP_TOKEN], '200', true, 'Bearer '.self::APP_TOKEN, false, ''],
+            // The eighth value is the Cookie header the app itself receives: the browser's other cookies as sent, the panel's own pair taken out.
+            ['the app keeps the other cookies of the browser', '/user-testuser/scryer/api/ping', ['cookie' => 'valid', 'bearer' => self::APP_TOKEN, 'cookies' => 'theme=dark; lang=fi'], '200', true, 'Bearer '.self::APP_TOKEN, false, 'theme=dark; lang=fi'],
+            ['slskd works the same', '/user-testuser/slskd/api/ping', ['cookie' => 'valid', 'bearer' => self::APP_TOKEN, 'cookies' => 'theme=dark'], '200', true, 'Bearer '.self::APP_TOKEN, false, 'theme=dark'],
+            ['valid session alone passes the gate', '/user-testuser/scryer/api/ping', ['cookie' => 'valid'], '200', true, '', false, ''],
             ['Bearer without a session cookie is refused without a Basic challenge', '/user-testuser/scryer/api/ping', ['bearer' => self::APP_TOKEN], '403', false, null, false],
             ['a forged cookie does not open the route', '/user-testuser/scryer/api/ping', ['cookie' => 'forged', 'bearer' => self::APP_TOKEN], '401', false, null, true],
             ['another account\'s valid cookie does not open this account\'s route', '/user-testuser/scryer/api/ping', ['cookie' => 'other', 'bearer' => self::APP_TOKEN], '401', false, null, true],
             ['no credentials, plain request', '/user-testuser/scryer/api/ping', [], '401', false, null, true],
             ['no credentials, browser navigation goes to the sign-in page', '/user-testuser/scryer/', ['html' => true], '302', false, null, false],
             ['cached Basic without a cookie, browser navigation goes to the sign-in page', '/user-testuser/scryer/', ['basic' => 'ok', 'html' => true], '302', false, null, false],
-            ['valid session, browser navigation loads the app', '/user-testuser/scryer/', ['cookie' => 'valid', 'html' => true], '200', true, '', false],
+            ['valid session, browser navigation loads the app', '/user-testuser/scryer/', ['cookie' => 'valid', 'html' => true, 'cookies' => 'theme=dark'], '200', true, '', false, 'theme=dark'],
+            ['a cookie the gate refuses is not passed on either', '/user-testuser/scryer/api/ping', ['cookie' => 'forged', 'basic' => 'ok', 'cookies' => 'theme=dark'], '200', true, '', false, 'theme=dark'],
             ['valid Basic API client still works', '/user-testuser/scryer/api/ping', ['basic' => 'ok'], '200', true, '', false],
             ['HEAD with Bearer and no cookie is refused', '/user-testuser/scryer/api/ping', ['bearer' => self::APP_TOKEN, 'method' => 'HEAD'], '403', false, null, false],
             ['rclone: valid session alone passes the gate, the app asks for Basic itself', '/user-testuser/rclone/', ['cookie' => 'valid'], '401', true, '', false],
-            ['rclone: valid Basic and session reach the app', '/user-testuser/rclone/', ['cookie' => 'valid', 'basic' => 'ok'], '200', true, 'basic', false],
+            ['rclone: valid Basic and session reach the app', '/user-testuser/rclone/', ['cookie' => 'valid', 'basic' => 'ok', 'cookies' => 'theme=dark'], '200', true, 'basic', false, 'theme=dark'],
         ], true);
     }
 
-    /** @param array<int,array> $rows */
+    /**
+     * @param array<int,array> $rows
+     */
     private function runVariant(bool $withSession, array $rows, bool $appLogin = false): void
     {
         $servers = array_values(array_filter(['/usr/sbin/lighttpd', '/usr/local/sbin/lighttpd', '/usr/bin/lighttpd'], 'is_executable'));
@@ -71,6 +77,8 @@ class PanelLoginAppRoutesLiveTest extends WebServerTestCase
 
         exec(escapeshellarg($servers[0]).' -v 2>&1', $versionLines);
         echo '[live] '.implode(' ', array_slice($versionLines, 0, 1)).' session-gate='.(int) $withSession."\n";
+        // From lighttpd 1.4.60 the gate takes the panel's cookie out of the request before an app sees it; before that it cannot write the header.
+        $cookieRemoved = version_compare($this->pmssLighttpdVersion($servers[0]), '1.4.60', '>=');
         $dir = $this->pmssMakeTempDir('pmss-app-routes-', 0700);
         $home = $dir.'/testuser';
         $other = $dir.'/otheruser';
@@ -128,7 +136,7 @@ class PanelLoginAppRoutesLiveTest extends WebServerTestCase
             [0 => ['file', '/dev/null', 'r'], 1 => ['file', $dir.'/app.stdout', 'w'], 2 => ['file', $dir.'/app.stderr', 'w']], $appPipes);
         $this->assertTrue(is_resource($app), 'Could not start the stand-in app');
         try {
-            $this->pmssWebServerFixtureRun($command, $dir, 'Could not start fixture lighttpd', function () use ($fixture, $rows, $backendPort, $appLogin, $dir): void {
+            $this->pmssWebServerFixtureRun($command, $dir, 'Could not start fixture lighttpd', function () use ($fixture, $rows, $backendPort, $appLogin, $dir, $cookieRemoved): void {
                 for ($i = 0; $i < 60; $i++) {
                     $a = @fsockopen('127.0.0.1', $fixture['port'], $e1, $e2, 0.1);
                     $b = @fsockopen('127.0.0.1', $backendPort, $e1, $e2, 0.1);
@@ -139,7 +147,9 @@ class PanelLoginAppRoutesLiveTest extends WebServerTestCase
                 }
                 $startup = $this->request($fixture, '/identity.txt', [])['status'];
                 $this->assertSame('200', $startup, 'startup: '.substr((string) @file_get_contents($dir.'/stderr.log').(string) @file_get_contents($dir.'/error.log').(string) @file_get_contents($dir.'/app.stderr'), -1500));
-                foreach ($rows as [$label, $path, $options, $status, $reached, $seen, $challenge]) {
+                foreach ($rows as $row) {
+                    [$label, $path, $options, $status, $reached, $seen, $challenge] = $row;
+                    $appCookie = array_key_exists(7, $row) ? $row[7] : null;
                     file_put_contents($dir.'/backend.log', '');
                     $result = $this->request($fixture, $path, $options);
                     $log = array_values(array_filter(array_map(static function (string $line): ?array {
@@ -148,6 +158,12 @@ class PanelLoginAppRoutesLiveTest extends WebServerTestCase
                     }, file($dir.'/backend.log', FILE_IGNORE_NEW_LINES) ?: [])));
                     $this->assertSame($status, $result['status'], $label.' (status, got '.$result['status'].': '.substr($result['headers'].' | '.$result['body'].' | '.(string) @file_get_contents($dir.'/app.stderr').(string) @file_get_contents($dir.'/error.log'), -700).')');
                     $this->assertSame($reached, count($log) > 0, $label.' (app reached)');
+                    if ($cookieRemoved && $appCookie !== null && $reached) {
+                        $this->assertSame($appCookie, (string) ($log[0]['cookie'] ?? ''), $label.' (Cookie header the app receives)');
+                    }
+                    if ($cookieRemoved && !empty($options['cookie']) && $reached) {
+                        $this->assertTrue(strpos((string) ($log[0]['cookie'] ?? ''), $result['session']) === false, $label.' (the app never sees the session value)');
+                    }
                     if ($seen !== null && $reached) {
                         $got = (string) ($log[0]['authorization'] ?? '');
                         if ($seen === 'basic') $this->assertTrue(strpos($got, 'Basic ') === 0, $label.' (the app sees the Basic credential it validates itself)');
@@ -182,7 +198,7 @@ class PanelLoginAppRoutesLiveTest extends WebServerTestCase
         return '<?php'."\n"
             .'$h = array_change_key_case(function_exists("getallheaders") ? getallheaders() : [], CASE_LOWER);'."\n"
             .'$auth = (string) ($h["authorization"] ?? "");'."\n"
-            .'file_put_contents('.var_export($dir.'/backend.log', true).', json_encode(["uri" => $_SERVER["REQUEST_URI"], "authorization" => $auth]) . "\n", FILE_APPEND);'."\n"
+            .'file_put_contents('.var_export($dir.'/backend.log', true).', json_encode(["uri" => $_SERVER["REQUEST_URI"], "authorization" => $auth, "cookie" => (string) ($h["cookie"] ?? "")]) . "\n", FILE_APPEND);'."\n"
             .'$path = parse_url($_SERVER["REQUEST_URI"], PHP_URL_PATH);'."\n"
             .'if (strpos($path, "/api/login") !== false) { if (($_POST["user"] ?? "") === "app" && ($_POST["pass"] ?? "") === "secret") { echo '.var_export(self::APP_TOKEN, true).'; return true; } http_response_code(401); return true; }'."\n"
             .'if (strpos($path, "/api/ping") !== false) { if ($auth === "Bearer " . '.var_export(self::APP_TOKEN, true).') { echo "pong"; } elseif ($auth === "") { echo "pong-unauthenticated"; } else { http_response_code(401); } return true; }'."\n"
@@ -190,7 +206,7 @@ class PanelLoginAppRoutesLiveTest extends WebServerTestCase
             .'echo "app";'."\n";
     }
 
-    /** One curl request; credentials stay in a private config file, never in argv. @return array{status:string,headers:string,body:string} */
+    /** One curl request; credentials stay in a private config file, never in argv. @return array{status:string,headers:string,body:string,session:string} */
     private function request(array $fixture, string $path, array $options): array
     {
         $dir = $fixture['dir'];
@@ -211,10 +227,10 @@ class PanelLoginAppRoutesLiveTest extends WebServerTestCase
         elseif ($method !== 'GET') $config .= 'request = "'.$method.'"'."\n";
         if (isset($options['post'])) $config .= 'data = "'.$options['post'].'"'."\n";
         $cookie = (string) ($options['cookie'] ?? '');
-        if ($cookie !== '') {
-            $value = $cookie === 'valid' ? $ids['home'] : ($cookie === 'other' ? $ids['other'] : str_repeat($ids['home'][0] === 'a' ? 'b' : 'a', 64));
-            $config .= 'cookie = "'.\PMSS_PANEL_SESSION_COOKIE.'='.$value.'"'."\n";
-        }
+        $value = $cookie === 'valid' ? $ids['home'] : ($cookie === 'other' ? $ids['other'] : str_repeat($ids['home'][0] === 'a' ? 'b' : 'a', 64));
+        $jar = $cookie !== '' ? [\PMSS_PANEL_SESSION_COOKIE.'='.$value] : [];
+        if (!empty($options['cookies'])) $jar[] = $options['cookies'];
+        if ($jar) $config .= 'cookie = "'.implode('; ', $jar).'"'."\n";
         if (!empty($options['bearer'])) $config .= 'header = "Authorization: Bearer '.$options['bearer'].'"'."\n";
         if (!empty($options['authorization'])) $config .= 'header = "Authorization: '.$options['authorization'].'"'."\n";
         if (!empty($options['basic'])) $config .= 'user = "testuser:'.$fixture['password'].($options['basic'] === 'wrong' ? 'x' : '').'"'."\n";
@@ -228,6 +244,6 @@ class PanelLoginAppRoutesLiveTest extends WebServerTestCase
             $this->assertTrue(strpos($content, $ids['home']) === false && strpos($content, $fixture['password']) === false,
                 'Fixture credentials must not appear in '.$log);
         }
-        return ['status' => trim($result['output']), 'headers' => (string) @file_get_contents($dir.'/headers'), 'body' => (string) @file_get_contents($dir.'/body')];
+        return ['status' => trim($result['output']), 'headers' => (string) @file_get_contents($dir.'/headers'), 'body' => (string) @file_get_contents($dir.'/body'), 'session' => $ids['home']];
     }
 }

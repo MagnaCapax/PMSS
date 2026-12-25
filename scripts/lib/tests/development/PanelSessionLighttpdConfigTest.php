@@ -86,6 +86,8 @@ class PanelSessionLighttpdConfigTest extends TestCase
             '"method" => "basic"',
         ], $rendered);
         $this->assertSame(1, substr_count($rendered, 'magnet.attract-raw-url-to'));
+        // The same file runs a second time from the physical-path hook, after the route conditions on request headers.
+        $this->assertSame(1, substr_count($rendered, 'magnet.attract-physical-path-to = ( "'.$gate.'" )'));
         $this->assertSame(1, substr_count($rendered, 'mod_magnet'));
         $this->assertStringNotContainsString('$HTTP["url"] =~ "^/webdav-fixtur01', $this->magnetBlock($rendered));
     }

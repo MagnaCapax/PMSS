@@ -136,6 +136,7 @@ function pmssLighttpdPanelSessionMagnetBlock(string $user, string $gatePath): st
 \$HTTP["url"] =~ "^/user-{$user}(\$|/)" {
     auth.extern-authn = "enable"
     magnet.attract-raw-url-to = ( {$gatePathConfig} )
+    magnet.attract-physical-path-to = ( {$gatePathConfig} )
 }
 LIGHTTPD;
 }

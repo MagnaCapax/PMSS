@@ -2,6 +2,7 @@
 -- Return nil to delegate to the existing htpasswd Basic auth path.
 
 local COOKIE_NAME = "pmss_panel_session"
+local STRIP_FLAG = "PMSS_PANEL_STRIP"
 local SESSION_FILE = "panel-session"
 local LOGIN_SCRIPT = "panelSessionLogin.php"
 local LOGOUT_SCRIPT = "panelSessionLogout.php"
@@ -57,6 +58,52 @@ local function cookie_value(header, name)
         end
     end
     return nil
+end
+
+-- The text without its leading and trailing whitespace, in one pass over it.
+local function trimmed(text)
+    local first = string.find(text, "%S")
+    if first == nil then
+        return ""
+    end
+    local last = #text
+    while last > first and string.find(string.sub(text, last, last), "%s") do
+        last = last - 1
+    end
+    return string.sub(text, first, last)
+end
+
+-- The gate consumes its own cookie: the pair never reaches an app behind the panel, which keeps its own cookies.
+local function forward_without_session_cookie(header)
+    if header == "" or not string.find(header, COOKIE_NAME, 1, true) then
+        return
+    end
+    local kept, removed = {}, false
+    for part in string.gmatch(header, "([^;]+)") do
+        local equals = string.find(part, "=", 1, true)
+        if equals ~= nil and trimmed(string.sub(part, 1, equals - 1)) == COOKIE_NAME then
+            removed = true
+        else
+            local value = trimmed(part)
+            if value ~= "" then kept[#kept + 1] = value end
+        end
+    end
+    if not removed then
+        return
+    end
+    local value = #kept > 0 and table.concat(kept, "; ") or nil
+    -- lighty.r.req_header writes through to the request; the older lighty.request table is a read-only copy.
+    local headers = lighty.r and lighty.r.req_header
+    if headers ~= nil and pcall(function() headers["Cookie"] = value end) and (headers["Cookie"] or "") == (value or "") then
+        return
+    end
+    -- This lighttpd cannot rewrite the header: say so once per process (the status counters outlive requests).
+    local first = pcall(function()
+        local stats = lighty.status
+        if stats == nil or (stats["pmss.panelCookieHeaderNotice"] or 0) ~= 0 then error("noted") end
+        stats["pmss.panelCookieHeaderNotice"] = 1
+    end)
+    if first then print("pmss panelSession cookie header update unavailable") end
 end
 
 local function path_exists(path)
@@ -150,6 +197,13 @@ local function escape_url(value)
     end))
 end
 
+-- Second run, from the physical-path hook: the first run (raw-url hook) already decided this request and left the
+-- flag. Route conditions on the Cookie header are evaluated between the two hooks, so they still see the pair.
+if req_env[STRIP_FLAG] == "1" then
+    forward_without_session_cookie(request_header("Cookie"))
+    return nil
+end
+
 local path = request_path()
 local user = panel_user(path)
 if not user then
@@ -165,6 +219,9 @@ if relative == "/" .. LOGIN_SCRIPT or relative == "/" .. LOGOUT_SCRIPT then
 end
 
 local session_id = cookie_value(request_header("Cookie"), COOKIE_NAME)
+-- The request goes on to whatever serves it; the second hook below takes the pair out once the config's own
+-- conditions on the Cookie header have been evaluated.
+req_env[STRIP_FLAG] = "1"
 if valid_hex(session_id or "", 64) then
     local session_path = "/home/" .. user .. "/.lighttpd/" .. SESSION_FILE
     if path_exists(session_path) then
