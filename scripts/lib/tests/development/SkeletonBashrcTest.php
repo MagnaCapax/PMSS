@@ -6,6 +6,17 @@ require_once __DIR__.'/../common/TestCase.php';
 /** Exercise remote-command startup without reading the test account's dotfiles. */
 class SkeletonBashrcTest extends TestCase
 {
+    public function testDockerHelpOffersAQuotedQuestionAlongsideLocalCommands(): void
+    {
+        $result = $this->pmssExecShellCommand(
+            '/usr/bin/env -i TERM=dumb HOME='.escapeshellarg($this->pmssMakeTempDir('pmss-bashrc-'))
+            .' /bin/bash --noprofile --norc -c '.escapeshellarg('PS1=test; . "$1"; docker-help')
+            .' bash '.escapeshellarg($this->pmssRepoPath('etc/skel/.bashrc'))
+        );
+        $this->assertSame(0, $result['rc']);
+        $this->assertStringContainsAllStrings(['docker ps', 'pikkumies "Which containers are running?"'], $result['output']);
+    }
+
     public function testNonInteractivePathAndSilentStartup(): void
     {
         $system = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';

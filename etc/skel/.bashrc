@@ -284,6 +284,9 @@ the standard Docker CLI:
     docker pull IMAGE   # fetch image
     docker run IMAGE    # run container
 
+Optional AI help (if installed)
+    pikkumies "Which containers are running?"
+
 The environment variable DOCKER_HOST points at your user daemon:
 
     export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
