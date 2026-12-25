@@ -22,6 +22,8 @@ class DryRunMediaStackMachineTest extends TestCase
     {
         $m = $this->miniMachine();
         $m->standIn('dpkg', 0, 'amd64');
+        // Without an ffmpeg the installer skips Jellyfin; the host may not have one.
+        $m->standIn('ffmpeg', 0, 'ffmpeg version 6.1.1');
         $m->account('fixtur01', 1001);
         $hash = str_repeat('a', 128);
         $m->put('/srv/answers/sabnzbd', "{\n  \"tag_name\": \"4.5.0\",\n  \"assets\": [\n    {\n      \"browser_download_url\": \"https://github.com/sabnzbd/sabnzbd/releases/download/4.5.0/SABnzbd-4.5.0-src.tar.gz\"\n    }\n  ]\n}\n");
