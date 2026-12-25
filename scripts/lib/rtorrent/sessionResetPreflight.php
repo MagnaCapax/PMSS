@@ -2,9 +2,11 @@
 /** Environmental gates for automatic rTorrent session resets. @license GPL-3.0-only */
 
 require_once __DIR__.'/../lighttpd/accountPath.php';
+require_once __DIR__.'/sessionResetLoad.php';
 
 /**
- * Refuse to blame session data when account startup prerequisites are unavailable.
+ * Refuse to blame session data when account startup prerequisites are unavailable
+ * or the host is too starved of CPU for a start to say anything about the session.
  * This is a preflight, not proof of corruption; the caller retains its failure threshold.
  */
 function pmssCheckRtorrentSessionResetEnvironmentReady(string $user, string $home, bool $debug): bool
@@ -23,6 +25,14 @@ function pmssCheckRtorrentSessionResetEnvironmentReady(string $user, string $hom
             pmssCheckRtorrentLogBoth($user, 'session reset deferred: free space exhausted or unavailable', $debug);
             return false;
         }
+    }
+
+    // After the cheap checks (the load sample takes a second) and before the account probe, which is
+    // itself a bounded start-like command that a starved host would only time out (ADR 0396).
+    $starved = pmssCheckRtorrentSessionResetHostStarvation();
+    if ($starved !== '') {
+        pmssCheckRtorrentLogBoth($user, 'session reset deferred: '.$starved, $debug);
+        return false;
     }
 
     // Root's access checks miss account permissions and reserved blocks. Run the

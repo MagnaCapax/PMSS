@@ -97,6 +97,22 @@ function rtorrentProcessWatchdogStatePaths(string $stateDir, string $user): arra
 }
 
 /**
+ * Payload of the start marker: the start's time, flagged when the failure counter must not count the
+ * start (a deadline or a starved host ended it, ADR 0396). The marker still shows the start in the log.
+ */
+function rtorrentProcessStartMarkerPayload(string $time, bool $counted): string
+{
+    return $counted ? $time : $time.' uncounted';
+}
+
+/** True unless the start behind the marker was flagged as one the failure counter must not count. */
+function rtorrentProcessStartMarkerCounts(string $marker): bool
+{
+    $payload = pmssReadRegularFileContents($marker);
+    return $payload === null || substr(trim($payload), -strlen('uncounted')) !== 'uncounted';
+}
+
+/**
  * Recent-restart marker read by the unresponsive-grace logic.
  *
  * Kept with the other root-owned watchdog state (checkRtorrent ensures /run/pmss) rather

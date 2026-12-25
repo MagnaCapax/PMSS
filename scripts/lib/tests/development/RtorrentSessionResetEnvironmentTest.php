@@ -17,6 +17,7 @@ function disk_free_space($path) { $GLOBALS['spacePaths'][] = $path; return array
 function file_exists($path) { return $GLOBALS['case']['files'] ?? true; }
 function is_link($path) { return false; }
 function pmssCheckRtorrentLogBoth($user, $message, $debug) { $GLOBALS['messages'][] = $message; }
+function pmssCheckRtorrentSessionResetHostStarvation(...$args) { return $GLOBALS['case']['starved'] ?? ''; }
 function pmssUserWatchdogTimeoutSeconds($seconds) { return $seconds; }
 function pmssUserWatchdogBackoffRecord(...$args) { $GLOBALS['backoff'][] = $args; }
 function pmssAccountPathRun($user, $home, $paths, $command, $input, $timeout, &$timedOut) {
@@ -27,6 +28,7 @@ function pmssAccountPathRun($user, $home, $paths, $command, $input, $timeout, &$
 function rtorrentScgiSocketPath($user) { return '/socket'; }
 function pmssCheckRtorrentCleanupStaleSocket(...$args) {}
 function is_file($path) { return $path === 'started' || ($path === 'reset' && ($GLOBALS['case']['resetMarker'] ?? false)); }
+function rtorrentProcessStartMarkerCounts($marker) { return true; }
 function rtorrentProcessCheckFailureCountState(...$args) { return ['count' => $GLOBALS['case']['count'] ?? 3]; }
 function rtorrentProcessResetSessionDirectory($home, $user, $log) {
     $GLOBALS['events'][] = 'reset'; $log('Quarantined broken session directory: session -> session.broken-fixture', true);
@@ -71,6 +73,18 @@ PHP);
         $result = $this->observe(['safe' => false]);
         $this->assertFalse($result[0]);
         $this->pmssAssertArraySubsetSame([2 => [], 4 => []], $result);
+    }
+
+    public function testStarvedHostDefersResetBeforeAccountProbeAndNamesTheReason(): void
+    {
+        $starved = 'host CPU starved (cpu steal 59.0% >= 25%)';
+        $result = $this->observe(['starved' => $starved]);
+        $this->assertFalse($result[0]);
+        $this->pmssAssertArraySubsetSame([4 => []], $result);
+        $this->assertSame('session reset deferred: '.$starved, $result[3][0]);
+        // The threshold and the retry ladder are unchanged: the account is started again, never reset.
+        $this->assertSame(['start'], $this->observe(['starved' => $starved], true)[1]);
+        $this->assertSame(['escalate'], $this->observe(['starved' => $starved, 'count' => 6], true)[1]);
     }
 
     public function testAccountProbeChecksStartupAndWritesAsTheAccountWithDeadline(): void

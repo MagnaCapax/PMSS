@@ -7,6 +7,7 @@
 
 require_once __DIR__.'/watchdogScgi.php';
 require_once __DIR__.'/processReadiness.php';
+require_once __DIR__.'/sessionResetLoad.php';
 
 /**
  * Send a signal to multiple PIDs.
@@ -80,7 +81,16 @@ function rtorrentProcessStart(string $user, callable $logFn, ?string $startMarke
 
     $now = (string) time();
     rtorrentProcessWriteStateFile(rtorrentProcessRestartMarkerPath($user), $now);
-    if ($startMarkerState !== null && $startMarkerState !== '') rtorrentProcessWriteStateFile($startMarkerState, $now);
+    if ($startMarkerState !== null && $startMarkerState !== '') {
+        // A start a deadline or a starved host ended says nothing about the session (ADR 0396). The
+        // deadline is this command's own or a command inside it, which opens the account's backoff
+        // window (none was open when the start began). The marker still shows the start, flagged so
+        // that the failure counter does not count it.
+        $uncounted = (!empty($result['timed_out']) || pmssUserWatchdogBackoffActive($user, 'rtorrent'))
+            ? 'a deadline ended it' : pmssCheckRtorrentSessionResetHostStarvation();
+        if ($uncounted !== '') $logFn("startRtorrent {$user} not counted toward the session reset: {$uncounted}", true);
+        rtorrentProcessWriteStateFile($startMarkerState, rtorrentProcessStartMarkerPayload($now, $uncounted === ''));
+    }
 
     return $rc;
 }

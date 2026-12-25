@@ -26,8 +26,13 @@ function pmssCheckRtorrentHandleMissingProcess(
 
     if (!$executorPresent) {
         if (is_file($state['startMarker'])) {
-            $persistentFailureCount = rtorrentProcessCheckFailureCountState($state['startFailure'], $startFailureEscalate)['count'];
-            pmssCheckRtorrentLogBoth($user, "rTorrent still missing after start attempt; persistent failure {$persistentFailureCount}/{$startFailureEscalate}", $debug);
+            // A start a deadline or a starved host ended is shown but not counted (ADR 0396).
+            $counted = rtorrentProcessStartMarkerCounts($state['startMarker']);
+            $persistentFailureCount = $counted
+                ? rtorrentProcessCheckFailureCountState($state['startFailure'], $startFailureEscalate)['count']
+                : max(0, pmssReadRegularFileInt($state['startFailure']));
+            pmssCheckRtorrentLogBoth($user, "rTorrent still missing after start attempt; persistent failure {$persistentFailureCount}/{$startFailureEscalate}"
+                .($counted ? '' : ' (the start was not counted)'), $debug);
 
             if ($persistentFailureCount >= $startFailureSessionReset && !is_file($state['sessionReset'])) {
                 // Keep the original session when a non-session startup prerequisite fails.
