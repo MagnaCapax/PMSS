@@ -2893,7 +2893,15 @@ detached dispatch, escaped commands and rejection diagnostics. The protected
 Deleting the worker API or changing the base default would break existing
 characterization; removing only the concrete flags would enable detached work.
 The bootstrap's explicit standalone recovery constraint also excludes a
-dependency-based split of `scripts/update.php`. No safe, substantial reduction
+dependency-based split of `scripts/update.php`. The 2026-12-24 whole-tree size
+and repeated-block recheck also inspected quota snapshots, network rules,
+RAID checks and slice installation. Both atomic iptables facades already use
+`networkIptablesRuleSetsApply()`; slice artifacts share
+`pmssRefreshManagedPathFile()`. Matching qBittorrent legacy-key blocks span the
+customer/operator boundary, whose separate helpers are intentional
+([ADR 0016](adr/0016-customer-php-tree-separation-from-operator-scripts.md)).
+These observations establish no additional execution concept to remove safely.
+No safe, substantial reduction
 was established within 20 files/2,000 changed lines; the uncertainty stop applies.
 Cumulative runtime LOC delta: 0; concepts delta: 0; no new behavior lock was
 added, and the simplification objective remains unmet. This survey changes
