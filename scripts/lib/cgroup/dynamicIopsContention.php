@@ -145,7 +145,8 @@ function pmssDynamicIopsContentionScale(iterable $samples, array $rows): iterabl
         if ($ratio < 1.0) {
             foreach (['psiFullAvg300', 'cpuIowaitPct'] as $field) {
                 $value = pmssFiniteNonNegativeFloat($sample[$field] ?? null);
-                if ($value !== null) $sample[$field] = $value * $ratio;
+                // Scaling must not turn malformed percentages into valid pressure evidence.
+                if ($value !== null && $value <= 100) $sample[$field] = $value * $ratio;
             }
         }
         yield $sample;

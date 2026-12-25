@@ -71,17 +71,11 @@ to place a band on.
 - Without the fifth argument, solid-state nodes steer against
   their own floor.
 
-## Amendment 2026-12-25: seed with available pressure history (#1449)
+## Amendment 2026-12-25: first-sample seed (#1449)
 
-The ADR 0177 amendment allows a valid newest PSI sample to seed the first
-latency-steered cycle without a full hour of history. The band, step, bounds
-and previous-multiplier freshness rule stay unchanged. Missing newest PSI
-still stops allocation even when latency and a previous multiplier exist.
-
-After reboot the volatile steering state is gone. A busy first sample may seed
-near the busy multiplier; below-band latency then raises it at the existing
-step and can take about 85 minutes to reach the idle bound. This is a code-based
-possibility, not a measured regression. Hardware acceptance must record the
-first sample, seed, subsequent multiplier trajectory, delivered reads and
-service responsiveness through recovery, with and without a usable latency
-reference. The pressure-only fallback must recover from the first sample too.
+ADR 0177 permits the newest PSI sample to seed latency steering. Missing newest
+PSI still blocks allocation; the band, step, bounds and state freshness remain.
+A busy first sample after reboot may seed low and take about 85 minutes to reach
+the idle bound: a code-based possibility, not a measurement. Hardware acceptance
+must record the seed, multiplier trajectory, delivered reads and responsiveness,
+with and without a latency reference; see ADR 0230 for the recovery checks.

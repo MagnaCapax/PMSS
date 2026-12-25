@@ -163,6 +163,28 @@ PHP)));
         $this->assertSame(0.0, \pmssDynamicIopsContention(70.0, null, [['full' => null, 'held' => true]]));
     }
 
+    public function testScalingCannotTurnInvalidNewestPressureIntoEvidence(): void
+    {
+        foreach ([0.0, 5.0, 50.0] as $contention) {
+            $rows = [['time' => 4000, 'host' => 100.0, 'contention' => $contention]];
+            foreach (['psiFullAvg300' => 'blend', 'cpuIowaitPct' => 'iowait_blend'] as $field => $blend) {
+                foreach ([101, 150, '200', PHP_FLOAT_MAX, INF, NAN, -1, null, [], true, 'bad'] as $invalid) {
+                    $sample = ['time' => 4000, 'psiFullAvg300' => 100.0, 'cpuIowaitPct' => 100.0];
+                    $sample[$field] = $invalid;
+                    $pressure = \pmssDynamicIopsPressure(\pmssDynamicIopsContentionScale([$sample], $rows), 4000);
+                    $this->assertSame(null, $pressure[$blend]);
+                    $this->assertSame($contention, $pressure[$blend === 'blend' ? 'iowait_blend' : 'blend']);
+                }
+            }
+            foreach ([0.0, 100.0] as $valid) {
+                $sample = ['time' => 4000, 'psiFullAvg300' => $valid, 'cpuIowaitPct' => $valid];
+                $pressure = \pmssDynamicIopsPressure(\pmssDynamicIopsContentionScale([$sample], $rows), 4000);
+                $this->assertSame($valid * $contention / 100, $pressure['blend']);
+                $this->assertSame($pressure['blend'], $pressure['iowait_blend']);
+            }
+        }
+    }
+
     public function testScaleUsesTheNearestRowWithinHalfABucket(): void
     {
         $rows = [['time' => 1000, 'host' => 80.0, 'contention' => 20.0], ['time' => 1300, 'host' => 0.0, 'contention' => 0.0]];
