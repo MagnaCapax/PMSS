@@ -71,6 +71,7 @@ function pmssUserConfigCliUsage(): string
             pmssCliHelpLine('--docker-enabled=true|false', 'Persist the rootless Docker policy for this user.'),
             pmssCliHelpLine('--lighttpd-min-threads=THREADS', 'Persist a php-cgi worker floor (capped at 48); 0 restores CPU-derived sizing.'),
             pmssCliHelpLine('--swap-max-mib=MIB|infinity|auto', 'Swap headroom above the RAM limit (cgroup v1); auto = host default min(swap, clamp(500 MiB, RAM/divider, 12 GiB)).'),
+            pmssCliHelpLine('--public-request-streaming=true|false', 'Stream public-route request bodies (default: false); used alone, saves and reloads nginx only.'),
             pmssCliHelpLine('-h, --help', 'Show this help and exit.'),
         ]),
         'Examples' => [

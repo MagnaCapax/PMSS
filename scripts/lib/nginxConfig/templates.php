@@ -20,6 +20,7 @@ function pmssNginxUserSubdomainTemplates(): array
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
         include /etc/nginx/proxy_params;
+##publicRequestBuffering##
         proxy_http_version 1.1;
         limit_rate_after 100m;
         limit_rate 32768k;

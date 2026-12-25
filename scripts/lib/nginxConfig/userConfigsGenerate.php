@@ -25,6 +25,14 @@ const PMSS_NGINX_USER_CONFIG_GENERATED = 'generated';
 const PMSS_NGINX_USER_CONFIG_SKIPPED = 'skipped';
 const PMSS_NGINX_USER_CONFIG_WRITE_FAILED = 'write_failed';
 
+/** Emit only a fixed directive; removing its whole line preserves buffered output byte for byte. */
+function pmssNginxPublicRequestBufferingRender(string $template, bool $streaming): string
+{
+    $directive = $streaming ? '        proxy_request_buffering off;' : '';
+    return str_replace(['##publicRequestBuffering##'."\n", '##publicRequestBuffering##'],
+        [$streaming ? $directive."\n" : '', $directive], $template);
+}
+
 /**
  * Write an explicit warning when nginx config generation skips a user.
  */
@@ -87,6 +95,7 @@ function pmssCreateNginxConfigWriteSubdomainConfigs(array $ctx, string $user, st
     // warning), unchanged.
     $publicSslBlock = pmssNginxUserSslBlock($ownFqdn, $hostSslBlock);
     $config = strtr((string) ($ctx['public'.$prefix.'Template'] ?? ''), $replacements + ['##host##' => $publicHost, '##ssl_block##' => $publicSslBlock]);
+    $config = pmssNginxPublicRequestBufferingRender($config, !$suspended && !$moved && ($ctx['publicRequestStreaming'] ?? false) === true);
     return pmssCreateNginxConfigWriteFile((string) ($ctx['subdomainConfigDir'] ?? '/etc/nginx/conf.d').'/pmss-user-'.$user.'.conf', $config, $user, 'public'.$label.' subdomain config');
 }
 
@@ -118,8 +127,17 @@ function pmssCreateNginxConfigGenerateUser(string $thisUser, array $ctx, bool $s
 
     $portFile = $runtimePortDir.'/lighttpd-'.$thisUser;
     $isSuspended = is_dir($homeDir.'/www-disabled');
-    $movedUntil = pmssUserMovedUntil($thisUser, $ctx['userConfigStore'] ?? null);
+    // Share the authoritative read for moved state and the opt-in; never read a home setting.
+    $payload = ($ctx['userConfigStore'] ?? new UserConfigStore())->get($thisUser) ?? [];
+    $movedUntil = $payload['movedUntil'] ?? null;
     $isMoved = !$isSuspended && $movedUntil !== null;
+    $streaming = $payload['publicRequestStreaming'] ?? false;
+    // The legacy toggle normalizer accepts arbitrary truthy values: require a recognized opt-in too.
+    $ctx['publicRequestStreaming'] = !$isSuspended && !$isMoved
+        && pmssUserConfigNormaliseToggleValue($payload, 'publicRequestStreaming', false)
+        && (in_array($streaming, [true, 1], true)
+            || (is_string($streaming) && strpos($streaming, "\0") === false
+                && pmssValueMatchesNormalized($streaming, ['true', '1', 'yes', 'on'])));
 
     $suspendedTemplate = $ctx['suspendedTemplate'] ?? false;
     $userTemplate = $ctx['userTemplate'] ?? false;
@@ -201,6 +219,7 @@ function pmssCreateNginxConfigGenerateUser(string $thisUser, array $ctx, bool $s
         }
     }
     $userConfig = strtr($template, $replacements);
+    $userConfig = pmssNginxPublicRequestBufferingRender($userConfig, $ctx['publicRequestStreaming']);
 
     if (!pmssCreateNginxConfigWriteFile($managedPaths['user'], $userConfig, $thisUser, $isSuspended ? 'user suspended config' : 'user config')) return PMSS_NGINX_USER_CONFIG_WRITE_FAILED;
     $writtenPaths[] = $managedPaths['user'];

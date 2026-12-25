@@ -23,7 +23,7 @@ class UserConfigStore {
     function get($user) { $GLOBALS['events'][] = 'get'; return $GLOBALS['existing']; }
     function persist($user, $payload) {
         $GLOBALS['events'][] = 'persist'; $GLOBALS['payload'] = $payload;
-        return !in_array($GLOBALS['case'], ['persist-failed', 'bonus-persist-failed'], true);
+        return !in_array($GLOBALS['case'], ['persist-failed', 'bonus-persist-failed', 'stream-persist-failed'], true);
     }
     function applyFallbacks($user, $payload) { throw new \RuntimeException('Unexpected billing fallback'); }
 }
@@ -45,7 +45,7 @@ function pmssWelcomeUserMessageSet($user, $home, $message) { $GLOBALS['events'][
 function pmssUserConfigApplyGpuPolicy($user, $existing, $payload) { $GLOBALS['events'][] = 'gpu'; }
 function pmssWriteTorrentThrottle($user, $cap) { $GLOBALS['events'][] = ['throttle', $cap]; return true; }
 function runStep($label, $command) {
-    $GLOBALS['events'][] = [$label, $command]; return $GLOBALS['case'] === 'refresh-failed' ? 1 : 0;
+    $GLOBALS['events'][] = [$label, $command]; return in_array($GLOBALS['case'], ['refresh-failed', 'stream-refresh-failed'], true) ? 1 : 0;
 }
 PHP, [], [
             'die(' => 'fixtureDie(', 'exit(0)' => 'fixtureExit(0)',
@@ -58,11 +58,18 @@ $cases = ['full' => ['1024', '200'], 'named' => ['', '', '--io-weight=300'],
     'bonus' => ['', '', '--bonus-quota-gib=25'], 'bonus-persist-failed' => ['', '', '--bonus-quota-gib=25'],
     'missing' => ['1024', '200'], 'system' => ['1024', '200'], 'no-home' => ['1024', '200'],
     'invalid-toggle' => ['1024', '200', '--docker-enabled=invalid'],
+    'stream-on' => ['--public-request-streaming=true'], 'stream-off' => ['--public-request-streaming=false'],
+    'stream-persist-failed' => ['--public-request-streaming=true'],
+    'stream-refresh-failed' => ['--public-request-streaming=true'],
+    'stream-retry' => ['--public-request-streaming=true'],
+    'stream-full' => ['1024', '200', '--public-request-streaming=true'],
+    'stream-mixed' => ['--public-request-streaming=true', '--lighttpd-min-threads=18'],
     'invalid-floor' => ['1024', '200', '--lighttpd-min-threads=-1']];
 foreach ($cases as $GLOBALS['case'] => $args) {
     $GLOBALS['events'] = []; $GLOBALS['stderr'] = ''; $GLOBALS['payload'] = null;
     $GLOBALS['existing'] = ['ramMiB' => 512, 'quota' => 100, 'quotaBurst' => 125, 'rtorrentPort' => 5000,
         'billingServiceId' => 1, 'billingClientId' => 2, 'IOWeight' => 100, 'uploadThrottleKib' => 64];
+    if ($GLOBALS['case'] === 'stream-retry') $GLOBALS['existing']['publicRequestStreaming'] = true;
     $status = 0; [$result, $stdout] = \pmssTestingStdoutCapture(static function () use ($args, &$status) {
         try { return pmssUserConfigPrepare(array_merge(['userConfig.php', 'fixtur01'], $args)); }
         catch (FixtureExit $exit) { $status = $exit->getCode(); }
@@ -102,6 +109,26 @@ PHP));
         }
         $this->assertSame([1, '', "Invalid --lighttpd-min-threads value; expected a non-negative integer\n", []],
             array_slice($rows['invalid-floor'], 0, 4));
+
+        $reload = ['Configuring public request streaming', "/scripts/util/createNginxConfig.php '--user' 'fixtur01' '--reload'"];
+        foreach (['stream-on' => true, 'stream-off' => false, 'stream-retry' => true] as $case => $enabled) {
+            $this->assertSame([0, '', '', array_merge($prefix, ['persist', $reload])], array_slice($rows[$case], 0, 4), $case);
+            $this->assertSame($enabled, $rows[$case][4]['publicRequestStreaming']);
+            $this->pmssAssertArraySubsetSame(['ramMiB' => 512, 'quota' => 100, 'quotaBurst' => 125,
+                'rtorrentPort' => 5000, 'IOWeight' => 100, 'uploadThrottleKib' => 64], $rows[$case][4]);
+            $this->assertSame(null, $rows[$case][5], 'routing-only preparation exits before service configuration');
+        }
+        $this->assertSame([1, '', "Error: failed to persist user config for fixtur01\n",
+            array_merge($prefix, ['persist', ['log', 'fixtur01', 'userConfig: user store write failed; no settings applied']])],
+            array_slice($rows['stream-persist-failed'], 0, 4));
+        $this->assertSame([1, '', "Error: nginx config refresh failed; public request streaming saved, rerun userConfig.php\n",
+            array_merge($prefix, ['persist', $reload])], array_slice($rows['stream-refresh-failed'], 0, 4));
+        $this->assertSame(true, $rows['stream-refresh-failed'][4]['publicRequestStreaming']);
+        $this->assertSame(['full', 1024, 200], $rows['stream-full'][5]);
+        $this->assertSame(array_merge($prefix, ['persist', $reload, 'gpu']), $rows['stream-full'][3]);
+        $this->assertSame(['named', 512, 100], $rows['stream-mixed'][5]);
+        $this->assertSame(array_merge($prefix, ['persist', $reload, ['Configuring lighttpd worker floor',
+            "/scripts/util/userConfigLighttpd.php '--strict' 'fixtur01'"], 'gpu']), $rows['stream-mixed'][3]);
     }
 
     public function testCliRunsPreparedSettingsBeforeLimitsAndServiceConfiguration(): void

@@ -59,6 +59,16 @@ function pmssUserConfigParseGpuEnabledOption($rawOption): ?bool
     }
 }
 
+/** Parse the public-route opt-in with the same strict boolean grammar as GPU policy. */
+function pmssUserConfigParsePublicRequestStreamingOption($rawOption): ?bool
+{
+    try {
+        return pmssUserConfigParseGpuEnabledOption($rawOption);
+    } catch (InvalidArgumentException $exception) {
+        throw new InvalidArgumentException(str_replace('--gpu-enabled', '--public-request-streaming', $exception->getMessage()));
+    }
+}
+
 /** Parse the optional worker floor; the lighttpd planner retains its thread cap. */
 function pmssUserConfigParseLighttpdMinThreadsOption($rawOption): ?int
 {

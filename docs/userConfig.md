@@ -45,6 +45,7 @@ Usage
 - `--upload-throttle-kib=KIB` — persist torrent upload throttle in KiB/s; `0` removes it.
 - `--welcome-message=HTML` — set or clear `~/.config/welcome-message.html`.
 - `--docker-enabled=true|false` — persist the rootless Docker policy for this user.
+- `--public-request-streaming=true|false` — opt into streaming public-route request bodies; default `false`. Used alone, saves the root store and regenerates/reloads nginx without account service reconfiguration.
 - `-h`, `--help` — show the structured help output and exit successfully.
 
 ## Examples
@@ -52,6 +53,7 @@ Usage
 ```bash
 /scripts/util/userConfig.php fixtur01 1024 200
 /scripts/util/userConfig.php fixtur01 --io-weight=300
+/scripts/util/userConfig.php fixtur01 --public-request-streaming=true
 /scripts/util/userConfig.php fixtur01 2048 500 750 300 300 /dev/sda:20M /dev/sda:20M /dev/sda:500 /dev/sda:500 125 150 50 "enable=1 ctrl=user rpct=95.00 rlat=75000 wpct=95.00 wlat=150000 min=50.00 max=150.00" "ctrl=user model=linear rbps=834913556 rseqiops=93622 rrandiops=102913 wbps=618985353 wseqiops=72325 wrandiops=71025" --upload-throttle-kib=2048 --docker-enabled=true
 /scripts/util/userConfig.php fixtur01 --welcome-message='<p>Planned maintenance tonight.</p>'
 ```
@@ -63,6 +65,7 @@ Usage
 - If `RAM_MiB` is below `245`, PMSS persists `dockerEnabled=false` for safety.
 - Named resource options override legacy positional values, and `USERNAME` plus named options reuses the stored RAM/quota baseline without reapplying it to the kernel disk quota. Only the full positional form changes the kernel disk quota.
 - Use `userConfigCgroup.php` directly when you only need targeted slice tuning without the wider quota and service orchestration performed by `userConfig.php`.
+- `publicRequestStreaming` lives in `/etc/seedbox/config/users/<user>.json`; no home file controls it. Only active accounts without moved state emit `proxy_request_buffering off;` on `/public-<user>/`, `/~<user>/` and both public subdomain listeners (own FQDN and stable `*.mcx.fi` names). Missing, malformed, false or unreadable settings retain buffering. The panel, Deluge and WebDAV routes, timeouts, size and connection limits retain their settings. A failed store write prevents regeneration; a failed nginx refresh exits non-zero with the setting saved. Retry the same flag to regenerate and reload after correcting the failure. Reload remains gated on `nginx -t`. Combining the flag with resource or service settings retains normal reconfiguration.
 
 ## Resource parsing compatibility
 
