@@ -37,6 +37,20 @@ class DryRunCronCommandsMachineTest extends TestCase
         return $m;
     }
 
+    /**
+     * The machine's /proc is a fresh mount of the host's own, so a command that reads the host's io pressure there reads the
+     * machine that runs the test. The home owner scan starts no home while that pressure is at 15 or more and waits 300 s between
+     * looks, so a busy runner held it until the run's 120 s timeout. This machine reads a quiet pressure instead; a host with no
+     * pressure file has none in the machine either, and the scan then does not wait.
+     */
+    private function quietIoPressure(MiniMachine $m): MiniMachine
+    {
+        if (is_file('/proc/pressure/io')) {
+            $m->procFile('/proc/pressure/io', "some avg10=0.00 avg60=0.00 avg300=0.00 total=0\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\n");
+        }
+        return $m;
+    }
+
     /** @return array<int,array{rc:int, output:string, calls:array<int, string[]>, changes:string[]}> */
     private function dryAndReal(array $argv, MiniMachine $dry, MiniMachine $real): array
     {
@@ -74,12 +88,22 @@ class DryRunCronCommandsMachineTest extends TestCase
     public function testHomeOwnerScanDryRunWritesNoStateAndTheRealRunDoes(): void
     {
         $argv = ['php', '/scripts/util/homeOwnerScan.php'];
-        [$dry, $real] = $this->dryAndReal($argv, $this->host(), $this->host());
-        $this->assertSame(0, $dry['rc'], 'exit code: '.$dry['output']);
+        [$dry, $real] = $this->dryAndReal($argv, $this->quietIoPressure($this->host()), $this->quietIoPressure($this->host()));
+        $this->assertSame(0, $dry['rc'], 'exit code '.$dry['rc'].' (124 is the run timeout): '.$dry['output']);
         $this->assertStringContainsString('"scanned":1', $dry['output'], 'the dry run did not reach its end');
         $this->assertSame(['added '.self::LOCKS.'/pmss-homeOwnerScan.lock'], $dry['changes'], 'what the dry run changed: '.json_encode($dry['changes']));
-        $this->assertSame(0, $real['rc'], 'exit code of the real run: '.$real['output']);
+        $this->assertSame(0, $real['rc'], 'exit code '.$real['rc'].' of the real run (124 is the run timeout): '.$real['output']);
         $this->assertTrue(in_array('added /var/lib/pmss/ownership-scan/state.json', $real['changes'], true), 'the real run writes no state: '.implode(' | ', $real['changes']));
+    }
+
+    public function testTheScanMachineReadsAQuietIoPressureAndNotTheHostsOwn(): void
+    {
+        if (!is_file('/proc/pressure/io')) {
+            throw new SkipTest('the host has no io pressure file, so the machine has none to isolate from');
+        }
+        $run = $this->quietIoPressure($this->host())->run(['cat', '/proc/pressure/io']);
+        $this->assertSame(0, $run['rc'], 'exit code '.$run['rc'].': '.$run['output']);
+        $this->assertStringContainsString('full avg10=0.00 avg60=0.00 avg300=0.00 total=0', $run['output'], 'the machine still reads the host\'s own pressure: '.$run['output']);
     }
 
     public function testDirectBfqWeightDryRunPlansAndWritesNothing(): void
