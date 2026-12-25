@@ -111,6 +111,9 @@ STUBS;
         $stubs = 'namespace WatchdogShellFixture; $GLOBALS["out"] = ["lock" => null, "starts" => []]; '
             .'function pmssCronLockAcquire($name, ...$rest) { $GLOBALS["out"]["lock"] = $name; return true; } function pmssUserLog(...$a) {} '
             .'function pmssReadRegularFileNetworkPort($path) { return 12345; } '
+            // The rclone start asks the account's own login shell for its rclone version: the probe is answered here, as a release that serves its web UI on a socket.
+            .'function pmssUserWatchdogProcessRunning($account, $process) { return false; } function pmssBuildUserShellCommand($account, $inner) { return "probe"; } '
+            .'function pmssCommandCapture($command, $timeout = 0) { return ["rc" => 0, "stdout" => $command === "probe" ? "rclone v1.69.1\n" : "", "stderr" => ""]; } '
             .'function pmssBuildUserServiceShellCommand($account, $inner) { return json_encode([$account, $inner]); } '
             .'function pmssUserWatchdogRunService($heading, $marker, $names, $message, $specs, ...$rest) { foreach ($specs as $spec) $GLOBALS["out"]["starts"][$spec["processName"]] = json_decode($spec["command"]('.var_export($user, true).'), true); } ';
         $source = $this->pmssEntrypointEvalSource('scripts/cron/'.$cron, 'WatchdogShellFixture').' echo json_encode($GLOBALS["out"]);';
@@ -144,6 +147,11 @@ STUBS;
             foreach ($out['starts'] as $name => [$account, $command]) {
                 $this->assertSame($hostile, $account, $cron.' '.$name.': the account name is handed over whole');
                 $this->assertStringNotContainsString('su ', $command, $cron.' '.$name.': the command does not switch accounts itself');
+            }
+            if ($process === 'rclone') {
+                $this->assertStringContainsString('--rc-addr', $out['starts']['rclone'][1]);
+                // This account name is far too long for a socket path, so the start falls back to the loopback port.
+                $this->assertStringContainsString('127.0.0.1:12345', $out['starts']['rclone'][1], 'a socket path that does not fit keeps the port');
             }
         }
     }
