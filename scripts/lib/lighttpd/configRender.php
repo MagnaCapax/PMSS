@@ -152,6 +152,7 @@ function pmssLighttpdApplyPhpIniContent(string $content, string $user, int $memo
         '/^\s*;?\s*upload_tmp_dir\s*=.*$/m' => 'upload_tmp_dir = /home/'.$user.'/.lighttpd/upload',
         '/^\s*;?\s*error_log\s*=.*$/m' => 'error_log = /home/'.$user.'/.lighttpd/error.log',
         '/^\s*;?\s*session\.upload_progress\.enabled\s*=.*$/m' => 'session.upload_progress.enabled = Off',
+        '/^\h*;?\h*expose_php\h*=.*$/m' => 'expose_php = Off',
     ] as $pattern => $line) {
         $updated = preg_match($pattern, $content)
             ? preg_replace($pattern, $line, $content, 1)

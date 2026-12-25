@@ -184,7 +184,7 @@ LIGHTTPD;
     public function testPhpIniSyncKeepsOtherDirectivesAndAccountOwnership(): void
     {
         $home = $this->pmssMakeTempDir('pmss-php-ini-home-');
-        $path = $this->pmssWriteFile($home.'/.lighttpd/php.ini', "memory_limit = 128M\n; keep this line\n");
+        $path = $this->pmssWriteFile($home.'/.lighttpd/php.ini', "memory_limit = 128M\n; keep this line\nexpose_php = On\n");
         $reason = null;
         $owner = $this->pmssCurrentOwner();
 
@@ -194,6 +194,7 @@ LIGHTTPD;
             "memory_limit = 256M\n", '; keep this line', 'upload_tmp_dir = /home/'.$owner.'/.lighttpd/upload',
         ], $updated);
         $this->assertSame('', $reason);
+        $this->assertSame('', parse_ini_file($path)['expose_php']);
         $this->assertSame(0640, fileperms($path) & 0777);
         $this->assertSame(posix_geteuid(), fileowner($path));
     }
@@ -248,7 +249,7 @@ LIGHTTPD;
         );
 
         $this->assertSame(
-            "; Keep this comment\n[PHP]\nengine = On\nmemory_limit = 512M\nupload_tmp_dir = /home/fixtureacct/.lighttpd/upload\nerror_log = /home/fixtureacct/.lighttpd/error.log\nsession.upload_progress.enabled = Off\n",
+            "; Keep this comment\n[PHP]\nengine = On\nmemory_limit = 512M\nupload_tmp_dir = /home/fixtureacct/.lighttpd/upload\nerror_log = /home/fixtureacct/.lighttpd/error.log\nsession.upload_progress.enabled = Off\nexpose_php = Off\n",
             $updated
         );
     }
@@ -305,15 +306,26 @@ LIGHTTPD;
         $updated = \pmssLighttpdApplyPhpIniContent("engine = On\n", 'fixtureuser', 256);
 
         $this->assertSame(
-            "engine = On\nmemory_limit = 256M\nupload_tmp_dir = /home/fixtureuser/.lighttpd/upload\nerror_log = /home/fixtureuser/.lighttpd/error.log\nsession.upload_progress.enabled = Off\n",
+            "engine = On\nmemory_limit = 256M\nupload_tmp_dir = /home/fixtureuser/.lighttpd/upload\nerror_log = /home/fixtureuser/.lighttpd/error.log\nsession.upload_progress.enabled = Off\nexpose_php = Off\n",
             $updated
         );
         foreach (['', '; error_log = php_errors.log', 'error_log = syslog', 'error_log =', '  ; error_log = /tmp/errors'] as $line) {
             $rendered = \pmssLighttpdApplyPhpIniContent("engine = On\n".$line."\n", 'fixtureuser', 256);
-            $this->assertSame(5, substr_count($rendered, "\n"));
+            $this->assertSame(6, substr_count($rendered, "\n"));
             $path = $this->pmssWriteFile($this->pmssMakeTempFile('pmss-http-phpini-'), $rendered);
             $this->assertSame('/home/fixtureuser/.lighttpd/error.log', parse_ini_file($path)['error_log']);
             $this->assertSame($rendered, \pmssLighttpdApplyPhpIniContent($rendered, 'fixtureuser', 256));
+        }
+    }
+
+    public function testPhpIniDefaultsKeepThePhpVersionOutOfResponseHeaders(): void
+    {
+        $this->assertSame('', parse_ini_string($this->pmssReadRepoFile('etc/skel/.lighttpd/php.ini'))['expose_php']);
+        foreach (['expose_php = On', '  ; expose_php = On', 'expose_php=1', 'expose_php = Off', ''] as $line) {
+            $rendered = \pmssLighttpdApplyPhpIniContent("[PHP]\n".$line."\n", 'user01', 256);
+            $this->assertSame('', parse_ini_string($rendered)['expose_php']);
+            $this->assertSame(1, substr_count($rendered, 'expose_php'));
+            $this->assertSame($rendered, \pmssLighttpdApplyPhpIniContent($rendered, 'user01', 256));
         }
     }
 
