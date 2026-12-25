@@ -6,6 +6,16 @@ require_once dirname(__DIR__, 3).'/motd/Generator.php';
 
 class MotdRenderTest extends TestCase
 {
+    public function testLoginOffersACopyableAiQuestionAndInstallFallback(): void
+    {
+        $template = $this->pmssReadRepoFile('etc/seedbox/config/template.motd');
+        foreach ([false, true] as $color) {
+            $banner = \Motd::renderMotdTemplate($template, self::MODEL, $color);
+            $this->assertMatches('/^ +pikkumies "[^"\r\n]+"$/m', $banner);
+            $this->assertStringContainsAllStrings(['install-pikkumies.sh', 'support --help', 'docker-help'], $banner);
+        }
+    }
+
     public function testNetworkFallbackAndWarningBytes(): void
     {
         foreach (['', 'unknown', 'Unknown!', ' N/A ', ' 1000Mb/s ', '0'] as $speed) {

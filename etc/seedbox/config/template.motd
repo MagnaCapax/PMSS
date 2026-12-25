@@ -28,13 +28,11 @@ Install *ARR + Jellyfin Media Package: https://pulsedmedia.com/clients/announcem
 WireGuard: https://github.com/MagnaCapax/PMSS/blob/main/docs/wireguard.md
 LinuxServer.io containers: https://github.com/MagnaCapax/PMSS/blob/main/docs/linuxserver.io.md
 
-List containers: `docker ps`
-For usage tips run `docker-help`.
-
 Handy commands:
   pikkumies        AI assistant for your box   (install: install-pikkumies.sh)
+    pikkumies "How much disk space do I have left?"
   userShowLimits   Show your CPU / RAM / disk quota
-  support          Contact Pulsed Media support
+  support --help   Learn how to submit a support ticket
   docker ps        List your containers
   docker-help      Docker usage tips
 
