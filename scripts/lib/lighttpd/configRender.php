@@ -204,6 +204,8 @@ function pmssLighttpdSyncPhpIni(string $phpIniPath, string $user, int $memoryLim
 
     if ($phpIniContent === null) {
         pmssUserFileApplyMetadata($phpIniPath, $user, 0640);
+        $failureReason = 'update';
+        return false;
     }
 
     return true;

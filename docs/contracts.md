@@ -2378,6 +2378,7 @@ Automation often invokes these utilities; below are expected inputs and effects.
 - scripts/util/configureLighttpd.php [<user>]
 - Behavior: Renders per-user lighttpd vhost/fastcgi config from templates. With a username, targets only that user; otherwise (no args) refreshes all.
   - The skeleton and per-account `php.ini` refresh default `expose_php` to `Off` (Refs #1434). The refresh replaces the first matching setting or appends it if absent. Later account overrides survive. Check the `X-Powered-By` header on PHP responses after php-cgi restarts.
+  - A failed `php.ini` read still attempts metadata repair. The strict refresh reports an incomplete update so the next run retries this account. Default CLI exit codes are unchanged.
   - FastCGI adaptive spawning: `max-load-per-proc` follows the rendered `PHP_FCGI_CHILDREN` worker count (shipped default 6). Lighttpd spawns another backend only when every backend has more in-flight requests than that count; `min-procs`, resource-derived `max-procs`, and idle retirement remain unchanged. Before fleet rollout, canary repeated dashboard opens and compare process counts and lighttpd error logs (Refs #1197).
   - Logging: the managed template pipes access and daemon errors to their existing files in `~/.lighttpd/`. The logger appends as the account, so both files remain quota-bound and the hourly access-log trimmer remains active.
     The trimmer in `scripts/lib/lighttpd/accessLog.php` requires native integer

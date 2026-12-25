@@ -212,7 +212,15 @@ LIGHTTPD;
         unlink($path);
         link($outside, $path);
         $this->assertFalse(\pmssLighttpdPhpIniWrite($path, $this->pmssCurrentOwner(), 'new'));
+        // A refused read cannot count as a completed refresh even if metadata repair ran.
+        $this->assertFalse(\pmssLighttpdSyncPhpIni($path, $this->pmssCurrentOwner(), 256, $reason));
+        $this->assertSame('update', $reason);
         $this->assertSame('keep', file_get_contents($outside));
+
+        unlink($outside);
+        $this->assertTrue(\pmssLighttpdSyncPhpIni($path, $this->pmssCurrentOwner(), 256, $reason));
+        $this->assertSame('', $reason);
+        $this->assertSame('256M', parse_ini_file($path)['memory_limit']);
     }
 
     public function testProxyPortEnsureRejectsSymlinkTarget(): void
