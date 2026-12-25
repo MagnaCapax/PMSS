@@ -4,6 +4,10 @@ location = /user-##username/hermes {
         return 308 /user-##username/hermes/;
 }
 location ^~ /user-##username/hermes/ {
+        # Basic credentials reach this account's web server only when they name this account.
+        if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
+                return 403;
+        }
         # lighttpd keeps panel authentication, then clears Authorization before the account relay.
         proxy_pass http://127.0.0.1:##serverPort/user-##username/hermes/;
 ##PMSS_HERMES_RELAY_HEADERS##
@@ -39,6 +43,10 @@ location = /user-##username/pikkumies {
         return 308 /user-##username/pikkumies/;
 }
 location ^~ /user-##username/pikkumies/ {
+        # Basic credentials reach this account's web server only when they name this account.
+        if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
+                return 403;
+        }
         # lighttpd keeps panel authentication, then clears Authorization before the account relay.
         proxy_pass http://127.0.0.1:##serverPort/user-##username/pikkumies/;
 ##PMSS_HERMES_RELAY_HEADERS##
@@ -73,6 +81,10 @@ location = /user-##username/pikkumies-hermes {
         return 308 /user-##username/pikkumies-hermes/;
 }
 location ^~ /user-##username/pikkumies-hermes/ {
+        # Basic credentials reach this account's web server only when they name this account.
+        if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
+                return 403;
+        }
         # lighttpd keeps panel authentication, then clears Authorization before the account relay.
         proxy_pass http://127.0.0.1:##serverPort/user-##username/pikkumies-hermes/;
 ##PMSS_HERMES_RELAY_HEADERS##
@@ -107,6 +119,10 @@ location ^~ /user-##username/pikkumies-hermes/ {
 location /user-##username/ {
         # Browser-only dialog query: drop before lighttpd's parser (its control-character switch is server-wide).
         if ($uri = /user-##username/qbittorrent/addtorrent.html) { set $args ""; }
+        # Basic credentials reach this account's web server only when they name this account.
+        if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
+                return 403;
+        }
         proxy_pass http://127.0.0.1:##serverPort/user-##username/;
         # A page here may not widen a service worker's scope over other paths on this host.
         proxy_hide_header Service-Worker-Allowed;
@@ -130,6 +146,10 @@ location ^~ /~##username/__pmss-ui- { return 404; }
 location /public-##username/ {
         # A tenant's challenge must never replace the shared panel's cached Basic realm.
         proxy_hide_header WWW-Authenticate;
+        # Basic credentials reach this account's web server only when they name this account.
+        if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
+                return 403;
+        }
         proxy_pass http://127.0.0.1:##serverPort/;
         # A page here may not widen a service worker's scope over other paths on this host.
         proxy_hide_header Service-Worker-Allowed;
@@ -177,6 +197,10 @@ location /public-##username/ {
 # to lighttpd and 403 every request.
 location /~##username/ {
         proxy_hide_header WWW-Authenticate;
+        # Basic credentials reach this account's web server only when they name this account.
+        if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
+                return 403;
+        }
         proxy_pass http://127.0.0.1:##serverPort/;
         # A page here may not widen a service worker's scope over other paths on this host.
         proxy_hide_header Service-Worker-Allowed;
@@ -212,6 +236,10 @@ location /webdav-##username/ {
         if ($http_sec_fetch_dest !~ ^(|document|image|audio|video|track)$) {
                 return 403;
         }
+        # Basic credentials reach this account's web server only when they name this account.
+        if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
+                return 403;
+        }
         proxy_pass http://127.0.0.1:##serverPort/webdav-##username/;
         # A page here may not widen a service worker's scope over other paths on this host.
         proxy_hide_header Service-Worker-Allowed;
@@ -235,9 +263,13 @@ location = /deluge-##username {
 
 location /deluge-##username/ {
     # Legacy Deluge URL path: proxy to lighttpd so POST clients don't trip on redirects.
-    proxy_pass http://127.0.0.1:##serverPort/deluge-##username/;
     # A tenant's challenge must never replace the shared panel's cached Basic realm.
     proxy_hide_header WWW-Authenticate;
+    # Basic credentials reach this account's web server only when they name this account.
+    if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
+            return 403;
+    }
+    proxy_pass http://127.0.0.1:##serverPort/deluge-##username/;
     # A page here may not widen a service worker's scope over other paths on this host.
     proxy_hide_header Service-Worker-Allowed;
     proxy_cookie_path /deluge-##username/ /deluge-##username/;

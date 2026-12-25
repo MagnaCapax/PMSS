@@ -7,6 +7,7 @@
 
 require_once __DIR__.'/userConfigsReconcile.php';
 require_once __DIR__.'/moved.php';
+require_once __DIR__.'/basicOwner.php';
 
 /** The trusted nginx-to-lighttpd hop must be emitted together in every relay location. */
 function pmssPikkumiesUiRelayHeaders(): string
@@ -216,6 +217,9 @@ function pmssCreateNginxConfigGenerateUser(string $thisUser, array $ctx, bool $s
         // Older templates may still request the legacy Deluge web port.
         if (strpos($template, '##delugeWebPort') !== false) {
             $replacements['##delugeWebPort'] = (string) pmssCreateNginxConfigLegacyDelugeWebPort($runtimePortDir, $thisUser);
+        }
+        if (strpos($template, '##basicOwner') !== false) {
+            $replacements['##basicOwner'] = pmssNginxBasicOwnerPattern($thisUser);
         }
     }
     $userConfig = strtr($template, $replacements);
