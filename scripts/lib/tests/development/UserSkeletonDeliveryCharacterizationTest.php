@@ -53,10 +53,17 @@ class UserSkeletonDeliveryCharacterizationTest extends FunctionObservationTestCa
             ['patched legacy legacy', [['legacy', 'patched legacy']], 'patched legacy patched legacy'],
             [$sentinel.' legacy patched legacy', [['legacy', 'patched legacy']], $sentinel.' patched legacy patched legacy'],
             ['abab', [['ab', 'bab']], 'abab'],
+            ['legacy patched legacy legacy', [['legacy', 'patched legacy']], 'patched legacy patched legacy patched legacy'],
+            ['bababab', [['ab', 'bab']], 'bababab'],
+            // Short replacement text must never rewrite an implementation's protection marker.
+            ['a ab a', [['a', 'ab']], 'ab ab ab'],
+            ["own\0edit\r\nob_flush(); @ob_flush();", [['ob_flush();', '@ob_flush();']], "own\0edit\r\n@ob_flush(); @ob_flush();"],
+            ['legacy', [['legacy', 'legacy']], 'legacy'],
             ['legacy', [['legacy', 'middle'], ['middle', 'final']], 'final'],
             ['patched', [['legacy', 'patched']], 'patched'],
             ['', [['legacy', 'patched']], ''],
             ['legacy', [['', 'patched']], 'legacy'],
+            ['legacy', [['', '']], 'legacy'],
             ['legacy', [['legacy', '']], ''],
             ['legacy', [], 'legacy'],
         ] as [$content, $pairs, $expected]) {
@@ -64,6 +71,9 @@ class UserSkeletonDeliveryCharacterizationTest extends FunctionObservationTestCa
             $result = $this->trace('pmssUserPatchWritableStrings', '$GLOBALS["content"] = '.var_export($content, true).';'
                 .'pmssUserPatchWritableStrings("/fixture/home/fixtur01/file", '.var_export($replacements, true).');');
             $this->pmssAssertArraySubsetSame(['content' => $expected, 'events' => $expected !== $content ? [['write']] : []], $result);
+            $rerun = $this->trace('pmssUserPatchWritableStrings', '$GLOBALS["content"] = '.var_export($expected, true).';'
+                .'pmssUserPatchWritableStrings("/fixture/home/fixtur01/file", '.var_export($replacements, true).');');
+            $this->pmssAssertArraySubsetSame(['content' => $expected, 'events' => []], $rerun);
         }
     }
 

@@ -26,17 +26,12 @@ function pmssUserPatchWritableStrings(string $path, array $replacements): void
 {
     pmssUserPatchWritableFile($path, static function (string $updated) use ($replacements): string {
         foreach ($replacements as $replacement) {
-            $placeholder = '';
-            if (strpos($replacement['patched'], $replacement['legacy']) !== false
-                && strpos($updated, $replacement['patched']) !== false) {
-                $placeholder = '__PMSS_PATCHED_'.sha1($replacement['patched']).'__';
-                while (strpos($updated, $placeholder) !== false) {
-                    $placeholder .= '_X';
-                }
-                $updated = str_replace($replacement['patched'], $placeholder, $updated);
-            }
-            // str_replace applies these in order and ignores an empty placeholder.
-            $updated = str_replace([$replacement['legacy'], $placeholder], $replacement['patched'], $updated);
+            $legacy = $replacement['legacy'];
+            $patched = $replacement['patched'];
+            // Protect complete patched spans; replace only the gaps, without mutable sentinels.
+            $updated = $legacy !== '' && strpos($patched, $legacy) !== false
+                ? implode($patched, str_replace($legacy, $patched, explode($patched, $updated)))
+                : str_replace($legacy, $patched, $updated);
         }
         return $updated;
     });

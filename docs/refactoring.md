@@ -2960,3 +2960,61 @@ delta: 0; concepts delta: 0; no behavior lock added; simplification remains unme
 Only this record changed. Diff/whitespace review applies; no PHP/shell files or
 symbols changed. Tests remain on the testing VM/CI; cooling files and the
 protected harness remain unchanged.
+
+### 2026-12-25: ruTorrent compatibility patch protection (#1454 follow-up)
+
+The review following the compression delivery repair covered the normal account
+update, full-tree upgrade, shared compatibility patcher, metadata-preserving
+publication and CI. `pmssUserPatchWritableStrings()` now splits around complete
+patched spans, replaces only the gaps and rejoins them. This removes generated
+markers, hashing and the marker-collision loop (runtime physical LOC -5; no new
+helper, dependency or configuration). It also fixes a marker-corruption edge:
+replacing `a` with `ab` in `a ab a` previously rewrote the temporary marker itself
+and left it in the output; the required result is `ab ab ab`.
+
+The existing characterization test now covers that defect, overlapping protected
+spans, multiple matches, binary/CRLF account edits, identical/empty replacements
+and no-write reruns. The added marker case fails against the old implementation.
+An additional differential check compared all content strings of length 0–6
+and search/replacement strings of length 0–3 over `g,h`: 28,575 identical results.
+Those letters intentionally avoid the old marker alphabet; `a,b` exposed the
+defect above. File read refusals, ownership/mode preservation, atomic publication,
+per-patch write order and exception propagation retain their existing boundaries.
+
+Transformation-only measurements used PHP 8.4.27, in-memory reads/writes through
+the same guarded entry point, and the median of five batches of 10,000 calls.
+The bundled files supplied the payload; reversing each exact patch created its
+legacy variant. Times are milliseconds per batch, not end-to-end updater times:
+
+| File / variant | Bytes | Before | After |
+| --- | ---: | ---: | ---: |
+| RSS action / legacy | 8,097 | 122.3 | 119.0 |
+| RSS action / patched | 8,098 | 187.8 | 92.6 |
+| Spectrogram init / legacy | 4,240 | 47.7 | 45.5 |
+| Spectrogram init / patched | 4,264 | 77.4 | 42.9 |
+| Settings interval / legacy | 12,026 | 47.9 | 44.8 |
+| Settings interval / patched | 12,047 | 23.1 | 23.0 |
+
+CI for compression commit `278011da8` completed successfully in
+[run 51743980482](https://github.com/MagnaCapax/PMSS/actions/runs/51743980482):
+8,472 tests, zero failures, 81 environment-dependent skips, both PHP 7.3 jobs and
+all required lint checks passed. Advisory PHPStan reported 1,500 findings; a green
+workflow does not mean a clean advisory scan. The duplicate PHP 7.3 job names are
+retained because required-status consumers were not established. No validation
+gate is removed, skipped or weakened. The full-tree upgrade's configuration
+regeneration remains separate from the bounded, additive compression migration
+under ADRs 0036/0213; consolidating those paths would change preservation semantics.
+
+For this follow-up, the local targeted run selected 142 tests: 141 passed and one
+pre-existing PHP 8.4 failure remained in `testOnlyFixedHttprpcModesUseTrustedCalls`
+(the fixture's absent `apiVersion` property emits a warning into its JSON).
+That same failure occurs before the runtime change. Production deployment and
+live full-disk/quota acceptance are outside this change.
+
+Changed-file syntax, `test-bash.sh`, `php73-compat-scan.sh`, `php-lint-compat.sh`,
+`docblock-lint.sh`, `doctrine-lint.sh` and whitespace checks passed locally.
+The shell runner exercised syntax/trailing-return/timeout checks; shellcheck and
+shfmt were unavailable locally and are installed by CI. No callable was removed;
+the marker remains only as an account-content preservation fixture. Replacing
+the new protection with plain `str_replace()` in an isolated archive made the
+characterization test fail, confirming the test detects lost protection.

@@ -1471,6 +1471,13 @@ Sub-handlers:
     non-string transformer results are ignored without conversion. Boundary
     throwables propagate unchanged. `UserWritablePatchBoundarySafetyTest` covers
     read refusal, transformation and publication failures with intercepted I/O.
+- pmssUserPatchWritableStrings(string $path, array $replacements): void
+  - Applies literal replacement rows in order through the same guarded writer.
+    When patched text contains legacy text, complete patched spans are protected
+    before replacing the gaps, including matches overlapping a protected span.
+    No temporary marker is inserted into account content. Empty search strings
+    do nothing; empty replacements delete matching text. Unchanged results do
+    not publish. The catalog's reruns preserve account edits and avoid writes.
 
 ---
 
