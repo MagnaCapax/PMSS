@@ -8,7 +8,7 @@
 
 require_once dirname(__DIR__).'/runtime.php';
 require_once __DIR__.'/restartSpace.php';
-pmssRequireRelativeFiles(__DIR__, ['log.php', 'selection.php', 'serviceLaunch.php']);
+pmssRequireRelativeFiles(__DIR__, ['log.php', 'selection.php', 'serviceLaunch.php', 'shadow.php']);
 require_once __DIR__.'/userConfigStore.php';
 require_once __DIR__.'/watchdogTimeout.php';
 pmssRequireRelativeFiles(__DIR__, ['watchdogProcess.php', 'watchdogSnapshot.php', 'watchdogPolicy.php']);
@@ -20,10 +20,15 @@ function pmssUserWebRootUnavailable(string $username, string $homeRoot = '/home'
     return is_dir($homeDir.'/www-disabled') || !is_dir($homeDir.'/www');
 }
 
-/** Park managed services for unavailable web roots and migrated old copies. */
-function pmssUserServicesParked(string $username, string $homeRoot = '/home'): bool
+/**
+ * Park managed services for unavailable web roots, migrated old copies and accounts whose login is locked and expired.
+ * The last case is suspend.php's own pair (ADR 0406): a start for such an account is refused by `su`, so every try
+ * only fails. It holds even when the web root swap did not happen (a refused archive step) or was undone by hand.
+ */
+function pmssUserServicesParked(string $username, string $homeRoot = '/home', string $shadowPath = '/etc/shadow'): bool
 {
-    return pmssUserWebRootUnavailable($username, $homeRoot) || pmssUserMovedUntil($username) !== null;
+    return pmssUserWebRootUnavailable($username, $homeRoot) || pmssUserMovedUntil($username) !== null
+        || pmssUserShadowLockedAndExpired($username, $shadowPath);
 }
 
 function pmssUserWatchdogServiceSpec(string $processName, $command, string $userLogMessage, string $serviceLabel = '', array $options = []): array
