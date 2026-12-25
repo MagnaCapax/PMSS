@@ -1,3 +1,8 @@
+# OS logs are kept as 35 daily generations: 30 days of history plus five days of
+# slack for a missed rotation (ADR 0390, #1457). Kernel and system history is what
+# an investigation reads after an incident, and journald holds only about a day on a
+# busy host (its file-count limit binds first), so these files are the long store.
+# auth.log has its own stanza below (ADR 0355, ADR 0357).
 /var/log/syslog
 /var/log/mail.info
 /var/log/mail.warn
@@ -12,7 +17,7 @@
 /var/log/messages {
     daily
     maxsize 500M
-    rotate 7
+    rotate 35
     missingok
     notifempty
     compress

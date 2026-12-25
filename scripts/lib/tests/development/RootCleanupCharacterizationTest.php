@@ -145,7 +145,7 @@ class RootCleanupCharacterizationTest extends FunctionObservationTestCase
     /** Security logs files for the last-tier tests: path => size, and path => mtime (oldest first by mtime). */
     private const SECURITY_FIXTURE = [
         'files' => ['/var/log/auth.log.92.gz' => 300, '/var/log/auth.log.50.gz' => 300, '/var/log/wtmp.1' => 300,
-            '/var/log/auth.log.1' => 300, '/var/log/kern.log.1' => 20],
+            '/var/log/auth.log.1' => 300, '/var/log/daemon.log.1' => 20],
         'mtimes' => ['/var/log/auth.log.92.gz' => 100, '/var/log/auth.log.50.gz' => 200, '/var/log/wtmp.1' => 250,
             '/var/log/auth.log.1' => 300],
     ];
@@ -163,7 +163,7 @@ class RootCleanupCharacterizationTest extends FunctionObservationTestCase
         $fixture = self::SECURITY_FIXTURE;
         $options = ['extraFiles' => $fixture['files'], 'mtimes' => $fixture['mtimes']];
         $result = $this->cleanupRun(['--apply', '--quiet'], $options);
-        $this->assertSame(['/var/log/syslog.1', '/var/log/kern.log.1', '/var/log/atop/atop_20260101'], $this->unlinked($result));
+        $this->assertSame(['/var/log/syslog.1', '/var/log/daemon.log.1', '/var/log/atop/atop_20260101'], $this->unlinked($result));
         $entry = $this->jsonEntry($result);
         $this->assertFalse(array_key_exists('security_logs_removed', $entry));
         $this->assertFalse(array_key_exists('security_logs', $entry['freed_bytes']));
@@ -186,7 +186,7 @@ class RootCleanupCharacterizationTest extends FunctionObservationTestCase
         $fixture = self::SECURITY_FIXTURE;
         $result = $this->cleanupRun(['--apply', '--quiet'], ['extraFiles' => $fixture['files'], 'mtimes' => $fixture['mtimes'], 'freeAfter' => 500]);
         // Tier one in discovery order first, then the two oldest security logs; the two newest survive.
-        $this->assertSame(['/var/log/syslog.1', '/var/log/kern.log.1', '/var/log/atop/atop_20260101',
+        $this->assertSame(['/var/log/syslog.1', '/var/log/daemon.log.1', '/var/log/atop/atop_20260101',
             '/var/log/auth.log.92.gz', '/var/log/auth.log.50.gz'], $this->unlinked($result));
         $kinds = array_column($result['trace'], 0);
         $this->assertTrue(array_search('exists', $kinds, true) < array_search('stderr', $kinds, true), 'security logs only after the scratch removal');
@@ -206,15 +206,17 @@ class RootCleanupCharacterizationTest extends FunctionObservationTestCase
     /** Emergency that nothing else relieves: every rotated security log goes, live ones never. */
     public function testEmergencyRemovesAllRotatedSecurityLogsButNeverLiveOnes(): void
     {
-        $files = ['/var/log/auth.log' => 5000, '/var/log/wtmp' => 5000, '/var/log/btmp' => 5000, '/var/log/lastlog' => 5000,
-            '/var/log/auth.log.1' => 11, '/var/log/btmp.1' => 12, '/var/log/users.jsonl.1.gz' => 13, '/var/log/pmss/users.log.2.gz' => 14];
+        // ADR 0390: the kernel log is a security log too, so its rotated generation is last tier and the live file is kept.
+        $files = ['/var/log/auth.log' => 5000, '/var/log/wtmp' => 5000, '/var/log/btmp' => 5000, '/var/log/lastlog' => 5000, '/var/log/kern.log' => 5000,
+            '/var/log/auth.log.1' => 11, '/var/log/btmp.1' => 12, '/var/log/users.jsonl.1.gz' => 13, '/var/log/pmss/users.log.2.gz' => 14,
+            '/var/log/kern.log.1' => 15];
         $result = $this->cleanupRun(['--apply', '--quiet'], ['extraFiles' => $files, 'freeAfter' => 500]);
         $unlinked = $this->unlinked($result);
         sort($unlinked);
-        $this->assertSame(['/var/log/atop/atop_20260101', '/var/log/auth.log.1', '/var/log/btmp.1', '/var/log/pmss/users.log.2.gz',
-            '/var/log/syslog.1', '/var/log/users.jsonl.1.gz'], $unlinked);
-        $this->assertSame(4, count($this->jsonEntry($result)['security_logs_removed']));
-        $this->assertSame(11 + 12 + 13 + 14, $this->jsonEntry($result)['freed_bytes']['security_logs']);
+        $this->assertSame(['/var/log/atop/atop_20260101', '/var/log/auth.log.1', '/var/log/btmp.1', '/var/log/kern.log.1',
+            '/var/log/pmss/users.log.2.gz', '/var/log/syslog.1', '/var/log/users.jsonl.1.gz'], $unlinked);
+        $this->assertSame(5, count($this->jsonEntry($result)['security_logs_removed']));
+        $this->assertSame(11 + 12 + 13 + 14 + 15, $this->jsonEntry($result)['freed_bytes']['security_logs']);
     }
 
     /** The floor never drops below 90 whatever --min-pct says, and a below-floor root never reaches the last tier. */
@@ -223,7 +225,7 @@ class RootCleanupCharacterizationTest extends FunctionObservationTestCase
         $fixture = self::SECURITY_FIXTURE;
         $result = $this->cleanupRun(['--apply', '--force', '--quiet', '--min-pct=0'],
             ['extraFiles' => $fixture['files'], 'mtimes' => $fixture['mtimes'], 'free' => 5000, 'freeAfter' => 5000]);
-        $this->assertSame(['/var/log/syslog.1', '/var/log/kern.log.1', '/var/log/atop/atop_20260101'], $this->unlinked($result));
+        $this->assertSame(['/var/log/syslog.1', '/var/log/daemon.log.1', '/var/log/atop/atop_20260101'], $this->unlinked($result));
         $this->assertSame(50, $this->jsonEntry($result)['root_use_pct_after']);
     }
 

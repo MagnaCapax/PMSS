@@ -39,7 +39,8 @@ class DpkgBaselineSelectionTest extends TestCase
     public function testBaselineServedToDebian13KeepsTheOpenvpnPackages(): void
     {
         // configureOpenvpn.php runs on every release and needs both packages. Debian 13 hosts get the
-        // Debian 12 baseline until a captured Debian 13 file is promoted; the promoted file must keep them.
+        // Debian 12 baseline until a captured Debian 13 file is promoted; the promoted file must keep them. It must also
+        // keep rsyslog: Debian 13 does not install it by default, and without it there is no kern.log or auth.log (ADR 0390).
         [$path] = $this->pmssArrayLoggerCapture(function (callable $logger): string {
             return \pmssSelectDpkgSelectionsBaseline(13, $logger);
         });
@@ -51,7 +52,7 @@ class DpkgBaselineSelectionTest extends TestCase
             }
         }
 
-        foreach (['openvpn', 'easy-rsa'] as $package) {
+        foreach (['openvpn', 'easy-rsa', 'rsyslog'] as $package) {
             $this->assertTrue(in_array($package, $installed, true), basename($path).' must select '.$package);
         }
     }

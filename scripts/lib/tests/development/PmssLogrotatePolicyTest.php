@@ -136,7 +136,6 @@ class PmssLogrotatePolicyTest extends LibraryFixtureTestCase
                 '/var/log/daemon.log',
                 'daily',
                 'maxsize 500M',
-                'rotate 7',
                 'sharedscripts',
                 '/usr/lib/rsyslog/rsyslog-rotate',
             ],

@@ -410,14 +410,17 @@ rsyslog log list but rotates it daily with `maxsize 500M` so OS log storms
 cannot grow until the next weekly rotation window.
 
 Login records are kept for at least three months (ADR 0355). `auth.log` has its
-own stanza in that template (`daily`, `rotate 92`); the other OS logs keep
-`rotate 7`. `/etc/logrotate.d/wtmp` and `/etc/logrotate.d/btmp` are Debian's
+own stanza in that template (`daily`, `rotate 92`); the other OS logs (syslog,
+kern.log, cron.log and the rest) keep `rotate 35`, 30 days plus five days of slack
+(ADR 0390). journald is a short buffer, not a long store: its file-count limit
+holds about a day on a busy host. `/etc/logrotate.d/wtmp` and `/etc/logrotate.d/btmp` are Debian's
 files, replaced from `etc/seedbox/config/template.logrotate.wtmp` and
 `template.logrotate.btmp` (`monthly`, `rotate 4`, gzip after the newest
 rotation). The newest rotation stays plain text for `last -f` and `lastb -f`;
 older ones need `gunzip`.
 
-These are security logs, kept longer than the other OS logs on purpose, and
+These are security logs, kept longer than the other OS logs on purpose (kern.log
+joined them in ADR 0390), and
 `scripts/util/safeRootCleanup.php --apply` removes them last, only while root use
 stays at or above `max(--min-pct, 90)` after everything else, oldest first, with
 one stderr warning each (ADR 0357).

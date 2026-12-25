@@ -24,9 +24,9 @@ function pmssSafeRootCleanupMain(array $argv): int
         . "  --json PATH     Per-run JSONL audit (default /var/log/pmss/safe-root-cleanup.jsonl).\n"
         . "  --quiet         Suppress the human summary (cron-friendly).\n\n"
         . "NEVER touches /home, /var/www, customer data, /etc, /root, /boot, or live logs.\n"
-        . "Security logs (auth.log, wtmp, btmp, lastlog, faillog, users.log, users.jsonl) go LAST: rotated\n"
+        . "Security logs (auth.log, kern.log, wtmp, btmp, lastlog, faillog, users.log, users.jsonl) go LAST: rotated\n"
         . "copies are removed only while root use stays >= max(--min-pct, 90)% after everything else,\n"
-        . "oldest first, one stderr warning each (ADR 0357).\n"
+        . "oldest first, one stderr warning each (ADR 0357, ADR 0390).\n"
         . "Not a live-log-storm tool — a filling live syslog/kern.log is fixed by killing the source.\n\n";
 
     if (($parsed = pmssParseCliTokensOrHelp($argv, $help, ['min-pct', 'log-days', 'journal-mb', 'json'])) === null) {

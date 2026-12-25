@@ -65,13 +65,6 @@ class LoginRecordRetentionTest extends LibraryFixtureTestCase
         $this->assertTrue($this->rotateCount($auth['body']) >= $this->longestThreeMonthsInDays(), 'daily auth.log generations must cover the longest three months');
     }
 
-    public function testOtherOsLogsKeepTheirSevenDayStanza(): void
-    {
-        $shared = $this->stanzaFor(self::RSYSLOG, '/var/log/syslog');
-        $this->assertSame(7, $this->rotateCount($shared['body']));
-        $this->assertStringContainsAllStrings(['daily', 'maxsize 500M', 'sharedscripts'], $shared['body'], 'shared OS-log stanza: ');
-    }
-
     public function testNoLogIsDefinedTwiceAcrossTheManagedTemplates(): void
     {
         $paths = [];

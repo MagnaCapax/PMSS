@@ -38,13 +38,14 @@ function pmssSafeRootCleanupLiveLogBasenames(): array
 }
 
 /**
- * Basename prefixes of security logs (ADR 0357): login records and the account
- * lifecycle audit. They are kept longer than other logs on purpose, so cleanup treats
- * them as the LAST class to remove. A prefix match errs toward the last tier.
+ * Basename prefixes of security logs (ADR 0357, ADR 0390): login records, the account
+ * lifecycle audit and the kernel log (exploit and crash traces, a few KB a day). They are
+ * kept longer than other logs on purpose, so cleanup treats them as the LAST class to
+ * remove. A prefix match errs toward the last tier.
  */
 function pmssSafeRootCleanupSecurityLogPrefixes(): array
 {
-    return ['auth.log', 'wtmp', 'btmp', 'lastlog', 'faillog', 'users.log', 'users.jsonl'];
+    return ['auth.log', 'kern.log', 'wtmp', 'btmp', 'lastlog', 'faillog', 'users.log', 'users.jsonl'];
 }
 
 /** Is this path a (rotated or live) security log, judged by its basename prefix? */

@@ -107,16 +107,17 @@ class PmssSafeRootCleanupTest extends TestCase
         }
     }
 
-    /** Security logs (ADR 0357) are classed by basename prefix, any generation, any directory. */
+    /** Security logs (ADR 0357, ADR 0390: the kernel log joined) are classed by basename prefix, any generation, any directory. */
     public function testSecurityLogClassification(): void
     {
         foreach (['/var/log/auth.log', '/var/log/auth.log.1', '/var/log/auth.log.92.gz', '/var/log/auth.log-20261101.gz',
+            '/var/log/kern.log', '/var/log/kern.log.1', '/var/log/kern.log.4.gz', '/var/log/kern.log.35.gz',
             '/var/log/wtmp', '/var/log/wtmp.1', '/var/log/wtmp.4.gz', '/var/log/btmp.1', '/var/log/btmp.3.gz',
             '/var/log/lastlog', '/var/log/lastlog.1', '/var/log/faillog', '/var/log/pmss/users.log.1',
             '/var/log/pmss/users.jsonl.2.gz', '/var/log/pmss/wtmp.1'] as $path) {
             $this->assertTrue(pmssSafeRootCleanupIsSecurityLog($path), "security log: {$path}");
         }
-        foreach (['/var/log/syslog.1', '/var/log/kern.log.4.gz', '/var/log/daemon.log.2.gz', '/var/log/mail.log.1',
+        foreach (['/var/log/syslog.1', '/var/log/kernel-notes.1', '/var/log/daemon.log.2.gz', '/var/log/mail.log.1',
             '/var/log/authentication.log.1', '/var/log/nginx/auth.access.log.2.gz', '/var/log/fail2ban.log.1',
             '/var/log/pmss/users/alice.log.1', '/var/log/pmss/userDbCleanup.log.1.gz', '/var/log/atop/atop_20260101'] as $path) {
             $this->assertFalse(pmssSafeRootCleanupIsSecurityLog($path), "not a security log: {$path}");
@@ -126,11 +127,11 @@ class PmssSafeRootCleanupTest extends TestCase
     /** Last tier, not never: rotated security logs stay deletable by the per-file gate, live ones never. */
     public function testRotatedSecurityLogsStayWhitelistedForTheLastTierAndLiveOnesDoNot(): void
     {
-        foreach (['/var/log/auth.log.1', '/var/log/auth.log.92.gz', '/var/log/wtmp.1', '/var/log/btmp.3.gz',
-            '/var/log/pmss/users.jsonl.2.gz'] as $path) {
+        foreach (['/var/log/auth.log.1', '/var/log/auth.log.92.gz', '/var/log/kern.log.1', '/var/log/kern.log.12.gz',
+            '/var/log/wtmp.1', '/var/log/btmp.3.gz', '/var/log/pmss/users.jsonl.2.gz'] as $path) {
             $this->assertTrue(pmssSafeRootCleanupPathIsWhitelisted($path), "last tier may remove: {$path}");
         }
-        foreach (['/var/log/auth.log', '/var/log/wtmp', '/var/log/btmp', '/var/log/lastlog', '/var/log/faillog'] as $path) {
+        foreach (['/var/log/auth.log', '/var/log/kern.log', '/var/log/wtmp', '/var/log/btmp', '/var/log/lastlog', '/var/log/faillog'] as $path) {
             $this->assertFalse(pmssSafeRootCleanupPathIsWhitelisted($path), "live, never removed: {$path}");
         }
     }
@@ -148,8 +149,8 @@ class PmssSafeRootCleanupTest extends TestCase
     {
         $rotated = ['/var/log/syslog.1' => 20, '/var/log/auth.log.1' => 11, '/var/log/kern.log.2.gz' => 21, '/var/log/wtmp.1' => 14];
         [$other, $security] = pmssSafeRootCleanupSplitSecurityLogs($rotated);
-        $this->assertSame(['/var/log/syslog.1' => 20, '/var/log/kern.log.2.gz' => 21], $other);
-        $this->assertSame(['/var/log/auth.log.1' => 11, '/var/log/wtmp.1' => 14], $security);
+        $this->assertSame(['/var/log/syslog.1' => 20], $other);
+        $this->assertSame(['/var/log/auth.log.1' => 11, '/var/log/kern.log.2.gz' => 21, '/var/log/wtmp.1' => 14], $security);
         $this->assertSame([[], []], pmssSafeRootCleanupSplitSecurityLogs([]));
     }
 
