@@ -35,7 +35,7 @@ function pmssWireguardPeerPublicKeysFromConfig(string $configPath): array
 /**
  * Read the valid WireGuard public keys registered for a single user.
  *
- * @return array<int,string>
+ * @return array{status:string,keys:array<int,string>}
  */
 function wgReadUserPublicKeysResult(string $user): array
 {

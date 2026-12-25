@@ -4,7 +4,6 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../../testing/CgroupTestCase.php';
 
 use PMSS\Cgroup\Manager;
-use PMSS\Cgroup\SystemInterface;
 
 class UserCgroupUtilTest extends TestCase
 {
@@ -104,7 +103,7 @@ class UserCgroupUtilTest extends TestCase
      * a stub keeps the construction path identical to real usage while
      * remaining hermetic.
      */
-    private function makeSystemStub(string $resolvedDevice = ''): SystemInterface
+    private function makeSystemStub(string $resolvedDevice = ''): \PMSS\Testing\CgroupSystemStub
     {
         $system = new \PMSS\Testing\CgroupSystemStub();
         $system->totalMemMiB = 0;

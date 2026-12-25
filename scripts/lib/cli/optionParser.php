@@ -99,7 +99,7 @@ function pmssCliRejectMutuallyExclusiveOptions(array $parsed, array $longOptions
     return false;
 }
 
-/** Emit an exact stderr payload and terminate the current CLI process. */
+/** Emit an exact stderr payload and terminate the current CLI process. @return never */
 function pmssCliExitWithStderr(string $message, int $exitCode): void { exit(pmssCliReturnWithStderr($message, $exitCode)); }
 
 /** Return whether the standard help option was requested. */

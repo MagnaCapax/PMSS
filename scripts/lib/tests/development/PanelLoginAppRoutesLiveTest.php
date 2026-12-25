@@ -128,7 +128,7 @@ class PanelLoginAppRoutesLiveTest extends WebServerTestCase
             [0 => ['file', '/dev/null', 'r'], 1 => ['file', $dir.'/app.stdout', 'w'], 2 => ['file', $dir.'/app.stderr', 'w']], $appPipes);
         $this->assertTrue(is_resource($app), 'Could not start the stand-in app');
         try {
-            $this->pmssWebServerFixtureRun($command, $dir, 'Could not start fixture lighttpd', function () use ($fixture, $rows, $marker, $backendPort, $appLogin, $dir): void {
+            $this->pmssWebServerFixtureRun($command, $dir, 'Could not start fixture lighttpd', function () use ($fixture, $rows, $backendPort, $appLogin, $dir): void {
                 for ($i = 0; $i < 60; $i++) {
                     $a = @fsockopen('127.0.0.1', $fixture['port'], $e1, $e2, 0.1);
                     $b = @fsockopen('127.0.0.1', $backendPort, $e1, $e2, 0.1);

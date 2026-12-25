@@ -347,7 +347,7 @@ class WireGuardInstallerTest extends TestCase
             } else {
                 $this->assertTrue(function_exists('posix_mkfifo') && posix_mkfifo($home.'/'.$name, 0600), $label);
             }
-            $this->pmssWithEnv($env + ['PMSS_WG_HOME_BASE' => $homeBase], function () use ($call, $managed): void {
+            $this->pmssWithEnv($env + ['PMSS_WG_HOME_BASE' => $homeBase], function () use ($call): void {
                 if ($call === 'bootstrap') {
                     \wgBootstrapUserGuide('fixtur01', \wgBuildClientGuide('server-pub', 'vpn.example.com', 51820));
                     return;

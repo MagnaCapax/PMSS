@@ -25,7 +25,6 @@ if [[ -z "$PHAR_BIN" ]]; then
 fi
 
 ARGS=("analyse" "--no-progress")
-[[ "${PHPSTAN_DISABLE_PARALLEL:-0}" == "1" ]] && ARGS+=("--no-parallel")
 
 if [[ -f "$ROOT_DIR/phpstan.neon.dist" ]]; then
 	ARGS+=("-c" "$ROOT_DIR/phpstan.neon.dist")

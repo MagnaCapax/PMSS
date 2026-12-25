@@ -37,7 +37,7 @@ class DryRunCronCommandsMachineTest extends TestCase
         return $m;
     }
 
-    /** @return array{rc:int, output:string, calls:array<int, string[]>, changes:string[]} */
+    /** @return array<int,array{rc:int, output:string, calls:array<int, string[]>, changes:string[]}> */
     private function dryAndReal(array $argv, MiniMachine $dry, MiniMachine $real): array
     {
         return [$dry->run(array_merge($argv, ['--dry-run'])), $real->run($argv)];

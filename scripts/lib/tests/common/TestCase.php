@@ -269,6 +269,7 @@ abstract class TestCase
         }
     }
 
+    /** Stop the test immediately. @return never */
     protected function fail(string $message = ''): void
     {
         throw new \AssertionError($message !== '' ? $message : 'Test failed');
@@ -1315,7 +1316,7 @@ PHP;
      * Execute a traffic-limit style GiB CLI in a hermetic subprocess fixture.
      *
      * @param array{argv:array<int,string>,library:string,function:string,homeFile:string,homeGlobal:string,logGlobal:string,existingFiles?:array<string,string>,homePrefix?:string,runtimePrefix?:string,runtimeFile?:string,runtimeGlobal?:string,usage?:?string,passUsage?:bool,user?:string} $fixture
-     * @return array{rc:int,stdout:string,files:array<string,?string>,modes:array<string,?int>,logs:array<int,array<int,string>>}
+     * @return array{rc:int,stdout:string,files:array<string,?string>,modes:array<string,?int>,logs:array<int,array<int,string>>,store:mixed}
      */
     protected function pmssRunUserGiBSettingCliFixture(array $fixture): array
     {

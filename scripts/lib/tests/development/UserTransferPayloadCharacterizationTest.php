@@ -100,7 +100,7 @@ class UserTransferPayloadCharacterizationTest extends TestCase
             for ($index = 0; $index < $count; ++$index) $lines[] = str_pad((string) $index, 64, 'b', STR_PAD_LEFT);
             return implode("\n", $lines)."\n";
         };
-        $run = function (string $input, array $env = []) use ($id): array {
+        $run = function (string $input, array $env = []): array {
             $dir = $this->pmssMakeTempDir('pm-dq-');
             $this->pmssEnsureDir($dir.'/run');
             $server = stream_socket_server('unix://'.$dir.'/run/docker.sock', $errno, $error);

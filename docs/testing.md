@@ -381,13 +381,32 @@ Utility scripts under `scripts/testing/` orchestrate common checks:
 - `doctrine-lint.sh` — ADR doctrine guardrails (H1, Category, no indexes). Always on in `test-all.sh`.
 - `camelcase-lint.sh` — filename lint for selected first-party PHP directories (lower camelCase filenames). Opt-in via `PMSS_LINT_CAMEL=1`.
 - `docblock-lint.sh` — requires docblocks for classes and public methods in first-party PHP. Opt-in via `PMSS_LINT_DOCBLOCK=1`.
-- `phpstan.sh` — static analysis wrapper (uses `phpstan.neon.dist`). Opt-in via `PMSS_LINT_PHPSTAN=1`.
+- `phpstan.sh` — static analysis wrapper (uses `phpstan.neon.dist`, targeting PHP 7.3 even on newer runners). Opt-in via `PMSS_LINT_PHPSTAN=1`.
 - `classname-lint.sh` — checks class name matches file basename (tests and first-party libs). Opt-in via `PMSS_LINT_CLASS=1`.
 - `sharp-edges-lint.sh` — flags raw `rm -rf`/`mv`/`chmod -R`/`chown -R`/`chgrp -R` outside wrappers. Runs by default in advisory mode, but **always fails** when it detects catastrophic patterns such as `rm -rf /`, `rm -rf /home`, `rm -rf /home/$var`, or `rm -rf $var` without quoting.
 - `net-edges-lint.sh` — flags raw `curl`/`wget`/`nc`/`telnet` usage outside `runStep()`; runs by default in advisory mode.
 - `check-tools.sh` — prints availability of optional tools (phpstan, shellcheck, shfmt, rg) for predictable local runs.
 
 These utilities augment existing runners. They do not replace the canonical test entry points.
+
+### PHPStan triage (2026-12-25)
+
+The 1,510-finding CI report contained 1,293 missing-function reports, 73 missing constants,
+87 variable reports and 57 other contract/fixture reports. Discovery now scans real operator
+and customer helpers; panel root globs follow splits without executing entrypoints or scanning
+bundled web vendors recursively. Focused analysis retains the same symbol map as a full run.
+No baseline, ignored errors, fake declarations or reduced analysis level was added.
+`PHPSTAN_DISABLE_PARALLEL=1` now sets one worker in configuration; the former
+`--no-parallel` option does not exist in pinned PHPStan 1.10.66 and prevented the update advisory from running.
+
+The confirmed runtime defect was Deluge cap release passing an undefined record path
+(CWE-457): reuse the account path helper; check the exact removal path and unlink failure
+in the fixture (ADR 0288). Correct result-shape/termination contracts for WireGuard,
+counter persistence, ownership scans and test helpers; remove unused closure captures.
+Remaining dynamic constants, caller-scope includes and exported/evaluated test functions
+must stay visible until their analysis model is improved. Do not replace them with dummy
+values or remove meaningful tests to obtain a zero count.
+
 
 `RuntimeCommandPipesSafetyTest` injects close exceptions and errors with memory
 streams. Pipe cleanup attempts every remaining live stream before rethrowing the

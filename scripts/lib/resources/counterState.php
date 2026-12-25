@@ -37,7 +37,7 @@ function pmssCounterStateWritePayload($handle, string $payload): bool
 /** Persist counter state under lock and return deltas for the selected fields.
  *
  * @param array<string, int> $deltaCeilings
- * @return array{delta: array<string, int>, previous_state: array<string, mixed>, state: array<string, int>}
+ * @return array{delta: array<string, int>, previous_state: array<string, mixed>, state: array<string, mixed>, persisted?: bool}
  */
 function pmssCounterStateUpdate(string $statePath, array $state, array $deltaFields, array $deltaCeilings = [], ?callable $stateNext = null): array
 {

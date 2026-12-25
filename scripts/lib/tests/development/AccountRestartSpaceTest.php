@@ -17,7 +17,7 @@ class AccountRestartSpaceTest extends TestCase
             $starts++;
             return false; // Stub the ENOSPC start failure on a full home.
         };
-        $restart = static function () use (&$running, $logger): bool {
+        $restart = static function () use ($logger): bool {
             return pmssAccountRestartSpaceAllows('fixtur01', '/srv/pmss-test-home', 'automatic lighttpd restart',
                 $logger,
                 self::pmssMakeCallbacks(['freeBytes' => 0])['freeBytes']);

@@ -74,7 +74,7 @@ function pmssHomeOwnerScanDiff(array $known, array $findings, bool $trustAbsence
  * that left /home, resolved history is pruned by age and rows, and a skipped capability pass keeps the last probe.
  *
  * @param array{homes:array,resolved:array,caps_probe:string} $state
- * @param array{homes:array,resolved:array,caps:string,names:array,full:bool} $out
+ * @param array{homes:array,resolved:array,caps:string,names:array,full:bool,counts:array} $out
  */
 function pmssHomeOwnerScanMerge(array $state, array $out, int $now): array
 {
