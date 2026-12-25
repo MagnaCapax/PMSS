@@ -300,15 +300,11 @@ for num in "${issue_numbers[@]}"; do
 		echo "[agentic-issues] SKIP #$num (failed to read issue details)" >&1
 		continue
 	fi
-	# Comments remain data; only OWNER association and the verdict heading qualify.
-	if ! verdict=$(gh issue view "$num" --json comments \
-		--jq '[.comments[] | select(.authorAssociation == "OWNER" and (.body | startswith("## Verdict")))] | sort_by(.createdAt) | last | .body // ""' 2>/dev/null); then
+	# A single read keeps the review scope and any subsequent QA evidence together.
+	if ! gh issue view "$num" --json comments 2>/dev/null |
+		php "$HERE/lib/issue-comments.php" "$ISSUE_NONCE" "$MAX_ISSUE_BODY" "$issue_tmp" >>"$issue_tmp"; then
 		echo "[agentic-issues] SKIP #$num (failed to read review comments)" >&1
 		continue
-	fi
-	# The nonce marks the real verdict: a body may imitate the heading, it cannot know the nonce.
-	if [[ -n "$verdict" ]]; then
-		printf '\n\n<<<VERDICT_%s>>> REVIEW VERDICT (posted by the repository owner; where it differs from the body above, this is what was approved):\n%s\n' "$ISSUE_NONCE" "$verdict" >>"$issue_tmp"
 	fi
 
 	issue_size=$(wc -c <"$issue_tmp" | tr -d ' ')

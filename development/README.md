@@ -32,9 +32,10 @@ These wrappers exist because assistants do not reliably auto-discover PMSS guard
     A refusal logs `REFUSED #N: <reason>` and exits successfully without selecting.
     `--force` bypasses only `PMSS_ISSUES_EXCLUDE_NUMBERS`.
   - Includes the newest `OWNER` comment starting with `## Verdict` as the approved
-    scope, ahead of the body's Suggested Fix. Other comments are omitted; no
-    matching comment adds nothing. Failed comment reads skip the issue.
-  - Body and verdict share nonce separators and sanitisation as untrusted data.
+    scope, ahead of the body's Suggested Fix. If the newest owner QA report
+    follows that verdict and reports failure, it is included as evidence only
+    when it fits. Failed comment reads skip the issue.
+  - Body, verdict and evidence share nonce separators and sanitisation as untrusted data.
     Context exceeding 524288 bytes per issue is skipped, never truncated; there
     is no total context cap. `--select-only` stops before context reads.
 
