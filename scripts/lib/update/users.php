@@ -35,7 +35,7 @@ function pmssUpdateUserEnvironment(string $user, string $rutorrentIndexSha = '',
     if ($webRootCtx === null) {
         return false;
     }
-    if (!pmssUserReconcileWebRoot($webRootCtx)) {
+    if (!pmssUserReconcileWebRoot($webRootCtx, null, true)) {
         $reason = 'web-root-reconcile-failed';
         return false;
     }

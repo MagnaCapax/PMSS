@@ -51,6 +51,24 @@ class UserWebRootReconcilePermissionsTest extends TestCase
         }
     }
 
+    /** The pass after a restore is the same walk as the account refresh: it runs under the deadline sized from the account's entry count. */
+    public function testRestoredWebRootPassRunsUnderTheScaledDeadline(): void
+    {
+        $account = posix_getpwuid(posix_geteuid());
+        // A host deadline of 0 (an old migration left PMSS_COMMAND_TIMEOUT=0) is the 1200 s command default in the update, never unbounded. The last two cases are the cron GUI watchdog: it shares the reconciler, but holds no root cron off and keeps the plain deadline, 0 included.
+        foreach ([[1000000, '1200', '6200', '1'], [null, '1200', '1200', '1'], [1000000, '2000', '7000', '1'],
+            [1000000, '0', '6200', '1'], [null, '0', '1200', '1'], [1000000, '1200', '1200', '0'], [1000000, '0', '0', '0']] as [$entries, $commandTimeout, $expected, $updateFlow]) {
+            $bin = $this->pmssMakeTempDir('pmss-reconcile-bin-');
+            $this->pmssWriteFile($bin.'/repquota', "#!/bin/sh\n".($entries === null ? 'exit 2'
+                : 'echo "*** Report for user quotas on device /dev/mock"; echo "#'.$account['uid'].' -- 100 200 300 '.$entries.' 0 0"')."\n");
+            chmod($bin.'/repquota', 0755);
+            $result = $this->reconcileFixture('partial', 0, false, ['PATH' => $bin.':'.getenv('PATH'), 'PMSS_COMMAND_TIMEOUT' => $commandTimeout, 'PMSS_TEST_UPDATE_FLOW' => $updateFlow]);
+            $this->assertTrue($result['ok'], implode('|', $result['messages']));
+            $this->assertSame(1, count($result['steps']));
+            $this->assertSame($expected, $result['steps'][0]['deadline'], var_export($entries, true).' entries, host deadline '.$commandTimeout.', update flow '.$updateFlow);
+        }
+    }
+
     public function testSecondReconcileDoesNotRepeatPermissionRepair(): void
     {
         $result = $this->reconcileFixture('repeat');
@@ -96,7 +114,7 @@ class UserWebRootReconcilePermissionsTest extends TestCase
     }
 
     /** Redirect only the CLI boundary; apply its real web-root policy in a disposable home. */
-    private function reconcileFixture(string $mode, int $rc = 0, bool $nonRoot = false): array
+    private function reconcileFixture(string $mode, int $rc = 0, bool $nonRoot = false, array $extraEnv = []): array
     {
         if ($nonRoot) {
             return $this->reconcileInMachine($mode, $rc);
@@ -127,7 +145,7 @@ class UserWebRootReconcilePermissionsTest extends TestCase
             }
         }
         chmod($skel, 0770);
-        $env = ['PMSS_HOME_DIR' => $homeRoot, 'PMSS_SKEL_DIR' => $skel,
+        $env = $extraEnv + ['PMSS_HOME_DIR' => $homeRoot, 'PMSS_SKEL_DIR' => $skel,
             'PMSS_CONFIG_DIR' => $config, 'PMSS_USER_WEB_ROOT_LOCK_DIR' => $locks, 'PMSS_LOG_DIR' => $root.'/logs'];
         return $this->pmssRunInlinePhpJson($this->webRootProgram(dirname(__DIR__, 2), $home, $account, $mode, $rc, ''), $env);
     }
@@ -145,7 +163,7 @@ class UserWebRootReconcilePermissionsTest extends TestCase
             .\pmssTestingFunctionExport('pmssUserReconcileWebRoot', 'WebRootPermissionsFixture').<<<'PHP'
 function runUserStep($user, $description, $command) {
     global $home, $account, $rc, $steps;
-    $steps[] = ['command' => $command, 'config' => file_get_contents($home.'/www/rutorrent/conf/config.php')];
+    $steps[] = ['command' => $command, 'deadline' => getenv('PMSS_COMMAND_TIMEOUT'), 'config' => file_get_contents($home.'/www/rutorrent/conf/config.php')];
     if ($rc !== 0 || posix_geteuid() !== 0) return $rc;
     $paths = array_fill_keys(['normal', 'local', 'ingress', 'ingressLocal'], $home.'/absent');
     [$modes, $owners] = \pmssUserPermissionsPolicy($user, $paths);
@@ -164,7 +182,8 @@ $steps = $messages = [];
 $ctx = ['user' => $account['name'], 'home' => $home];
 $logger = static function ($message) use (&$messages) { $messages[] = $message; };
 $lock = $mode === 'locked' ? \pmssLockFileAcquire(getenv('PMSS_USER_WEB_ROOT_LOCK_DIR').'/pmss-user-web-root-'.$account['name'].'.lock', true) : false;
-[$ok] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUserReconcileWebRoot', [$ctx, $logger]);
+$updateFlow = getenv('PMSS_TEST_UPDATE_FLOW') === '1';
+[$ok] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUserReconcileWebRoot', [$ctx, $logger, $updateFlow]);
 if (is_resource($lock)) \pmssLockHandleRelease($lock);
 $second = $mode === 'repeat' ? \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUserReconcileWebRoot', [$ctx, $logger])[0] : null;
 clearstatcache();

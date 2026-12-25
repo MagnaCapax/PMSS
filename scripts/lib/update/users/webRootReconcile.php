@@ -9,6 +9,7 @@
  */
 
 require_once __DIR__.'/webRoot.php';
+require_once __DIR__.'/permissionsBudget.php';
 require_once dirname(__DIR__).'/runtime/commands.php';
 require_once dirname(__DIR__, 2).'/runtime/locks.php';
 require_once dirname(__DIR__, 2).'/rutorrent/config.php';
@@ -35,8 +36,13 @@ function pmssUserWebRootReconcileLogSummary(
     ));
 }
 
-/** Reconcile one user's web root; callers may safely retry after a lock skip. */
-function pmssUserReconcileWebRoot(array $ctx, ?callable $logger = null): bool
+/**
+ * Reconcile one user's web root; callers may safely retry after a lock skip.
+ *
+ * $updateFlow is true only for update-step2, which holds root cron off and sizes the permission pass from the
+ * account's entry count (ADR 0405); the cron GUI watchdog keeps the plain command deadline.
+ */
+function pmssUserReconcileWebRoot(array $ctx, ?callable $logger = null, bool $updateFlow = false): bool
 {
     $startedAt = microtime(true);
     [$user, $home] = pmssUserContextIdentity($ctx);
@@ -117,8 +123,15 @@ function pmssUserReconcileWebRoot(array $ctx, ?callable $logger = null): bool
         // Match the update path after all writers, including config regeneration.
         // The canonical repair preserves authoritative classes with inode-safe operations.
         if ($stats['files_restored'] > 0) {
-            $rc = runUserStep($user, 'Refreshing restored web-root permissions',
-                pmssBuildCommand('/scripts/util/userPermissions.php', [$user]));
+            // In the update this is the same walk as the account refresh, so the same size-derived deadline, and like
+            // the refresh never without one: a host that still carries PMSS_COMMAND_TIMEOUT=0 from an old migration
+            // would hold root cron off for as long as the walk takes (ADR 0405).
+            $permissionsCommand = pmssBuildCommand('/scripts/util/userPermissions.php', [$user]);
+            $deadline = pmssCommandTimeoutSeconds($permissionsCommand);
+            $rc = pmssCommandWithTimeout($updateFlow ? pmssUserPermissionsDeadline($user, $deadline > 0 ? $deadline : PMSS_COMMAND_TIMEOUT_DEFAULT) : $deadline,
+                static function () use ($user, $permissionsCommand): int {
+                    return runUserStep($user, 'Refreshing restored web-root permissions', $permissionsCommand);
+                });
             if ($rc !== 0) {
                 $reason = 'permissions-failed';
                 pmssUserWebRootMigrationLog($user, $logger, 'Restored web-root permission repair failed rc='.$rc);
