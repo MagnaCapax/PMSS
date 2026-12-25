@@ -9,7 +9,6 @@ require_once __DIR__.'/dynamicIopsPolicy.php';
 require_once __DIR__.'/ioCeilingHistory.php';
 require_once __DIR__.'/dynamicIopsContention.php';
 require_once __DIR__.'/dynamicIopsProbe.php';
-require_once __DIR__.'/readLimitStatus.php';
 
 /** Tail complete records only, rejecting redirected paths and substituted inodes. */
 function pmssDynamicIopsTailLines(string $path): array
@@ -65,9 +64,11 @@ function pmssDynamicIopsBenchmark(string $path, string $homeDevice): ?float
 }
 
 /** Collect once per enforce cycle; read-only previews never publish, record or write caps. */
-function pmssDynamicIopsShadowCycle(array $users, array $policy, ?array &$result = null, bool $readOnly = false, bool $cohortComplete = true): bool
+function pmssDynamicIopsShadowCycle(array $users, array $policy, ?array &$result = null, bool $readOnly = false,
+    bool $cohortComplete = true, ?array &$contention = null): bool
 {
     $result = null;
+    $contention = [];
     $settings = pmssDynamicIopsSettings($policy);
     if ($settings === null) return ($policy['cgroup']['dynamicIops']['mode'] ?? null) === 'off';
     if ($settings['mode'] === 'off') return true;
@@ -138,8 +139,6 @@ function pmssDynamicIopsShadowCycle(array $users, array $policy, ?array &$result
     if ($result['read_action'] === 'apply' && ($result['steer'] ?? null) === 'latency' && pmssEnsureSafeDir(dirname($steerPath), 0755)) {
         pmssAtomicJsonFileWrite($steerPath, ['time' => $now, 'multiplier' => $result['multiplier']], 0600);
     }
-    // The panel shows the delivered limit and a notice while held (ADR 0232).
-    if ($result['read_caps'] !== null) pmssReadLimitStatusPublish($result['read_caps'], $contention['held'], $now);
     $payload = pmssJsonEncodeSafe(['schema_version' => 2, 'timestamp' => gmdate('c', $now),
         'event' => 'dynamic_iops_enforce', 'mode' => $settings['mode'], 'md_enforcement_excluded' => false,
         'settings' => $settings] + $result);

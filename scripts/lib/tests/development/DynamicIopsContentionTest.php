@@ -228,6 +228,7 @@ PHP);
             'wants_more' => ['fixture' => false]], $first);
         $this->pmssAssertArraySubsetSame(['time' => 1000, 'counts' => [1001 => 1000], 'held' => [], 'rows' => []], $savedFirst);
         $this->pmssAssertArraySubsetSame(['current' => null, 'rates' => ['fixture' => 200.0],
+            'caps' => ['fixture' => 100], 'seconds' => 300, 'held' => ['fixture' => true],
             'wants_more' => ['fixture' => true]], $second);
         $this->pmssAssertArraySubsetSame(['time' => 1300, 'counts' => [1001 => 61000], 'held' => [1001], 'rows' => []], $savedSecond);
         $this->assertSame($savedSecond, $afterPreview);

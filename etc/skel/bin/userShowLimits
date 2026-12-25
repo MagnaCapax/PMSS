@@ -226,7 +226,7 @@ function pmssUserShowLimitsCollect(array $overrides = array(), $human = false)
             pmssUserShowLimitsMetric($m, 'CPU quota enforced', $percent, null, 'percent', 'cgroup');
             pmssUserShowLimitsMetric($m, 'CPU hours past 30 days', ($nano = pmssUserShowLimitsMonth($home, '.resourceData', 'cpu')) === null ? null : $nano / 3600000000000, null, 'hours', 'resource-data');
         },
-        'disk I/O' => function (&$m) use ($home, $uid, $cgroups, $overrides) {
+        'disk I/O' => function (&$m) use ($home, $uid, $cgroups, $overrides, $human, $now) {
             pmssUserShowLimitsHelper('scriptsInc.php', array('pmssCustomerTrimmedFileRead', 'pmssCustomerSerializedArrayFileRead'), $overrides);
             $config = pmssUserShowLimitsConfig($home, $overrides);
             foreach (array('IOWeight' => 'count', 'IOReadBW' => 'bytes_per_second', 'IOWriteBW' => 'bytes_per_second', 'IOReadIOPS' => 'iops', 'IOWriteIOPS' => 'iops') as $key => $unit) pmssUserShowLimitsConfigured($m, $config, $key, $unit);
@@ -246,6 +246,20 @@ function pmssUserShowLimitsCollect(array $overrides = array(), $human = false)
             foreach (array('io_read' => 'I/O read bytes past 30 days', 'io_write' => 'I/O write bytes past 30 days', 'io_read_ops' => 'I/O read ops past 30 days', 'io_write_ops' => 'I/O write ops past 30 days') as $key => $name) {
                 pmssUserShowLimitsMetric($m, $name, pmssUserShowLimitsMonth($home, '.resourceData', $key), null, strpos($key, 'ops') !== false ? 'count' : 'bytes', 'resource-data');
             }
+            // Optional history supplements the live controller only in the machine-readable views.
+            if ($human) return;
+            try {
+                pmssUserShowLimitsHelper('readLimitNotice.php', array('pmssReadLimitStatusRead'), $overrides);
+                $status = pmssReadLimitStatusRead($home.'/.readLimit', $now);
+            } catch (Throwable $e) { return; }
+            if (!isset($status['updated'])) return;
+            pmssUserShowLimitsMetric($m, 'read IOPS last applied', $status['limit'], null, 'iops', 'read-limit');
+            pmssUserShowLimitsMetric($m, 'read limit updated', $status['updated'], null, 'unix_seconds', 'read-limit');
+            if (!isset($status['sample'])) return;
+            $sample = $status['sample'];
+            pmssUserShowLimitsMetric($m, 'read requests last interval', $sample['rate'], $sample['limit'], 'iops', 'read-limit');
+            pmssUserShowLimitsMetric($m, 'read sample duration', $sample['seconds'], null, 'seconds', 'read-limit');
+            pmssUserShowLimitsMetric($m, 'previous read limit held', $sample['held'], null, 'bool', 'read-limit');
         },
         'traffic' => function (&$m) use ($home, $overrides) {
             pmssUserShowLimitsHelper('scriptsInc.php', array('pmssCustomerSerializedArrayFileRead'), $overrides);

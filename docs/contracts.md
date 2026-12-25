@@ -1890,6 +1890,14 @@ iptables helpers:
   Missing process counters stay unavailable rather than counting cache as process
   memory. JSON/JSONL retain the cache-inclusive `memory` metric and add
   `process memory` and `page cache` metrics; the latter has no limit or percentage.
+- In `userShowLimits --json` and `--jsonl`, fresh `~/.readLimit` data adds
+  `read-limit` metrics under `disk I/O` (ADR 0232). `read IOPS last applied` and
+  `read limit updated` (Unix seconds) describe the snapshot. The live cgroup
+  still supplies `read IOPS enforced`. With a valid sample, `read requests last
+  interval` gives arrivals/s as `value`, previous delivered IOPS as `limit`
+  and their ratio as `percent`, which may exceed 100. `read sample duration`
+  gives elapsed seconds and `previous read limit held` is the saturation signal.
+  Missing data or helpers leave existing metrics and human output intact.
 - The five-minute metrics collector projects the sum of local cgroup-v1
   `oom_kill` counters in the account slice and all descendants, including SSH
   session and run scopes. The telemetry `mem_oom_kill` field retains its local
@@ -2764,8 +2772,9 @@ Automation often invokes these utilities; below are expected inputs and effects.
   - `pmssBfqUserWeight()` shares the direct BFQ cron's exact explicit/RAM/bonus
     calculation with the enforce cohort. The IOPS cron allocates once. Enforce
     permits md-backed `/home`.
-  - `pmssDynamicIopsShadowCycle(users, policy, &result, readOnly, cohortComplete)`
-    writes the existing root-only log. Enforce records
+  - `pmssDynamicIopsShadowCycle(users, policy, &result, readOnly, cohortComplete, &observed)`
+    passes the prior cap and sample to the writer for status publication only
+    after a successful or unchanged read limit (ADR 0232). The root-only log records
     `read_caps` and `read_action=apply|keep-kernel`; apply describes available
     targets, not proof of kernel success. Incomplete configs also select fallback.
     Off returns without collection. Pressure samples are scaled by contention
@@ -2991,9 +3000,10 @@ Automation often invokes these utilities; below are expected inputs and effects.
   unavailable when it cannot be read or parsed, and heavy when live five-minute
   full I/O PSI reaches 20% or fresh `/home` ioping exceeds 100 ms.
 - `readLimitNotice.php` shows a neutral Disk read limit box with a heading, small
-  disk reads per second and the recalculation cadence. Only accounts held at
-  their limit see the download/file-access slowdown explanation. Missing,
-  malformed or stale status hides the entire box (ADR 0232; Refs #1251).
+  disk reads per second and the recalculation cadence. High demand in the last
+  interval references the previous limit if the new limit rose. Budget notices
+  take priority. Missing, malformed or stale status hides the entire box.
+  An invalid optional sample hides only history (ADR 0232, Refs #1251, #1447).
 - `welcome.php` retains an alert-only notice, with RAID taking precedence over
   heavy host pressure. Root cron publishes the optional ioping measurement to
   `/var/lib/pmss/public/host-pressure.json` at mode 0644. Snapshots older than

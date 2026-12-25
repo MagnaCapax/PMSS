@@ -26,6 +26,53 @@ class ReadLimitStatusTest extends EntrypointFixtureTestCase
             json_decode(\pmssReadLimitStatusJson(30, true, 1800000000), true));
     }
 
+    public function testHeldBelongsToTheObservedDeliveredLimit(): void
+    {
+        // Simulate the reported 17.8/s at 20, a rounded tie, a decrease, and missing evidence.
+        $rows = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ReadLimitFixture',
+            'scripts/lib/cgroup/readLimitStatus.php', <<<'PHP'
+function pmssRootStageFileWrite($path, $raw, $user, $mode) {
+    $GLOBALS['status'][$user] = [json_decode($raw, true), $mode]; return true;
+}
+PHP
+        ).<<<'PHP'
+$caps = ['up' => 3200, 'tie' => 29, 'down' => 19, 'missing' => 20, 'reset' => 20, 'quiet' => 20, 'placeholder' => 20];
+$observed = ['seconds' => 299, 'rates' => array_fill_keys(array_keys($caps), 17.8),
+    'held' => array_fill_keys(array_keys($caps), true), 'caps' => array_fill_keys(array_keys($caps), 20)];
+unset($observed['caps']['missing']);
+$observed['caps']['placeholder'] = 1000000;
+$observed['rates']['reset'] = null;
+$observed['rates']['quiet'] = 0.0;
+$observed['held']['quiet'] = false;
+pmssReadLimitStatusPublish($caps, $observed, 1800000000);
+echo json_encode($GLOBALS['status']);
+PHP);
+        foreach ($rows as $user => [$status, $mode]) {
+            $this->assertSame(0640, $mode);
+            $this->assertSame(in_array($user, ['tie', 'down'], true), $status['held'], $user);
+        }
+        $this->assertSame(['read_limit' => 3200, 'held' => false, 'updated' => 1800000000,
+            'sample' => ['limit' => 20, 'rate' => 17.8, 'seconds' => 299, 'held' => true]], $rows['up'][0]);
+        $this->assertSame(0, $rows['quiet'][0]['sample']['rate']);
+        foreach (['missing', 'reset', 'placeholder'] as $user) $this->assertFalse(isset($rows[$user][0]['sample']));
+        $root = $this->pmssMakeTempDir('read-limit-up-');
+        $this->pmssWriteFile($root.'/status', json_encode($rows['up'][0]));
+        $html = \pmssReadLimitHtmlBuild(\pmssReadLimitStatusRead($root.'/status', 1800000000));
+        $this->assertStringContainsAndOmitsStrings(['3,200', 'previous limit of 20'], ['currently at this limit'], $html);
+    }
+
+    public function testMalformedSamplesDoNotHideTheCurrentCapOrInventHistory(): void
+    {
+        $root = $this->pmssMakeTempDir('read-limit-sample-');
+        $sample = ['limit' => 20, 'rate' => 17.8, 'seconds' => 300, 'held' => true];
+        foreach ([['limit' => 0], ['limit' => '20'], ['rate' => -1], ['rate' => '17.8'], ['held' => 1],
+            ['rate' => PHP_FLOAT_MAX], ['seconds' => 59], ['seconds' => 901], ['seconds' => []]] as $bad) {
+            $this->pmssWriteFile($root.'/status', \pmssReadLimitStatusJson(3200, false, 1700000000, null, $bad + $sample));
+            $this->assertSame(['limit' => 3200, 'held' => false, 'updated' => 1700000000],
+                \pmssReadLimitStatusRead($root.'/status', 1700000000));
+        }
+    }
+
     public function testPanelShowsOnlyAFreshWellFormedStatus(): void
     {
         $root = $this->pmssMakeTempDir('pmss-read-limit-', 0700); $now = 1800000000;
@@ -34,8 +81,8 @@ class ReadLimitStatusTest extends EntrypointFixtureTestCase
             'stale' => \pmssReadLimitStatusJson(40, false, $now - 901), 'future' => \pmssReadLimitStatusJson(40, false, $now + 61),
             'zero' => \pmssReadLimitStatusJson(0, false, $now), 'text' => '{"read_limit":"40","held":false,"updated":1800000000}',
             'bad' => 'not json', 'big' => str_repeat(' ', 5000).$good]);
-        $this->assertSame(['limit' => 40, 'held' => false], \pmssReadLimitStatusRead($root.'/good', $now));
-        $this->assertSame(['limit' => 40, 'held' => true], \pmssReadLimitStatusRead($root.'/held', $now));
+        $this->assertSame(['limit' => 40, 'held' => false, 'updated' => $now - 300], \pmssReadLimitStatusRead($root.'/good', $now));
+        $this->assertSame(['limit' => 40, 'held' => true, 'updated' => $now], \pmssReadLimitStatusRead($root.'/held', $now));
         foreach (['stale', 'future', 'zero', 'text', 'bad', 'big', 'missing'] as $name) {
             $this->assertSame(null, \pmssReadLimitStatusRead($root.'/'.$name, $now), $name);
             $this->assertSame('', \pmssReadLimitHtmlBuild(\pmssReadLimitStatusRead($root.'/'.$name, $now)), $name);
@@ -53,11 +100,11 @@ class ReadLimitStatusTest extends EntrypointFixtureTestCase
             '<p>While the shared disk is busy, your account can make up to 1,240 small disk reads per second.</p>',
             '<p>This limit follows how busy the shared disk is and is recalculated every few minutes.</p>',
         ], ['currently at this limit', 'Downloads and file access can feel slower'], $quiet);
-        $this->assertStringContainsAllStrings([
+        $this->assertStringContainsAndOmitsStrings([
             '<strong>Disk read limit</strong>', 'pmss-storage-status-neutral', 'up to 20 small disk reads per second',
-            'Your account is currently at this limit.',
+            'Read demand was high during the last interval.',
             'Downloads and file access can feel slower until the disk is less busy or your reading slows.',
-        ], \pmssReadLimitHtmlBuild(['limit' => 20, 'held' => true]));
+        ], ['currently at this limit'], \pmssReadLimitHtmlBuild(['limit' => 20, 'held' => true]));
     }
 
     public function testBudgetStatusNamesTheMonthlyBudgetNotDiskContention(): void
@@ -66,8 +113,8 @@ class ReadLimitStatusTest extends EntrypointFixtureTestCase
         $now = 1800000000;
         $this->pmssWriteFiles($root, ['budget' => \pmssReadLimitStatusJson(30, false, $now, 'monthly-budget'),
             'plain' => \pmssReadLimitStatusJson(30, false, $now)]);
-        $this->assertSame(['limit' => 30, 'held' => false, 'budget' => true], \pmssReadLimitStatusRead($root.'/budget', $now));
-        $this->assertSame(['limit' => 30, 'held' => false], \pmssReadLimitStatusRead($root.'/plain', $now));
+        $this->assertSame(['limit' => 30, 'held' => false, 'updated' => $now, 'budget' => true], \pmssReadLimitStatusRead($root.'/budget', $now));
+        $this->assertSame(['limit' => 30, 'held' => false, 'updated' => $now], \pmssReadLimitStatusRead($root.'/plain', $now));
         $this->assertStringContainsAndOmitsStrings([
             '<strong>Disk read limit</strong>', 'over its monthly disk I/O budget', 'up to 30 disk reads per second',
             'at least 3 days', 'Writes are not limited.',

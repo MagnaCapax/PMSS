@@ -465,10 +465,15 @@ rollback procedure above. No account configurations are rewritten.
 ## Read limit in the panel and private slices
 
 [ADR 0232](adr/0232-account-read-limit-status-and-private-slice-directories.md):
-each enforce cycle writes `~/.readLimit` (root-owned 0640, account group) with the
-delivered read rate, whether the account read at it during the last cycle, and the
-time. The Info tab shows the limit and, while held, why reads wait; a status older
-than 15 minutes shows nothing. Each IOPS cron run makes every `user-UID.slice`
+after applying or confirming a read cap, the writer publishes `~/.readLimit`
+(root-owned 0640, account group). The Info tab shows the applied limit and
+identifies the previous limit when high demand preceded a raise. A status older
+than 15 minutes shows nothing. In `userShowLimits --json`, compare the live
+`read IOPS enforced` with the `read-limit` metrics under `disk I/O`. A sample of
+17.8 requests/s at 20 reports 89% even after the limit rises to 3,200. The
+counter measures arrivals and cannot prove how long reads waited.
+
+Each IOPS cron run makes every `user-UID.slice`
 directory root:<account group> 0750 and `user.slice` 0711 in every hierarchy, so
 an account reads only its own counters and limits. A slice systemd recreates is
 open until the next run.

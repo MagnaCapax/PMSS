@@ -47,3 +47,30 @@ and read cap. The D-Bus path to the same figures was already closed (ADR 0118).
 - Readers running as other non-root users lose access to account slices; PMSS has none.
 - The status file is one more root write into each account home per cycle, through the
   same guarded writer as the quota snapshot.
+
+## Amendment 2026-12-25 — Pair each sample with the cap it measured (Refs #1447)
+
+A cycle observed 17.8 requests/s against a delivered limit of 20, then installed
+3,200. Carrying the 75% signal forward suggested the account was already hitting
+3,200. Suppressing the signal alone would lose the explanation for the slow reads.
+
+The direct writer now publishes once per account after it has set or confirmed
+the read cap. This includes a binding monthly budget (ADR 0325)
+without first publishing a higher proposal. Previews, failed writes, missing
+slices and a rejected allocation without a budget cap leave the old timestamp
+alone. Publication still uses the same guarded file and expiry. There is no
+additional state file, log scan or sampling by the customer.
+
+`read_limit` is the latest delivered limit. An optional `sample` holds the
+previous delivered `limit`, read arrival `rate`, elapsed `seconds` and the
+observer's `held` flag (ADR 0231). A missing or reset counter, missing real
+previous cap or unusable interval yields no sample. The top-level `held` flag
+requires a held sample and a new delivered limit at or below the old one.
+Budget notices retain priority. The panel describes past demand, including
+the previous cap after a rise. The HDD probe and contention calculation keep
+the original measurement. Neither uses the home file as input.
+
+`userShowLimits --json` and `--jsonl` use the panel reader (ADR 0098) and keep
+live kernel readings separate. The rate can exceed the previous limit because
+`blkio.throttle.io_serviced` counts arrivals before the throttle. A high ratio
+indicates demand and cannot establish queue time or delivered throughput.

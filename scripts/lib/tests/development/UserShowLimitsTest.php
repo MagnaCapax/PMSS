@@ -147,6 +147,39 @@ final class UserShowLimitsTest extends TestCase
         }
     }
 
+    public function testReadHistoryKeepsTheObservedLimitSeparateFromTheLiveController(): void
+    {
+        $o = $this->fixture();
+        $path = $o['home'].'/.readLimit';
+        $status = ['read_limit' => 3200, 'held' => false, 'updated' => $o['now'] - 30,
+            'sample' => ['limit' => 20, 'rate' => 17.8, 'seconds' => 299, 'held' => true]];
+        $this->pmssWriteFile($path, json_encode($status));
+        list(, $json) = $this->pmssCaptureStdout(function () use ($o) { \pmssUserShowLimitsMain(['userShowLimits', '--json'], $o); });
+        $data = $this->pmssDecodeJsonArray($json);
+        $this->assertSame(71, $this->metric($data, 'disk I/O', 'read IOPS enforced')['value']);
+        $this->assertSame(3200, $this->metric($data, 'disk I/O', 'read IOPS last applied')['value']);
+        $this->assertSame($status['updated'], $this->metric($data, 'disk I/O', 'read limit updated')['value']);
+        $this->assertSame(299, $this->metric($data, 'disk I/O', 'read sample duration')['value']);
+        $this->assertSame(true, $this->metric($data, 'disk I/O', 'previous read limit held')['value']);
+        $this->pmssAssertArraySubsetSame(['value' => 17.8, 'limit' => 20, 'percent' => 89, 'unit' => 'iops'],
+            $this->metric($data, 'disk I/O', 'read requests last interval'));
+        $this->assertSame(json_encode($status), file_get_contents($path));
+        // These are requests arriving at the throttle. A queued burst may legitimately exceed 100%.
+        $status['sample']['rate'] = 42;
+        $this->pmssWriteFile($path, json_encode($status));
+        list(, $jsonl) = $this->pmssCaptureStdout(function () use ($o) { \pmssUserShowLimitsMain(['userShowLimits', '--jsonl'], $o); });
+        $metrics = array_map(static function ($line) { return json_decode($line, true); }, explode("\n", trim($jsonl)));
+        $this->assertSame(210, array_column($metrics, 'percent', 'metric')['read requests last interval']);
+        // Old documents, missing helpers and stale samples never hide live cgroup readings.
+        foreach ([['updated' => $o['now'] - 901], ['sample' => null], ['sample' => ['rate' => 'bad']], []] as $override) {
+            if (!$override) $o['helper_paths']['readLimitNotice.php'] = $o['home'].'/missing';
+            $this->pmssWriteFile($path, json_encode($override + $status));
+            $data = \pmssUserShowLimitsCollect($o);
+            $this->assertSame(71.0, $this->metric($data, 'disk I/O', 'read IOPS enforced')['value']);
+            $this->assertFalse(in_array('read requests last interval', array_column($data['sections']['disk I/O']['metrics'], 'metric'), true));
+        }
+    }
+
     public function testHumanViewShowsSharedStatsAndConfiguredLimit(): void
     {
         $o = $this->fixture();

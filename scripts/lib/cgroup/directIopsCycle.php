@@ -48,7 +48,7 @@ function pmssCgroupIopsCycle(bool $DRY_RUN, bool $CENSUS): int
 
     // Accounts the hourly enforcer marked over their monthly budget get a held read cap where the kernel can hold one (#1307).
     $budgetKernelReady = pmssDynamicIopsKernelReady();
-    $budgetBound = [];
+    $budgetBound = []; $appliedCaps = []; $observed = [];
 
     // Only this cron owns dynamic throttle writes. Enforce is the default; malformed knobs keep kernel caps.
     $dynamicSettings = pmssDynamicIopsSettings($policy);
@@ -62,7 +62,7 @@ function pmssCgroupIopsCycle(bool $DRY_RUN, bool $CENSUS): int
             require_once __DIR__.'/dynamicIopsShadow.php';
             $users = [];
             foreach ($userConfigs as $user => $json) $users[$user] = ['source' => $json, 'weight' => pmssBfqUserWeight($json)];
-            if (pmssDynamicIopsShadowCycle($users, $policy, $allocation, $DRY_RUN || $CENSUS, $errors === 0)) {
+            if (pmssDynamicIopsShadowCycle($users, $policy, $allocation, $DRY_RUN || $CENSUS, $errors === 0, $observed)) {
                 $dynamicCaps = $allocation['read_caps'] ?? null;
             } else {
                 $errors++;
@@ -140,11 +140,14 @@ function pmssCgroupIopsCycle(bool $DRY_RUN, bool $CENSUS): int
             $source = $dir === 'read' && $budgetCap !== null && $iops === $budgetCap ? 'monthly-iops-budget'
                 : ($dynamicEnforce && $dir === 'read' ? 'dynamic-iops' : 'cgroupIopsLimitApply.php');
             pmssCgroupThrottleResultLog($res, $user, $uid, $dir, 'iops', $majMin, $iops, $source, $DRY_RUN, $written, $errors);
+            // Only confirmed read caps belong in the panel, including unchanged limits and binding budget caps.
+            if ($dir === 'read' && !$DRY_RUN && $res['ok'] && ($dynamicCaps !== null || isset($budgetBound[$user]))) {
+                $appliedCaps[$user] = $iops;
+            }
         }
     }
 
     if ($CENSUS) { closelog(); return $errors > 0 ? 1 : 0; }
-    // The panel shows the budget cap where it binds; published after the dynamic cycle's status so it wins.
-    if (!$DRY_RUN && $budgetBound) pmssReadLimitStatusPublish($budgetBound, [], time(), 'monthly-budget');
+    if ($appliedCaps) pmssReadLimitStatusPublish($appliedCaps, $observed, time(), $budgetBound);
     return pmssCgroupDirectFinishCycle($DRY_RUN, $total, $written, $skippedNoSlice, $errors);
 }

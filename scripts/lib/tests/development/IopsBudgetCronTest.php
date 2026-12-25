@@ -17,7 +17,8 @@ final class IopsBudgetCronTest extends EntrypointFixtureTestCase
             'kernel' => [self::READ_PATH => '8:0 2000'], 'files' => [self::MARKER => '1700000000']];
         // Inline helpers in order so their file operations resolve to the intercepted namespace below.
         return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('IopsBudgetCronFixture',
-            ['scripts/lib/cgroup/directApply.php', 'scripts/lib/user/iopsLimit.php'],
+            ['scripts/lib/cgroup/directApply.php', 'scripts/lib/user/iopsLimit.php', 'scripts/lib/cgroup/readLimitStatus.php',
+                'scripts/lib/cgroup/dynamicIopsContention.php', 'scripts/lib/cgroup/dynamicIopsShadow.php'],
             ' require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function openlog(...$args) {}
 function syslog(...$args) {}
@@ -31,20 +32,29 @@ function is_file($path) { return isset($GLOBALS['state']['kernel'][$path]); }
 function is_writable($path) { return true; }
 function file_get_contents($path) { return $GLOBALS['state']['kernel'][$path] ?? ''; }
 function file_put_contents($path, $value) {
+    if (!empty($GLOBALS['options']['failedWrite'])) return false;
     $GLOBALS['state']['writes'][] = [$path, $value]; $GLOBALS['state']['kernel'][$path] = $value; return strlen($value);
 }
-function pmssJsonFileReadAssoc(...$args) { return ['IOReadIOPS' => '/home:'.$GLOBALS['options']['normal']]; }
+function time() { return 1800000000; }
+function pmssJsonFileReadAssoc($path, ...$args) {
+    if ($path === PMSS_DYNAMIC_IOPS_CONTENTION_STATE_DEFAULT) return ['time' => time() - 300, 'counts' => [1001 => 0]];
+    return ['IOReadIOPS' => '/home:'.$GLOBALS['options']['normal']];
+}
+function pmssPathTargetIsSafe(...$args) { return false; }
+function pmssEnsureSafeDir(...$args) { return false; }
 function pmssCgroupPolicyLoad() { return ['cgroup' => ['dynamicIops' => ['mode' => $GLOBALS['options']['mode']]]]; }
 function pmssCgroupPolicyMountSourceResolve($mount) { return '/dev/fixture'; }
 function pmssCgroupPolicyDeviceMajorMinorResolve($device) { return '8:0'; }
 function pmssCgroupPolicyHomeDeviceIsMdBacked($device) { return true; }
+function pmssCgroupPolicyHomeStorageClassResolve($device) { return 'ssd'; }
 function pmssIoCeilingPublishedReadIops($path) { return null; }
 function pmssCgroupPolicyDerivedReadIopsCap(...$args) { return null; }
 function pmssDynamicIopsKernelReady() { return $GLOBALS['options']['ready']; }
 function pmssDynamicIopsSettings($policy) { return ['mode' => $GLOBALS['options']['mode']]; }
-// An unavailable allocation exercises the cron's keep-kernel fallback without collecting host telemetry.
-function pmssDynamicIopsShadowCycle($users, $policy, &$allocation, ...$args) {
-    $cap = $GLOBALS['options']['normal']; $allocation = ['read_caps' => $cap === null ? null : ['fixtur01' => $cap]]; return true;
+// Drive the actual observer and cycle with a chosen allocation, including the keep-kernel path.
+function pmssDynamicIopsAllocate(...$args) { return ['fallback' => null]; }
+function pmssDynamicIopsReadCaps(...$args) {
+    $cap = $GLOBALS['options']['normal']; return $cap === null ? null : ['fixtur01' => $cap];
 }
 // Keep the real held-cap and record policy, replacing only its persistence boundary.
 function pmssIntegerSettingRuntimeUserPath($bucket, $user, $runtime) { return '/fixture/runtime/'.$bucket.'/'.$user; }
@@ -55,9 +65,13 @@ function pmssReadRegularFileContents($path) { return $GLOBALS['state']['files'][
 function pmssIntegerSettingStorageDirEnsure(...$args) { return true; }
 function pmssAtomicWriteFile($path, $value, $mode) { $GLOBALS['state']['files'][$path] = $value; return true; }
 function pmssIntegerSettingFileRemove($path) { unset($GLOBALS['state']['files'][$path]); return true; }
-function pmssReadLimitStatusPublish(...$args) { $GLOBALS['state']['notices'][] = $args; return true; }
+function pmssRootStageFileWrite($path, $raw, $account, $mode) {
+    $GLOBALS['state']['notices'][] = json_decode($raw, true);
+    return true;
+}
 function pmssCgroupIopsCensusPrint(...$args) {}
 function pmssRunSnapshotLogTask($script, $env, $path, $callback) {
+    if ($env === 'PMSS_DYNAMIC_IOPS_LOG') return (int) !empty($GLOBALS['options']['failedLog']);
     $handle = fopen('php://memory', 'w+'); $rc = $callback($handle); rewind($handle);
     $GLOBALS['state']['audits'][] = json_decode(stream_get_contents($handle), true); fclose($handle); return $rc;
 }
@@ -65,6 +79,7 @@ PHP, ['directThrottleApply.php'])
             .'$GLOBALS["options"] = '.var_export($options, true).'; $argv = '.var_export($args, true).';'.<<<'PHP'
 $GLOBALS['state'] = ['kernel' => $GLOBALS['options']['kernel'], 'files' => $GLOBALS['options']['files'],
     'writes' => [], 'audits' => [], 'notices' => []];
+$GLOBALS['state']['kernel'][pmssCgroupDirectUserSliceDir(1001).'/blkio.throttle.io_serviced'] = '8:0 Read 5340';
 \pmssTestingStdoutShutdownCapture(static function () { return json_encode($GLOBALS['state']); });
 PHP
             .$this->pmssEntrypointFileSource('scripts/lib/cgroup/directIopsCycle.php',
@@ -87,8 +102,29 @@ PHP
     public function testHoldNeverRaisesATighterNormalReadCap(): void
     {
         $row = $this->cycle(['normal' => 20]);
-        $this->pmssAssertArraySubsetSame(['writes' => [[self::READ_PATH, '8:0 20']], 'notices' => []], $row);
+        $this->assertSame([[self::READ_PATH, '8:0 20']], $row['writes']);
+        $this->assertSame([], array_column($row['notices'], 'reason'));
         $this->assertFalse(isset($row['files'][self::RECORD]));
+    }
+
+    public function testOnlyTheFinalSuccessfulReadCapIsPublishedOnce(): void
+    {
+        foreach ([['normal' => 3200, 'files' => []], ['normal' => 3200], ['normal' => null]] as $i => $options) {
+            $row = $this->cycle($options + ['kernel' => [self::READ_PATH => '8:0 20']]);
+            $this->assertSame(1, count($row['notices']));
+            $doc = $row['notices'][0];
+            $this->assertSame($i === 0 ? null : 'monthly-budget', $doc['reason'] ?? null);
+            $this->assertSame([$i === 0 ? 3200 : 30, false], [$doc['read_limit'], $doc['held']]);
+            $this->assertSame(['limit' => 20, 'rate' => 17.8, 'seconds' => 300, 'held' => true], $doc['sample']);
+            $again = $this->cycle($options + ['kernel' => $row['kernel']]);
+            $this->assertSame([], $again['writes']);
+            $this->assertSame([$doc['read_limit']], array_column($again['notices'], 'read_limit'));
+        }
+        foreach ([['normal' => null], ['failedLog' => true], ['failedWrite' => true], ['kernel' => []]] as $failure) {
+            $row = $this->cycle($failure + ['normal' => 3200, 'files' => []]);
+            $this->assertSame([], $row['notices']);
+            $this->assertSame([], $row['writes']);
+        }
     }
 
     public function testMarkerRemovalRestoresNormalCapOrClearsHoldDuringFallback(): void

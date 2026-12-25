@@ -98,12 +98,12 @@ function pmssDynamicIopsContentionObserve(array $users, string $majMin, int $now
     $then = is_int($state['time'] ?? null) && $state['time'] >= 0 && $state['time'] < $now ? $state['time'] : null;
     $seconds = $then === null ? 0 : $now - $then;
     $wasHeld = pmssDynamicIopsHeldLastCycle($state, $now);
-    $slices = []; $heldUsers = []; $heldUids = [];
+    $slices = []; $heldUsers = []; $heldUids = []; $caps = [];
     $rates = array_fill_keys(array_keys($users), null);
     $wantsMore = array_fill_keys(array_keys($users), false);
     foreach ($uids as $user => $uid) {
         $dir = pmssCgroupDirectUserSliceDir($uid);
-        $cap = pmssCgroupDirectDeviceValueParse((string) @file_get_contents($dir.'/blkio.throttle.read_iops_device'), $majMin);
+        $cap = $caps[$user] = pmssCgroupDirectDeviceValueParse((string) @file_get_contents($dir.'/blkio.throttle.read_iops_device'), $majMin);
         $before = is_int($state['counts'][$uid] ?? null) ? $state['counts'][$uid] : null;
         // Use the held predicate's elapsed/count checks without requiring an existing throttle cap. A baseline older
         // than 15 minutes (caps were off, or cron stalled) averages idle time into the rate, so it gives no rate.
@@ -125,7 +125,7 @@ function pmssDynamicIopsContentionObserve(array $users, string $majMin, int $now
         pmssAtomicJsonFileWrite($statePath, ['time' => $now, 'counts' => $counts, 'held' => $heldUids, 'rows' => $rows], 0600);
     }
     return ['rows' => $rows, 'current' => $current, 'held' => $heldUsers, 'counts' => $counts, 'bytes' => $bytes,
-        'rates' => $rates, 'wants_more' => $wantsMore];
+        'rates' => $rates, 'wants_more' => $wantsMore, 'caps' => $caps, 'seconds' => $seconds];
 }
 
 /** Scale each five-minute host sample by the contention share measured within half a bucket of it. */
