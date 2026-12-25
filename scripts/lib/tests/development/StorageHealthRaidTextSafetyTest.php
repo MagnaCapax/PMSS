@@ -66,6 +66,63 @@ class StorageHealthRaidTextSafetyTest extends TestCase
         }
     }
 
+    /** Run both delivery contexts independently, with only the customer read boundary stubbed. */
+    private function parseBoth(string $raw): array
+    {
+        $customer = $this->pmssRunRepoInlinePhpRequireJson('etc/skel/www/storageHealthRaid.php',
+            'function pmssCustomerFileRead($path, $rejectNul) { return '.var_export($raw, true).'; }'
+            .'echo json_encode(pmssStorageHealthSnapshotRaid("fixture"));');
+        $operator = \pmssStorageHealthRaidEntriesParse($raw, 'fixture');
+        $this->assertSame($operator, $customer, 'operator and customer mdstat observations must agree');
+        return $operator;
+    }
+
+    public function testRaid10ActivityStaysWithItsArray(): void
+    {
+        foreach (['check', 'resync', 'recovery', 'reshape'] as $operation) {
+            foreach (["\n", "\r\n"] as $eol) {
+                $raw = implode($eol, [
+                    'md1 : active raid1 sda1[0] sdb1[1]', '  1024 blocks [2/2] [UU]',
+                    'md10 : active raid10 sdc1[0] sdd1[1] sde1[2] sdf1[3]',
+                    '  2048 blocks super 1.2 512K chunks 2 near-copies [4/4] [UUUU]',
+                    '  '.$operation.' = 7.5% finish=60.0min speed=2000K/sec',
+                    'md2 : active raid5 sdg1[0] sdh1[1] sdi1[2]', '  2048 blocks [3/3] [UUU]',
+                ]);
+                $entries = $this->parseBoth($raw);
+                $this->assertSame(['md1', 'md10', 'md2'], array_column($entries, 'array'));
+                $this->assertSame(['raid1', 'raid10', 'raid5'], array_column($entries, 'level'));
+                $this->assertSame([[], ['rebuild_in_progress'], []], array_column($entries, 'flags'));
+                $this->assertSame([$operation], array_column($entries, 'operation'));
+            }
+        }
+    }
+
+    public function testMemberSummaryLinesRetainDegradationWithoutChangingHeaderDetail(): void
+    {
+        foreach (['raid1', 'raid5', 'raid6', 'raid10'] as $level) {
+            foreach (['[2/2] [UU]' => false, '[2/1] [U_]' => true, '[2/2] [U_]' => true,
+                '[0002/02] [UU]' => false, 'unrecognized' => false] as $summary => $degraded) {
+                $entries = $this->parseBoth('md1 : active '.$level." sda1[0] sdb1[1]\n"
+                    .'  1024 blocks '.$summary."\n  1024 blocks ".$summary);
+                $this->assertSame($degraded ? ['degraded'] : [], $entries[0]['flags']);
+                $this->assertSame($degraded ? 'fail' : 'ok', $entries[0]['severity']);
+                $this->assertSame('sda1[0] sdb1[1]', $entries[0]['detail']);
+            }
+        }
+    }
+
+    public function testUnparsedArrayHeadersStopContinuationFromLeakingToPreviousArray(): void
+    {
+        foreach (['active linear sdx1[0]', 'inactive sdx1[0]', 'active raidX sdx1[0]', 'active raid10'] as $header) {
+            $entries = $this->parseBoth("md1 : active raid1 sda1[0] sdb1[1]\n"
+                .'md9 : '.$header."\n  1024 blocks [2/1] [U_]\n recovery = 7.5%\n"
+                ."md2 : active raid1 sdc1[0] sdd1[1]\n resync = 1.0%");
+            $this->assertSame(['md1', 'md2'], array_column($entries, 'array'));
+            $this->assertSame([[], ['rebuild_in_progress']], array_column($entries, 'flags'));
+            $this->assertSame(['resync'], array_column($entries, 'operation'));
+        }
+    }
+
     public function testCheckarrayDetailFallbackKeepsCorruptObservationsUnknown(): void
     {
         foreach (['[2/2] [UU]', '[2/1] [U_]', '[2/2] [U_]',

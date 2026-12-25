@@ -85,6 +85,12 @@ unchanged. `CustomerStorageHealthMountInputSafetyTest` intercepts both filesyste
 boundaries without operator-library dependencies in customer code (ADR 0016).
 Tests execute on the testing machine; the devbox checks changed-file PHP syntax.
 
+2026-12-25 parser correction: recognize RAID10 headers as the customer reader already
+does. Both readers now read degradation from native mdstat member-summary continuation lines.
+An unparsed array header ends the previous block: neither its member state nor its
+activity may leak into that array. Keep header detail bytes and repeated activity
+flags; direct parser fixtures cover mixed arrays, CRLF, missing members and rejected headers.
+
 ## References
 
 - [mdadm detail output](https://github.com/md-raid-utilities/mdadm/blob/main/Detail.c)

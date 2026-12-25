@@ -47,9 +47,11 @@ function pmssStorageHealthRaidEntriesParse(string $mdstat, string $timestamp): a
     // Direct callers need the same refusal as acquisition, before trim() hides NULs.
     if (pmssFilesystemPathHasNulByte($mdstat)) return [];
     $entries = [];
+    $last = null;
     foreach (pmssConfigTextLines($mdstat, []) as $trimmed) {
         // Failed matching cannot certify an array from partially populated captures.
-        if (preg_match('/^(md\\d+)\\s*:\\s*(\\w+)\\s+(raid\\d)\\s+(.*)$/', $trimmed, $matches) === 1) {
+        if (preg_match('/^(md\\d+)\\s*:\\s*(\\w+)\\s+(raid\\d+)\\s+(.*)$/', $trimmed, $matches) === 1) {
+            $last = null;
             // Incomplete headers cannot publish an array or supply detail to the member parser.
             if (!is_array($matches) || !is_string($matches[1] ?? null) || !is_string($matches[2] ?? null)
                 || !is_string($matches[3] ?? null) || !is_string($matches[4] ?? null)) continue;
@@ -65,7 +67,14 @@ function pmssStorageHealthRaidEntriesParse(string $mdstat, string $timestamp): a
                 'flags' => pmssStorageHealthRaidDetailDegradedState($matches[4]) === true ? ['degraded'] : [],
             ];
             $last = count($entries) - 1;
-        } elseif (!empty($entries) && preg_match('/\b(check|resync|recovery|reshape)\b/', $trimmed, $operation) === 1) {
+        } elseif (preg_match('/^md\d+\s*:/', $trimmed) === 1) {
+            // An unsupported or incomplete array starts a new block, never a continuation of the previous one.
+            $last = null;
+        } elseif ($last !== null) {
+            // Native mdstat puts the member bitmap on the blocks line, below the device header.
+            if (pmssStorageHealthRaidDetailDegradedState($trimmed) === true
+                && !in_array('degraded', $entries[$last]['flags'], true)) $entries[$last]['flags'][] = 'degraded';
+            if (preg_match('/\b(check|resync|recovery|reshape)\b/', $trimmed, $operation) !== 1) continue;
             // Unusable activity captures leave the independently observed array findings intact.
             if (!is_array($operation) || !is_string($operation[1] ?? null)) continue;
             $entries[$last]['flags'][] = 'rebuild_in_progress';

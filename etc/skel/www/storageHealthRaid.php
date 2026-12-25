@@ -46,10 +46,12 @@ if (!function_exists('pmssStorageHealthSnapshotRaid')) {
             return [];
         }
         $entries = [];
+        $lastIndex = null;
         foreach (preg_split('/\r?\n/', $mdstat) as $line) {
             $trimmed = trim($line);
-            if (preg_match('/^(md\d+)\s*:\s*(\w+)\s+(raid\d+)\s+(.*)$/', $trimmed, $matches)) {
-                $entry = [
+            $header = preg_match('/^(md\d+)\s*:\s*(\w+)\s+(raid\d+)\s+(.*)$/', $trimmed, $matches) === 1;
+            if ($header) {
+                $entries[] = [
                     'timestamp' => $timestamp,
                     'kind' => 'raid',
                     'array' => $matches[1],
@@ -60,19 +62,19 @@ if (!function_exists('pmssStorageHealthSnapshotRaid')) {
                     'severity' => 'ok',
                     'flags' => [],
                 ];
-                if (
-                    preg_match('/\[(\d+)\/(\d+)\]\s*\[([U_]+)\]/', $entry['detail'], $detailMatches)
-                    && (strpos($detailMatches[3], '_') !== false || (int) $detailMatches[1] !== (int) $detailMatches[2])
-                ) {
-                    $entry['severity'] = 'fail';
-                    $entry['ok'] = false;
-                    $entry['flags'][] = 'degraded';
-                }
-                $entries[] = $entry;
-                continue;
-            }
-            if (!empty($entries) && preg_match('/\b(check|resync|recovery|reshape)\b/', $line, $operationMatches) === 1) {
                 $lastIndex = count($entries) - 1;
+            } elseif (preg_match('/^md\d+\s*:/', $trimmed) === 1) {
+                $lastIndex = null;
+            }
+            if ($lastIndex === null) continue;
+            // Member summaries are normally on the blocks line, not the header.
+            if (preg_match('/\[(\d+)\/(\d+)\]\s*\[([U_]+)\]/', $trimmed, $detailMatches) === 1
+                && (strpos($detailMatches[3], '_') !== false || (int) $detailMatches[1] !== (int) $detailMatches[2])) {
+                $entries[$lastIndex]['severity'] = 'fail';
+                $entries[$lastIndex]['ok'] = false;
+                if (!in_array('degraded', $entries[$lastIndex]['flags'], true)) $entries[$lastIndex]['flags'][] = 'degraded';
+            }
+            if (!$header && preg_match('/\b(check|resync|recovery|reshape)\b/', $line, $operationMatches) === 1) {
                 if ((string) $entries[$lastIndex]['severity'] === 'ok') {
                     $entries[$lastIndex]['severity'] = 'warn';
                 }

@@ -269,7 +269,10 @@ abstract class TestCase
         }
     }
 
-    /** Stop the test immediately. @return never */
+    /**
+     * Stop the test immediately.
+     * @return never
+     */
     protected function fail(string $message = ''): void
     {
         throw new \AssertionError($message !== '' ? $message : 'Test failed');
