@@ -189,6 +189,41 @@ Inspect and apply limits per user:
 - `--wipe` reverts the user slice (`systemctl revert user-UID.slice`) and sets MemoryHigh/Max to infinity and resets weights to defaults. It is rejected when mixed with resource, IO, defaults, or respect-existing modifier flags.
 - `--dry-run` prints planned K=V and IO properties without changing the system.
 
+## Per-account swap bound (cgroup v1)
+
+Swap is not part of an account's RAM. On cgroup v1 systemd writes only `memory.limit_in_bytes` (MemoryMax), so an
+account's `memory.memsw.limit_in_bytes` stays unlimited unless PMSS bounds it (PMSS#1137, ADR 0394; the `user.slice`
+level is ADR 0373 and is not touched by this pass). `scripts/cron/cgroupAccountMemswApply.php` writes, for every
+`user-<uid>.slice` of a managed account:
+
+    memory.memsw.limit_in_bytes = MemoryMax + min(SwapTotal, clamp(swapFloorMiB, sold RAM / swapDivider, swapCeilMiB))
+
+Sold RAM is the stored `ramMiB` of the account (the MemoryHigh basis, never MemoryMax; the live MemoryHigh stands in
+when `ramMiB` is missing, an account with neither is skipped). Shipped values: divider 8, floor 500 MiB, ceiling
+12288 MiB, so a 4000 MiB account may page 500 MiB and a 16000 MiB account 2000 MiB, never more than the installed swap.
+The bound is a share of one account's memory plus swap, not a cure for a slow swap disk: where swap shares a spindle
+or a busy system disk it caps how much one account can push there.
+
+- **Per account:** `userConfig.php USER --swap-max-mib=MIB|infinity|auto` stores `swapMaxMiB` in the account's record. A
+  whole number is the headroom in MiB (capped by the installed swap, 0 means RAM only), `infinity` removes the bound,
+  `auto` returns to the host default. An invalid stored value is logged (`memsw.override_invalid`) and the default applies, never unlimited.
+- **Per server:** the keys `swapEnabled` (false lifts every account's bound), `swapDivider`, `swapFloorMiB` and
+  `swapCeilMiB` are in the shipped `cgroup.policy.php`. A server overrides one with an optional root-owned file of the
+  same name under `/etc/seedbox/config/` holding one value (for example `swapDivider` containing `4`); updates never ship
+  or remove these files. A value that is the wrong type, out of range, over 64 bytes, a link or owned by another user is
+  refused and logged (`memsw.policy_invalid`, with the key, the value and the value used); the shipped value applies.
+- **Kernel rules kept:** memory plus swap may not sit below the RAM limit (the target is never below the account's live
+  or configured RAM limit, so the memory+swap limit is always written first), a value is never written below what the
+  account held when it was read (an account over its bound is held at its usage plus 4 MiB and the value only falls as
+  usage falls, so the write itself asks for no page cache reclaim; an allocation that outruns the slack makes the kernel
+  refuse the write and the next run retries), and a RAM raise the kernel refused (systemd's MemoryMax above the live limit) is repaired
+  by raising the memory+swap limit first. Runs at boot, every five minutes, after the slice step of `update.php` and
+  after `userConfig.php` changes an account.
+- **Consequence:** an account that uses its RAM limit plus its swap bound has processes killed inside its own slice
+  instead of paging without limit. Accounts that ran far above their RAM limit before start losing processes at the bound.
+- **Rollback:** write `false` to `/etc/seedbox/config/swapEnabled` for one server (the next run lifts every account),
+  or `cgroupAccountMemswApply.php --unlimit` for one run (`--user=NAME` for one account); `--dry-run` prints the plan.
+
 ## Direct bandwidth caps (v1)
 
 `cgroup.bandwidthEnforce` in the shipped `cgroup.policy.php` defaults to `false`.

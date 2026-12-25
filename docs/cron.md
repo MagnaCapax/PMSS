@@ -66,6 +66,19 @@ append logs to `/var/log/pmss/<script>.log`. Highlights include:
   (ADR 0218, ADR 0213). Runs do not overlap (ADR 0049), and each `systemctl`
   call has a deadline (15 s read, 45 s change); an unresponsive manager ends
   the call and the run, and the next cycle retries.
+- `cgroupAccountMemswApply.php` - Bound each account's memory plus swap on cgroup v1:
+  `memory.memsw.limit_in_bytes` of its user slice is its RAM limit plus
+  `min(swap, clamp(500 MiB, sold RAM/8, 12 GiB))` (policy keys `swapEnabled`,
+  `swapDivider`, `swapFloorMiB`, `swapCeilMiB` in `cgroup.policy.php`, per-server
+  override files of the same names under `/etc/seedbox/config/`, per-account
+  `userConfig.php USER --swap-max-mib=MIB|infinity|auto`; see cgroup.md, ADR 0394).
+  Never writes below usage, repairs a RAM raise the kernel refused, and leaves
+  `user.slice` to `cgroupUserSliceMemswApply.php`. Runs every five minutes, at boot,
+  after the slice step of the updater and after `userConfig.php`; runs do not overlap
+  (ADR 0049). `--dry-run` plans without writing, `--user=NAME` handles one account
+  (waits up to 60 seconds for the lock), `--unlimit` lifts the bound for that account or,
+  without `--user`, for every account. One JSON `memsw.run` summary plus account events
+  go to `/var/log/pmss/cgroupAccountMemswApply.log` and syslog (`pmss-memsw`).
 - `cgroup.php` – Apply cgroup limits for active users.
 - `checkDelugeInstances.php` – Ensure Deluge daemons stay running when enabled.
 - `checkDirectories.php` – Repair expected directory hierarchy if it drifts.

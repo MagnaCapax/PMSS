@@ -1631,6 +1631,21 @@ Sub-handlers:
   for tests) and `SwapTotal` in `/proc/meminfo`. A missing swap total is no swap and no headroom.
   `scripts/cron/cgroupUserSliceMemswApply.php` passes `bytes` to the plan and logs a headroom line before a write.
 
+- pmssMemswHeadroomMiB(int $ramMiB, int $swapTotalMiB, $override, array $policy): ?int → the per-account swap
+  headroom above the RAM limit in MiB, null for no bound (ADR 0394): `min(swap, clamp(floor, RAM / divider, ceiling))`
+  by default, the account's own `swapMaxMiB` (a whole number, capped by the installed swap, 0 is RAM only) or null for
+  `infinity`; an invalid override or a broken policy value (divider below 1, ceiling below floor) is the default, never
+  unlimited and never a division by zero.
+- pmssMemswNextBytes(int $targetBytes, int $prevBytes, int $usageBytes): int → the down-only ratchet of one account's
+  memory+swap limit: `max(target, min(previous, usage rounded up to a page + 4 MiB))`. A value is never written below
+  what the account holds and rises only when the target rises; an unlimited target is unlimited.
+- pmssMemswPolicyResolve(array $policy) / pmssMemswHostPolicyRead(string $configDir, int $ownerUid = 0): array → the
+  four swap policy keys of `cgroup.policy.php` and the per-server override files of the same names (small, regular,
+  root-owned, one value each); an invalid or unsafe value is reported (`memsw.policy_invalid`) and the shipped value
+  applies. `pmssMemswRunAccounts(array $opts, array $deps): int` runs one account pass (`dryRun`, `unlimit`, `user`)
+  and emits one `memsw.run` summary; `scripts/cron/cgroupAccountMemswApply.php` is its only caller and never writes
+  `user.slice`. `pmssMemswWriteBytes` writes through the timeout-bounded sysfs writer and confirms by reading back.
+
 - pmssEnsureSystemdSlices(?callable $logger=null): void → writes user slice override template to `/etc/systemd/system/user-.slice.d/15-pmss.conf` (never vendor paths), resolves the `/home` backing device for optional `IODeviceLatencyTargetSec` rendering from `cgroup.policy.php` on cgroup v2 hosts, optionally installs user manager `LimitNOFILE` drop-in at `/etc/systemd/system/user@.service.d/20-pmss-limits.conf` from `cgroup.policy.php` (`limitNoFileSoft`/`limitNoFileHard`), installs per-user log namespace drop-in at `/etc/systemd/system/user@.service.d/30-pmss-log-namespace.conf` (`LogNamespace=user-%i`), then runs `daemon-reload`. A failed template read warns and leaves the existing slice drop-in untouched.
 
 - pmssConfigureTempMountNoexec(?callable $logger=null): void → when `PMSS_HARDEN_TMP_NOEXEC` is enabled, ensures `/tmp` and `/dev/shm` fstab entries include `noexec,nosuid,nodev`, and remounts when mounted; warns on missing mounts, unreadable fstab, or unsafe override paths.
