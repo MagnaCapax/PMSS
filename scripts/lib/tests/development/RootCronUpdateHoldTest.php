@@ -1,9 +1,10 @@
 <?php
-/** Verify rc.local respects the phase-2 root-cron hold and final restore ordering. */
+/** Verify boot cron restores preserve complete files, the update hold and final ordering. */
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
+require_once dirname(__DIR__, 2).'/update/services/systemd.php';
 
 class RootCronUpdateHoldTest extends TestCase
 {
@@ -18,44 +19,80 @@ class RootCronUpdateHoldTest extends TestCase
             $template,
             $matches
         ));
+        $this->assertSame(1, preg_match("~^ExecStartPre=-/bin/sh -c '(.*)'$~m",
+            \pmssCronRestartDropinContent(4), $start));
 
-        foreach ([false, true] as $hasTemplate) {
-            foreach ([false, true] as $hasHold) {
-                foreach ([false, true] as $hasTarget) {
-                    $root = $this->pmssMakeTempDir('pmss-cron-update-hold-');
-                    $paths = [
-                        '/etc/seedbox/config/root.cron' => $root.'/root.cron',
-                        '/run/pmss-root-cron-disabled' => $root.'/hold',
-                        '/etc/cron.d/pmss' => $root.'/cron',
-                    ];
-                    if ($hasTemplate) {
-                        $this->pmssWriteFile($root.'/root.cron', "# updated cron fixture\n");
-                    }
-                    if ($hasHold) {
-                        $this->pmssWriteFile($root.'/hold', "update\n");
-                    }
-                    if ($hasTarget) {
-                        $this->pmssWriteFile($root.'/cron', "# existing cron fixture\n");
-                    }
+        $updated = "# updated cron fixture\n";
+        // Installed-file states as [content, mode, second hard link]. Debian cron skips a crontab that is group or other
+        // writable or has a second link, whatever its content, so those two states must be replaced although they match.
+        $states = [null, ['', 0644, false], ["# existing cron fixture\n", 0644, false], [$updated, 0644, false],
+            [$updated, 0666, false], [$updated, 0644, true]];
+        foreach ([['bash', $matches[0]], ['sh', $start[1]]] as [$shell, $command]) {
+            foreach ([[false, false], [false, true], [true, false], [true, true]] as [$hasTemplate, $hasHold]) {
+                foreach ($states as $state) {
+                    $previous = $state[0] ?? null;
+                    foreach ([false, true] as $installFails) {
+                        $root = $this->pmssMakeTempDir('pmss-cron-update-hold-');
+                        $paths = [
+                            '/etc/seedbox/config/root.cron' => $root.'/root.cron',
+                            '/run/pmss-root-cron-disabled' => $root.'/hold',
+                            '/etc/cron.d/pmss' => $root.'/cron',
+                            '/etc/cron.d/.pmss.new' => $root.'/.pmss.new',
+                            '/etc/cron.d/.pmss.start' => $root.'/.pmss.start',
+                        ];
+                        if ($hasTemplate) {
+                            $this->pmssWriteFile($root.'/root.cron', "# updated cron fixture\n");
+                        }
+                        if ($hasHold) {
+                            $this->pmssWriteFile($root.'/hold', "update\n");
+                        }
+                        $inodeBefore = null;
+                        if ($state !== null) {
+                            $this->pmssWriteFile($root.'/cron', $previous);
+                            chmod($root.'/cron', $state[1]);
+                            if ($state[2]) {
+                                $this->assertTrue(link($root.'/cron', $root.'/cron.link'));
+                            }
+                            touch($root.'/cron', 946684800);
+                            $inodeBefore = fileinode($root.'/cron');
+                        }
+                        if ($installFails) {
+                            // A failed copy can truncate its destination; it must never touch the live file.
+                            $this->pmssWriteExecutableFile($root.'/install', "#!/bin/sh\n: > \"\$4\"\nexit 1\n");
+                        }
 
-                    $script = strtr($matches[0], array_map('escapeshellarg', $paths));
-                    foreach (array_keys($paths) as $hostPath) {
-                        $this->assertStringNotContainsString($hostPath, $script);
-                    }
-                    $this->pmssAssertArraySubsetSame(['rc' => 0, 'output' => ''],
-                        $this->pmssExecArgvCommand(['bash', '-c', $script]));
-                    $restored = $hasTemplate && !$hasHold;
-                    clearstatcache();
-                    $this->assertSame($restored || $hasTarget, is_file($root.'/cron'));
-                    $this->assertSame($hasHold, is_file($root.'/hold'));
-                    if ($restored || $hasTarget) {
-                        $this->assertSame(
-                            $restored ? "# updated cron fixture\n" : "# existing cron fixture\n",
-                            $this->pmssReadFileOrEmpty($root.'/cron')
-                        );
-                    }
-                    if ($restored) {
-                        $this->assertSame(0644, fileperms($root.'/cron') & 0777);
+                        $script = strtr($command, array_map('escapeshellarg', $paths));
+                        foreach (array_keys($paths) as $hostPath) {
+                            $this->assertStringNotContainsString($hostPath, $script);
+                        }
+                        $run = $this->pmssExecArgvCommand([$shell, '-c', $script], ['PATH' => $root.':'.getenv('PATH')]);
+                        // A matching file that cron accepts is left alone; anything else is replaced.
+                        $acceptable = $state !== null && $previous === $updated && $state[1] === 0644 && !$state[2];
+                        $attempted = $hasTemplate && !$hasHold && !$acceptable;
+                        // ExecStartPre ignores failure via its '-' prefix; rc.local already masks it.
+                        $this->assertSame($shell === 'sh' && $attempted && $installFails ? 1 : 0, $run['rc']);
+                        $this->assertSame('', $run['output']);
+                        $expected = $attempted && !$installFails ? $updated : $previous;
+                        clearstatcache();
+                        $this->assertSame($expected !== null, is_file($root.'/cron'));
+                        $this->assertSame($hasHold, is_file($root.'/hold'));
+                        if ($expected !== null) {
+                            $this->assertSame($expected, $this->pmssReadFileOrEmpty($root.'/cron'));
+                        }
+                        if ($attempted && !$installFails) {
+                            $this->assertSame(0644, fileperms($root.'/cron') & 0777);
+                            if ($inodeBefore !== null) {
+                                // Published by rename: a new file replaces the old one, which is never written through.
+                                $this->assertTrue($inodeBefore !== fileinode($root.'/cron'), 'the old file is replaced, not rewritten');
+                            }
+                        } elseif ($state !== null) {
+                            // Fixed old mtime detects a rewrite even when the filesystem reuses its inode.
+                            $this->assertSame(946684800, filemtime($root.'/cron'));
+                            $this->assertSame($state[1], fileperms($root.'/cron') & 0777);
+                        }
+                        if ($state !== null && $state[2]) {
+                            $this->assertSame($previous, $this->pmssReadFileOrEmpty($root.'/cron.link'), 'the second link keeps the old content');
+                        }
                     }
                 }
             }

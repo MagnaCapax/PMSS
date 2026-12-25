@@ -263,6 +263,18 @@ exits and sets `TasksMax=8192` on the service as an aggregate guard: Debian cron
 does not place per-user crontab jobs inside `user-UID.slice`, so this cap bounds
 cron fork storms while PMSS continues to use the stable vixie-cron path.
 
+Before each cron start, the drop-in restores `/etc/cron.d/pmss` from
+`/etc/seedbox/config/root.cron` when it is missing, differs from the template, or
+is a file Debian cron skips: one that is not owned by the user running the
+command (root), is not a regular file, has a second hard link, or is not mode
+0644 (cron itself only refuses group or other write access and a second link).
+Both this command and the `rc.local` fallback leave a matching, acceptable file
+untouched and publish replacements through separate hidden temporary files and
+a rename (Debian cron ignores names that start with a dot), so cron cannot read
+a partially copied file and a second link is never written through. Failed
+copies preserve the installed file. Both respect
+`/run/pmss-root-cron-disabled` during phase 2 (Refs #1185).
+
 Universal PMSS watchdogs (rTorrent, lighttpd, rootless Docker, quotas, traffic
 aggregation, etc.) are owned by root and deployed via `/etc/cron.d/pmss` from
 `etc/seedbox/config/root.cron`.

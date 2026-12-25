@@ -224,9 +224,13 @@ class UpdateServicesRuntimeTest extends LibraryFixtureTestCase
     public function testCronDropinRestoresRootCronBeforeStartUnlessUpdateHoldsIt(): void
     {
         $this->assertStringContainsAllStrings([
-            "ExecStartPre=-/bin/sh -c 'test -e /run/pmss-root-cron-disabled || test -e /etc/cron.d/pmss",
-            "install -m 0644 /etc/seedbox/config/root.cron /etc/cron.d/pmss'\n",
+            "ExecStartPre=-/bin/sh -c 'test -e /run/pmss-root-cron-disabled || ! test -f /etc/seedbox/config/root.cron || { cmp -s /etc/seedbox/config/root.cron /etc/cron.d/pmss && test -O /etc/cron.d/pmss && find /etc/cron.d/pmss -maxdepth 0 -type f -links 1 -perm 644 | grep -q .; }",
+            "install -m 0644 /etc/seedbox/config/root.cron /etc/cron.d/.pmss.start && mv -f /etc/cron.d/.pmss.start /etc/cron.d/pmss; }'\n",
         ], \pmssCronRestartDropinContent(4));
+        // systemd expands a dollar sign and a percent sign in an ExecStartPre line, so the shell command may carry neither.
+        $this->assertSame(1, preg_match("~^ExecStartPre=-/bin/sh -c '([^']*)'$~m", \pmssCronRestartDropinContent(4), $command));
+        $this->assertStringNotContainsString('$', $command[1]);
+        $this->assertStringNotContainsString('%', $command[1]);
         // update.php is self-contained, so its literal marker path must stay in step with the library.
         $this->pmssAssertRepoFileContainsAllStrings('scripts/update.php', ["'".\pmssRootCronDisabledMarker()."'"]);
         $this->pmssAssertRepoFileContainsAllStrings('etc/seedbox/config/template.rc.local', ["[ ! -e ".\pmssRootCronDisabledMarker()." ]"]);

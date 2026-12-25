@@ -55,12 +55,16 @@ if ! grep -qE '[[:space:]]/home[[:space:]]' /proc/mounts; then
     fi
 fi
 
-# If an update run removed `/etc/cron.d/pmss` mid-flight, restore the template
-# without restarting cron (restarting cron can re-trigger @reboot jobs). While
-# update.php keeps root cron off on purpose it holds /run/pmss-root-cron-disabled,
-# so the rc.local run inside update-step2 leaves the file alone (#1185).
-if [ -f /etc/seedbox/config/root.cron ] && [ ! -e /run/pmss-root-cron-disabled ]; then
-    install -m 0644 /etc/seedbox/config/root.cron /etc/cron.d/pmss >/dev/null 2>&1 || true
+# Cron may be reading this directory now and can keep a missing or empty read.
+# Publish by rename, and only when the file differs from the template or is one cron
+# skips (cron ignores a crontab that is not owned by root, is group or other writable,
+# or has a second link; the template is installed as one regular 0644 file). update.php
+# holds /run/pmss-root-cron-disabled so rc.local leaves root cron off during phase 2 (#1185).
+if [ -f /etc/seedbox/config/root.cron ] && [ ! -e /run/pmss-root-cron-disabled ] \
+    && ! { cmp -s /etc/seedbox/config/root.cron /etc/cron.d/pmss && [ -O /etc/cron.d/pmss ] \
+        && find /etc/cron.d/pmss -maxdepth 0 -type f -links 1 -perm 644 | grep -q .; }; then
+    { install -m 0644 /etc/seedbox/config/root.cron /etc/cron.d/.pmss.new \
+        && mv -f /etc/cron.d/.pmss.new /etc/cron.d/pmss; } >/dev/null 2>&1 || true
 fi
 
 # Refresh MOTD at boot so service/network status reflects current runtime state.

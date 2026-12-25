@@ -74,10 +74,12 @@ function pmssCronRestartDropinContent(?int $cpuThreads = null): string
         .$cronQuotaLine
         ."Restart=always\n"
         ."RestartSec=10\n"
-        ."# Restore /etc/cron.d/pmss before cron reads /etc/cron.d, so its @reboot jobs run on\n"
-        ."# a boot after an interrupted update (#1180). update.php holds the marker while it\n"
-        ."# keeps root cron off on purpose; /run is cleared at boot (#1185).\n"
-        ."ExecStartPre=-/bin/sh -c 'test -e ".pmssRootCronDisabledMarker()." || test -e /etc/cron.d/pmss || ! test -f /etc/seedbox/config/root.cron || install -m 0644 /etc/seedbox/config/root.cron /etc/cron.d/pmss'\n";
+        ."# Restore /etc/cron.d/pmss before cron reads it, so @reboot jobs run after an\n"
+        ."# interrupted update (#1180), when it is missing, differs from the template or is one\n"
+        ."# cron skips (not owned by us, group or other writable, or linked twice). update.php\n"
+        ."# holds the marker while it keeps root cron off on purpose; /run is cleared at boot (#1185).\n"
+        ."# No dollar sign or percent sign may appear in this command: systemd expands both.\n"
+        ."ExecStartPre=-/bin/sh -c 'test -e ".pmssRootCronDisabledMarker()." || ! test -f /etc/seedbox/config/root.cron || { cmp -s /etc/seedbox/config/root.cron /etc/cron.d/pmss && test -O /etc/cron.d/pmss && find /etc/cron.d/pmss -maxdepth 0 -type f -links 1 -perm 644 | grep -q .; } || { install -m 0644 /etc/seedbox/config/root.cron /etc/cron.d/.pmss.start && mv -f /etc/cron.d/.pmss.start /etc/cron.d/pmss; }'\n";
 }
 
 /** Marker update.php holds while it keeps /etc/cron.d/pmss removed on purpose (#1185). */
