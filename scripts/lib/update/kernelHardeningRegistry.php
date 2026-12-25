@@ -29,10 +29,18 @@ const PMSS_KERNEL_HARDENING = [
             ."# Loading bonding by name still works; dependency loads of tls are preserved.\n",
         'aliases' => ['rtnl-link-bond', 'tcp-ulp-tls'], 'evict' => ['bonding', 'tls'], 'loaded' => ['tls', 'bonding'],
         'label' => 'Dirty Wrap autoload block', 'short' => 'Dirty Wrap', 'unload' => 'Unloading Dirty Wrap modules (bonding tls)',
-        'skip' => 'pmssKernelBondSkip', 'audit' => 'pmssKernelTlsDrift', 'remedy' => ' '.PMSS_KERNEL_TLS_REMEDY,
+        'skip' => 'pmssKernelBondOrAllowSkip', 'audit' => 'pmssKernelTlsDrift', 'remedy' => ' '.PMSS_KERNEL_TLS_REMEDY,
         'runtime_flag' => ['PMSS_DIRTYWRAP_FLAG_PATH', 'dirtywrap-modules-loaded'],
         'builtin_kconfig' => 'CONFIG_TLS', 'builtin_config_env' => 'PMSS_DIRTYWRAP_KERNEL_CONFIG_PATH',
         'builtin_warning' => 'tls is built into this kernel; the Dirty Wrap autoload block cannot protect it. '.PMSS_KERNEL_TLS_REMEDY,
+    ],
+    // Allowlist entry (ADR 0391): no module names to block, one list of the modules the kernel may autoload; it has its own apply.
+    'modallow' => [
+        'apply' => 'pmssApplyKernelModuleAllowlist', 'label' => 'Kernel module allowlist', 'short' => 'Module allowlist',
+        'template' => ['PMSS_KMOD_TEMPLATE_PATH', '/etc/seedbox/config/template.kernel-modules.allow'],
+        'path' => ['PMSS_KMOD_ALLOW_PATH', '/etc/seedbox/config/kernel-modules.allow'],
+        'sysctl' => ['PMSS_KMOD_SYSCTL_PATH', '/etc/sysctl.d/92-pmss-kernel-modprobe.conf'],
+        'wrapper' => ['PMSS_KMOD_WRAPPER_PATH', '/scripts/util/kernelModuleAllowlist.php'],
     ],
 ];
 

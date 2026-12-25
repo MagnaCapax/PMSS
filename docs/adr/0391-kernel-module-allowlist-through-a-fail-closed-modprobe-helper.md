@@ -1,0 +1,141 @@
+# ADR 0391: Kernel module allowlist through a fail-closed kernel.modprobe helper
+
+Date: 2026-12-25
+Category: security
+
+## Status
+Proposed
+
+## Context
+The Dirty Wrap local root (CVE-2026-145930) reached `tls` through the `bonding`
+autoload that an unprivileged account triggers with `unshare -Urn ip link add x
+type bond`. ADR 0384 blocks two aliases for that one chain. A name-by-name deny
+list is fail-open: every module nobody named yet stays autoloadable by any
+account, and each new attack needs a new line and a new update.
+
+The kernel runs `kernel.modprobe` for every in-kernel module request
+(`request_module()`): socket families, filesystems, link types, netfilter and
+qdisc parts, crypto algorithms, line disciplines. Many names embed account
+input (`rtnl-link-<kind>`, `fs-<type>`, `net-pf-<n>`). The argv is
+`<helper> -q -- <name>` with the environment `HOME=/ TERM=linux
+PATH=/sbin:/usr/sbin:/bin:/usr/bin`, as root: read in `kernel/module/kmod.c`
+at v7.3.4 and measured on a Debian 6.1 testing VM. Root's own `modprobe`,
+udev and `systemd-modules-load` call kmod directly and never use it.
+
+## Options Considered
+- More `install X /bin/false` or `alias X off` lines: names the attack after
+  the fact, per kernel; rejected.
+- `kernel.modules_disabled=1`: also stops root and PMSS (WireGuard, `xt_owner`,
+  qdisc modules, Docker links), and is one-way until a reboot; rejected.
+- Module signing or lockdown: changes the kernel image, not what may autoload.
+- A `kernel.modprobe` helper that loads only listed modules (chosen).
+
+## Decision
+Registry entry `modallow` (`kernelHardeningRegistry.php`) installs
+`scripts/util/kernelModuleAllowlist.php` as `kernel.modprobe` through
+`/etc/sysctl.d/92-pmss-kernel-modprobe.conf` and `sysctl -w`, only after the
+update has rendered the list and the helper has passed its own `--selftest`
+through the same shebang the kernel uses (list readable, modprobe resolves
+names). A failed self-check removes the sysctl file and puts `/sbin/modprobe`
+back; a dry run only audits.
+
+The helper is PHP run as `php -n` (no ini file, no extensions). It validates the
+name against `^[A-Za-z0-9_.:+@,=-]{1,120}$`, resolves it with `modprobe -R --`,
+loads only resolved modules on the list or built into the running kernel with
+`modprobe -q -a --`, and refuses the rest with exit 1. A name no module has is
+answered as plain modprobe would, without a log line. Refusals go to
+`/dev/kmsg` (20 lines a minute, then a drop count; syslog if the kernel log
+cannot be written). Names reach modprobe only through `escapeshellarg()` after
+`--`.
+
+Lists: `etc/seedbox/config/template.kernel-modules.allow` is rendered by the
+update to `/etc/seedbox/config/kernel-modules.allow` (the file the helper
+reads), plus `+bonding` when a bond is declared or has members
+(`pmssKernelBondSkip`, the ADR 0384 surfaces). `kernel-modules.allow.local`
+holds one `+name` or `-name` per line and is per-host configuration, not a
+rollout switch (ADR 0272). A list file counts only as a regular file owned by
+root in a directory owned by root, not world writable and group writable only
+by group root: the permission sweep of the update sets every file under
+`/etc/seedbox/config` to 0664. A missing or untrusted base list allows only the
+emergency boot set in `kernelModuleAllowlist.php` (storage, md, filesystems,
+`loop`, `fuse`) and logs that on every request.
+
+The base list is `scripts/dev/kernelModuleAllowlistGenerate.php` over a fleet
+census (every module loaded on any complete host) minus the modules the
+registry blocks on purpose (`bonding`, `tls`, the Dirty Frag set,
+`algif_aead`) plus a runtime set of modules PMSS code, Docker, md and quota
+load on demand. It is one list for all kernel lines: a module that is built in
+on one line and loadable on another is listed once, and the helper treats
+built-ins as loadable. A local `+bonding` or `+tls` also makes the Dirty Wrap
+alias block of ADR 0384 step aside, so the allowlist is the one place that
+says what may autoload; an administrator who needs bonding on a host adds
+`+bonding` there instead of deleting the ADR 0384 file by hand.
+
+No nginx template change. Programs that open TLS sockets ask for the `tls` ULP
+(`setsockopt(TCP_ULP, "tls")`): the nginx workers do it on every accepted
+connection and PHP's OpenSSL streams do it on every connection they open, and
+both carry on in userspace TLS when it fails with ENOENT. The kernel requests the
+module for that name only when the caller has `CAP_NET_ADMIN` in the initial
+namespace, so the helper sees it from root processes (cron and update PHP code),
+not from the unprivileged nginx workers or an account's PHP. Measured on the
+testing VM with `tls` refused and unloaded: nginx answered HTTPS requests with
+status 200 while its workers got ENOENT, and a root PHP download over HTTPS
+returned its whole body (curl, wget, git and apt made no such request). No PMSS
+component gives up kernel TLS offload that it was using: on the one production host
+sampled with `tls` loaded, the kernel TLS counters read zero. A customer program that needs the module gets it
+back with `+tls` in the per-server list.
+
+## Consequences
+Not governed: modules loaded as dependencies of a listed module (`pmssKernelTlsDrift`
+still audits `tls`), modules already loaded when the helper is installed (a host
+that has `tls` loaded keeps it until it reboots or unloads it), loads by name from
+root, udev and modules-load.d, and built-in code. The dependency closure of the
+list was computed with `modprobe --show-depends` for every listed name on the
+Debian 6.1.0-50, 6.1.0-59 and the 7.3.9 kernels of the testing VM: no module the
+registry blocks is reachable, and at most three modules outside the list load as
+dependencies (`gpio_generic`, `ib_uverbs` and `roles`, each pulled by a hardware
+driver on the 6.1.0-59 kernel). Each helper start costs
+about 14 to 19 ms against 2.7 ms for stock `modprobe` (sequential refusals
+on the testing VM, 7.3.9 and 6.1 kernels); the request is synchronous, so a looping account still
+occupies one helper at a time, and the kernel caps concurrent helpers
+(`MAX_KMOD_CONCURRENT`). Every refusal is logged until 20 lines a minute for the
+whole host (the count is shared between parallel helpers under a lock), then
+only counted; a root PHP process opening an HTTPS connection asks for
+`tcp-ulp-tls` as above, is refused and logged each time, so a rare refusal can be
+hidden behind those lines for that minute. A parallel flood of 120 unprivileged
+requests for an unlisted protocol wrote exactly 20 log lines on the testing VM.
+The list is census-derived: it also holds modules a single account may have
+caused to load (`sctp` on a few hosts), and a module's presence is a statement
+that a host used it, not that it is wanted; trimming it is a list edit.
+During the update's swap of the scripts directory the helper does not exist for
+a moment and every request fails closed.
+If PHP or modprobe is gone the host fails closed until `sysctl -w
+kernel.modprobe=/sbin/modprobe` or the next update. A kernel that renames a
+module needs a `+name` line or a regenerated list. The census is a snapshot:
+modules a host loads rarely may be missing, and the refusal log names them.
+Remove the registry entry, the helper and the list once PMSS no longer wants
+an allowlist.
+
+## Verification
+Testing VM (Debian 12 PMSS, brought to this change through `update.php`; the helper active
+as `kernel.modprobe` from the update on, and again after each reboot), on three kernels:
+6.1.0-50, then 7.3.9-zabbly+ after a reboot, then 6.1.0-59 after a one-shot reboot.
+`scripts/dev/kernelModuleAllowlistVm.php` runs the same checks on each: an
+unprivileged `ip link add type bond` does not load `bonding`; a root
+`TCP_ULP "tls"` setsockopt fails with ENOENT and does not load `tls`; both are in the
+kernel log; an unprivileged `socket()` for each rare protocol family that the kernel has as
+a module and the list lacks (six to nine families) does not load it; `modprobe fuse`, a root `ip link add type wireguard` and an
+`mdadm --assemble` with the raid1 personality unloaded still work; `+bonding` in the
+per-server list loads bonding; the same list writable by another group is ignored
+with a log line. All checks pass with the helper. With stock `modprobe` and the
+ADR 0384 alias block (the state before this change) the two Dirty Wrap checks still
+pass and the protocol-family, log, by-name and group-writable checks fail: the alias block
+stops two names and the list stops the rest. With a stock `modprobe` that ignores the
+alias block, `bonding` and `tls` load as well. After each reboot the md array assembled,
+`/home` was mounted, the network and WireGuard were up, nginx answered HTTPS, `tls` and
+`bonding` were not loaded and the kernel log held no refusal. Fixture tests run the helper
+as the kernel does against a modprobe stub, including 40 parallel helpers against the log cap.
+
+## References
+- [ADR 0384: Guard kernel TLS autoload mitigation against host bond use](0384-kernel-tls-autoload-bond-guard.md)
+- [ADR 0272: PMSS changes reach a server only through update](0272-pmss-changes-reach-a-server-only-through-update.md)

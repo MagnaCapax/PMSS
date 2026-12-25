@@ -6,11 +6,13 @@ require_once __DIR__.'/managedPath.php';
 require_once __DIR__.'/kernelHardeningRegistry.php';
 require_once __DIR__.'/kernelHardeningBond.php';
 require_once __DIR__.'/kernelHardeningTlsDrift.php';
+require_once __DIR__.'/kernelHardeningAllowlist.php';
 
 function pmssApplyKernelHardening(callable $log, ?callable $runner = null): void
 {
     foreach (PMSS_KERNEL_HARDENING as $spec) {
-        pmssApplyModprobeBlacklist($spec, $log, $runner);
+        // An entry that owns its apply (the allowlist) is not a modprobe.d block.
+        isset($spec['apply']) ? call_user_func($spec['apply'], $spec, $log, $runner) : pmssApplyModprobeBlacklist($spec, $log, $runner);
     }
 }
 

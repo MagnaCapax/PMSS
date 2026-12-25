@@ -976,6 +976,7 @@ Keep the canonical installer/update details under `docs/install.md` and
   remove its stale block before any unload or flag write; installed module trees
   are audited for additional non-bus aliases even when skipped or in dry-run mode.
   Dependency loads remain available; residual/built-in TLS requires a fixed kernel.
+- **scripts/lib/update/kernelHardeningAllowlist.php** – the `modallow` registry entry (ADR 0391): renders `/etc/seedbox/config/kernel-modules.allow` from `template.kernel-modules.allow` (plus `+bonding` on a bonded host), proves `scripts/util/kernelModuleAllowlist.php` with its own `--selftest`, then points `kernel.modprobe` at it. The helper loads only listed or built-in modules for kernel `request_module()` calls and logs each refusal to the kernel log. Per-server changes go in `/etc/seedbox/config/kernel-modules.allow.local` (`+name`, `-name`). `scripts/dev/kernelModuleAllowlistGenerate.php` rebuilds the template from a fleet census.
 - **scripts/lib/update/repositories.php** retains repository refresh orchestration
   and the frozen MediaArea implementation. `repositoryDocker.php` and
   `repositorySonarr.php` own their respective prerequisites. The existing

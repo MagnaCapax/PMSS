@@ -18,6 +18,10 @@ trait KernelHardeningFixtureTrait
             'PMSS_DIRTYWRAP_FLAG_PATH' => $dir.'/runtime/dirtywrap-modules-loaded',
             'PMSS_DIRTYWRAP_KERNEL_CONFIG_PATH' => $this->pmssWriteTempFile('tls-config', "CONFIG_TLS=m\n"),
             'PMSS_LSMOD_OUTPUT_PATH' => $this->pmssWriteTempFile('lsmod', $lsmod),
+            // The allowlist entry writes under the fixture directory, and a missing template (the default) leaves it a no-op.
+            'PMSS_KMOD_TEMPLATE_PATH' => $dir.'/config/template.kernel-modules.allow', 'PMSS_KMOD_ALLOW_PATH' => $dir.'/config/kernel-modules.allow',
+            'PMSS_KMOD_SYSCTL_PATH' => $dir.'/sysctl.d/92-pmss-kernel-modprobe.conf', 'PMSS_KMOD_WRAPPER_PATH' => $dir.'/scripts/util/kernelModuleAllowlist.php',
+            'PMSS_KMOD_PROC_PATH' => $dir.'/proc/modprobe',
         ];
     }
     /**
