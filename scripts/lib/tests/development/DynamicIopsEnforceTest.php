@@ -47,20 +47,43 @@ class DynamicIopsEnforceTest extends TestCase
         // #1361: a near-idle week published 0.37 reads/s, which pinned every account at the 20 floor on idle NVMe.
         $nvme = ['blend' => 15, 'iowait_blend' => 10, 'media' => 'nvme'];
         $low = \pmssDynamicIopsAllocate($this->users(), $this->policy(), $nvme, 0.37, null, null, false);
-        $this->pmssAssertArraySubsetSame(['passive_read_iops' => 0.37, 'host_read_iops' => 750.0, 'pool' => 1500.0, 'fallback' => null], $low);
-        $ssd = \pmssDynamicIopsAllocate($this->users(), $this->policy(), ['media' => 'ssd'] + $nvme, 3.0, null, null, false);
-        $this->assertSame(500.0, $ssd['host_read_iops']);
-        $high = \pmssDynamicIopsAllocate($this->users(), $this->policy(), $nvme, 5000.0, null, null, false);
-        $this->assertSame(5000.0, $high['host_read_iops'], 'a ceiling above the floor is used as measured');
-        $configured = $this->policy(); $configured['cgroup']['readIopsClassFloors'] = ['nvme' => 2000];
-        $this->assertSame(2000.0, \pmssDynamicIopsAllocate($this->users(), $configured, $nvme, 0.37, null, null, false)['host_read_iops']);
+        $this->pmssAssertArraySubsetSame(['passive_read_iops' => 0.37, 'host_read_iops' => 10000.0, 'pool' => 20000.0, 'fallback' => null], $low);
+        foreach ([['hdd', 3, 200], ['ssd', 3, 500], ['nvme', 5000, 10000], ['nvme', 10000, 10000],
+            ['nvme', 15500, 15500], ['tape', 0.37, 0.37], [null, 0.37, 0.37]] as [$media, $ceiling, $expected]) {
+            $row = \pmssDynamicIopsAllocate($this->users(), $this->policy(), ['media' => $media] + $nvme, $ceiling, null, null, false);
+            $this->assertSame((float) $expected, $row['host_read_iops']);
+        }
         // With media set, missing or invalid evidence must stay missing-ceiling: the floor never enforces on no measurement.
         foreach ([null, 0.0, NAN, INF, -1.0] as $none) {
             $missing = \pmssDynamicIopsAllocate($this->users(), $this->policy(), $nvme, $none, null, null, false);
             $this->pmssAssertArraySubsetSame(['host_read_iops' => 0.0, 'fallback' => 'missing-ceiling'], $missing);
         }
-        $odd = \pmssDynamicIopsAllocate($this->users(), $this->policy(), ['media' => 'tape'] + $nvme, 0.37, null, null, false);
-        $this->assertSame(0.37, $odd['host_read_iops'], 'an unknown media gets no floor');
+    }
+
+    public function testPoolFloorDefaultsOnlyForAnAbsentMediaKeyAndRespectsTheClassFloor(): void
+    {
+        $policy = $this->policy();
+        $policy['cgroup']['readIopsClassFloors'] = ['nvme' => 2000];
+        foreach ([[[], 10000], [['ssd' => 800], 10000], [['nvme' => 12000], 12000], [['nvme' => 4000], 4000],
+            [['nvme' => 900], 2000], [['nvme' => 0], 2000], [['nvme' => -1], 2000],
+            [['nvme' => 'bad'], 2000], [['nvme' => null], 2000], [['nvme' => []], 2000], ['bad', 2000]] as [$floors, $expected]) {
+            $policy['cgroup']['readPoolFloors'] = $floors;
+            $row = \pmssDynamicIopsAllocate($this->users(), $policy, ['media' => 'nvme', 'blend' => 0], 0.37, null, null, false);
+            $this->assertSame((float) $expected, $row['host_read_iops']);
+        }
+    }
+
+    public function testIdleNvmeShareWithShippedPolicy(): void
+    {
+        // #1431: reproduce the 14.42% share with equal weights and no other demand.
+        $policy = \pmssCgroupPolicyLoad($this->pmssRepoPath('etc/seedbox/config'));
+        $policy['cgroup']['dynamicIops']['mode'] = 'enforce';
+        $users = $this->users(['quota' => 1442]);
+        $users['other'] = $this->users(['quota' => 8558])['fixture'];
+        $row = \pmssDynamicIopsAllocate($users, $policy, ['media' => 'nvme', 'blend' => 0], 147.82, 930045.5, 'nvme', false);
+        $this->assertSame(100000.0, $row['pool']);
+        $this->assertSame(14000, \pmssDynamicIopsReadCaps($users, $policy, $row)['fixture']);
+        $this->assertSame(750, \pmssCgroupPolicyDerivedReadIopsCap([], $policy, null, 100, 1, 'nvme'));
     }
 
     public function testMissingOrInvalidIowaitDoesNotSelectFallback(): void
@@ -100,9 +123,9 @@ class DynamicIopsEnforceTest extends TestCase
                         'latency_reference_ms' => $reference, 'probe_multiplier' => 10.0];
                     $result = \pmssDynamicIopsAllocate($users, $policy, $pressure, 1000.0, null, null, false);
                     $this->pmssAssertArraySubsetSame(['fallback' => null, 'curb_factor' => 0.75,
-                        'pool_uncurbed' => 10000.0, 'pool' => 7500.0,
+                        'pool_uncurbed' => $media === 'nvme' ? 100000.0 : 10000.0, 'pool' => $media === 'nvme' ? 75000.0 : 7500.0,
                         'steer' => $media === 'hdd' ? 'probe' : ($reference === null ? 'pressure' : 'latency')], $result);
-                    $this->assertSame(['fixture' => 7500], \pmssDynamicIopsReadCaps($users, $policy, $result));
+                    $this->assertSame(['fixture' => $media === 'nvme' ? 75000 : 7500], \pmssDynamicIopsReadCaps($users, $policy, $result));
                 }
             }
         }

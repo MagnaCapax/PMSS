@@ -32,9 +32,7 @@ return [
             'ssdLatencyLowX' => 5.0, 'ssdLatencyHighX' => 10.0,
         ],
 
-        // Read-dimension safety floors for derived per-user caps. NVMe is not
-        // represented in the current fleet sample; keep this placeholder
-        // review-adjustable while ensuring it is at least the SSD floor.
+        // Safety floors for derived per-user caps and the derivation guard.
         'readIopsClassFloors' => [
             'default' => 200,
             'storage' => 200,
@@ -42,6 +40,10 @@ return [
             'ssd' => 500,
             'nvme' => 750,
         ],
+
+        // Host pool base before multiplier and curb (ADR 0367). NVMe estimate
+        // from drive ratings and one host's observed reads, not measured capacity.
+        'readPoolFloors' => ['nvme' => 10000],
     ],
 
     // Passive estimate only: maximum daily P95 over completed UTC days.

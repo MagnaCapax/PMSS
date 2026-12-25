@@ -34,6 +34,18 @@ function pmssCgroupPolicyReadIopsClassFloor(?string $storageClass, array $policy
     return $floors[strtolower($storageClass ?? '')] ?? $floors['default'];
 }
 
+/** Size the host pool independently of derived account caps (ADR 0367). */
+function pmssCgroupPolicyReadPoolFloor($media, array $policy): ?int
+{
+    if (!in_array($media, ['hdd', 'ssd', 'nvme'], true)) return null;
+    $classFloor = pmssCgroupPolicyReadIopsClassFloor($media, $policy);
+    $floors = $policy['cgroup']['readPoolFloors'] ?? [];
+    if (!is_array($floors)) return $classFloor;
+    // Fill absent keys only. An invalid configured value keeps the class floor.
+    $floors += ['nvme' => 10000];
+    return max($classFloor, pmssCgroupPolicyPositiveIntSetting($floors[$media] ?? null) ?? 0);
+}
+
 /** Prefer explicit user IOWeight, then the policy default, then systemd's default-ish 100. */
 function pmssCgroupPolicyUserIoWeight(array $source, array $policy): int
 {

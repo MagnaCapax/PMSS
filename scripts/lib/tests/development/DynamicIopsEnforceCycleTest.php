@@ -20,13 +20,14 @@ class DynamicIopsEnforceCycleTest extends TestCase
         foreach ([[[$samples[0]], true], [$holed, true], [array_slice($samples, 1), false]] as [$history, $applies]) {
             // Feed the real sampler result into the existing memory-only cron/writer fixture.
             $pressure = \pmssDynamicIopsPressure($history, $now);
-            foreach (['ssd', 'nvme'] as $media) {
+            // Idle multiplier 10 and 25% curb on the measured SSD base or the NVMe pool minimum.
+            foreach (['ssd' => 7500, 'nvme' => 75000] as $media => $expected) {
                 $row = $this->enforceCycle(['media' => $media, 'capacity' => 1000.0,
                     'pressure' => $pressure, 'kernel' => [$readPath => '']]);
                 $this->pmssAssertArraySubsetSame(['fallback' => $applies ? null : 'missing-pressure',
                     'read_action' => $applies ? 'apply' : 'keep-kernel',
-                    'read_caps' => $applies ? ['fixture' => 7500] : null], $row['logs']['PMSS_DYNAMIC_IOPS_LOG'][0]);
-                $this->assertSame($applies ? '8:0 7500' : '', $row['kernel'][$readPath]);
+                    'read_caps' => $applies ? ['fixture' => $expected] : null], $row['logs']['PMSS_DYNAMIC_IOPS_LOG'][0]);
+                $this->assertSame($applies ? '8:0 '.$expected : '', $row['kernel'][$readPath]);
             }
         }
     }
@@ -41,6 +42,16 @@ class DynamicIopsEnforceCycleTest extends TestCase
             $this->pmssAssertArraySubsetSame(['source' => 'dynamic-iops', 'old' => 123,
                 'new' => 1900, 'control' => 'read_iops'], $row['logs']['PMSS_CGROUP_APPLY_LOG'][0]);
         }
+    }
+
+    public function testNvmePoolFloorReachesTheWriterButNeverTheOffModeDerivedCap(): void
+    {
+        $options = ['media' => 'nvme', 'source' => ['quota' => 1000, 'IOWeight' => 100]];
+        // At the busy multiplier and full curb the pool is 10,000 x 2 x 0.75.
+        $enforced = $this->enforceCycle($options);
+        $this->assertSame('8:0 15000', $enforced['writes'][0][1]);
+        $off = $this->enforceCycle($options + ['mode' => 'off', 'capacity' => null, 'kernel' => $enforced['kernel']]);
+        $this->assertSame('8:0 750', $off['writes'][0][1]);
     }
 
     public function testFallbackKeepsKernelReadCapsAndContinuesLegacyWriteCaps(): void

@@ -329,10 +329,15 @@ close their own stream retain responsibility for completion. Throwable cleanup
 still restores the prior umask. `RuntimeSnapshotCompletionSafetyTest` covers
 these completion boundaries with intercepted I/O and memory streams on the testing machine.
 
-The pool comes from the published read ceiling, but when that ceiling is above
-zero it never sizes below the class floor of the `/home` media
-([ADR 0367](adr/0367-read-pool-never-sizes-below-the-storage-class-floor.md));
-enforce ignores benchmark figures. Caps cut the reads that ceiling measures, so while the mode is
+Enforcement requires a positive published read ceiling and ignores benchmarks.
+Before applying the multiplier and iowait curb, the host base is at least 200
+reads/s for HDD, 500 for SSD and 10,000 for NVMe. The NVMe pool floor
+(`cgroup.readPoolFloors.nvme`) is separate from the 750 legacy per-account
+floor ([ADR 0367](adr/0367-read-pool-never-sizes-below-the-storage-class-floor.md)).
+Compare `passive_read_iops` with `host_read_iops` in the cycle log to see
+whether the floor applied.
+
+Caps cut the reads that ceiling measures, so while the mode is
 `enforce` the published read IOPS may rise but never falls below the value kept
 in the 0600 `/var/lib/pmss/io-ceiling-anchor.json`. The cache then records
 `read_iops_anchored: true` and the anchor's original day. The first run anchors
