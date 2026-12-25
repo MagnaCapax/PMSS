@@ -100,21 +100,45 @@ class PanelSessionLiveHandoffTest extends WebServerTestCase
                 }
                 if ($variant === 'generated') {
                     $this->assertSame('401', $this->request($fixture, '/webdav-testuser/', 'valid', '', false), 'WebDAV stays Basic-only');
+                    $this->assertCookieRefreshRewritesOnlyTheSeenDigitsInPlace($fixture);
                 }
             });
         }
     }
 
-    /** Refresh session state for every request and keep bearer values out of argv and diagnostics. */
-    private function request(array $fixture, string $path, string $cookie, string $basic, bool $html): string
+    /**
+     * A cookie request from real lighttpd with the real mod_magnet gate refreshes an old record the way ADR 0053
+     * describes: the same file (inode and mode 0600), every byte but the ten seen digits unchanged, seen moved up to now.
+     */
+    private function assertCookieRefreshRewritesOnlyTheSeenDigitsInPlace(array $fixture): void
     {
         $paths = \pmssPanelSessionPaths($fixture['home']);
-        $id = \pmssPanelSessionToken();
-        $this->assertTrue(\pmssPanelSessionWrite($paths, [
-            'id' => $id, 'csrf' => \pmssPanelSessionToken(), 'created' => time(), 'seen' => time(), 'failed' => 0,
-        ]));
+        $seed = ['id' => \pmssPanelSessionToken(), 'csrf' => \pmssPanelSessionToken(), 'created' => time() - 600, 'seen' => time() - 300, 'failed' => 4];
+        $this->assertSame('200', $this->request($fixture, '/user-testuser/index.html', 'valid', '', false, $seed, $before));
+
+        clearstatcache(true, $paths['session']);
+        $after = (string) file_get_contents($paths['session']);
+        $this->assertSame($before['inode'], fileinode($paths['session']), 'the refresh must rewrite the record in place');
+        $this->assertSame(0600, fileperms($paths['session']) & 0777);
+        $this->assertSame(preg_replace('/seen=\d{10}/', 'seen=X', $before['bytes']), preg_replace('/seen=\d{10}/', 'seen=X', $after),
+            'nothing but the seen digits may change');
+        $seen = \pmssPanelSessionRead($paths)['seen'];
+        $this->assertTrue($seen >= time() - 10 && $seen <= time() + 1, 'seen must move up to the time of the request');
+    }
+
+    /**
+     * Refresh session state for every request and keep bearer values out of argv and diagnostics.
+     * $seed replaces the fresh record that is otherwise written; $before returns the record's inode and bytes as the request found them.
+     */
+    private function request(array $fixture, string $path, string $cookie, string $basic, bool $html, ?array $seed = null, ?array &$before = null): string
+    {
+        $paths = \pmssPanelSessionPaths($fixture['home']);
+        $session = $seed ?? ['id' => \pmssPanelSessionToken(), 'csrf' => \pmssPanelSessionToken(), 'created' => time(), 'seen' => time(), 'failed' => 0];
+        $id = $session['id'];
+        $this->assertTrue(\pmssPanelSessionWrite($paths, $session));
         clearstatcache(true, $paths['session']);
         $this->assertSame(0600, fileperms($paths['session']) & 0777);
+        $before = ['inode' => fileinode($paths['session']), 'bytes' => (string) file_get_contents($paths['session'])];
         $dir = $fixture['dir'];
         $config = 'url = "http://127.0.0.1:'.$fixture['port'].$path.'"'."\n"
             .'silent'."\n".'noproxy = "*"'."\n".'max-time = 5'."\n"

@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/update.php';
 require_once dirname(__DIR__, 2).'/update/users.php';
+require_once __DIR__.'/PanelSessionLockFixture.php';
 
 /**
  * End-to-end cases for the panel logout page. Each request is a real HTTP request over loopback to PHP's
@@ -13,6 +14,8 @@ require_once dirname(__DIR__, 2).'/update/users.php';
  */
 class PanelSessionLogoutEndToEndTest extends TestCase
 {
+    use PanelSessionLockFixture;
+
     private const FILES = ['panelSession.php', 'panelSessionAuth.php', 'panelSessionLogin.php', 'panelSessionLogout.php',
         'panelSessionPage.php', 'panelSessionStore.php'];
 
@@ -246,5 +249,31 @@ class PanelSessionLogoutEndToEndTest extends TestCase
             $this->assertSame($round, $response['stops'], 'round '.$round);
             $this->assertFalse(file_exists($home.'/.lighttpd/panel-session'), 'round '.$round);
         }
+    }
+    public function testUc12SignOutWhileAnotherRequestHoldsTheRecordLockIsRefusedAndChangesNothing(): void
+    {
+        $home = $this->account('fixtur01');
+        [$id, $csrf] = $this->writeSession($home, time() - 600, time() - 60);
+        $before = file_get_contents($home.'/.lighttpd/panel-session');
+
+        try {
+            $this->panelSessionLockHold($home.'/.lighttpd/panel-session.lock');
+            $busy = $this->request($home, 'POST', ['pmss_panel_session' => $id], ['csrf' => $csrf]);
+        } finally {
+            $this->panelSessionLockRelease();
+        }
+
+        $this->assertSame(503, $busy['status']);
+        $this->assertStringContainsString('busy', $busy['body']);
+        $this->assertStringNotContainsString('Set-Cookie', $busy['headers'], 'a refused sign-out must not clear the cookie');
+        $this->assertSame(0, $busy['stops'], 'a refused sign-out must not touch the agent UIs');
+        $this->assertSame($before, file_get_contents($home.'/.lighttpd/panel-session'));
+
+        // The lock is free again: the same request signs the owner out.
+        $done = $this->request($home, 'POST', ['pmss_panel_session' => $id], ['csrf' => $csrf]);
+        $this->assertSame(302, $done['status']);
+        $this->assertStringContainsString('Set-Cookie: pmss_panel_session=deleted; Max-Age=0', $done['headers']);
+        $this->assertSame(1, $done['stops']);
+        $this->assertFalse(file_exists($home.'/.lighttpd/panel-session'));
     }
 }

@@ -59,11 +59,17 @@ function pmssPanelSessionLoginMain(): int
         if (!empty($result['ok'])) return 0;
 
         $csrf = pmssPanelSessionCsrfEnsure($paths, $now);
-        echo pmssPanelSessionRenderLoginForm($username, $csrf, $returnUrl, (string) $result['message']);
+        echo $csrf === '' ? 'Panel login is busy, try again' : pmssPanelSessionRenderLoginForm($username, $csrf, $returnUrl, (string) $result['message']);
         return 1;
     }
 
     $csrf = pmssPanelSessionCsrfEnsure($paths, $now);
+    if ($csrf === '') {
+        // The record lock was not free in time; no form without a token the next request can check.
+        pmssPanelSessionEmitHeaders([], 503);
+        echo 'Panel login is busy, try again';
+        return 1;
+    }
     pmssPanelSessionEmitHeaders([], 200);
     echo pmssPanelSessionRenderLoginForm($username, $csrf, $returnUrl);
     return 0;
@@ -118,6 +124,9 @@ function pmssPanelSessionLogoutMain(): int
         echo pmssPanelSessionRenderLogoutForm($username, (string) $result['csrf']);
     } elseif ((int) $result['status'] === 403) {
         echo 'Invalid request token';
+        return 1;
+    } elseif ((int) $result['status'] === 503) {
+        echo 'Panel sign-out is busy, try again';
         return 1;
     }
     return 0;

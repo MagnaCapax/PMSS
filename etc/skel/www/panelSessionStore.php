@@ -9,13 +9,15 @@ const PMSS_PANEL_SESSION_COOKIE = 'pmss_panel_session';
 const PMSS_PANEL_SESSION_FILE = 'panel-session';
 const PMSS_PANEL_SESSION_ABSOLUTE_LIFETIME = 28800;
 const PMSS_PANEL_SESSION_IDLE_TIMEOUT = 1800;
+const PMSS_PANEL_SESSION_LOCK_FILE = 'panel-session.lock';
+const PMSS_PANEL_SESSION_LOCK_WAIT = 2.0;
 
 function pmssPanelSessionPaths(?string $homeDir = null): array
 {
     $homeDir = rtrim($homeDir ?: dirname(__DIR__), '/');
     $lighttpdDir = $homeDir.'/.lighttpd';
 
-    return ['home' => $homeDir, 'dir' => $lighttpdDir, 'session' => $lighttpdDir.'/'.PMSS_PANEL_SESSION_FILE, 'htpasswd' => $lighttpdDir.'/.htpasswd', 'log' => $lighttpdDir.'/error.log'];
+    return ['home' => $homeDir, 'dir' => $lighttpdDir, 'session' => $lighttpdDir.'/'.PMSS_PANEL_SESSION_FILE, 'lock' => $lighttpdDir.'/'.PMSS_PANEL_SESSION_LOCK_FILE, 'htpasswd' => $lighttpdDir.'/.htpasswd', 'log' => $lighttpdDir.'/error.log'];
 }
 
 function pmssPanelSessionUsername(?string $homeDir = null): string
@@ -50,7 +52,8 @@ function pmssPanelSessionSerialize(array $session): string
         'id' => pmssPanelSessionHexOrEmpty($session['id'] ?? ''),
         'csrf' => pmssPanelSessionHexOrEmpty($session['csrf'] ?? ''),
         'created' => (string) pmssPanelSessionIntOrZero($session['created'] ?? 0),
-        'seen' => (string) pmssPanelSessionIntOrZero($session['seen'] ?? 0),
+        // Ten digits at a fixed width: the gate refreshes this field in place and needs the same byte count.
+        'seen' => sprintf('%010d', pmssPanelSessionIntOrZero($session['seen'] ?? 0)),
         'failed' => (string) pmssPanelSessionIntOrZero($session['failed'] ?? 0),
     ];
 
@@ -72,6 +75,7 @@ function pmssPanelSessionRead(array $paths): array
     return is_string($content) ? pmssPanelSessionParse($content) : [];
 }
 
+/** Publish a whole record by atomic replacement; callers that read first hold pmssPanelSessionLocked(). */
 function pmssPanelSessionWrite(array $paths, array $session): bool
 {
     $dir = (string) ($paths['dir'] ?? '');
@@ -99,6 +103,54 @@ function pmssPanelSessionWrite(array $paths, array $session): bool
 
 function pmssPanelSessionDelete(array $paths): void { $path = (string) ($paths['session'] ?? ''); if ($path !== '' && is_file($path) && !is_link($path)) @unlink($path); }
 
+/**
+ * Run $work while holding the record's write lock; true when it ran, its return value landing in $result.
+ *
+ * Every PHP writer of the record (publish, delete, token and counter updates) goes through here and reads the
+ * record again inside it, so none acts on a read that another request has since replaced. The gate takes no
+ * lock: it never creates, replaces or deletes the record, it only overwrites the seen digits in place.
+ * Waits at most $paths['lockWait'] seconds (default PMSS_PANEL_SESSION_LOCK_WAIT), then refuses without running $work;
+ * every refusal is logged with its reason. Not re-entrant: $work must not call another locked helper.
+ */
+function pmssPanelSessionLocked(array $paths, callable $work, &$result = null): bool
+{
+    $dir = (string) ($paths['dir'] ?? '');
+    $path = (string) ($paths['lock'] ?? '');
+    if ($dir === '' || $path === '' || is_link($path) || (file_exists($path) && !is_file($path))) {
+        pmssPanelSessionLog($paths, 'lock status=fail reason=path');
+        return false;
+    }
+    if (!is_dir($dir) && !@mkdir($dir, 0751, true)) {
+        pmssPanelSessionLog($paths, 'lock status=fail reason=directory');
+        return false;
+    }
+
+    // Created private from the start; the chmod covers a lock file an older run left with a wider mode.
+    $umask = umask(0077);
+    $lock = @fopen($path, 'c');
+    umask($umask);
+    if (!is_resource($lock)) {
+        pmssPanelSessionLog($paths, 'lock status=fail reason=open');
+        return false;
+    }
+    @chmod($path, 0600);
+    try {
+        $deadline = microtime(true) + (float) ($paths['lockWait'] ?? PMSS_PANEL_SESSION_LOCK_WAIT);
+        while (!@flock($lock, LOCK_EX | LOCK_NB)) {
+            if (microtime(true) >= $deadline) {
+                pmssPanelSessionLog($paths, 'lock status=fail reason=timeout');
+                return false;
+            }
+            usleep(10000);
+        }
+        $result = $work();
+        return true;
+    } finally {
+        @flock($lock, LOCK_UN);
+        fclose($lock);
+    }
+}
+
 function pmssPanelSessionLog(array $paths, string $message): void
 {
     $path = (string) ($paths['log'] ?? '');
@@ -110,15 +162,22 @@ function pmssPanelSessionLog(array $paths, string $message): void
 function pmssPanelSessionCsrfEnsure(array $paths, ?int $now = null): string
 {
     $now = $now ?? time();
-    $session = pmssPanelSessionRead($paths);
-    $csrf = pmssPanelSessionHexOrEmpty($session['csrf'] ?? '');
+    $csrf = pmssPanelSessionHexOrEmpty(pmssPanelSessionRead($paths)['csrf'] ?? '');
     if ($csrf !== '') return $csrf;
 
-    $session['csrf'] = pmssPanelSessionToken();
-    // Preparing a form is not activity by the signed-in owner.
-    if (empty($session['id'])) $session['created'] = $session['seen'] = $now;
-    pmssPanelSessionWrite($paths, $session);
-    return (string) $session['csrf'];
+    // Add the token to the record as it is now, under the lock: a login or sign-out that landed meanwhile is kept.
+    // An empty result means the lock was not free in time; nothing was written.
+    pmssPanelSessionLocked($paths, function () use ($paths, $now, &$csrf): void {
+        $session = pmssPanelSessionRead($paths);
+        $csrf = pmssPanelSessionHexOrEmpty($session['csrf'] ?? '');
+        if ($csrf !== '') return;
+
+        $session['csrf'] = $csrf = pmssPanelSessionToken();
+        // Preparing a form is not activity by the signed-in owner.
+        if (empty($session['id'])) $session['created'] = $session['seen'] = $now;
+        pmssPanelSessionWrite($paths, $session);
+    });
+    return $csrf;
 }
 
 function pmssPanelSessionCsrfValid(array $session, string $token): bool { $csrf = pmssPanelSessionHexOrEmpty($session['csrf'] ?? ''); return $csrf !== '' && hash_equals($csrf, $token); }
@@ -126,18 +185,23 @@ function pmssPanelSessionCsrfValid(array $session, string $token): bool { $csrf 
 function pmssPanelSessionFailedIncrement(array $paths, ?int $now = null): int
 {
     $now = $now ?? time();
-    $session = pmssPanelSessionRead($paths);
-    if (pmssPanelSessionHexOrEmpty($session['csrf'] ?? '') === '') {
-        $session['csrf'] = pmssPanelSessionToken();
-    }
-    if (empty($session['id'])) {
-        $session['created'] = pmssPanelSessionIntOrZero($session['created'] ?? $now) ?: $now;
-        $session['seen'] = $now;
-    }
-    $session['failed'] = min(1000000, pmssPanelSessionIntOrZero($session['failed'] ?? 0) + 1);
-    pmssPanelSessionWrite($paths, $session);
+    // Count on the record as it is now, under the lock; when the lock is not free in time the count stays as read.
+    $failed = pmssPanelSessionIntOrZero(pmssPanelSessionRead($paths)['failed'] ?? 0);
+    pmssPanelSessionLocked($paths, function () use ($paths, $now, &$failed): void {
+        $session = pmssPanelSessionRead($paths);
+        if (pmssPanelSessionHexOrEmpty($session['csrf'] ?? '') === '') {
+            $session['csrf'] = pmssPanelSessionToken();
+        }
+        if (empty($session['id'])) {
+            $session['created'] = pmssPanelSessionIntOrZero($session['created'] ?? $now) ?: $now;
+            $session['seen'] = $now;
+        }
+        $session['failed'] = min(1000000, pmssPanelSessionIntOrZero($session['failed'] ?? 0) + 1);
+        pmssPanelSessionWrite($paths, $session);
+        $failed = (int) $session['failed'];
+    });
 
-    return (int) $session['failed'];
+    return $failed;
 }
 
 /**

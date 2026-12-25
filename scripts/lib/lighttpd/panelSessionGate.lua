@@ -7,6 +7,7 @@ local LOGIN_SCRIPT = "panelSessionLogin.php"
 local LOGOUT_SCRIPT = "panelSessionLogout.php"
 local ABSOLUTE_LIFETIME = 28800
 local IDLE_TIMEOUT = 1800
+local SEEN_REFRESH_INTERVAL = 60
 
 local req_env = lighty.req_env or (lighty.r and lighty.r.req_env) or {}
 
@@ -70,41 +71,58 @@ local function path_exists(path)
     return false
 end
 
-local function read_session(path)
-    local file, err = io.open(path, "r")
-    if not file then
-        return nil, err or "open_failed"
+-- Open the session record for update without ever creating it: "r+" fails when the record is missing. A record
+-- that is signed out or replaced after this open stays unlinked from the path, so a write through this handle
+-- lands on the inode that was read and validated, never on whatever the path names by then.
+local function open_session(path)
+    local file = io.open(path, "r+")
+    if file then
+        return file, true, nil
     end
-
-    local content = file:read(4097) or ""
-    file:close()
-    if #content > 4096 then
-        return nil, "oversize"
-    end
-
-    local session = {}
-    for line in content:gmatch("[^\r\n]+") do
-        local key, value = line:match("^([a-z]+)=([A-Za-z0-9]*)$")
-        if key then
-            session[key] = value
-        end
-    end
-    return session, nil
+    local err
+    file, err = io.open(path, "r")
+    return file, false, err
 end
 
-local function write_session_seen(path, session, now)
-    local file = io.open(path, "w")
-    if not file then
-        return false
+-- Read the record from the open handle. Also returns the byte offset of the ten seen digits when the record
+-- holds exactly one seen line of exactly ten digits (the only field the gate ever rewrites), else nil.
+local function read_session(file)
+    local content = file:read(4097) or ""
+    if #content > 4096 then
+        return nil, nil, "oversize"
     end
 
-    file:write("id=" .. (session["id"] or "") .. "\n")
-    file:write("csrf=" .. (session["csrf"] or "") .. "\n")
-    file:write("created=" .. tostring(session["created"] or "0") .. "\n")
-    file:write("seen=" .. tostring(now) .. "\n")
-    file:write("failed=" .. tostring(session["failed"] or "0") .. "\n")
-    file:close()
-    return true
+    local session, seen_offset, seen_lines = {}, nil, 0
+    local position = 1
+    while position <= #content do
+        local stop = content:find("[\r\n]", position) or (#content + 1)
+        local key, value = content:sub(position, stop - 1):match("^([a-z]+)=([A-Za-z0-9]*)$")
+        if key then
+            session[key] = value
+            if key == "seen" then
+                seen_lines = seen_lines + 1
+                seen_offset = value:match("^%d%d%d%d%d%d%d%d%d%d$") and (position - 1 + #"seen=") or nil
+            end
+        end
+        position = stop + 1
+    end
+    if seen_lines ~= 1 then
+        seen_offset = nil
+    end
+    return session, seen_offset, nil
+end
+
+-- Overwrite only the ten seen digits, in place, in one write: no truncation, no new file, no other field touched,
+-- and the record keeps its owner and 0600 mode. A reader that lands inside those ten bytes can at worst see a mixed
+-- number, which the lifetime checks reject (a later time than now) or read as an earlier one; the next request rewrites it.
+local function refresh_seen(file, seen_offset, now)
+    if now < 0 or now > 9999999999 then
+        return false
+    end
+    if not file:seek("set", seen_offset) then
+        return false
+    end
+    return file:write(string.format("%010d", now)) ~= nil and file:flush() ~= nil
 end
 
 local function session_valid(session, session_id, now)
@@ -147,8 +165,14 @@ local session_id = cookie_value(request_header("Cookie"), COOKIE_NAME)
 if valid_hex(session_id or "", 64) then
     local session_path = "/home/" .. user .. "/.lighttpd/" .. SESSION_FILE
     if path_exists(session_path) then
-        local session, err = read_session(session_path)
+        local file, writable, open_err = open_session(session_path)
+        if not file then
+            log_event(user, "basic", "session-read-error-" .. (open_err or "open_failed"))
+            return nil
+        end
+        local session, seen_offset, err = read_session(file)
         if session == nil then
+            file:close()
             log_event(user, "basic", "session-read-error-" .. err)
             return nil
         end
@@ -156,13 +180,18 @@ if valid_hex(session_id or "", 64) then
         local now = os.time()
         if session_valid(session, session_id, now) then
             set_remote_user(user, "cookie")
-            if not write_session_seen(session_path, session, now) then
-                log_event(user, "cookie", "seen-update-failed")
-            else
-                log_event(user, "cookie", "accepted")
+            -- Every accepted request advances the idle clock, polling included; created is never touched, so the
+            -- absolute cap holds. The clock moves at most once per SEEN_REFRESH_INTERVAL to keep fan-out cheap.
+            local detail = "accepted"
+            if now - tonumber(session["seen"]) >= SEEN_REFRESH_INTERVAL
+                and not (writable and seen_offset and refresh_seen(file, seen_offset, now)) then
+                detail = "seen-update-failed"
             end
+            file:close()
+            log_event(user, "cookie", detail)
             return nil
         end
+        file:close()
     end
 end
 

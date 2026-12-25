@@ -79,6 +79,38 @@ session's CSRF token, so that token alone is no proof of a session.
 - **Session lifetime:** issuing a form token or recording a rejected login must
   preserve an existing session's creation and last-seen times. Only a successful
   login starts a new lifetime. The gate records accepted cookie requests.
+- **One owner per field:** PHP publishes and deletes the record under one lock; the gate only
+  overwrites the `seen` digits in place (Amended 2026-12, below).
+
+## Overlapping requests (Amended 2026-12, GH #1459)
+Refresh, replacement and sign-out can overlap: a page loads many assets at once, and the login and
+sign-out pages run in php-cgi workers beside the lighttpd process that runs the gate. The record
+has two kinds of writer, and each field has one owner:
+
+- **PHP owns the record.** Login, sign-out, form-token creation and the failed-sign-in count publish
+  or delete it only inside an exclusive `flock` on `~/.lighttpd/panel-session.lock` (mode 0600), and
+  read the record again inside the lock, so none of them acts on a read another request has replaced.
+  A request that cannot take the lock within 2 seconds changes nothing and answers 503. Publishing
+  stays an atomic replacement, so a reader never sees a partial record. There is one record per
+  account: a second login replaces the first, and the first cookie stops working at once.
+- **The gate owns only the idle clock.** It opens the record `r+` (which fails when the record is
+  missing), checks the cookie id and both lifetimes on that handle, and overwrites the ten `seen`
+  digits in place. It never creates, truncates, renames or deletes, and takes no lock. The write
+  lands on the inode it validated: a record that is signed out or replaced after the read is another
+  inode by then, so the late write is lost and the current record stays as published. That is the
+  freshness check at the point of publication, which an atomic rename alone cannot give (a rename
+  also creates the path). The record keeps its owner and mode 0600.
+- **Fixed width.** `seen` is stored as ten digits, zero padded. A record whose `seen` is not exactly one
+  ten-digit line is still honoured for authentication and never refreshed in place.
+- **Idle and absolute limits.** Every accepted cookie request advances the idle clock, automatic
+  polling included, and none moves `created`, so the 8-hour absolute limit holds however long a
+  page keeps polling. The clock advances at most once per 60 seconds, which keeps parallel asset
+  loads from rewriting the record; a session can therefore end up to 60 seconds before the 30-minute
+  idle limit counted from its last request, never after it.
+- **Deployment.** Records written before this amendment already carry ten-digit `seen` values and
+  are refreshed by the new gate. While an update is still rolling out, old and new files can run
+  side by side; every combination still authenticates, and the overlap guarantees hold once both
+  are in place.
 
 ## Security Analysis
 The primary credential remains the existing account password hash in htpasswd;

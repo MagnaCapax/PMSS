@@ -2,9 +2,12 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 4).'/etc/skel/www/panelSession.php';
+require_once __DIR__.'/PanelSessionLockFixture.php';
 
 class PanelSessionCustomerLoginTest extends TestCase
 {
+    use PanelSessionLockFixture;
+
     private function fixturePaths(string $username = 'fixtur01'): array
     {
         $home = $this->pmssEnsureDir($this->pmssMakeTempDir('pmss-panel-session-home-').'/'.$username);
@@ -294,5 +297,111 @@ class PanelSessionCustomerLoginTest extends TestCase
         $this->assertSame('/user-fixtur01/panelSessionLogin.php', $result['headers']['Location']);
         $this->assertStringContainsString('Max-Age=0', $result['headers']['Set-Cookie']);
         $this->assertFalse(file_exists($paths['session']));
+    }
+    public function testEveryRecordWriterRefusesWhileAnotherRequestHoldsTheLockAndWorksOnceItIsFree(): void
+    {
+        $paths = $this->fixturePaths();
+        $this->writeHtpasswd($paths);
+        $now = 1700000000;
+        $paths['lockWait'] = 0.05;
+
+        try {
+            $this->panelSessionLockHold($paths['dir'].'/panel-session.lock');
+            // No record yet: a form token and a failed count both need the lock, and neither may write without it.
+            $this->assertSame('', \pmssPanelSessionCsrfEnsure($paths, $now));
+            $this->assertSame(0, \pmssPanelSessionFailedIncrement($paths, $now));
+            $this->assertFalse(file_exists($paths['session']), 'a refused writer must not create the record');
+
+            // A live record: sign-in and sign-out are refused, and the record stays byte for byte.
+            [$id, $csrf] = $this->liveSession($paths, $now - 600, $now - 60);
+            $before = file_get_contents($paths['session']);
+            $login = \pmssPanelSessionLoginAttempt(['csrf' => $csrf, 'password' => 'secret'], $paths, 'fixtur01', $now);
+            $this->pmssAssertArraySubsetSame(['ok' => false, 'status' => 503, 'headers' => []], $login);
+            $logout = \pmssPanelSessionLogoutAttempt('POST', ['pmss_panel_session' => $id], ['csrf' => $csrf], $paths, 'fixtur01', $now);
+            $this->assertSame(['status' => 503, 'headers' => [], 'done' => false, 'csrf' => ''], $logout);
+            $this->assertSame(0, \pmssPanelSessionFailedIncrement($paths, $now));
+            $this->assertSame($before, file_get_contents($paths['session']), 'the record must be untouched while the lock is held elsewhere');
+        } finally {
+            $this->panelSessionLockRelease();
+        }
+
+        // The lock is free: the same calls now act on the record as it is.
+        $login = \pmssPanelSessionLoginAttempt(['csrf' => $csrf, 'password' => 'secret'], $paths, 'fixtur01', $now);
+        $this->assertTrue($login['ok']);
+        $this->assertSame($id, $login['oldSessionId']);
+        $this->assertSame(1, \pmssPanelSessionFailedIncrement($paths, $now));
+        $fresh = \pmssPanelSessionRead($paths);
+        $logout = \pmssPanelSessionLogoutAttempt('POST', ['pmss_panel_session' => $login['sessionId']], ['csrf' => $fresh['csrf']], $paths, 'fixtur01', $now);
+        $this->assertTrue($logout['done']);
+        $this->assertFalse(file_exists($paths['session']));
+        $this->assertMatches('/^[0-9a-f]{64}$/D', \pmssPanelSessionCsrfEnsure($paths, $now), 'a token is created once the lock is free');
+    }
+
+    public function testTheLockFileIsPrivateAndWritersLeaveNoStrayFiles(): void
+    {
+        $paths = $this->fixturePaths();
+        $this->writeHtpasswd($paths);
+        $now = 1700000000;
+
+        $csrf = \pmssPanelSessionCsrfEnsure($paths, $now);
+        \pmssPanelSessionFailedIncrement($paths, $now);
+        $login = \pmssPanelSessionLoginAttempt(['csrf' => $csrf, 'password' => 'secret'], $paths, 'fixtur01', $now);
+        $this->assertTrue($login['ok']);
+
+        $this->assertSame(0600, fileperms($paths['dir'].'/panel-session.lock') & 0777);
+        $this->assertSame(0600, fileperms($paths['session']) & 0777);
+        $names = array_values(array_diff(scandir($paths['dir']) ?: [], ['.', '..', '.htpasswd', 'error.log']));
+        sort($names);
+        $this->assertSame(['panel-session', 'panel-session.lock'], $names);
+    }
+
+    public function testSeenIsStoredAsTenDigitsSoTheGateCanRefreshItInPlace(): void
+    {
+        $paths = $this->fixturePaths();
+        $id = str_repeat('a', 64);
+        $sizes = [];
+        foreach ([[0, '0000000000'], [100, '0000000100'], [1700000000, '1700000000'], [1700003599, '1700003599']] as [$seen, $field]) {
+            $this->assertTrue(\pmssPanelSessionWrite($paths, ['id' => $id, 'csrf' => str_repeat('b', 64), 'created' => 1699999000, 'seen' => $seen, 'failed' => 3]));
+            $raw = (string) file_get_contents($paths['session']);
+            $this->assertStringContainsString("\ncreated=1699999000\nseen=".$field."\nfailed=3\n", $raw);
+            $this->assertSame($seen, \pmssPanelSessionRead($paths)['seen']);
+            $sizes[strlen($raw)] = true;
+        }
+        $this->assertSame(1, count($sizes), 'the record keeps one byte length whatever the seen value, so an in-place refresh never shifts a field');
+    }
+
+    public function testASecondLoginReplacesTheFirstSessionAndOnlyTheSecondCookieActs(): void
+    {
+        $paths = $this->fixturePaths();
+        $this->writeHtpasswd($paths);
+        $now = 1700000000;
+
+        $first = \pmssPanelSessionLoginAttempt(['csrf' => \pmssPanelSessionCsrfEnsure($paths, $now), 'password' => 'secret'], $paths, 'fixtur01', $now);
+        $second = \pmssPanelSessionLoginAttempt(['csrf' => \pmssPanelSessionRead($paths)['csrf'], 'password' => 'secret'], $paths, 'fixtur01', $now + 5);
+        $this->assertTrue($first['ok'] && $second['ok']);
+        $this->assertSame($first['sessionId'], $second['oldSessionId']);
+
+        $record = \pmssPanelSessionRead($paths);
+        $this->assertSame($second['sessionId'], $record['id']);
+        $this->assertFalse(\pmssPanelSessionCookieValid($record, $first['sessionId'], $now + 6));
+        $this->assertTrue(\pmssPanelSessionCookieValid($record, $second['sessionId'], $now + 6));
+        // The first cookie is stale: it cannot sign the second session out, and nothing is cleared.
+        $stale = \pmssPanelSessionLogoutAttempt('POST', ['pmss_panel_session' => $first['sessionId']], ['csrf' => $record['csrf']], $paths, 'fixtur01', $now + 6);
+        $this->assertSame(['status' => 302, 'headers' => ['Location' => '/user-fixtur01/panelSessionLogin.php'], 'done' => false, 'csrf' => ''], $stale);
+        $this->assertSame($record, \pmssPanelSessionRead($paths));
+    }
+
+    public function testACounterWriteAfterSignOutKeepsNoSessionId(): void
+    {
+        $paths = $this->fixturePaths();
+        $now = 1700000000;
+        [$id, $csrf] = $this->liveSession($paths, $now - 600, $now - 60);
+        $this->assertTrue(\pmssPanelSessionLogoutAttempt('POST', ['pmss_panel_session' => $id], ['csrf' => $csrf], $paths, 'fixtur01', $now)['done']);
+
+        $this->assertSame(1, \pmssPanelSessionFailedIncrement($paths, $now + 1));
+
+        $record = \pmssPanelSessionRead($paths);
+        $this->assertSame('', (string) ($record['id'] ?? ''), 'a counter write must not carry the old id forward');
+        $this->assertFalse(\pmssPanelSessionCookieValid($record, $id, $now + 2));
     }
 }

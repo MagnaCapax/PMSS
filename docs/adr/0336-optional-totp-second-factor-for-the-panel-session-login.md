@@ -20,8 +20,8 @@ Facts at the time of writing, each read from the source:
   hands any request that carries an `Authorization` header straight to Basic
   (`log_event(user, "basic", "delegated")`, line 171), so for an enrolled account Basic
   would skip the code entirely.
-- The gate writes the session file with `io.open(path, "w")` (line 96), a truncating
-  open, and falls back to Basic when it cannot read the file. The PHP writer
+- The gate wrote the session file with `io.open(path, "w")` (line 96), a truncating
+  open (replaced by an in-place `seen` overwrite, ADR 0053 amended 2026-12), and falls back to Basic when it cannot read the file. The PHP writer
   (`etc/skel/www/panelSessionStore.php`) is the one that is expected to write atomically.
 - `/webdav-<user>/` is its own Basic-only zone (`etc/seedbox/config/template.lighttpd`), and
   `etc/seedbox/config/template.sshd_config` has `PubkeyAuthentication yes` and the
@@ -135,9 +135,10 @@ Implementation is tracked in its own issue and starts only when all of these hol
   fault refused, automation path accepted only on its one path, `/webdav-<user>/` untouched.
   Existing real-lighttpd tests (the agent login test and the config syntax test) are the
   starting point; neither exercises `mod_magnet` or the session gate yet.
-- The gate's session write is atomic (temporary file and rename, as the PHP writer does), so
-  a parallel asset request cannot read a half-written file and be refused by the fail-closed
-  rule.
+- The gate's session write never truncates and never creates the record: it overwrites the ten
+  `seen` digits in place on the handle it validated (ADR 0053, amended 2026-12), so a parallel
+  asset request cannot read a half-written file and be refused by the fail-closed rule. A
+  rename-based gate write is not used: a rename also creates the path.
 - The sizing of the wrong-code limits in Decision 6 is checked against the real request path.
 
 ## Security Review

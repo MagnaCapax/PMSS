@@ -155,7 +155,18 @@ function pmssPanelSessionLoginAttempt(array $request, array $paths, string $user
         'seen' => $now,
         'failed' => 0,
     ];
-    if (!pmssPanelSessionWrite($paths, $newSession)) {
+    // Publish under the record lock: one active session per account, and the id it replaces is the one on disk now.
+    $oldSessionId = '';
+    $written = false;
+    $locked = pmssPanelSessionLocked($paths, function () use ($paths, $newSession, &$oldSessionId, &$written): void {
+        $oldSessionId = (string) (pmssPanelSessionRead($paths)['id'] ?? '');
+        $written = pmssPanelSessionWrite($paths, $newSession);
+    });
+    if (!$locked) {
+        pmssPanelSessionLog($paths, 'login status=fail reason=lock');
+        return ['ok' => false, 'status' => 503, 'headers' => [], 'message' => 'Panel login is busy, try again', 'failed' => 0];
+    }
+    if (!$written) {
         pmssPanelSessionLog($paths, 'login status=fail reason=session-write');
         return ['ok' => false, 'status' => 500, 'headers' => [], 'message' => 'Unable to create session', 'failed' => 0];
     }
@@ -165,7 +176,7 @@ function pmssPanelSessionLoginAttempt(array $request, array $paths, string $user
         'ok' => true,
         'status' => 302,
         'sessionId' => $sessionId,
-        'oldSessionId' => (string) ($session['id'] ?? ''),
+        'oldSessionId' => $oldSessionId,
         'headers' => [
             'Set-Cookie' => pmssPanelSessionCookieHeader($username, $sessionId, $now),
             'Location' => $returnUrl,
@@ -200,7 +211,22 @@ function pmssPanelSessionLogoutAttempt(string $method, array $cookies, array $re
         return ['status' => 403, 'headers' => [], 'done' => false, 'csrf' => ''];
     }
 
-    pmssPanelSessionDelete($paths);
+    // Delete under the record lock and check the cookie and token against the record as it is now: a login that
+    // replaced the session meanwhile makes this cookie stale, and then nothing is deleted or cleared.
+    $deleted = false;
+    $locked = pmssPanelSessionLocked($paths, function () use ($paths, $cookie, $csrf, $now, &$deleted): void {
+        $fresh = pmssPanelSessionRead($paths);
+        if (!pmssPanelSessionCookieValid($fresh, $cookie, $now) || !pmssPanelSessionCsrfValid($fresh, $csrf)) return;
+        pmssPanelSessionDelete($paths);
+        $deleted = true;
+    });
+    if (!$locked) {
+        pmssPanelSessionLog($paths, 'logout status=fail reason=lock');
+        return ['status' => 503, 'headers' => [], 'done' => false, 'csrf' => ''];
+    }
+    if (!$deleted) {
+        return ['status' => 302, 'headers' => ['Location' => $login], 'done' => false, 'csrf' => ''];
+    }
     pmssPanelSessionLog($paths, 'logout status=ok');
     return ['status' => 302, 'headers' => ['Set-Cookie' => pmssPanelSessionCookieDeleteHeader($username), 'Location' => $login],
         'done' => true, 'csrf' => ''];
