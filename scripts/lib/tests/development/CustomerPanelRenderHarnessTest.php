@@ -26,6 +26,8 @@ class CustomerPanelRenderHarnessTest extends TestCase
         // Both lists render open (ADR 0088 amendment 4).
         $this->assertStringContainsAllStrings(['Find more apps', 'Media Stack is not installed',
             '<details class="catalog" id="pmss-more-apps-box" open>', '<details class="catalog" id="pmss-lsio-box" open>'], $html);
+        // A placeholder disappears as soon as the customer starts typing.
+        $this->assertStringContainsAllStrings(['aria-label="Uploaded backup archive path"', 'aria-label="rTorrent custom settings"'], $html);
     }
 
     public function testAppsStatusEndpointSurvivesConfigureDelivery(): void
