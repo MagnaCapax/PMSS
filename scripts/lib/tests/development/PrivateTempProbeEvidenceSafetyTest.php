@@ -66,8 +66,7 @@ PHP)));
     {
         $base = ['base-real', 'base-dir', 'base-write'];
         $file = array_merge($base, ['allocate', 'file-link', 'candidate-real', 'file-type']);
-        $directory = array_merge($base, ['directory-link', 'candidate-real', 'directory-type']);
-        $removed = [0, 'file', array_merge($directory,
+        $removed = [0, 'file', array_merge($base, ['directory-link', 'candidate-real', 'directory-type'],
             [['run', 'fixture removal', "rm -rf '/fixture/pmss-temp-token'"]])];
         $this->assertSame(array_merge(array_fill(0, 4, ['/fixture/pmss-temp-token', 'file', $file]), [
             ['/fixture/pmss-temp-token', 'directory', array_merge($file,

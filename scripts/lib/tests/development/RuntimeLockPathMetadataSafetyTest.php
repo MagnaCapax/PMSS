@@ -87,11 +87,11 @@ PHP;
             'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate('state');
 function invalidSnapshots() {
-    $values = [null, false, true, '', '0', '1', '1suffix', "1\0", 0.0, 1.0, 1.5, INF, -INF, NAN,
-        [], [1], new \stdClass(), $GLOBALS['stream'], \pmssTestingStringableValue('1'),
-        \pmssTestingStringableValue('1', new \RuntimeException('Unexpected conversion'))];
     $snapshots = [false, null, [], ['dev' => 1], ['ino' => 1]];
-    foreach (\pmssTestingFieldMutations(['dev' => 1, 'ino' => 1], ['dev', 'ino'], $values) as [, $stat]) $snapshots[] = $stat;
+    foreach (\pmssTestingFieldMutations(['dev' => 1, 'ino' => 1], ['dev', 'ino'],
+        [null, false, true, '', '0', '1', '1suffix', "1\0", 0.0, 1.0, 1.5, INF, -INF, NAN,
+        [], [1], new \stdClass(), $GLOBALS['stream'], \pmssTestingStringableValue('1'),
+        \pmssTestingStringableValue('1', new \RuntimeException('Unexpected conversion'))]) as [, $stat]) $snapshots[] = $stat;
     return $snapshots;
 }
 function pmssLockFilePathIsSafe($path) { return observe('safe', true); }

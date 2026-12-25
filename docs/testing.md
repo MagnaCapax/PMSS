@@ -1,5 +1,11 @@
 # Testing Orchestration
 
+`RuntimeStreamWriteEvidenceSafetyTest` combines committed memory-stream bytes
+with malformed progress at each write offset and live or retired destinations.
+Both delivered writers must refuse without retries, flushes or closure, preserving
+exact bytes and borrowed container inputs. Runtime LOC delta: 0; runtime concepts
+delta: 0. Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
 `RtorrentScgiCleanupSafetyTest` exercises socket closure after transport returns
 and I/O faults, including cleanup fault precedence and failures before socket
 acquisition. Every socket and clock boundary is intercepted; live memory streams

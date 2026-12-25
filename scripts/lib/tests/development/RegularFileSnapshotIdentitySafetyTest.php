@@ -84,9 +84,8 @@ PHP
     /** Intercept only observation boundaries; the real inode matcher runs on memory streams. */
     private function fixture(string $prefix): string
     {
-        $namespace = 'RegularFileSnapshotIdentityFixture';
         // Keep the real matcher so identical malformed observations expose the original gap.
-        return $this->pmssObservationLibraryFixture($namespace,
+        return $this->pmssObservationLibraryFixture('RegularFileSnapshotIdentityFixture',
             $prefix === 'pmss' ? 'scripts/lib/runtime/filesystem.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function clearstatcache($clear, $path) { observe('cache'); }

@@ -11,7 +11,6 @@ class RtorrentScgiTransportSafetyTest extends InputObservationTestCase
 {
     public function testMalformedPathsStopBeforeFilesystemSocketAndQueueProbes(): void
     {
-        $runtime = var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true);
         $paths = ['', "\0", "\0/fixture/scgi.socket", "/fixture/scgi\0.socket", "/fixture/scgi.socket\0",
             '/fixture/scgi.socket', 'relative.socket', '/fixture/slot name.socket', "/fixture/scgi.socket\n"];
         $expected = [];
@@ -20,9 +19,8 @@ class RtorrentScgiTransportSafetyTest extends InputObservationTestCase
             // Whitespace is preserved in transport arguments; queue columns retain their old splitting.
             $snapshot = $invalid || strpos($path, ' ') !== false || strpos($path, "\n") !== false
                 ? null : ['recvQ' => 1, 'sendQ' => 2];
-            $events = $invalid ? [] : [['exists', $path], ['type', $path],
-                ['open', 'unix://'.$path, 0, 7], ['exec', 'ss -xln 2>/dev/null']];
-            $expected[] = [false, $snapshot, $events];
+            $expected[] = [false, $snapshot, $invalid ? [] : [['exists', $path], ['type', $path],
+                ['open', 'unix://'.$path, 0, 7], ['exec', 'ss -xln 2>/dev/null']]];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('ScgiPathInputFixture', 'scripts/lib/rtorrent/scgi/transport.php', <<<'PHP'
 // Record every system boundary; these fixtures never inspect or connect to a host socket.
@@ -37,13 +35,12 @@ function exec($command, &$output, &$rc) {
     $rc = 0;
 }
 PHP
-            ."require {$runtime};", ['observe'], ['queue.php'])
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';', ['observe'], ['queue.php'])
             .\pmssTestingCaseRowsSource($paths, <<<'PHP'
     $GLOBALS['path'] = $path = $case;
     $GLOBALS['events'] = [];
     $sent = rtorrentScgiSend($path, "request\0bytes", 7);
-    $snapshot = rtorrentScgiSocketQueueSnapshot($path);
-    $rows[] = [$sent, $snapshot, $GLOBALS['events']];
+    $rows[] = [$sent, rtorrentScgiSocketQueueSnapshot($path), $GLOBALS['events']];
 PHP)));
     }
 

@@ -27,16 +27,15 @@ final class RuntimeCommandTimeoutLifetimeSafetyTest extends InputObservationTest
 
     public function testRetirementStopsPollingWithoutSleepingOrEscalating(): void
     {
-        $cases = [
-            ['timeout', 'status'], ['timeout', 'pgid'], ['timeout', 'group'],
-            ['timeout', 'group', true, false], ['timeout', 'child', true, false],
-            ['timeout', 'poll'], ['timeout', 'poll', false],
-        ];
         $this->assertSame(array_map(static function (array $trace): array {
             return ['SIGTERM', $trace, false, true];
         }, [['status'], ['status', 'pgid'], ['status', 'pgid', 'group-15'],
             ['status', 'pgid', 'group-15'], ['status', 'pgid', 'group-15', 'child-15'],
-            ['status', 'pgid', 'group-15', 'poll'], ['status', 'pgid', 'group-15', 'poll']]), $this->runCases($cases));
+            ['status', 'pgid', 'group-15', 'poll'], ['status', 'pgid', 'group-15', 'poll']]), $this->runCases([
+                ['timeout', 'status'], ['timeout', 'pgid'], ['timeout', 'group'],
+                ['timeout', 'group', true, false], ['timeout', 'child', true, false],
+                ['timeout', 'poll'], ['timeout', 'poll', false],
+            ]));
     }
 
     public function testLiveChildrenKeepSignalFallbackPollingAndEscalation(): void

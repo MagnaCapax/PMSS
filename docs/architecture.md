@@ -53,6 +53,12 @@ Keep the canonical installer/update details under `docs/install.md` and
   layouts share row and summary projection; system/component status shares
   `pmssStatusProbeViews()`. Quota aggregation replaces usage while preserving
   primary limits and grace state, rather than duplicating display normalization.
+  Follow-up source review covered torrent catalogs, host/resource statistics,
+  diagnostic definitions and pinned installers. Resource acquisition and
+  window/day aggregation already share implementations. Moving the LinuxServer
+  snapshot data would retain its [generated-source contract](contracts.md#customer-apps-controls--etcskelwwwscriptsincappsstatusphp-and-related-parts);
+  installer unification must retain the distinct [replacement policies](update.md#app-installer-matrix).
+  Neither direction established an additional execution concept to remove safely.
   No safe, substantial net-negative arc was established within 20 files/2,000
   changed lines; the uncertainty stop applies. Runtime LOC delta: 0; concepts
   delta: 0; no behavior lock added; the simplification objective remains unmet.
