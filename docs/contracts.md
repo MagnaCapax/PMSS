@@ -1652,6 +1652,8 @@ Bootstrap helpers from install-time env (Phase 2):
 - quotaFix runs `quotacheck` only after a successful `quotaoff`, or, when `quotaoff` fails, only if `quotaon -p /home` exits 0 and reports every declared type off; that recovery recounts `/home` per type and adds `-cb` only for a quota file whose header quotacheck rejects (ADR 0159).
 - quotaFix's final `/home` check compares declared user/group quota types in fstab with `quotaon -p /home`'s enabled-type count. A shortfall logs a specific warning without changing quotaFix's exit status; no declared quota types produce no query or warning.
 - update-step2 runs `quotaFix.php` only when `pmssQuotaHomeRecalculationNeeded()` (evaluated before the quota-mount remount) is true: the completion stamp `<state dir>/quota-recalculation.complete` is missing, fewer `/home` quota types are on than fstab declares, `/home` declares none, or fstab cannot be read (ADR 0140). quotaFix removes the stamp before quotaoff and writes it only after a clean run with every declared type on. Run directly, quotaFix always runs the cycle.
+- `pmssQuotaHomeRecalculationInvalidate()` records observed enforcement loss by removing that same stamp (ADR 0140, #1453). It requires an existing stamp, positive declared-type count, a successful bounded mountpoint probe, and a conclusive quota enabled-count shortfall. Unlike update eligibility, unreadable fstab, a missing `/home` entry or zero declared types cannot invalidate the stamp. Missing stamps avoid all probes. Unknown/failed probes preserve the stamp and log; failed unlink logs without claiming success. A changed stamp observed before unlink is preserved. Healthy-host update skips and quotaFix's completion rules remain unchanged.
+- Observation is not a recount scheduler: correction waits for a later update. #970's separate retry outside the 1200-second update-step deadline is still needed for hosts where recounts repeatedly time out; it should consume the same missing stamp. Historical drift with quota already on, off intervals between samples or while cron/PMSS is stopped, unmounted-only observations and drift while quota stays on are not repaired. quotaFix still has no rebuilding-array gate, and triggered recounts retain the lost-limit race. See ADR 0140's #1453 amendment for boot, count and concurrency limits.
 - A quotaFix run cut short after `quotaoff` (the update step's deadline sends SIGTERM, then SIGKILL after 5 s; or a fatal error) runs `pmssQuotaFixEnforcementRestore()` on its way out: stale `aquota*new` files are removed and `quotaon -av` re-enables quota with the previous, unrecounted usage. It writes no completion stamp, so the next update recalculates (ADR 0140). A SIGKILL that arrives first, or a host without pcntl for the signal path, leaves quota off until that update.
 - The daily quota snapshot retains `repquota_failed` in its private data log. When the target fstab entry declares journaled quotas, the same failure also emits `###PMSS_QUOTA_ALERT` to the cron log and exits non-zero. Other snapshot warnings retain their previous exit status.
 
@@ -2511,11 +2513,22 @@ Automation often invokes these utilities; below are expected inputs and effects.
 
 - scripts/cron/updateQuotas.php
   - Behavior: Holds the existing non-blocking cron lock, exports its descriptor
-    for child closure, lists managed accounts and runs one ordered quota sweep.
+    for child closure, observes `/home` enforcement while a completion stamp exists,
+    then lists managed accounts and runs one ordered quota sweep.
     `quota/snapshotRefresh.php` owns per-account refresh and lifecycle reporting;
     `quotaSnapshot.php` retains publication helpers and loads `quota/snapshotText.php`
     (display rows/normalization) and `quota/snapshotReport.php` (bounded capture/sweep).
     All existing snapshot helper names remain available from the original include.
+  - Enforcement observation uses `mountpoint -q /home` followed by `quotaon -p /home`,
+    each bounded by `PMSS_QUOTA_REPORT_TIMEOUT_SECONDS` (20 seconds plus runner kill
+    grace), with inherited lock descriptors closed. Unmounted/unknown mount state,
+    malformed results, stderr diagnostics, empty/NUL-containing quota output and
+    non-count exit statuses preserve the stamp and log to `updateQuotas.log`.
+    Launch failure is 255 rather than the ambiguous count 1. Only a conclusive
+    declared-count shortfall removes the stamp and logs that the next update will
+    recount. The observer never toggles enforcement or runs quotacheck; account
+    refresh continues even when observation fails. There is no uptime heuristic,
+    new lock, schedule, state file or setting (ADR 0140).
   - Contract: Requires the exact resolved home before reading the previous snapshot
     or probing quota. Valid output with rc 1 remains an over-quota success; a failed
     probe preserves a recognized snapshot and writes a fallback only for an

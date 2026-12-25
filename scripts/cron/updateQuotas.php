@@ -18,6 +18,7 @@
  */
 require_once '/scripts/lib/logger.php';
 require_once __DIR__.'/../lib/quota/snapshotRefresh.php';
+require_once __DIR__.'/../lib/quota/state.php';
 $logger = new Logger(__FILE__);
 
 // Serialize runs with the canonical in-script lock (ADR-0049), replacing the
@@ -29,6 +30,7 @@ $updateQuotasLock = pmssCronLockAcquire('updateQuotas');
 pmssLockHandleExportChildCloseFds($updateQuotasLock);
 
 $logger->msg('Updating quota information');
+pmssQuotaHomeRecalculationInvalidate(null, array($logger, 'msg'));
 $users = pmssListManagedUsers('/scripts/listUsers.php');
 
 pmssQuotaSweepRun($users, static function (string $user) use ($logger): bool {

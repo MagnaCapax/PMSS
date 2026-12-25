@@ -39,9 +39,74 @@ The decision is taken before the quota-mount step because its remount turns jour
 
 ## References
 
-- `scripts/util/quotaFix.php`, `scripts/lib/update/services/quota.php` (`pmssQuotaHomeRecalculationNeeded`).
+- `scripts/util/quotaFix.php`, `scripts/lib/quota/state.php` (`pmssQuotaHomeRecalculationNeeded`).
 - ADR 0013: ext4 native quota migration deferred.
 
 ## Amendment: an interrupted cycle re-enables quota on its way out
 
 A cycle killed by the 1200 s step deadline left quota off for every account until the next update, which could be weeks away on a host that updates rarely: limits unenforced and usage frozen, not only stale. quotaFix now arms `pmssQuotaFixRestoreArm()` before `quotaoff`. A SIGTERM, SIGINT or SIGHUP becomes a normal exit (with pcntl), and a shutdown function runs `pmssQuotaFixEnforcementRestore()`: it removes the temporary files an interrupted `quotacheck` leaves and runs `quotaon -av`, which switches journaled quota back on with the previous counts. The completion stamp stays absent, so the next update still recounts. The restore is disarmed once quotaFix's own `quotaon` has run. A SIGKILL that lands before the restore finishes (the update step escalates 5 s after SIGTERM) leaves the earlier behaviour. The recount itself still needs to finish within the step deadline on a slow host; that is not changed here.
+
+## Amendment: remember observed enforcement loss (2026-12-25, #1453)
+
+The December 24 investigation and verdict agree on reusing the missing completion
+stamp as the sole "recount owed" state. Their proposed predicates differ:
+`pmssQuotaHomeRecalculationNeeded()` also returns true for unreadable fstab and
+zero declared types. Those are update-time fallback policies, not evidence that
+enforcement was lost, so cron must not use that boolean to delete a good stamp.
+
+`updateQuotas.php` calls `pmssQuotaHomeRecalculationInvalidate()` before account
+discovery, under its existing non-blocking cron lock and after exporting the lock
+descriptor for child closure (ADR 0049). It first requires an existing stamp,
+then reuses the declared/enabled count helper. Unreadable fstab, a missing `/home`
+entry and zero declared types preserve the stamp without running commands. For
+declared types, it checks `mountpoint -q /home`, then `quotaon -p /home`; both use
+the existing 20-second report deadline and process-group runner, including its
+kill grace. Only a mounted `/home` and a conclusive enabled-count shortfall remove
+the stamp. The successful removal is logged to `updateQuotas.log`. No recount,
+quota toggle, new cron entry, state file or setting is introduced.
+
+The observer rejects malformed results, stderr diagnostics, empty/NUL-containing
+quota output and exit statuses outside the quota count range 0..3 (user, group,
+project). Launch failure uses 255, not 1, so it cannot look like partial
+enforcement. Failed or timed-out probes preserve the stamp and log a warning;
+unlink failure also logs a warning without claiming invalidation. The stamp is
+re-statted before unlink: a stamp removed or replaced during the probes is left
+alone. The cron lock serializes observers, not manual quotaFix runs; the stat
+check reduces that race but does not make stat/unlink atomic.
+
+An uptime grace period is deliberately omitted. A bounded positive mountpoint
+check addresses the known non-mountpoint-zero ambiguity directly, without
+guessing how many minutes boot recovery takes. A mounted filesystem sampled
+before boot enables quotas can still trigger a recount. The mount and quota
+queries are not an atomic filesystem snapshot, and the existing count comparison
+does not identify which types are enabled when extra undeclared types are on.
+Healthy hosts retain their stamp and their update skip. Update eligibility and
+quotaFix's removal/completion rules otherwise stay unchanged.
+
+Limits and follow-on work:
+
+- Sampling misses off intervals between cron passes, while cron is stopped, and
+  while PMSS is not running (including rescue-system repairs). An interval seen
+  only while `/home` is unmounted is inconclusive and leaves the stamp intact.
+- Already-affected hosts whose quota is back on retain their old stamp; this
+  patch does not repair historical drift. They still need a deliberate
+  `quotaFix.php` run. Drift while enforcement remains on is also out of scope.
+- Invalidation schedules no job: the recount waits for the next update, with no
+  upper bound on that wait. This is detection/persistence, not immediate relief
+  for accounts blocked by a stale usage counter.
+- #970 remains the independent completion/retry dependency: a slow recount can
+  still exceed update-step2's 1200-second deadline on every update. Its November
+  29 re-scope calls for a retry outside that deadline, consuming this same missing
+  stamp, not a du-versus-repquota scanner. This patch can ship before that work,
+  but cannot promise a completed recount without it.
+- quotaFix still has no array-rebuild/readiness gate. A later update may recount
+  while an array is rebuilding, and any recount retains the lost-limit race
+  described above and interrupted-quota-file risk in ADR 0159.
+
+Hermetic coverage executes the observer and cron with temporary fstab/stamp
+files, injected command results and PATH tools: healthy skips, off/on persistence,
+unknown declarations, absent stamps, mount/probe failures, timeout with partial
+output, unlink failure, concurrent stamp replacement, cron lock contention and
+child descriptor closure. Live Debian boot ordering and real unmounted/quota-off
+transitions still require a disposable quota-enabled test machine; simulated
+results do not establish those kernel/quota-tools behaviours.

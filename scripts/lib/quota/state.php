@@ -2,6 +2,7 @@
 /** Declared quota types, live enforcement and recalculation eligibility. @license GPL-3.0-only */
 require_once __DIR__.'/../update/fstab.php';
 require_once __DIR__.'/commands.php';
+require_once __DIR__.'/snapshotReport.php';
 
 /**
  * List the quota types a mount declares in fstab, in user, group order.
@@ -71,6 +72,59 @@ function pmssQuotaHomeRecalculationNeeded(?callable $runner = null, ?callable $l
     $counts = pmssQuotaHomeEnforcementCounts($runner, $logger ?: 'logMessage', $fstabPath, 'quota recalculation check.');
 
     return $counts === null || $counts['declared'] === 0 || $counts['enabled'] < $counts['declared'];
+}
+
+/**
+ * Remember observed enforcement loss for the next update, under the caller's cron lock.
+ *
+ * Unlike update eligibility, unreadable/empty declarations are not evidence of loss.
+ * Probe only a mounted /home: quotaon also returns zero for a non-mountpoint. Each
+ * command has the report deadline and closes inherited lock fds (ADR 0049, GH #1453).
+ * A missing stamp already requests a recount, including while quotaFix is running.
+ *
+ * @return bool true only when this observation removed the completion stamp
+ */
+function pmssQuotaHomeRecalculationInvalidate(?callable $runner = null, ?callable $logger = null, ?string $fstabPath = null, ?string $stampPath = null): bool
+{
+    $stampPath = $stampPath ?? pmssQuotaRecalculationStampPath();
+    if (!is_file($stampPath)) return false;
+    $stamp = @stat($stampPath);
+    if ($stamp === false) return false;
+    $log = $logger ?: 'logMessage';
+    $probe = $runner ?? static function (string $command): array {
+        // A launch failure must not masquerade as one enabled quota type.
+        return pmssCommandCapture(pmssLockChildClosePrefix().$command,
+            PMSS_QUOTA_REPORT_TIMEOUT_SECONDS, false, 'quota state probe launch failed', 255);
+    };
+    $counts = pmssQuotaHomeEnforcementCounts(static function (string $command) use ($probe, $log): array {
+        foreach (['mountpoint -q /home', $command] as $query) {
+            $result = $probe($query);
+            $rc = is_array($result) ? ($result['rc'] ?? null) : null;
+            // Keep ambiguous results, including quota-tools diagnostics with rc 1,
+            // away from the existing count normalizer's fallback to one enabled type.
+            if (!is_int($rc) || $rc < 0 || $rc > 3
+                || !is_string($result['stdout'] ?? null) || ($result['stderr'] ?? null) !== ''
+                || strpos($result['stdout'], "\0") !== false
+                || ($query === $command ? trim($result['stdout']) === '' : $rc !== 0)) {
+                $log('[quota] WARNING: inconclusive enforcement probe (rc='.(is_int($rc) ? $rc : 'unknown')
+                    .'): '.$query.'; keeping recalculation stamp');
+                return ['rc' => 255];
+            }
+        }
+        return $result;
+    }, $log, $fstabPath, 'quota enforcement observation.');
+    if ($counts === null || $counts['declared'] === 0 || $counts['enabled'] >= $counts['declared']) return false;
+
+    // Do not remove a stamp replaced by a completed quotaFix during the probes.
+    clearstatcache(true, $stampPath);
+    if ($stamp !== @stat($stampPath)) return false;
+    if (!@unlink($stampPath)) {
+        $log('[quota] WARNING: unable to remove recalculation stamp after observing enforcement loss');
+        return false;
+    }
+    $log('[quota] /home has '.$counts['enabled'].' of '.$counts['declared']
+        .' declared quota type(s) on; removed recalculation stamp; next update will recount');
+    return true;
 }
 
 /**
