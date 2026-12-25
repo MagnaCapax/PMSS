@@ -15,7 +15,8 @@ class SkeletonManifestContractTest extends TestCase
 .rtorrentExecute.php .rtorrentRestart.php .rtorrentThrottleInit.php .bashrc install-media-stack.sh
 bin/mediaStackProwlarr.sh bin/mediaStackRadarr.sh install-ai-tools.sh bin/docker-install-lsio
 bin/dockerInstallLsio.php bin/dockerInstallLsioTorrent.php bin/dockerLsioSeed.php bin/dockerLsioSeedHttp.php
-bin/docker-install-wireguard.sh bin/docker-reclaim-ownership bin/pmssOpenClawProvider.php
+bin/docker-install-wireguard.sh bin/wordpress/compose.yaml bin/wordpress/nginx.conf bin/wordpress/bootstrap.php
+bin/wordpress/runtime.sh bin/wordpress/install.sh bin/docker-reclaim-ownership bin/pmssOpenClawProvider.php
 bin/pmssOpenClawKokkoArchive.php bin/pmssOpenClawKokko.php bin/install-openclaw bin/install-hermes
 bin/pmssHermesCli.php bin/pmssAccountAgent.php bin/pmssHermesRuntime.php bin/pmssHermesRelay.php
 bin/pmssHermesInstall.php bin/pikkumiesHermesUi.php bin/pikkumiesHermesAuth.php bin/pikkumiesHermesRuntime.php
@@ -29,7 +30,7 @@ www/scriptsIncFormat.php www/scriptsIncFiles.php www/scriptsIncFrontend.php www/
 www/scriptsIncCgroup.php www/scriptsIncBackup.php www/scriptsIncRestoreTar.php www/scriptsIncRestore.php
 www/scriptsIncAppProcess.php www/scriptsIncAppsHtml.php www/scriptsIncAppsStatus.php www/scriptsIncActionJs.php
 www/scriptsInc.php www/rutorrentSchedulerIgnore.php .scriptsInc.php radarr-sonarr.txt www/console.php www/pikkumiesOpen.php www/pikkumiesPanel.php
-www/pikkumiesBar.html www/apps.php www/configure.php www/configureFileWrite.php www/configureSettings.php
+www/pikkumiesBar.html www/apps.php www/configureWordPress.php www/configure.php www/configureFileWrite.php www/configureSettings.php
 www/configureAppOwnerSettings.php www/hermesAgent.php www/hermesLogin.php www/configureTorrentClientsProcess.php
 www/configureTorrentClientsStart.php www/configureTorrentClients.php www/configureTorrentClientsCard.php
 www/configureTorrentClientsOther.php www/configureTorrentClientsRc.php www/configureTorrentClientsSwitch.php
@@ -73,7 +74,8 @@ FILES
 .rtorrentExecute.php .rtorrentRestart.php .rtorrentThrottleInit.php .bashrc install-media-stack.sh
 install-ai-tools.sh .scriptsInc.php radarr-sonarr.txt bin/mediaStackProwlarr.sh bin/mediaStackRadarr.sh
 bin/docker-install-lsio bin/dockerInstallLsio.php bin/dockerInstallLsioTorrent.php bin/dockerLsioSeed.php
-bin/dockerLsioSeedHttp.php bin/docker-install-wireguard.sh bin/docker-reclaim-ownership
+bin/dockerLsioSeedHttp.php bin/docker-install-wireguard.sh bin/wordpress/compose.yaml bin/wordpress/nginx.conf
+bin/wordpress/bootstrap.php bin/wordpress/runtime.sh bin/wordpress/install.sh bin/docker-reclaim-ownership
 bin/pmssOpenClawProvider.php bin/pmssOpenClawKokkoArchive.php bin/pmssOpenClawKokko.php bin/install-openclaw
 bin/install-hermes bin/pmssHermesCli.php bin/pmssAccountAgent.php bin/pmssHermesRuntime.php bin/pmssHermesRelay.php
 bin/pmssHermesInstall.php bin/pikkumiesHermesUi.php bin/pikkumiesHermesAuth.php bin/pikkumiesHermesRuntime.php

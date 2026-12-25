@@ -5,6 +5,7 @@ require_once __DIR__.'/configureFileWrite.php';
 require_once __DIR__.'/panelSessionAuth.php';
 if (is_file(__DIR__.'/pikkumiesPanel.php')) require_once __DIR__.'/pikkumiesPanel.php';
 if (is_file(__DIR__.'/hermesAgent.php')) require_once __DIR__.'/hermesAgent.php';
+if (is_file(__DIR__.'/configureWordPress.php')) require_once __DIR__.'/configureWordPress.php';
 if (is_file(__DIR__.'/configureAppOwnerSettings.php')) require_once __DIR__.'/configureAppOwnerSettings.php';
 
 /** Save the two allowed display modes in a private account-owned file. */
@@ -123,7 +124,8 @@ function pmssConfigureActionApply($home, $action, $request, $ops = array())
     $paths = pmssPanelSessionPaths($home);
     $unsupportedHash = false;
     // These actions can run account commands or publish the username, so they need the account password.
-    $highImpact = in_array($action, array('customFrames', 'rtorrentCustom', 'rtorrentRestore', 'webCertsUsername', 'torrentClientSwitch', 'hermesShowLogin', 'pikkumiesHermesShowLogin'), true)
+    $highImpact = in_array($action, array('customFrames', 'rtorrentCustom', 'rtorrentRestore', 'webCertsUsername', 'torrentClientSwitch',
+        'hermesShowLogin', 'pikkumiesHermesShowLogin', 'wordpressInstall', 'wordpressShowLogin'), true)
         || (function_exists('pmssAppOwnerSettingsActions') && in_array($action, pmssAppOwnerSettingsActions(), true));
     if ($highImpact && (!isset($request['password']) || !is_string($request['password'])
         || !pmssPanelSessionPasswordValid($paths, pmssPanelSessionUsername($home), $request['password'], $unsupportedHash))) {
@@ -143,7 +145,9 @@ function pmssConfigureActionRun($home, $action, $request, $ops = array())
 {
     $ok = false;
     $message = 'The setting could not be saved.';
-    if ($action === 'pikkumiesHermesShowLogin') {
+    if (in_array($action, array('wordpressInstall', 'wordpressShowLogin'), true) && function_exists('pmssWordPressAction')) {
+        return pmssWordPressAction($home, $action, $request, $ops);
+    } elseif ($action === 'pikkumiesHermesShowLogin') {
         $name = pmssPanelSessionUsername($home);
         $state = function_exists('pmssPikkumiesPanelStateRead')
             ? pmssPikkumiesPanelStateRead($home, $name) : array('origin' => '');

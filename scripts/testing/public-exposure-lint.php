@@ -75,6 +75,8 @@ $r4Pinned = [
     'etc/skel/bin/pmssHermesRuntime.php',
     // Display only: Welcome shows the account its own service permalink and publishes nothing (ADR 0150 amendment 2026-10-24).
     'etc/skel/www/welcome.php',
+    // Configure offers publication on this existing service name only after explicit consent.
+    'etc/skel/www/configureWordPress.php',
 ];
 // R5: callers of the derivation functions (existing ADR 0039/0040 users). ADR 0150 gives the mcx.fi
 // records their own decision; this list only stops new callers.

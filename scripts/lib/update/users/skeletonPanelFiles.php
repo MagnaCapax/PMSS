@@ -10,7 +10,7 @@ function pmssUserSkeletonPanelFiles(): array
     return array_merge(['www/toggleAppCatalog.php'], pmssUserPanelHelperFiles('www/'),
         ['www/scriptsInc.php', 'www/rutorrentSchedulerIgnore.php'], pmssUserSkeletonHomeFiles(true), [
         'www/console.php', 'www/pikkumiesOpen.php', 'www/pikkumiesPanel.php', 'www/pikkumiesBar.html',
-        'www/apps.php', 'www/configure.php', 'www/configureFileWrite.php', 'www/configureSettings.php',
+        'www/apps.php', 'www/configureWordPress.php', 'www/configure.php', 'www/configureFileWrite.php', 'www/configureSettings.php',
         'www/configureAppOwnerSettings.php', 'www/hermesAgent.php', 'www/hermesLogin.php',
         'www/configureTorrentClientsProcess.php', 'www/configureTorrentClientsStart.php',
         'www/configureTorrentClients.php', 'www/configureTorrentClientsCard.php',

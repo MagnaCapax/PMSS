@@ -19,6 +19,12 @@ if (!is_file(__DIR__.'/appsRuntime.php') || !is_file(__DIR__.'/configureSettings
 }
 require_once __DIR__.'/configureSettings.php';
 require_once __DIR__.'/appsRuntime.php';
+if (isset($_GET['wordpressStatus'])) {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode(array('installing' => function_exists('pmssWordPressState') && pmssWordPressState(dirname(__DIR__)) === 'installing'));
+    return;
+}
 if (isset($_GET['hermesStatus'])) {
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
@@ -86,10 +92,13 @@ if (is_file(__DIR__.'/mediaStack.php') && function_exists('pmssMediaStackPanelHt
     $sections = array_merge(array_slice($sections, 0, 1, true), array('media' => 'Media Stack'), array_slice($sections, 1, null, true));
 }
 $ownerCards = function_exists('pmssAppOwnerSettingsCards') ? pmssAppOwnerSettingsCards($home, $status) : array();
+if (function_exists('pmssWordPressCard') && is_file($home.'/bin/wordpress/install.sh')) {
+    $ownerCards['wordpress'] = array('label' => 'WordPress', 'html' => pmssWordPressCard($home));
+}
 foreach ($ownerCards as $cardId => $card) {
     $sections = array_merge(array_slice($sections, 0, 1, true), array($cardId => $card['label']), array_slice($sections, 1, null, true));
 }
-$reloadActions = array_merge(array('delugeRotate', 'torrentClientSwitch'), function_exists('pmssAppOwnerSettingsActions') ? pmssAppOwnerSettingsActions() : array());
+$reloadActions = array_merge(array('delugeRotate', 'torrentClientSwitch', 'wordpressInstall'), function_exists('pmssAppOwnerSettingsActions') ? pmssAppOwnerSettingsActions() : array());
 $urls = pmssAppsAllowedUrlsRead();
 $lsioCatalog = is_file(__DIR__.'/appsLsioCatalog.php') ? require __DIR__.'/appsLsioCatalog.php' : array();
 if (!is_array($lsioCatalog)) $lsioCatalog = array();

@@ -59,6 +59,107 @@ The legacy `linuxserverInstall.sh` name remains as a compatibility wrapper for
 existing users, but new examples and support guidance should prefer
 `docker-install-lsio`.
 
+## Host a WordPress blog
+
+1. Open **Configure → WordPress**. The card shows your service permalink with `/blog/` added.
+   Use a service address, never a round-robin cluster address.
+2. If HTTPS is missing, use **HTTPS for your public folder → Request certificate** first.
+   The service name will appear permanently in Certificate Transparency logs. Wait until
+   the address opens without a certificate warning. Installing a blog never requests a certificate.
+3. Enter your **PMSS account password** and click **Install WordPress and publish**.
+   The site is public, including the default sample post. Anyone can copy the content.
+   You can leave Configure while the first images download.
+4. Back in the card, enter your PMSS password and choose **Show initial password**.
+   Open **WordPress admin**, sign in as `blogowner` with **that separate password**,
+   and replace it under **Users → Profile**. Set the site title, administrator email
+   and user email. The initial address is `owner@example.invalid`. Set up authenticated
+   SMTP before relying on confirmation or recovery mail. The card only knows the initial password.
+5. Publish under **Posts → Add New**. Test the post link in a private window.
+   The default link format is `/blog/post-name/`. Manage core, themes and plugins from
+   the WordPress dashboard. Remove unused plugins and keep the rest updated.
+
+The installer needs rootless Docker with the Compose plugin, free disk space and file quota.
+It leaves existing MariaDB containers, media apps and public files alone. It refuses a
+pre-existing `~/www/public/blog`, a conflicting proxy fragment or an occupied URL.
+A separate database and persistent volumes belong to this blog. Nothing listens on a new host port.
+
+### Operate and back up the blog
+
+Over SSH as the customer, run the following commands in `~/.pmss-wordpress`.
+The private `.env` identifies the project and stores its database passwords.
+Do not paste it, `admin`, a Compose configuration dump or a full Docker inspection into a ticket.
+
+```sh
+cd ~/.pmss-wordpress
+docker compose ps
+docker compose logs --tail=30 db wordpress web
+docker compose stop
+docker compose start
+```
+
+For a backup, pause writes. Save the SQL, the complete site (including uploads and salts)
+and the project files together. The panel's torrent configuration backup excludes the blog.
+
+```sh
+(
+set -eu
+umask 077
+cd ~/.pmss-wordpress
+backup=$(mktemp -d "$HOME/blog-backup.XXXXXXXX")
+docker compose stop web
+trap 'docker compose start web' EXIT
+docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" mariadb-dump -uwordpress --single-transaction wordpress' > "$backup/blog.sql"
+docker compose exec -T wordpress tar -C /var/www/html -czf - blog > "$backup/site.tar.gz"
+cp .env compose.yaml nginx.conf bootstrap.php "$backup/"
+docker compose start web
+trap - EXIT
+printf "Backup directory %s\n" "$backup"
+)
+```
+
+Keep an off-server copy. Test a restore in an isolated account with the same project files
+and an empty `socket/` directory. Start just `db` and `wordpress`, wait for initialization,
+import the SQL with `docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" mariadb -uwordpress wordpress' < blog.sql`,
+and unpack with `docker compose exec -T wordpress tar -C /var/www/html -xzf - < site.tar.gz`.
+Check ownership and the configured public name before starting `web`.
+For image updates after backup, run `docker compose pull && docker compose up -d`,
+then `docker compose restart web`. Updating images does not upgrade the copy of WordPress in the volume.
+
+### Use a custom domain
+
+Keep the same `/blog/` path. Point your domain at your own HTTPS reverse proxy.
+For example, place this in its nginx TLS server block. Replace both occurrences
+of `SERVICE.mcx.fi` with the service name shown in Configure.
+
+```nginx
+location /blog/ {
+    proxy_pass https://SERVICE.mcx.fi;
+    proxy_set_header Host SERVICE.mcx.fi;
+    proxy_ssl_server_name on;
+    proxy_ssl_verify on;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+}
+```
+
+Verify that the proxy reaches WordPress. Then change only `BLOG_HOST` in
+`~/.pmss-wordpress/.env` to the external hostname, e.g. `news.example.org`,
+without a scheme, port or path. Run `docker compose up -d && docker compose restart web`
+from that directory. This changes the canonical site and admin URLs. The panel still links
+to the origin. Bookmark the new address. Existing absolute links in content may need a
+serialization-aware replacement after backup. To revert, restore the service name and
+repeat the Compose commands. Keep the service certificate active for the upstream TLS hop.
+
+### Troubleshoot or withdraw publication
+
+- No address or Docker unavailable — contact support. Check quotas with `quota -s`.
+- HTTPS unavailable — verify the certificate for this exact service. Never sign in through an insecure warning.
+- A retry retains the database, volumes and credentials. If the MariaDB log reports interrupted
+  initialization, preserve the files and ask support to check the database before another attempt.
+- To unpublish, stop the stack, move only `~/.lighttpd/custom.d/wordpress.conf` out of
+  `custom.d`, and restart your account web server from the panel. Keep the project and
+  volumes for recovery. **Never use `docker compose down -v` on a blog you want to keep.**
+  Removing the route cannot retract copies that visitors or search engines already made.
+
 ## Storage drivers on PMSS
 
 On PMSS, rootless Docker prefers overlay-style drivers so containers stay fast and space-efficient:

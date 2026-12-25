@@ -1,0 +1,47 @@
+# The account's own Compose project. No published ports or shared media network.
+services:
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    # WordPress uses PHP's timezone data. Keep the database small for a single FPM pool.
+    command: ["--innodb-buffer-pool-size=64M", "--max-connections=32", "--skip-name-resolve"]
+    environment:
+      MARIADB_INITDB_SKIP_TZINFO: "1"
+      MARIADB_ROOT_HOST: localhost
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT:?}
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - database:/var/lib/mysql
+  wordpress:
+    image: wordpress:php8.3-fpm-alpine
+    restart: unless-stopped
+    working_dir: /var/www/html/blog
+    depends_on: [db]
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: ${DB_PASSWORD:?}
+      BLOG_HOST: ${BLOG_HOST:?}
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_HOME', 'https://' . getenv('BLOG_HOST') . '/blog');
+        define('WP_SITEURL', WP_HOME);
+        define('DISALLOW_FILE_EDIT', true);
+        $$_SERVER['HTTP_HOST'] = getenv('BLOG_HOST');
+        $$_SERVER['HTTPS'] = 'on';
+    volumes:
+      - site:/var/www/html
+      - ./bootstrap.php:/opt/pmss-bootstrap.php:ro
+  web:
+    image: nginx:alpine
+    restart: unless-stopped
+    depends_on: [wordpress]
+    volumes:
+      - site:/var/www/html:ro
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./socket:/run/pmss
+volumes:
+  database:
+  site:

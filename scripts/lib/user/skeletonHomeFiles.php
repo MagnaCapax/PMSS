@@ -16,6 +16,8 @@ function pmssUserSkeletonHomeFiles(bool $afterPanel = false): array
         'install-media-stack.sh', 'bin/mediaStackProwlarr.sh', 'bin/mediaStackRadarr.sh', 'install-ai-tools.sh',
         'bin/docker-install-lsio', 'bin/dockerInstallLsio.php', 'bin/dockerInstallLsioTorrent.php',
         'bin/dockerLsioSeed.php', 'bin/dockerLsioSeedHttp.php', 'bin/docker-install-wireguard.sh',
+        'bin/wordpress/compose.yaml', 'bin/wordpress/nginx.conf', 'bin/wordpress/bootstrap.php',
+        'bin/wordpress/runtime.sh', 'bin/wordpress/install.sh',
         'bin/docker-reclaim-ownership', 'bin/pmssOpenClawProvider.php', 'bin/pmssOpenClawKokkoArchive.php',
         'bin/pmssOpenClawKokko.php', 'bin/install-openclaw', 'bin/install-hermes', 'bin/pmssHermesCli.php',
         'bin/pmssAccountAgent.php', 'bin/pmssHermesRuntime.php', 'bin/pmssHermesRelay.php',
