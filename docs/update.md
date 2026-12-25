@@ -994,6 +994,31 @@ warning. Missing state directories and ordinary marker files retain the usual
 create, update, and signature-matching behavior. Failed or short completion
 writes emit the existing write warning instead of silently reporting success.
 
+Existing ruTorrent configs receive the #1454 getplugins compression repair in the
+root per-account environment pass after its normal handlers. This is an additive
+repair, not a call to the two-file config generator: customised values and
+`access.ini` survive. The writer preserves metadata and stages root-owned files
+outside the account tree, so reserved blocks can deliver the fix when non-root
+space is exhausted. Account-owned files still require account allocation; no
+ownership-changing fallback is introduced. Fully exhausted blocks/inodes or an
+unsupported layout can still prevent delivery, which logs a warning and prevents
+that account's completion marker. The normal version-based resume gate and
+suspension handling remain unchanged. See ADRs 0036 and 0213.
+
+Local compression measurement for #1454 (2026-12-25, PHP 8.4.27): concatenate the
+44 bundled `plugins/*/init.js` files enabled by `conf/plugins.ini`, in glob order,
+each wrapped in an IIFE with a placeholder `rPlugin` header. This representative
+311,146-byte corpus compresses to 65,178 bytes with `gzencode(..., -1)` (79.05%
+smaller); a loopback PHP HTTP response loading the repaired config sends 65,184
+gzip body bytes, with lossless decompression and no Content-Length. That leaves
+only 352 bytes below 65,536, before HTTP/framing overhead. Level 2 produces 79,355
+bytes; the template's `PHP_GZIP_LEVEL` is separate from zlib output compression.
+This corpus omits account-dependent plugin PHP output and is not the reported
+337,279-byte production response. Compression delivery is proven locally;
+fitting every live response in lighttpd's queue is not. Production acceptance
+still needs a captured full response, negotiated gzip, and a controlled
+quota/full-filesystem check. No production requests or changes were made.
+
 ### User dotfile hooks (`.bashrc.custom` / `.bashrc.user`)
 
 The managed `.bashrc` applies `umask 077` and silently normalizes `PATH` before

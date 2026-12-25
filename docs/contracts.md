@@ -1265,6 +1265,11 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     external retrieval allowlisting and dependency-before-caller delivery under
     ADR 0022. Passing the two-file check or adding skeleton inventory entries
     alone does not establish delivery closure (see `docs/TODO.md`).
+  - After ordinary handlers, before torrent-client convergence, repairs the missing
+    ruTorrent getplugins compression switch (#1454). Failure returns false with
+    `rutorrent-compression-delivery-failed`; no refresh marker may be published.
+    The existing version-based resume gate remains unchanged: a new PMSS version
+    reaches the repair; same-version completed accounts retain their normal skip.
 - pmssUserWatchdogProcessRunning(string $username, string $processName): bool
   - Requires a successful `pgrep` result and at least one normalized positive PID
     whose `/proc/<pid>/status` does not confirm state `Z`. Zombie-only matches
@@ -1435,6 +1440,16 @@ Sub-handlers:
 - pmssUserUpdateThemes(array $ctx): void → ensures named themes exist under `rutorrent/plugins/theme/themes/` (copied from skel), fixes ownership.
 - pmssUserUpgradeRutorrent(array $ctx): void → if user’s ruTorrent index.html SHA != skeleton (and no existing backup), backups to `oldRutorrent-3`, copies fresh from skel, restores config, and either re-links the ADR-0041 durable share store or copies an unmigrated real share directory forward. Preservation failures abort that user’s maintenance before it can be marked refreshed; successful runs regenerate config and normalize ownership/modes.
 - pmssUserMaintainRutorrentPhpCompatibility(array $ctx): void → applies idempotent compatibility patches to writable per-user ruTorrent PHP files. The throttle plugin's `MAX_SPEED` and previously zeroed pin calls converge to `327625*1024` bytes/s so named channels receive quota; its existing zero-rate guards preserve nonzero global rates. This restores the historical roughly 2.68 Gbit/s ceiling in each direction (ADR 0287).
+- pmssUserMigrateRutorrentCompression(array $ctx): bool → bounded repair of existing
+  `conf/config.php` only (ADRs 0036/0213). Reads at most 1 MiB from a safe,
+  single-link regular file; never includes account PHP. A single real `// for php`
+  comment anchors the additive switch; existing compression-policy mentions win.
+  Preserves customised values and owner/group/mode through the atomic writer;
+  root-owned files use the reserved-block-capable root stage. Refuses unsupported
+  metadata and unknown layouts rather than regenerating. Missing files and dry
+  runs are no-ops; refused reads/writes return false and log without config data.
+  `access.ini` is never read or written. Compression still requires zlib and client
+  negotiation and does not guarantee every plugin response fits 64 KiB.
 - pmssUserEnsurePlugins(array $ctx): void → removes deprecated `cpuload`, ensures `unpack` plugin exists and has proper perms, removes legacy `retrackers.dat`, and creates torrents/RSS settings dirs.
   - The `users/rutorrent.php` include loads account execution/staging, asset repair,
     tree upgrade and ordered compatibility edits from `rutorrentAccount.php`,

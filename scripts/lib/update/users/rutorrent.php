@@ -4,6 +4,6 @@
  * @author PMSS Team
  */
 
-foreach (['rutorrentAccount.php', 'rutorrentAssets.php', 'rutorrentUpgrade.php', 'rutorrentCompatibility.php'] as $module) {
+foreach (['rutorrentAccount.php', 'rutorrentAssets.php', 'rutorrentUpgrade.php', 'rutorrentCompatibility.php', 'rutorrentCompression.php'] as $module) {
     require_once __DIR__.'/'.$module;
 }

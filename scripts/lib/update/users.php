@@ -52,6 +52,11 @@ function pmssUpdateUserEnvironment(string $user, string $rutorrentIndexSha = '',
         $handler($ctx);
     }
 
+    if (!pmssUserMigrateRutorrentCompression($ctx)) {
+        $reason = 'rutorrent-compression-delivery-failed';
+        return false;
+    }
+
     // Recreate already calls this pass after home handback (ADR 0089).
     pmssTorrentClientsPostSetupConverge($user, '/home/'.$user);
 

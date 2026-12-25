@@ -104,6 +104,14 @@ records billing identity there before it writes the home copy (ADR 0152).
 
 ## Consequences
 
+The #1454 ruTorrent compression repair (2026-12-25) reads bounded account PHP
+as text and tokenizes it without execution. It preserves the account's own
+application configuration under Decision 4; no home value is imported into a
+root store or used to grant a limit, route a shared service or execute a command.
+The existing account/root-stage writer remains the publication boundary. Root
+ownership is not evidence that the PHP is trusted. See ADR 0036 for the bounded
+repair's guards and retirement condition.
+
 - No file in a home directory can change a system setting.
 - The #945 value clamps and the root-owned-marker readers are removed with the
   readers.

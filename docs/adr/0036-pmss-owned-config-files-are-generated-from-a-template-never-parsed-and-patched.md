@@ -80,6 +80,36 @@ can be patched; a "keep the current value if it looks acceptable" heuristic; any
 format transformer (regex over XML/INI/JSON/rc).
 
 ## Consequences
+
+### Existing ruTorrent compression delivery (2026-12-25, #1454)
+
+Normal account maintenance performs a bounded convergence repair of existing
+`www/rutorrent/conf/config.php` after its ordinary handlers. Skeleton delivery
+intentionally omits this generated file. Calling `updateRutorrentConfig()` on
+every update was rejected: it would discard locally customised application
+values and also regenerate `access.ini`.
+
+The repair adds only the template's getplugins-specific zlib switch at the
+historical `// for php` comment. PHP tokenization identifies an actual comment
+and checks syntax without executing account code. All original bytes survive;
+LF/CRLF style, owner, group and permission bits are retained. An existing mention
+of `zlib.output_compression` conservatively retains the existing policy, including
+local disabling or a commented policy. Ambiguous/missing anchors, malformed or
+oversized files, unsafe links and unsupported metadata are refused with a warning.
+Missing files remain the responsibility of provisioning/web-root recovery.
+
+Publication uses the existing atomic metadata-preserving writer: root-owned
+files use the private root stage; account-owned files use account execution.
+Special permission bits and account-owned files with a non-primary group are
+refused rather than normalised. Failure returns an incomplete environment result,
+preventing its completion marker and allowing a retry. Dry runs do not write;
+already-current configs do not get a new inode or modification time.
+
+This is exception 2, preserving local account application content under exception
+1 and ADR 0213 Decision 4. It is not a general config-field reconciler. Remove
+this repair once pre-#1266 generated configs have retired; normal creation and
+explicit regeneration continue using the complete template.
+
 - Positive: byte-identical output across the fleet for identical inputs, so config drift becomes
   detectable instead of invisible.
 - Positive: the format lives in a reviewable text file, not distributed across regex callbacks. A new
