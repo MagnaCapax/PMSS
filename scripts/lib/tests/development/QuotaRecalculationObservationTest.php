@@ -33,7 +33,7 @@ class QuotaRecalculationObservationTest extends EntrypointFixtureTestCase
         foreach ([['usrquota', 0], ['grpquota', 0], ['usrquota,grpquota', 0],
             ['usrjquota=aquota.user,grpjquota=aquota.group', 1]] as [$options, $rc]) {
             $run = $this->observe($options, ['rc' => $rc, 'stdout' => "user quota on /home (/dev/md1) is off\n", 'stderr' => '']);
-            $this->assertSame([true, false, ['mountpoint -q /home', 'quotaon -p /home']], array_slice($run, 0, 3));
+            $this->assertSame([true, false, ['quotaon -p /home', 'mountpoint -q /home']], array_slice($run, 0, 3));
             $this->pmssAssertMessagesContain($run[3], 'next update will recount');
             $this->assertTrue($run[4], 'Re-enabled quota cannot restore an invalidated completion stamp');
         }
@@ -45,6 +45,7 @@ class QuotaRecalculationObservationTest extends EntrypointFixtureTestCase
             ['usrquota,usrjquota=aquota.user', 1], ['usrquota,grpquota', 3]] as [$options, $rc]) {
             $run = $this->observe($options, ['rc' => $rc, 'stdout' => "user quota on /home (/dev/md1) is on\n", 'stderr' => '']);
             $this->assertSame([false, true], array_slice($run, 0, 2));
+            $this->assertSame(['quotaon -p /home'], $run[2], 'Healthy counts need no mountpoint command');
             $this->assertSame([], $run[3]);
             $this->assertFalse($run[4]);
             $this->assertSame("completed\n", file_get_contents($run[5]));
@@ -85,11 +86,12 @@ class QuotaRecalculationObservationTest extends EntrypointFixtureTestCase
         foreach ($results as $result) {
             $run = $this->observe('usrquota,grpquota', is_array($result) && $result !== [] ? $result + $valid : $result);
             $this->assertSame([false, true], array_slice($run, 0, 2), var_export($result, true));
+            $this->assertSame(['quotaon -p /home'], $run[2], 'An inconclusive count needs no mountpoint command');
             $this->pmssAssertMessagesContain($run[3], 'inconclusive enforcement probe');
         }
         foreach ([1, 32, 124, 137, 127, 255] as $mounted) {
             $run = $this->observe('usrquota,grpquota', $valid, $mounted);
-            $this->assertSame([false, true, ['mountpoint -q /home']], array_slice($run, 0, 3));
+            $this->assertSame([false, true, ['quotaon -p /home', 'mountpoint -q /home']], array_slice($run, 0, 3));
             $this->pmssAssertMessagesContain($run[3], 'keeping recalculation stamp');
         }
     }

@@ -6,7 +6,7 @@ require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 class QuotaObservationCronTest extends EntrypointFixtureTestCase
 {
     /** Execute the cron and observer with real locks/process capture and only fixture tools/data. */
-    private function runCron(bool $busy = false, bool $stamped = true, bool $hang = false): array
+    private function runCron(bool $busy = false, bool $stamped = true, bool $hang = false, int $enabled = 0): array
     {
         $root = $this->pmssMakeTempDir('pmss-quota-cron-');
         $this->pmssEnsureDir($root.'/locks');
@@ -16,8 +16,9 @@ class QuotaObservationCronTest extends EntrypointFixtureTestCase
             'mountpoint' => "#!/bin/sh\nprintf 'mountpoint %s %s\\n' \"\$1\" \"\$2\" >> ".escapeshellarg($root.'/commands')."\nexit 0\n",
             'quotaon' => "#!/bin/sh\nprintf 'quotaon %s %s\\n' \"\$1\" \"\$2\" >> ".escapeshellarg($root.'/commands')
                 ."\nls -l /proc/\$\$/fd > ".escapeshellarg($root.'/fds')
-                ."\nprintf 'user quota on /home (/dev/md1) is off\\ngroup quota on /home (/dev/md1) is off\\n'\n"
-                .($hang ? "exec sleep 60\n" : "exit 0\n"),
+                ."\nprintf 'user quota on /home (/dev/md1) is ".($enabled === 2 ? 'on' : 'off')
+                ."\\ngroup quota on /home (/dev/md1) is ".($enabled > 0 ? 'on' : 'off')."\\n'\n"
+                .($hang ? "exec sleep 60\n" : "exit {$enabled}\n"),
         ]);
         $setup = '$GLOBALS["root"] = '.var_export($root, true).';'
             .'$GLOBALS["logs"] = $GLOBALS["probes"] = $GLOBALS["sweep"] = [];'.<<<'PHP'
@@ -72,7 +73,7 @@ PHP;
         $this->assertSame(false, $run['stamp']);
         $this->assertSame(false, $run['stampAtDiscovery']);
         $this->assertSame(['alice'], $run['sweep']);
-        $this->assertSame("mountpoint -q /home\nquotaon -p /home\n", $run['commands']);
+        $this->assertSame("quotaon -p /home\nmountpoint -q /home\n", $run['commands']);
         $this->assertStringNotContainsString('pmss-updateQuotas.lock', $run['fds']);
         $this->pmssAssertMessagesContain($run['logs'], 'next update will recount');
     }
@@ -84,6 +85,18 @@ PHP;
         $this->assertSame([], $run['sweep']);
         $this->assertSame(true, $run['stamp']);
         $this->assertSame(false, $run['commands']);
+    }
+
+    public function testHealthyCronUsesOnlyOneProbeAndStillRefreshesAccounts(): void
+    {
+        $run = $this->runCron(false, true, false, 2);
+        $this->assertSame([[20, 255, true]], $run['probes']);
+        $this->assertTrue($run['stamp']);
+        $this->assertTrue($run['stampAtDiscovery']);
+        $this->assertSame(['alice'], $run['sweep']);
+        $this->assertSame("quotaon -p /home\n", $run['commands']);
+        $this->assertSame(['Updating quota information'], $run['logs']);
+        $this->assertStringNotContainsString('pmss-updateQuotas.lock', $run['fds']);
     }
 
     public function testMissingStampSkipsHostProbesButStillRefreshesAccounts(): void

@@ -57,13 +57,20 @@ enforcement was lost, so cron must not use that boolean to delete a good stamp.
 `updateQuotas.php` calls `pmssQuotaHomeRecalculationInvalidate()` before account
 discovery, under its existing non-blocking cron lock and after exporting the lock
 descriptor for child closure (ADR 0049). It first requires an existing stamp,
-then reuses the declared/enabled count helper. Unreadable fstab, a missing `/home`
-entry and zero declared types preserve the stamp without running commands. For
-declared types, it checks `mountpoint -q /home`, then `quotaon -p /home`; both use
+then reuses the declared-type reader. Unreadable fstab, a missing `/home` entry
+and zero declared types preserve the stamp without running commands. It queries
+`quotaon -p /home` first; healthy or inconclusive counts stop there. Only a valid
+shortfall needs `mountpoint -q /home` before stamp removal. Both commands use
 the existing 20-second report deadline and process-group runner, including its
 kill grace. Only a mounted `/home` and a conclusive enabled-count shortfall remove
 the stamp. The successful removal is logged to `updateQuotas.log`. No recount,
 quota toggle, new cron entry, state file or setting is introduced.
+
+This ordering removes one command launch from each healthy per-minute pass.
+The observer validates raw captures directly instead of wrapping the maintenance
+count normalizer and mapping failures to a synthetic count of 255. It keeps the
+shared fstab parser, process runner, deadline, lock and stamp; no additional
+capture abstraction is needed. Update-time count normalization is unchanged.
 
 The observer rejects malformed results, stderr diagnostics, empty/NUL-containing
 quota output and exit statuses outside the quota count range 0..3 (user, group,

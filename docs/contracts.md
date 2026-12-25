@@ -2536,9 +2536,11 @@ Automation often invokes these utilities; below are expected inputs and effects.
     `quotaSnapshot.php` retains publication helpers and loads `quota/snapshotText.php`
     (display rows/normalization) and `quota/snapshotReport.php` (bounded capture/sweep).
     All existing snapshot helper names remain available from the original include.
-  - Enforcement observation uses `mountpoint -q /home` followed by `quotaon -p /home`,
-    each bounded by `PMSS_QUOTA_REPORT_TIMEOUT_SECONDS` (20 seconds plus runner kill
-    grace), with inherited lock descriptors closed. Unmounted/unknown mount state,
+  - Enforcement observation queries `quotaon -p /home` first. Healthy or inconclusive
+    counts stop after that one command; only a valid shortfall requires
+    `mountpoint -q /home` before invalidation. Both are bounded by
+    `PMSS_QUOTA_REPORT_TIMEOUT_SECONDS` (20 seconds plus runner kill grace), with
+    inherited lock descriptors closed. Unmounted/unknown mount state,
     malformed results, stderr diagnostics, empty/NUL-containing quota output and
     non-count exit statuses preserve the stamp and log to `updateQuotas.log`.
     Launch failure is 255 rather than the ambiguous count 1. Only a conclusive
