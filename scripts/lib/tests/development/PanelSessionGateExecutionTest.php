@@ -147,7 +147,9 @@ class PanelSessionGateExecutionTest extends TestCase
         $driverPath = $dir.'/driver.lua';
         file_put_contents($driverPath, $driver);
 
-        $output = (string) @shell_exec($luaBinary.' '.escapeshellarg($driverPath).' 2>&1');
+        // options['limit'] bounds the run in seconds: a gate that does not finish leaves no output, so its result stays empty.
+        $limit = !empty($options['limit']) ? 'timeout '.(int) $options['limit'].' ' : '';
+        $output = (string) @shell_exec($limit.$luaBinary.' '.escapeshellarg($driverPath).' 2>&1');
         $result = ['rc' => '', 'remote_user' => '', 'auth' => '', 'location' => '', 'final' => null, 'err' => ''];
         foreach (preg_split('/\r?\n/', $output) ?: [] as $line) {
             if (strpos($line, 'RC=') === 0) {
@@ -343,6 +345,31 @@ class PanelSessionGateExecutionTest extends TestCase
         $result = $this->runGate($lua, '/user-fixtur01/', ['Accept' => 'text/html', 'Cookie' => 'pmss_panel_session='.$id], $record, ['now' => 1700000000]);
 
         $this->assertSame(['nil', 'nil', $record], [$result['rc'], $result['remote_user'], $result['final']]);
+    }
+    /**
+     * A Cookie header is client input: the gate reads it in one pass, so a header made of a very long run of spaces is
+     * answered as quickly as a short one. The limit is generous for a linear read and far below what a pattern that
+     * backtracks over the spaces needs for this length.
+     */
+    public function testGateReadsAHeaderWithAVeryLongRunOfSpacesInOnePass(): void
+    {
+        $lua = $this->luaOrSkip();
+
+        $now = 1700000000;
+        $id = str_repeat('a1', 32);
+        $live = $this->record($id, $now - 10, $now - 5);
+        $spaces = str_repeat(' ', 40000);
+        foreach ([
+            'a part of spaces after the session cookie' => "pmss_panel_session=$id;$spaces",
+            'a part of spaces before the session cookie' => "$spaces;pmss_panel_session=$id",
+            'spaces around an unrelated pair' => "theme=dark;a{$spaces}b;pmss_panel_session=$id",
+            'only spaces' => $spaces,
+        ] as $label => $cookie) {
+            $result = $this->runGate($lua, '/user-fixtur01/slskd/api/state', ['Cookie' => $cookie], $live, ['now' => $now, 'limit' => 15]);
+            $this->assertSame('', $result['err'], $label);
+            $this->assertTrue($result['rc'] !== '', $label.': the gate finished within the limit');
+            $this->assertSame($label === 'only spaces' ? 'nil' : 'fixtur01', $result['remote_user'], $label);
+        }
     }
     /** Without a session only the login and logout pages are handed on. */
     public function testGateOpensOnlyTheLoginAndLogoutPages(): void

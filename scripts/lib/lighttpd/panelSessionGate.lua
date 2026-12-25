@@ -46,11 +46,14 @@ local function valid_hex(value, length)
     return type(value) == "string" and #value == length and value:match("^[0-9a-f]+$") ~= nil
 end
 
+-- A Cookie header is client input of up to the server's header limit: it is read in one pass, with plain finds and
+-- no pattern that can backtrack over a long run of spaces.
 local function cookie_value(header, name)
     for part in string.gmatch(header or "", "([^;]+)") do
-        local key, value = part:match("^%s*([^=]+)=([^;]*)%s*$")
-        if key == name then
-            return value
+        local equals = string.find(part, "=", 1, true)
+        local first = string.find(part, "%S")
+        if equals ~= nil and first ~= nil and first < equals and string.sub(part, first, equals - 1) == name then
+            return string.sub(part, equals + 1)
         end
     end
     return nil
