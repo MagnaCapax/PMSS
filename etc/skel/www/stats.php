@@ -219,6 +219,8 @@ pre {
     .resource-summary-strip { grid-template-columns: 1fr; }
 }
 
+.traffic-chart canvas { max-width: 100%; } /* Keep the 600px fallback inside its card if Chart.js fails to load. */
+.live-stats { overflow-x: auto; } /* The four comparison columns have a minimum width even on a phone. */
 .traffic-chart {
     margin-top: 16px;
     background: #111;
