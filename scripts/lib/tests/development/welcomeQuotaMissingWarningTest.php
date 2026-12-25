@@ -67,17 +67,26 @@ final class welcomeQuotaMissingWarningTest extends TestCase
         $default = ['name' => 'Pulsed Media'];
         $this->assertSame(['array' => ['name' => 'Fixture Vendor', 'url' => 'https://example.invalid'], 'object' => $default, 'oversize' => $default,
             'nameless' => $default, 'garbage' => $default, 'missing' => $default], $read);
-        // Rotating the Deluge password goes through the service helper only, and only for a marked POST; the page never writes the auth file.
-        $auth = $this->pmssWriteFile($dir.'/auth', "localclient:dummy-current:10\n");
+        // Rotating the Deluge password goes through the service helper only, for a marked POST that carries the account password; the page never writes the auth file.
+        $home = $this->pmssEnsureDir($dir.'/home/fixtur01');
+        $this->pmssWriteFile($home.'/.lighttpd/.htpasswd', 'fixtur01:'.crypt('secret', '$6$rounds=5000$pmsswelcome$')."\n");
+        $auth = $this->pmssWriteFile($home.'/.config/deluge/auth', "localclient:dummy-current:10\n");
         $stub = 'function pmssDelugeServicePasswordRotate($user) { file_put_contents('.var_export($dir.'/calls', true).', "rotate ".$user."\n", FILE_APPEND); return "dummy-rotated"; }';
-        $state = $this->pmssRunInlinePhpRequireJson($fixture, $stub.'$_SERVER["REQUEST_METHOD"] = "POST"; $_SERVER["HTTP_X_REQUESTED_WITH"] = "XMLHttpRequest"; $_POST["delugePasswordRotate"] = "1";'
-            .'echo json_encode(pmssWelcomeDelugeStateBuild("fixtur01", '.var_export($auth, true).'));');
+        $post = $stub.'$_SERVER["REQUEST_METHOD"] = "POST"; $_SERVER["HTTP_X_REQUESTED_WITH"] = "XMLHttpRequest"; $_POST["delugePasswordRotate"] = "1"; %s'
+            .'echo json_encode(pmssWelcomeDelugeStateBuild("fixtur01", '.var_export($auth, true).'));';
+        foreach (['no password' => '', 'wrong password' => '$_POST["password"] = "wrong";', 'array password' => '$_POST["password"] = array("secret");'] as $label => $credentials) {
+            $refused = $this->pmssRunInlinePhpRequireJson($fixture, sprintf($post, $credentials));
+            $this->assertFalse(file_exists($dir.'/calls'), $label.' rotates nothing');
+            $this->assertSame(['canRotate' => true, 'passwordNotice' => 'The password you entered was not accepted. Nothing was changed.', 'password' => ''], $refused, $label);
+        }
+        $state = $this->pmssRunInlinePhpRequireJson($fixture, sprintf($post, '$_POST["password"] = "secret";'));
         $this->assertSame("rotate fixtur01\n", file_get_contents($dir.'/calls'));
-        $this->assertSame(['canRotate' => true, 'passwordNotice' => 'Deluge password rotated. Re-login in Deluge Web UI with the new password below.', 'password' => 'dummy-current'], $state);
+        $this->assertSame(['canRotate' => true, 'passwordNotice' => 'Deluge password rotated. Re-login in Deluge Web UI with the new password below.', 'password' => 'dummy-rotated'], $state);
         $this->assertSame("localclient:dummy-current:10\n", file_get_contents($auth));
         $this->assertTrue(unlink($dir.'/calls'));
-        $this->pmssRunInlinePhpRequireJson($fixture, $stub.'echo json_encode(pmssWelcomeDelugeStateBuild("fixtur01", '.var_export($auth, true).'));');
+        $visit = $this->pmssRunInlinePhpRequireJson($fixture, $stub.'echo json_encode(pmssWelcomeDelugeStateBuild("fixtur01", '.var_export($auth, true).'));');
         $this->assertFalse(file_exists($dir.'/calls'), 'a plain visit rotates nothing');
+        $this->assertSame('', $visit['password'], 'a plain visit shows no password');
         // A used figure of zero is a valid quota, not a missing one.
         $this->assertSame('ok', $this->renderWelcomeHome(array('hardLimit' => 100, 'totalSpace' => 50, 'usedBytes' => 0), null, 0)['quotaState']);
         $this->pmssAssertRepoFileContainsAndOmitsStrings('etc/skel/www/welcomeMemory.php', [

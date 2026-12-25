@@ -236,8 +236,8 @@ $homeNewsHtml = pmssWelcomeHomeNewsHtmlRead(dirname(__DIR__), false);
 
                         <?php echo pmssCustomerAppsSectionHtmlBuild($appsStatus, 'welcome.php?status=1'); ?>
                         <h6>App passwords</h6>
-                        <p>Deluge Web UI password: <b><?php echo pmssCustomerHtmlAttr($delugePassword === '' ? 'Unavailable' : $delugePassword); ?></b> (also used for the daemon connection; separate from your account password)</p>
-                        <?php if ($delugePasswordCanRotate): ?><form method="post" action="welcome.php" onsubmit="return pmssWelcomeActionSubmit(this)"><input type="hidden" name="delugePasswordRotate" value="1" /><input type="submit" value="Rotate Deluge Password" /></form><?php else: ?><p><b>Deluge password rotation is unavailable on this host.</b></p><?php endif; ?>
+                        <p>Deluge Web UI password: <b><?= pmssCustomerHtmlAttr($delugePassword === '' ? 'shown after you rotate it with your account password' : $delugePassword) ?></b> (also used for the daemon connection; separate from your account password)</p>
+                        <?php if ($delugePasswordCanRotate): ?><form method="post" action="welcome.php" onsubmit="return pmssWelcomeActionSubmit(this)"><input type="hidden" name="delugePasswordRotate" value="1" /><input type="password" name="password" autocomplete="current-password" placeholder="Account password" aria-label="Account password" /><input type="submit" value="Rotate Deluge Password" /></form><?php else: ?><p><b>Deluge password rotation is unavailable on this host.</b></p><?php endif; ?>
                         <?php if ($delugePasswordNotice !== ''): ?><p><b><?php echo pmssCustomerHtmlAttr($delugePasswordNotice); ?></b></p><?php endif; ?>
                         <p>rclone password is the same as your web access password.</p>
                         <p>qBittorrent username is your own username. Existing setups may use your account password; if the panel prompts you, set a separate WebUI password and use it for future logins. After the panel login qBittorrent shows its own sign-in form, because the panel password is not passed to it; use the same username there.</p>
@@ -986,21 +986,23 @@ function pmssWelcomeDelugeStateBuild($username, $delugeAuthPath) {
     // locally; customer PHP must not call helpers defined only in /scripts/lib.
     pmssWelcomeRequireLocalHelper('userPasswords.php');
 
-    $canRead = function_exists('pmssDelugeAuthReadLocalclientPassword');
-    $canRotate = function_exists('pmssDelugeServicePasswordRotate');
+    // The password is shown only after the account password was entered (rotation below or Configure).
+    $canRotate = function_exists('pmssDelugeServicePasswordRotate') && pmssWelcomeRequireLocalHelper('panelSessionAuth.php');
     $passwordNotice = '';
     $password = '';
 
     if ($canRotate && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['delugePasswordRotate'])) {
         pmssFrontendPostActionRequired();
-        $newDelugePassword = pmssDelugeServicePasswordRotate((string) $username);
-        $passwordNotice = $newDelugePassword !== ''
-            ? 'Deluge password rotated. Re-login in Deluge Web UI with the new password below.'
-            : 'Deluge password rotation failed. Please try again.';
-    }
-
-    if ($canRead) {
-        $password = pmssDelugeAuthReadLocalclientPassword($delugeAuthPath);
+        $accountPassword = isset($_POST['password']) && is_string($_POST['password']) ? $_POST['password'] : '';
+        if (!pmssPanelSessionPasswordValid(pmssPanelSessionPaths(dirname($delugeAuthPath, 3)), (string) $username, $accountPassword)) {
+            $passwordNotice = 'The password you entered was not accepted. Nothing was changed.';
+        } else {
+            $rotated = pmssDelugeServicePasswordRotate((string) $username);
+            $password = $rotated;
+            $passwordNotice = $rotated !== ''
+                ? 'Deluge password rotated. Re-login in Deluge Web UI with the new password below.'
+                : 'Deluge password rotation failed. Please try again.';
+        }
     }
 
     return array(

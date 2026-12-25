@@ -254,6 +254,35 @@ class ConfigureSettingsTest extends TestCase
         $this->assertTrue(\pmssUserWatchdogRestartToken($home, 'slskd') !== $first);
     }
 
+    public function testDelugeLoginIsShownAndRotatedOnlyAfterTheAccountPassword(): void
+    {
+        $home = $this->home();
+        $auth = $home.'/.config/deluge/auth';
+        $this->pmssWriteFile($auth, "localclient:deluge-service-value:10\n");
+        foreach (array('delugeShowLogin', 'delugeRotate') as $action) {
+            foreach (array(array(), array('password' => 'wrong'), array('password' => array('secret'))) as $credentials) {
+                $result = \pmssConfigureActionApply($home, $action, $credentials);
+                $this->assertSame(403, $result['status'], $action);
+                $this->assertStringNotContainsString('deluge-service-value', $result['message'], $action);
+            }
+        }
+        $this->assertSame("localclient:deluge-service-value:10\n", file_get_contents($auth), 'a refused rotation changes nothing');
+        $shown = \pmssConfigureActionApply($home, 'delugeShowLogin', array('password' => 'secret'));
+        $this->assertTrue($shown['ok']);
+        $this->assertSame('deluge-service-value', $shown['message']);
+        $this->assertStringNotContainsString('deluge-service-value', file_get_contents($home.'/.lighttpd/error.log'));
+
+    }
+
+    public function testPanelPagesDoNotPrintTheDelugePasswordWhenTheyLoad(): void
+    {
+        // The render fixture holds an auth file whose service value is test-deluge-password.
+        foreach (array('configure.php', 'welcome.php') as $page) {
+            $html = $this->pmssRenderCustomerPanelPage($page, array(), array('minBytes' => 4000));
+            $this->assertStringNotContainsString('test-deluge-password', $html, $page);
+        }
+    }
+
     public function testHighImpactRequiresCurrentAccountPassword(): void
     {
         $home = $this->home();

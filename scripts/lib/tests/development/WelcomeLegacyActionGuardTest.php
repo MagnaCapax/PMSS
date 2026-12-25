@@ -23,6 +23,15 @@ class WelcomeLegacyActionGuardTest extends TestCase
             // A POST without the XHR marker stops before the page, so before any restore or password rotation.
             $this->assertSame('', $request('restore=config', ['archivePath' => '/nonexistent'], false), 'restore without the marker');
             $this->assertSame('', $request('', ['delugePasswordRotate' => '1'], false), 'rotate without the marker');
+            // With the marker, a rotation still needs the account password: without it, or with a wrong one, nothing changes and nothing is shown.
+            $auth = $home.'/.config/deluge/auth';
+            $before = (string) file_get_contents($auth);
+            foreach ([[], ['password' => 'wrong'], ['password' => ['array']]] as $credentials) {
+                $page = $request('', ['delugePasswordRotate' => '1'] + $credentials, true);
+                $this->assertStringContainsString('The password you entered was not accepted. Nothing was changed.', $page, 'rotate without the account password');
+                $this->assertStringNotContainsString('test-deluge-password', $page);
+            }
+            $this->assertSame($before, (string) file_get_contents($auth), 'a refused rotation leaves the auth file as it was');
             // The same restore request with the marker is processed: the page answers it.
             $this->assertStringContainsString('Restore not run:', $request('restore=config', ['archivePath' => '/nonexistent'], true));
             // A plain visit explains the restore form and never restores anything.

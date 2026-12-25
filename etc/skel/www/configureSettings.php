@@ -123,9 +123,9 @@ function pmssConfigureActionApply($home, $action, $request, $ops = array())
 {
     $paths = pmssPanelSessionPaths($home);
     $unsupportedHash = false;
-    // These actions can run account commands or publish the username, so they need the account password.
+    // These actions can run account commands, publish the username or show or change an app login, so they need the account password.
     $highImpact = in_array($action, array('customFrames', 'rtorrentCustom', 'rtorrentRestore', 'webCertsUsername', 'torrentClientSwitch',
-        'hermesShowLogin', 'pikkumiesHermesShowLogin', 'wordpressInstall', 'wordpressShowLogin'), true)
+        'hermesShowLogin', 'pikkumiesHermesShowLogin', 'delugeShowLogin', 'delugeRotate', 'wordpressInstall', 'wordpressShowLogin'), true)
         || (function_exists('pmssAppOwnerSettingsActions') && in_array($action, pmssAppOwnerSettingsActions(), true));
     if ($highImpact && (!isset($request['password']) || !is_string($request['password'])
         || !pmssPanelSessionPasswordValid($paths, pmssPanelSessionUsername($home), $request['password'], $unsupportedHash))) {
@@ -235,6 +235,12 @@ function pmssConfigureActionRun($home, $action, $request, $ops = array())
         $archivePath = isset($request['archivePath']) && is_string($request['archivePath']) ? $request['archivePath'] : '';
         $result = pmssCustomerBackupRestore($home, $archivePath);
         return array('ok' => !empty($result['ok']), 'status' => !empty($result['ok']) ? 200 : 400, 'message' => $result['message']);
+    } elseif ($action === 'delugeShowLogin') {
+        if (is_file(__DIR__.'/userPasswords.php')) require_once __DIR__.'/userPasswords.php';
+        $login = function_exists('pmssDelugeAuthReadLocalclientPassword')
+            ? pmssDelugeAuthReadLocalclientPassword($home.'/.config/deluge/auth') : '';
+        return array('ok' => $login !== '', 'status' => $login !== '' ? 200 : 409,
+            'message' => $login !== '' ? $login : 'The Deluge password is unavailable.');
     } elseif ($action === 'delugeRotate') {
         if (is_file(__DIR__.'/userPasswords.php')) require_once __DIR__.'/userPasswords.php';
         $password = function_exists('pmssDelugeServicePasswordRotate')
