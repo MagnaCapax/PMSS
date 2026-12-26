@@ -62,12 +62,25 @@ function pmssUserPermissionsConverge(string $thisUser, string $homeDir, array $u
     // account that changes them; directories it does not own are left out. Directories
     // first; the explicit items below override. Stay on the home filesystem, still
     // including ordinary ~/data directories, and tolerate concurrent cache removal.
+    // ~/.cache/openclaw is pruned: OpenClaw keeps its private SQLite staging directories
+    // there at 0700 and refuses to start on any group or other bit (#1473, ADR 0408).
+    $openClawCache = "/home/{$thisUser}/.cache/openclaw";
     pmssUserPermissionsAccountRun($thisUser, $homeDir, [$homeDir], sprintf(
-        'find %s -xdev -ignore_readdir_race \( -path %s -o -path %s -o -type d -not -uid %d \) -prune -o -type d -not -perm 0750 -exec chmod 0750 {} +',
+        'find %s -xdev -ignore_readdir_race \( -path %s -o -path %s -o -path %s -o -type d -not -uid %d \) -prune -o -type d -not -perm 0750 -exec chmod 0750 {} +',
         escapeshellarg('/home/'.$thisUser),
         escapeshellarg("/home/{$thisUser}/.local"),
         escapeshellarg("/home/{$thisUser}/.config"),
+        escapeshellarg($openClawCache),
         $accountUid
+    ));
+    // Give back the 0700 that earlier passes took from the staging directories. Run as the
+    // account like the walk above, so a link planted there grants nothing; an account without
+    // OpenClaw has no such directory and the command ends at its first test.
+    pmssUserPermissionsAccountRun($thisUser, $homeDir, [$homeDir], sprintf(
+        'test ! -d %1$s || find %1$s -xdev -ignore_readdir_race -type d -not -uid %2$d -prune -o -type d -name %3$s -not -perm 0700 -exec chmod 0700 {} +',
+        escapeshellarg($openClawCache),
+        $accountUid,
+        escapeshellarg('sqlite-*')
     ));
 
     // Existing-home residue of the #781 skel-mode regression: served ~/www content was

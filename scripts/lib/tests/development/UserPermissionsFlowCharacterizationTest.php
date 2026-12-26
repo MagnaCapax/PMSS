@@ -71,7 +71,9 @@ PHP);
             ['owner', '/fixture/plain', 'root:root', '', false],
             ['owner', '/fixture/lighttpd', 'fixtur01:fixtur01', "\( -not -user 'fixtur01' -o -not -group 'fixtur01' \)", true],
             ['account', ['/home/fixtur01'],
-                "find '/home/fixtur01' -xdev -ignore_readdir_race \( -path '/home/fixtur01/.local' -o -path '/home/fixtur01/.config' -o -type d -not -uid 1001 \) -prune -o -type d -not -perm 0750 -exec chmod 0750 {} +"],
+                "find '/home/fixtur01' -xdev -ignore_readdir_race \( -path '/home/fixtur01/.local' -o -path '/home/fixtur01/.config' -o -path '/home/fixtur01/.cache/openclaw' -o -type d -not -uid 1001 \) -prune -o -type d -not -perm 0750 -exec chmod 0750 {} +"],
+            ['account', ['/home/fixtur01'],
+                "test ! -d '/home/fixtur01/.cache/openclaw' || find '/home/fixtur01/.cache/openclaw' -xdev -ignore_readdir_race -type d -not -uid 1001 -prune -o -type d -name 'sqlite-*' -not -perm 0700 -exec chmod 0700 {} +"],
             ['account', ['/home/fixtur01/www'],
                 "find '/home/fixtur01/www' -xdev -ignore_readdir_race -type d -not -uid 1001 -prune -o -type f -links 1 -uid 1001 -perm /0111 -exec chmod a-x {} +"],
             ['mode', '/fixture/trusted', 0640, false, false],
@@ -106,8 +108,86 @@ PHP);
                     clearstatcache(true, $home.'/'.$relative);
                     $this->assertSame($mode, fileperms($home.'/'.$relative) & 07777, $relative);
                 }
+                $this->assertOpenClawStagingModes($trace[9][2], $trace[10][2]);
             }
         }
+    }
+
+    /**
+     * Run the rendered home walk and the staging repair, in that order, in disposable homes only:
+     * OpenClaw's private SQLite directories end at 0700 (#1473), nothing else under its cache is
+     * touched, every other folder still ends at 0750, and a home without OpenClaw is unchanged.
+     */
+    private function assertOpenClawStagingModes(string $walk, string $repair): void
+    {
+        $run = function (string $home) use ($walk, $repair): void {
+            foreach ([$walk, $repair] as $command) {
+                $result = $this->pmssExecShellCommand(str_replace(['/home/fixtur01', '-uid 1001'], [$home, '-uid '.posix_geteuid()], $command));
+                $this->assertSame([0, ''], [$result['rc'], $result['output']]);
+            }
+        };
+        $make = function (string $home, array $starts): void {
+            foreach ($starts as $relative => $mode) {
+                $this->pmssEnsureDir($home.'/'.$relative, 0700);
+            }
+            foreach ($starts as $relative => $mode) {
+                $this->assertTrue(chmod($home.'/'.$relative, $mode));
+            }
+        };
+        $read = function (string $home, array $starts): array {
+            clearstatcache();
+            $seen = [];
+            foreach ($starts as $relative => $mode) {
+                $seen[$relative] = fileperms($home.'/'.$relative) & 07777;
+            }
+            return $seen;
+        };
+
+        // An account with OpenClaw: the staging directories come back to 0700 whatever they were,
+        // the cache's own folders are left as OpenClaw made them, ordinary folders get 0750.
+        $base = $this->pmssMakeTempDir('pmss-openclaw-staging-');
+        $home = $base.'/home';
+        $starts = ['.cache' => 0777, '.cache/other' => 0777, '.cache/openclaw' => 0755,
+            '.cache/openclaw/sqlite-private' => 0700, '.cache/openclaw/sqlite-group' => 0750,
+            '.cache/openclaw/sqlite-open' => 0777, '.cache/openclaw/profile' => 0755,
+            '.cache/openclaw/profile/sqlite-deep' => 0750, '.cache/openclaw/logs' => 0777, 'data/nested' => 0777];
+        $make($home, $starts);
+        $this->pmssWriteFile($home.'/.cache/openclaw/sqlite-file', 'not a folder');
+        $this->assertTrue(chmod($home.'/.cache/openclaw/sqlite-file', 0644));
+        $run($home);
+        $this->assertSame(['.cache' => 0750, '.cache/other' => 0750, '.cache/openclaw' => 0755,
+            '.cache/openclaw/sqlite-private' => 0700, '.cache/openclaw/sqlite-group' => 0700,
+            '.cache/openclaw/sqlite-open' => 0700, '.cache/openclaw/profile' => 0755,
+            '.cache/openclaw/profile/sqlite-deep' => 0700, '.cache/openclaw/logs' => 0777, 'data/nested' => 0750],
+            $read($home, $starts));
+        $this->assertSame(0644, fileperms($home.'/.cache/openclaw/sqlite-file') & 07777, 'a file named like a staging folder is left alone');
+        $run($home);
+        $this->assertSame(['.cache/openclaw/sqlite-group' => 0700], $read($home, ['.cache/openclaw/sqlite-group' => 0]), 'a second pass keeps 0700');
+
+        // No OpenClaw (with and without ~/.cache): the repair ends quietly, creates nothing, other folders get 0750.
+        $plain = $base.'/plain';
+        $make($plain, ['.cache/other' => 0777, 'data' => 0777]);
+        $run($plain);
+        $this->assertSame(['.cache/other' => 0750, 'data' => 0750], $read($plain, ['.cache/other' => 0, 'data' => 0]));
+        $this->assertFalse(file_exists($plain.'/.cache/openclaw'));
+        $bare = $base.'/bare';
+        $make($bare, ['data' => 0777]);
+        $run($bare);
+        $this->assertFalse(file_exists($bare.'/.cache'));
+
+        // Links are never followed: a link at the cache folder or at a staging name leaves its target as it was.
+        $linked = $base.'/linked';
+        $outside = $base.'/outside';
+        $make($linked, ['.cache/openclaw' => 0700, 'data/victim' => 0750]);
+        $make($outside, ['sqlite-elsewhere' => 0750]);
+        $this->assertTrue(symlink($linked.'/data/victim', $linked.'/.cache/openclaw/sqlite-link'));
+        $run($linked);
+        $this->assertSame(['data/victim' => 0750], $read($linked, ['data/victim' => 0]), 'a link named like a staging folder is not followed');
+        $swapped = $base.'/swapped';
+        $make($swapped, ['.cache' => 0750]);
+        $this->assertTrue(symlink($outside, $swapped.'/.cache/openclaw'));
+        $run($swapped);
+        $this->assertSame(['sqlite-elsewhere' => 0750], $read($outside, ['sqlite-elsewhere' => 0]), 'a link at the cache folder is not followed');
     }
 
     /** Lock complete owner-walk command bytes, pruning order and subordinate-ID reporting. */
