@@ -32,14 +32,11 @@ systemctl --user status docker
 
 Do **not** use `systemctl --user restart docker` on a PMSS-managed account: when
 the daemon is wedged the watchdog is already holding the socket, so a restart
-collides with it. To recover a stuck daemon, terminate your own docker processes
-and let the watchdog start a fresh one, then bring your containers back:
-
-```bash
-pkill -x -u $(id -u) rootlesskit    # clear the wedged daemon
-# the 5-minute watchdog starts a fresh daemon within a few minutes; then:
-docker compose up -d
-```
+collides with it. To recover a stuck daemon, stop your own docker processes and
+let the watchdog start a fresh one within five minutes, then bring your containers
+back. Use the block in the [Docker help](./docker-help.md#troubleshooting): it also
+stops the containers' leftover processes, which a plain kill of the daemon leaves
+running and which then lock the database files of the new copies.
 
 (On a self-managed dedicated/baremetal server where PMSS does not manage the
 account, you own the daemon and manage it with `systemctl --user` yourself.)
@@ -999,13 +996,10 @@ support before running it.
     ```
 
   - The daemon is watchdog-managed — do **not** `systemctl --user restart` it (a
-    restart collides with the watchdog's running daemon). If it is wedged, clear
-    your own docker processes and let the watchdog start a fresh one:
-
-    ```bash
-    pkill -x -u $(id -u) rootlesskit
-    docker compose up -d
-    ```
+    restart collides with the watchdog's running daemon). If it is wedged, stop
+    your own docker processes with the block in the
+    [Docker help](./docker-help.md#troubleshooting) and let the watchdog start a
+    fresh daemon.
 
 - **Container exits immediately**
   - Check logs:

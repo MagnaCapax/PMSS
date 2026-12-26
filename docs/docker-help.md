@@ -290,14 +290,46 @@ activity in `/var/log/pmss/rootlessDocker.log` and per-account lifecycle actions
 
 If the daemon's processes are alive but `docker ps` still cannot connect to the
 socket (a "wedged" daemon), do **not** `systemctl --user restart docker` — that
-collides with the watchdog's running daemon. Instead clear your own docker
-processes and let the platform watchdog start a fresh one within a few minutes,
-then bring your containers back:
+collides with the watchdog's running daemon. Instead stop your own docker
+processes and let the platform watchdog start a fresh daemon within five minutes.
+
+Do not stop at `pkill -KILL` on the daemon. A killed daemon cannot stop your containers, so their
+processes keep running without it, each below a `containerd-shim`, and they keep their database
+locks. The fresh daemon then starts a second copy of every container: a MariaDB container logs
+`Can't lock aria control file ... error: 11` and the blog answers with an error until the old
+processes are gone. This block asks the daemon to stop first, which stops your containers cleanly,
+kills only what is still there after half a minute, and then stops the containers' leftover
+processes. Everything it names belongs to your own account. It takes about a minute:
 
 ```bash
-pkill -x -u $(id -u) rootlesskit
-docker compose up -d
+(
+# 1. Ask the daemon to stop: it stops your containers first, then exits.
+old=$(pgrep -d ' ' -x -u "$(id -u)" 'dockerd|rootlesskit')
+pkill -x -u "$(id -u)" rootlesskit
+sleep 30
+# 2. What is still running of that daemon after half a minute is wedged: kill it.
+for p in $old; do
+    case "$(ps -o comm= -p "$p" 2>/dev/null)" in dockerd|rootlesskit) kill -KILL "$p" ;; esac
+done
+sleep 2
+# 3. With the daemon gone, stop the containers it could not stop. Skip this if the
+#    watchdog has already started a new dockerd of yours.
+if pgrep -x -u "$(id -u)" dockerd >/dev/null; then
+    echo "a new dockerd is running already: try docker ps before you stop anything else"
+else
+    shims=$(pgrep -d, -x -u "$(id -u)" containerd-shim)
+    if [ -n "$shims" ]; then
+        pkill -TERM -P "$shims"
+        sleep 15
+        pkill -KILL -P "$shims"
+        kill -KILL ${shims//,/ } 2>/dev/null
+    fi
+fi
+)
 ```
+
+After the watchdog has started the new daemon (`docker ps` answers again), bring your containers back
+with `docker compose up -d` in each project directory. Containers with a restart policy come back by themselves.
 
 See the [rootless Docker limitations](https://docs.docker.com/engine/security/rootless/#known-limitations) for details.
 
