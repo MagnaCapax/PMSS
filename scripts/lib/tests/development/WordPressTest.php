@@ -157,4 +157,104 @@ BASH;
         $this->assertTrue($rc !== 0);
         $this->assertFalse(file_exists($dir.'/.env'));
     }
+
+    /** `quota -w -p -u` as a test account printed it on a disposable PMSS machine: two header lines, then one row (blocks, quota, limit, grace, files, quota, limit, grace). */
+    private function quotaOutput(string $files, string $soft = '15000', string $hard = '18750'): string
+    {
+        return "Disk quotas for user fixtur01 (uid 1000): \n     Filesystem  blocks   quota   limit   grace   files   quota   limit   grace\n"
+            ."       /dev/sdb   39880  12582912 15728640       0    $files   $soft   $hard       0\n";
+    }
+
+    private function installAttempt(string $home, string $quotaText, array &$calls): array
+    {
+        $run = static function ($cmd) use (&$calls) { $calls[] = $cmd; return "42\n"; };
+        $quota = static function () use ($quotaText) { return $quotaText; };
+        return \pmssConfigureActionApply($home, 'wordpressInstall',
+            ['publish' => \pmssWordPressHost($home), 'password' => 'test-panel-password'], ['run' => $run, 'quota' => $quota]);
+    }
+
+    public function testFirstInstallTheFileQuotaCannotHoldIsRefusedBeforeAnythingIsCreated(): void
+    {
+        $home = $this->home();
+        $this->pmssWriteFile($home.'/.billingId', "42\n");
+        $calls = [];
+        // A fresh 12 GiB account: 5,029 files used of a 15,000 soft limit. The measured install needs about 14,000 more.
+        $refused = $this->installAttempt($home, $this->quotaOutput('5029'), $calls);
+        $this->assertSame(409, $refused['status']);
+        $this->assertStringContainsString('about 15,000 free files', $refused['message']);
+        $this->assertStringContainsString('this account has 9,971', $refused['message']);
+        $this->assertSame([], $calls);
+        $this->assertFalse(file_exists($home.'/.pmss-wordpress'));
+        // Over the soft limit already (starred): no room at all, and the message says 0.
+        $over = $this->installAttempt($home, $this->quotaOutput('16541*'), $calls);
+        $this->assertSame(409, $over['status']);
+        $this->assertStringContainsString('this account has 0.', $over['message']);
+        $this->assertSame([], $calls);
+    }
+
+    public function testFileQuotaBoundaryAndUnknownQuotaLetAnInstallThrough(): void
+    {
+        $home = $this->home();
+        $this->pmssWriteFile($home.'/.billingId', "42\n");
+        $room = \PMSS_WORDPRESS_REQUIRED_FILES;
+        // Exactly the needed room fits; one file less does not.
+        $calls = [];
+        $this->assertSame(202, $this->installAttempt($home, $this->quotaOutput('5029', (string) (5029 + $room)), $calls)['status']);
+        $this->assertSame(1, count($calls));
+        foreach (['unlimited soft limit' => $this->quotaOutput('5029', '0', '0'), 'empty' => '', 'not a quota table' => "quota: Cannot connect\n"] as $why => $text) {
+            $other = $this->home();
+            $this->pmssWriteFile($other.'/.billingId', "42\n");
+            $calls = [];
+            $this->assertSame(202, $this->installAttempt($other, $text, $calls)['status'], $why);
+            $this->assertSame(1, count($calls), $why);
+        }
+        $short = $this->home();
+        $this->pmssWriteFile($short.'/.billingId', "42\n");
+        $calls = [];
+        $this->assertSame(409, $this->installAttempt($short, $this->quotaOutput('5029', (string) (5028 + $room)), $calls)['status']);
+        $this->assertSame([], $calls);
+    }
+
+    public function testRetryOfAnExistingProjectSkipsTheRoomCheck(): void
+    {
+        $home = $this->home();
+        $this->pmssWriteFile($home.'/.billingId', "42\n");
+        $base = $this->pmssEnsureDir($home.'/.pmss-wordpress');
+        $this->pmssWriteFile($base.'/.env', "COMPOSE_PROJECT_NAME=pmss-blog-0123456789abcdef\n");
+        $this->pmssWriteFile($base.'/status', "database\n");
+        $calls = [];
+        // The images are already in the account's count, so a retry needs few new files.
+        $this->assertSame(202, $this->installAttempt($home, $this->quotaOutput('16541*'), $calls)['status']);
+        $this->assertSame(1, count($calls));
+    }
+
+    public function testFailedStepOnAnAccountAtItsFileLimitIsReportedAsTheQuota(): void
+    {
+        $home = $this->home();
+        $this->pmssWriteFile($home.'/.billingId', "42\n");
+        $base = $this->pmssEnsureDir($home.'/.pmss-wordpress');
+        $this->pmssWriteFile($base.'/status', "route\n");
+        $atLimit = static function () { return "Disk quotas for user x (uid 1000): \n     Filesystem  blocks   quota   limit   grace   files   quota   limit   grace\n"
+            ."       /dev/sdb  600332  12582912 15728640       0   16950*   15000   18750 1798888116\n"; };
+        $roomy = $this->quotaOutput('5029', '50000', '62500');
+        $card = \pmssWordPressCard($home, ['quota' => $atLimit]);
+        $this->assertStringContainsString('about 15,000 free files in your file quota and this account is at its limit', $card);
+        $this->assertStringNotContainsString('public login page', $card);
+        $this->assertStringContainsString('Install WordPress and publish', $card);
+        $card = \pmssWordPressCard($home, ['quota' => static function () use ($roomy) { return $roomy; }]);
+        $this->assertStringContainsString('public login page did not respond', $card);
+        // A clean account never calls quota just to draw the card.
+        $fresh = $this->home();
+        $this->pmssWriteFile($fresh.'/.billingId', "42\n");
+        $asked = 0;
+        $this->assertStringNotContainsString('role="alert"', \pmssWordPressCard($fresh, ['quota' => static function () use (&$asked) { $asked++; return ''; }]));
+        $this->assertSame(0, $asked);
+        $this->assertStringContainsString('It needs about 15,000 free files', \pmssWordPressCard($fresh));
+    }
+
+    public function testTheDocsNameTheSameRoomTheInstallerChecks(): void
+    {
+        $docs = file_get_contents(dirname(__DIR__, 4).'/docs/docker-help.md');
+        $this->assertStringContainsString('about '.number_format(\PMSS_WORDPRESS_REQUIRED_FILES).' free files', $docs);
+    }
 }

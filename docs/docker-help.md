@@ -78,7 +78,10 @@ existing users, but new examples and support guidance should prefer
    The default link format is `/blog/post-name/`. Manage core, themes and plugins from
    the WordPress dashboard. Remove unused plugins and keep the rest updated.
 
-The installer needs rootless Docker with the Compose plugin, free disk space and file quota.
+The installer needs rootless Docker with the Compose plugin, about 1 GiB of free disk space and about 15,000 free files in
+your file quota (`quota -s` shows how many you have). The three images and the blog's volumes add about 14,000 files. An
+account over its soft file limit gets a grace period and then can no longer create files, so Docker and the blog would stop
+working. Configure checks the room first, before it downloads anything, and tells you how many free files the account has.
 It leaves existing MariaDB containers, media apps and public files alone. It refuses a
 pre-existing `~/www/public/blog`, a conflicting proxy fragment or an occupied URL.
 A separate database and persistent volumes belong to this blog. Nothing listens on a new host port.
@@ -152,6 +155,9 @@ repeat the Compose commands. Keep the service certificate active for the upstrea
 ### Troubleshoot or withdraw publication
 
 - No address or Docker unavailable — contact support. Check quotas with `quota -s`.
+- "WordPress needs about 15,000 free files in your file quota": nothing was installed. The account's file limit (the second
+  pair of columns in `quota -s`) leaves less room than the blog's images and volumes need. Remove files you no longer need
+  (`docker system prune` frees unused images and containers), then click Install again.
 - HTTPS unavailable — verify the certificate for this exact service. Never sign in through an insecure warning.
 - A retry retains the database, volumes and credentials. If the MariaDB log reports interrupted
   initialization, preserve the files and ask support to check the database before another attempt.
