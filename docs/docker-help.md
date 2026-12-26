@@ -155,6 +155,17 @@ repeat the Compose commands. Keep the service certificate active for the upstrea
 - HTTPS unavailable — verify the certificate for this exact service. Never sign in through an insecure warning.
 - A retry retains the database, volumes and credentials. If the MariaDB log reports interrupted
   initialization, preserve the files and ask support to check the database before another attempt.
+- The blog stays down after a power loss or a killed container, and `docker compose logs web` ends with
+  `bind() to unix:/run/pmss/blog.sock failed (Address in use)`: nginx leaves its socket file behind after an
+  unclean stop. The shipped `compose.yaml` clears it when `web` starts. To free a blog that has the earlier file,
+  run `rm ~/.pmss-wordpress/socket/blog.sock` and `docker compose restart web`.
+- Uploads over 2 MB fail with "exceeds the upload_max_filesize directive": the WordPress image sets no PHP limit.
+  The shipped `compose.yaml` sets 64 MB, the size nginx accepts.
+- A blog installed earlier keeps its own copy of `compose.yaml` and gets neither change by itself. After a backup,
+  compare `diff ~/.pmss-wordpress/compose.yaml ~/bin/wordpress/compose.yaml`. If it shows only the added
+  `command:` lines and their comments, copy the shipped file over it and run `docker compose up -d` in
+  `~/.pmss-wordpress`. This recreates `wordpress` and `web` (a few seconds offline) and keeps the database
+  and site volumes.
 - To unpublish, stop the stack, move only `~/.lighttpd/custom.d/wordpress.conf` out of
   `custom.d`, and restart your account web server from the panel. Keep the project and
   volumes for recovery. **Never use `docker compose down -v` on a blog you want to keep.**

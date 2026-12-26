@@ -19,6 +19,8 @@ services:
     restart: unless-stopped
     working_dir: /var/www/html/blog
     depends_on: [db]
+    # The image sets no PHP upload limit, so PHP keeps 2M and 8M. Match nginx's client_max_body_size.
+    command: ["php-fpm", "-d", "upload_max_filesize=64M", "-d", "post_max_size=64M"]
     environment:
       WORDPRESS_DB_HOST: db
       WORDPRESS_DB_NAME: wordpress
@@ -38,6 +40,9 @@ services:
     image: nginx:alpine
     restart: unless-stopped
     depends_on: [wordpress]
+    # nginx removes its socket only on a clean stop. After a kill or power loss the file stays in ./socket
+    # and every restart fails with "Address in use", so clear it before nginx starts.
+    command: ["sh", "-c", "rm -f /run/pmss/blog.sock; exec nginx -g 'daemon off;'"]
     volumes:
       - site:/var/www/html:ro
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
