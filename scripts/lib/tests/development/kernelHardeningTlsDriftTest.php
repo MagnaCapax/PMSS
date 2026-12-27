@@ -34,7 +34,8 @@ class KernelHardeningTlsDriftTest extends KernelHardeningTestCase
                 $this->pmssWriteFile($tree.'/modules.alias', "alias rtnl-link-bond bonding\nalias tcp-ulp-tls tls\n"
                     ."alias tls tls\nalias fixture-extra fixture_card\nalias fixture-unrelated unrelated\n"
                     ."alias pci:fixture fixture-card\nalias usb:fixture fixture-card\nalias auxiliary:fixture fixture-card\n"
-                    ."alias of:fixture fixture-card\nalias acpi:fixture fixture-card\nalias platform:fixture fixture-card\n");
+                    ."alias of:fixture fixture-card\nalias acpi:fixture fixture-card\nalias platform:fixture fixture-card\n"
+                    ."alias vfio_pci:v000015B3d0000101Esv*sd*bc*sc*i* fixture-card\n");
             }
             if ($mode === 'skip') $this->pmssWriteFile($dir.'/host/run/systemd/network/bond.netdev', "Kind=bond\n");
             $env = $this->kernelHardeningEnv($dir);

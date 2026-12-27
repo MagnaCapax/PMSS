@@ -26,8 +26,8 @@ function pmssKernelTlsDrift(callable $log): void
             $parts = preg_split('/\s+/', trim($line));
             if (count($parts) !== 3 || $parts[0] !== 'alias') continue;
             $module = str_replace('-', '_', $parts[2]);
-            // Bus aliases require hardware discovery; audit only the other autoload names.
-            if (!isset($dependents[$module]) || preg_match('/^(pci|usb|auxiliary|of|acpi|platform):/', $parts[1])) continue;
+            // Bus aliases require hardware discovery (vfio_pci: matches only a root-set driver_override); audit only the other autoload names.
+            if (!isset($dependents[$module]) || preg_match('/^(pci|vfio_pci|usb|auxiliary|of|acpi|platform):/', $parts[1])) continue;
             $dependents[$module][] = $parts[1];
             if (!in_array(str_replace('-', '_', $parts[1]), ['rtnl_link_bond', 'tcp_ulp_tls', 'tls'], true)) {
                 $log('[WARN] Dirty Wrap unblocked alias '.$parts[1].' for '.$module.' in '.dirname($depPath).'; '.$remedy);
