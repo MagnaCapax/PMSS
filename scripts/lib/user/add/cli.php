@@ -64,14 +64,23 @@ function pmssAddUserCliUsage(): string
 }
 
 /**
+ * The long options addUser reads a value for. The parser and the lifecycle audit's argv masking share this list.
+ *
+ * @return array<int,string>
+ */
+function pmssAddUserCliLongOptions(): array
+{
+    return array_merge(['user', 'password', 'ram-mib', 'disk-quota-gib', 'bonus-quota-gib', 'upload-throttle-kib', 'docker-enabled', 'app-profile', 'gpu-enabled'], pmssUserConfigCliResourceOptionNames());
+}
+
+/**
  * Parse addUser CLI arguments into the canonical user payload.
  *
  * @return array<string,mixed>
  */
 function pmssAddUserParseCli(array $argv): array
 {
-    $longOptions = array_merge(['user', 'password', 'ram-mib', 'disk-quota-gib', 'bonus-quota-gib', 'upload-throttle-kib', 'docker-enabled', 'app-profile', 'gpu-enabled'], pmssUserConfigCliResourceOptionNames());
-    $parsed = pmssParseCliTokens($argv, $longOptions);
+    $parsed = pmssParseCliTokens($argv, pmssAddUserCliLongOptions());
     if (pmssCliHelpRequested($parsed)) return ['help' => true, 'usage' => pmssAddUserCliUsage()];
 
     $args = array_merge([''], $parsed['arguments']);

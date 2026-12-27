@@ -3191,6 +3191,7 @@ customer UID, audit result shape, live-client refusal and disk precheck remain.
   Its audit, web-root, and service modules retain the existing function API
   (ADR 0187). Audit callers share one context-and-write entrypoint, preserving
   extra-field precedence, JSON field order, text bytes, and root-only output.
+  The `argv` field masks the credential words of the account scripts (ADR 0410).
   Web-stack verification logs the same observed state that determines its
   return code; dry runs retain their launcher result and skip process checks.
 
