@@ -149,7 +149,8 @@ class PmssLogrotatePolicyTest extends LibraryFixtureTestCase
         $pairs = ['/etc/seedbox/config/template.logrotate.pmss' => '/etc/logrotate.d/pmss-update',
             '/etc/seedbox/config/template.logrotate.rsyslog' => '/etc/logrotate.d/rsyslog',
             '/etc/seedbox/config/template.logrotate.wtmp' => '/etc/logrotate.d/wtmp',
-            '/etc/seedbox/config/template.logrotate.btmp' => '/etc/logrotate.d/btmp'];
+            '/etc/seedbox/config/template.logrotate.btmp' => '/etc/logrotate.d/btmp',
+            '/etc/seedbox/config/template.logrotate.openvpn' => '/etc/logrotate.d/openvpn'];
         $expected = [];
         foreach ($pairs as $template => $target) {
             $expected[] = "install -m 0644 -T '".$template."' '".$target."'";

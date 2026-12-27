@@ -1,0 +1,21 @@
+# OpenVPN server log (ADR 0409). template.openvpn.server.config writes it with
+# `log-append`, and Debian's openvpn packaging ships no logrotate stanza (none in
+# buster, bullseye, bookworm or trixie), so before this file it grew without
+# limit: one restart loop filled it with gigabytes of repeated error lines.
+# - Same history as the OS logs (ADR 0390): 35 daily generations, 30 days plus five
+#   days of slack. An OpenVPN log can name client addresses, so it is bounded, not
+#   kept for good (ADR 0357).
+# - copytruncate: OpenVPN opens the file with O_APPEND and holds it open, so the
+#   descriptor stays valid with no signal to the daemon. The rotated copy takes the
+#   live log's mode (OpenVPN creates it 0600).
+# - maxsize is the splitter if logrotate ever runs more often than daily.
+/var/log/openvpn/*.log {
+    daily
+    maxsize 100M
+    rotate 35
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+}

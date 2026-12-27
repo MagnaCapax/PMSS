@@ -41,6 +41,8 @@ function pmssLogrotatePoliciesInstall(): void
         // Debian owns these two targets; replacing them keeps each log defined once.
         ['template' => '/etc/seedbox/config/template.logrotate.wtmp', 'target' => '/etc/logrotate.d/wtmp', 'label' => 'wtmp login records'],
         ['template' => '/etc/seedbox/config/template.logrotate.btmp', 'target' => '/etc/logrotate.d/btmp', 'label' => 'btmp failed-login records'],
+        // Debian ships no logrotate file for openvpn, so this target is PMSS's alone (ADR 0409).
+        ['template' => '/etc/seedbox/config/template.logrotate.openvpn', 'target' => '/etc/logrotate.d/openvpn', 'label' => 'OpenVPN server log'],
     ];
 
     foreach ($policies as $policy) {

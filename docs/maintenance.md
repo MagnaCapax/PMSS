@@ -427,6 +427,12 @@ one stderr warning each (ADR 0357).
 If the free-space read fails or cannot be represented safely, that last tier
 stops and preserves the remaining security logs; an unknown reading is not zero free bytes.
 
+`/etc/logrotate.d/openvpn` is installed from `etc/seedbox/config/template.logrotate.openvpn`
+(Debian ships none) and rotates `/var/log/openvpn/*.log`, the server log that
+`template.openvpn.server.config` appends to: `daily`, `rotate 35`, `maxsize 100M`,
+`copytruncate` so the running daemon and its VPN sessions are left alone (ADR 0409).
+`OpenvpnLogRotationTest` runs the shipped template through logrotate.
+
 The initial and audit disk-space reads share that native-value guard. An unavailable
 initial reading uses the existing zero-percent unknown-capacity fallback instead
 of treating a failed free-space read as a full filesystem. The same fallback applies
