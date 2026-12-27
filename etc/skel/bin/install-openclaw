@@ -134,6 +134,22 @@ function ocRun(array $args, ?array $env = null): array
     return array(proc_close($process), (string) $output);
 }
 
+/** Run an argument vector with stdout and stderr captured apart (#1378). */
+function ocRunStreams(array $args, ?array $env = null): array
+{
+    $command = implode(' ', array_map('escapeshellarg', $args));
+    $process = proc_open($command, array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes, null, $env);
+    if (!is_resource($process)) {
+        return array(1, '', 'Could not launch command');
+    }
+    fclose($pipes[0]);
+    $stdout = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    $stderr = stream_get_contents($pipes[2]);
+    fclose($pipes[2]);
+    return array(proc_close($process), (string) $stdout, (string) $stderr);
+}
+
 /** Read the file columns from a plain quota row; zero soft limit is unlimited. */
 function ocQuotaFileHeadroom(string $quotaOutput): ?array
 {
@@ -409,6 +425,26 @@ function ocCli(array $paths, array $args, ?array $env = null): array
     return ocRun(array_merge(array($paths['node'], $paths['entry']), $args), $env);
 }
 
+/** Run the CLI with the streams apart, for callers that read a value (#1378). */
+function ocCliStreams(array $paths, array $args, ?array $env = null): array
+{
+    return ocRunStreams(array_merge(array($paths['node'], $paths['entry']), $args), $env);
+}
+
+/**
+ * Require gateway token authentication, reading the mode from stdout only:
+ * the CLI may print warnings on stderr at startup, and those lines are not
+ * part of the value — they belong in the failure message instead (#1378).
+ */
+function ocRequireTokenAuth(array $paths, ?array $env = null): void
+{
+    list($rc, $auth, $stderr) = ocCliStreams($paths, array('config', 'get', 'gateway.auth.mode'), $env);
+    if ($rc !== 0 || trim($auth, " \t\r\n\"") !== 'token') {
+        $detail = trim((string) $stderr);
+        throw new RuntimeException('Gateway token authentication is not configured'.($detail !== '' ? ' ('.$detail.')' : ''));
+    }
+}
+
 /** Stop only a verified account-owned process. */
 function ocStop(array $paths): void
 {
@@ -450,10 +486,7 @@ function ocStart(array $paths, bool $reset, int $waitSeconds): bool
     if (!is_file($paths['entry'])) {
         throw new RuntimeException('OpenClaw is not installed');
     }
-    list($rc, $auth) = ocCli($paths, array('config', 'get', 'gateway.auth.mode'), $env);
-    if ($rc !== 0 || trim($auth, " \t\r\n\"") !== 'token') {
-        throw new RuntimeException('Gateway token authentication is not configured');
-    }
+    ocRequireTokenAuth($paths, $env);
     file_put_contents($paths['port'], $port."\n");
     if ($reset) {
         file_put_contents($paths['check'], "healthy 0 ".time()."\n");
@@ -666,10 +699,7 @@ function ocProxyApply(array $paths, ?int $port, ?callable $restart = null): void
 function ocBrowserConfigure(array $paths, int $port): void
 {
     $env = ocGatewayEnv($paths);
-    list($rc, $auth) = ocCli($paths, array('config', 'get', 'gateway.auth.mode'), $env);
-    if ($rc !== 0 || trim($auth, " \t\r\n\"") !== 'token') {
-        throw new RuntimeException('Gateway token authentication is not configured');
-    }
+    ocRequireTokenAuth($paths, $env);
     foreach (array('gateway.controlUi.basePath' => ocBasePath($paths),
         'gateway.publicOrigin' => ocPublicOrigin(), 'gateway.trustedProxies' => '["127.0.0.1"]') as $key => $value) {
         list($rc) = ocCli($paths, array('config', 'set', $key, $value), $env);
@@ -850,7 +880,7 @@ function ocUpdate(array $paths): void
     list($rc, $output) = ocRun(array('quota', '-w', '-p', '-u'));
     ocUpdateQuotaPreflight($rc === 0 ? ocQuotaFileHeadroom($output) : null);
     $env = ocGatewayEnv($paths);
-    list($rc, $old) = ocCli($paths, array('--version'), $env);
+    list($rc, $old) = ocCliStreams($paths, array('--version'), $env);
     if ($rc !== 0) {
         throw new RuntimeException('Could not read installed OpenClaw version');
     }
@@ -878,7 +908,7 @@ function ocUpdate(array $paths): void
     if (!ocStart($paths, true, 120)) {
         throw new RuntimeException('Gateway did not stay running; inspect ~/.openclaw/logs/gateway.log');
     }
-    list($rc, $new) = ocCli($paths, array('--version'), $env);
+    list($rc, $new) = ocCliStreams($paths, array('--version'), $env);
     if ($rc !== 0) {
         throw new RuntimeException('Could not read updated OpenClaw version');
     }
@@ -911,7 +941,7 @@ function ocMain(array $args): int
         if (ocRunningPid($paths) === null || !ocPortListening(ocReservedPort($paths['port']))) {
             throw new RuntimeException('Gateway is stopped; start OpenClaw first.');
         }
-        list($rc, $json) = ocCli($paths, array('dashboard', '--json', '--no-open'), ocGatewayEnv($paths));
+        list($rc, $json) = ocCliStreams($paths, array('dashboard', '--json', '--no-open'), ocGatewayEnv($paths));
         if ($rc !== 0) {
             throw new RuntimeException('Could not create an OpenClaw dashboard handoff.');
         }
@@ -993,7 +1023,7 @@ function ocMain(array $args): int
         $port = ocReservedPort($paths['port']);
         $state = is_file($paths['check']) ? trim((string) file_get_contents($paths['check'])) : 'never checked';
         $node = is_file($paths['node']) ? trim((string) ocRun(array($paths['node'], '--version'))[1]) : 'missing';
-        $version = is_file($paths['entry']) ? trim((string) ocCli($paths, array('--version'))[1]) : 'missing';
+        $version = is_file($paths['entry']) ? trim((string) ocCliStreams($paths, array('--version'))[1]) : 'missing';
         echo 'Gateway: '.($pid === null ? 'stopped' : 'running').' pid='.($pid ?? '-').' port='.($port ?? '-').' listening='.(ocPortListening($port) ? 'yes' : 'no')."\n";
         echo "Check: {$state}\nNode: {$node}\nOpenClaw: {$version}\n";
         echo 'PM skills: '.ocKokkoStatus($paths)."\n";
