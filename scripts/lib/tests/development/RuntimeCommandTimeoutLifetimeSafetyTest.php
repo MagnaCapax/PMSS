@@ -2,10 +2,9 @@
 /** Verify process lifetimes in scripts/lib/runtime/commandTimeout.php without real signals or sleeps. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-final class RuntimeCommandTimeoutLifetimeSafetyTest extends InputObservationTestCase
+final class RuntimeCommandTimeoutLifetimeSafetyTest extends CaseRowsTestCase
 {
     public function testRetiredStatusCannotAuthorizeGroupLookup(): void
     {
@@ -70,7 +69,7 @@ final class RuntimeCommandTimeoutLifetimeSafetyTest extends InputObservationTest
     /** Memory streams model process ownership; every OS operation is intercepted. */
     private function runCases(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationFixture('TimeoutLifetimeFixture',
+        return $this->pmssRunCaseRowsFixture($this->pmssObservationFixture('TimeoutLifetimeFixture',
             'scripts/lib/runtime/commandTimeout.php', <<<'PHP'
 function get_resource_type($handle) {
     return $handle === $GLOBALS['process'] ? 'process' : \get_resource_type($handle);
@@ -98,7 +97,7 @@ function proc_terminate($process, $signal) {
 function microtime($asFloat) { return [100.0, 100.1, 101.1][min($GLOBALS['ticks']++, 2)]; }
 function usleep($usec) { step('sleep', null); }
 PHP
-        ).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        ), $cases, <<<'PHP'
     [$operation, $retire] = $case;
     $running = $case[2] ?? true; $success = $case[3] ?? true;
     $kind = $case[4] ?? null;
@@ -112,7 +111,6 @@ PHP
     } catch (\Throwable $error) { $caught = $error; }
     $rows[] = [$result, $events, \is_resource($process), $caught === $failure];
     if (\is_resource($process)) \fclose($process);
-PHP)
-        );
+PHP);
     }
 }

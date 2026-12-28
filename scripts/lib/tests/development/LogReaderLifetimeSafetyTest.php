@@ -2,11 +2,9 @@
 /** Verify JSON Lines reader lifetime and completion evidence with memory-only observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class LogReaderLifetimeSafetyTest extends InputObservationTestCase
+class LogReaderLifetimeSafetyTest extends CaseRowsTestCase
 {
     public function testRetiredReadersStopWithoutMaskingFaultsOrClosingTwice(): void
     {
@@ -22,13 +20,12 @@ class LogReaderLifetimeSafetyTest extends InputObservationTestCase
         foreach ($cases as [, , $events, $seen]) foreach ([false, true, true] as $throws) {
             $expected[] = [$throws ? null : false, true, false, $events, $seen];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     [$payload, $retire] = $case;
     foreach ([null, new \RuntimeException('retired'), new \Error('retired')] as $failure) {
         $rows[] = readerObserve(['payload' => $payload, 'retire' => $retire, 'failure' => $failure]);
     }
-PHP)));
+PHP));
     }
 
     public function testMalformedReadEofAndCloseResultsCannotCertifyCompletion(): void

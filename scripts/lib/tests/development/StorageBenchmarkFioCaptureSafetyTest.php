@@ -3,8 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
 
 class StorageBenchmarkFioCaptureSafetyTest extends StorageBenchmarkFioTestCase
 {
@@ -28,17 +26,17 @@ PHP).');'));
             $expected[] = $this->expected($index < 3 ? 'fio failed' : ($index < 7 ? 'invalid fio JSON' : null),
                 $index < 3 ? ['trim'] : ['trim', ['decode', $payload]]);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($payloads, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $payloads, <<<'PHP'
     $rows[] = fioObserve($case);
-PHP)));
+PHP));
     }
 
     public function testNonzeroOrNonnativeZeroStatusesStillSkipTextParsing(): void
     {
-        $this->assertSame(array_fill(0, 8, $this->expected('fio failed')), $this->pmssRunInlinePhpJson($this->fixture()
-            .\pmssTestingCaseRowsSource([1, 124, 137, false, true, null, 0.0, '0'], <<<'PHP'
+        $this->assertSame(array_fill(0, 8, $this->expected('fio failed')), $this->pmssRunCaseRowsFixture($this->fixture(),
+            [1, 124, 137, false, true, null, 0.0, '0'], <<<'PHP'
     $rows[] = fioObserve($valid, $case);
-PHP)));
+PHP));
     }
 
     public function testParsingThrowablesPropagateAfterCleanupWithoutRetry(): void
@@ -53,10 +51,10 @@ PHP)));
                 array_push($expected, ...array_fill(0, 2, [null, true, $this->expected('invalid fio JSON', $parsing)[1]]));
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     [$stage, $payload] = $case;
     array_push($rows, ...operationFaultRows([$stage => 'parsing fault'], __NAMESPACE__.'\\fioObserve', [$payload]));
-PHP)));
+PHP));
     }
 
     public function testCleanupThrowablesPreventPendingParsingFaults(): void

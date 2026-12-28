@@ -1,12 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** A cron job whose output is appended to its own log file must not get each Logger line twice. */
-class LogStdoutDuplicateTest extends InputObservationTestCase
+class LogStdoutDuplicateTest extends CaseRowsTestCase
 {
     public function testMissingAndScalarStreamConstantsReturnFalse(): void
     {
@@ -34,13 +32,13 @@ PHP), [], '2>&1'));
 
     public function testMalformedPathsReturnFalseBeforeMetadataProbes(): void
     {
-        $this->assertSame(array_fill(0, 6, false), $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('LogStreamPathFixture', 'scripts/lib/log.php', <<<'PHP'
+        $this->assertSame(array_fill(0, 6, false), $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('LogStreamPathFixture', 'scripts/lib/log.php', <<<'PHP'
 function fstat($handle) { throw new \RuntimeException('unexpected stream probe'); }
 function stat($path) { throw new \RuntimeException('unexpected path probe'); }
 PHP
-            , ['observe', 'operationObserve'], ['log/append.php']).\pmssTestingCaseRowsSource(['', "\0", "\0/unused/log", "/unused/log\0", "/unused/lo\0g", "/unused/log\0suffix"], <<<'PHP'
+            , ['observe', 'operationObserve'], ['log/append.php']), ['', "\0", "\0/unused/log", "/unused/log\0", "/unused/lo\0g", "/unused/log\0suffix"], <<<'PHP'
 $rows[] = pmssLogStreamIsFile('STDOUT', $case);
-PHP)));
+PHP));
     }
 
     public function testOnlyCompleteMatchingMetadataSuppressesConsoleMirroring(): void

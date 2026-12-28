@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Exercise log acquisition with memory streams, without opening host logs. */
-class IoCeilingHistorySafetyTest extends InputObservationTestCase
+class IoCeilingHistorySafetyTest extends CaseRowsTestCase
 {
     public function testHistoryValidatesOpenedInodesAndClosesEveryAcquiredStream(): void
     {
@@ -37,7 +36,7 @@ class IoCeilingHistorySafetyTest extends InputObservationTestCase
         }
         // Use the shared inode matcher itself, rather than a fixture acceptance stub.
         $this->assertSame($results,
-            $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('IoCeilingHistoryFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('IoCeilingHistoryFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function observe($phase, $value) {
     return $GLOBALS['rotation'] ? \PMSS\Testing\ProcessFixture\observe($phase, $value) : $value;
 }
@@ -79,7 +78,7 @@ function fclose($handle) {
 }
 PHP
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
-            ['caseFailures'], ['filesystemStream.php', '../cgroup/ioCeilingHistory.php']).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            ['caseFailures'], ['filesystemStream.php', '../cgroup/ioCeilingHistory.php']), $cases, <<<'PHP'
     foreach (caseFailures($case) as $failure) {
         $samples = [];
         [, $caught, $live] = pmssTestingStreamOperationCapture(static function () use (&$samples) {
@@ -87,6 +86,6 @@ PHP
         }, $GLOBALS['handles']);
         $rows[] = [$samples, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
     }
-PHP)));
+PHP));
     }
 }
