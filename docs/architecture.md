@@ -46,6 +46,20 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- The 2026-12-28 mode-3 devbox survey ranked tracked PHP/shell candidates across
+  the tree, then inspected status probes, service configuration, diagnostics,
+  resource/traffic processing, quota snapshots, torrent stores and tracker cleanup.
+  `ResourceStatsAccumulator` already shares bucket accumulation and projection;
+  daily buckets omit the first observed day while rolling windows retain it.
+  `pmssAgentDiagnosticsSpecCollect()` already shares recursive acquisition and
+  preserves format-specific failure results. Tracker cleanup already separates
+  selection/mutation, verified backups, account logs and bounded execution.
+  No safe, substantial net-negative arc was established within 20 files/2,000
+  changed lines; the uncertainty stop applies. Runtime LOC delta: 0; concepts
+  delta: 0; no behavior lock added; the simplification objective remains unmet.
+  Only this survey record changed; diff/whitespace review applies, with test
+  execution left to the testing VM/CI. Cooling and protected harness files remain
+  unchanged.
 - The 2026-12-28 mode-4 DRY inventory examined 5,800 tracked paths and selected
   3,968 source candidates by extension, PHP prefix or PHP/shell shebang.
   Six-significant-line comparisons across 1,151 runtime/support candidates
