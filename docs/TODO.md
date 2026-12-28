@@ -102,7 +102,14 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   PHP and shell sizes beyond recent candidates and inspected configuration,
   client stores, network observations, host statistics and reporting. Storage
   reporting already shares section traversal and row projection; resource CLIs
-  already share ordered option metadata. `getDetectedLinkSpeed()` returns a
+  already share ordered option metadata. A subsequent whole-tree size survey
+  and source review also covered durable settings, diagnostic specifications,
+  traffic/resource processors, RAID selection and cgroup planning. Diagnostic
+  acquisition already shares recursion; file records preserve raw bytes while
+  command records retain format-specific fallbacks. Resource accumulation
+  shares bucket totals, but excludes the first observed day from daily results;
+  traffic daily totals instead use the month threshold. Unifying those gates
+  would change persisted results. `getDetectedLinkSpeed()` returns a
   bounded integer with an explicit sysfs-fixture policy, while MOTD retains
   textual ethtool labels and a configured-speed fallback. Combining those
   readers must preserve their distinct parsing and fallback contracts. No safe,
