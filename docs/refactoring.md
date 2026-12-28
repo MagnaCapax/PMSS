@@ -2866,6 +2866,13 @@ uses a five-second capture deadline and rejects nonzero exit status;
 requires preserving those differences, not adopting either reader's policy.
 Their processors already share discovery and dispatch; resource daily totals
 omit the first observed day while traffic totals use the month threshold.
+The 2026-12-28 mode-3 recheck confirmed these differences in
+`resources/accumulator.php` and `traffic/processor.php`. Beyond the recent-file
+candidates, it also inspected path safety, MOTD, host-statistics parsing,
+CLI plumbing and pinned installers. Path safety separates lexical checks,
+filesystem traversal and pinned inode operations; the inspected installer and
+D-Bus hardening flows already use shared helpers or an artifact registry.
+This recheck established no additional execution concept to remove safely.
 No safe, substantial net-negative arc was established within 20 files/2,000
 changed lines. The uncertainty stop applies: runtime LOC delta 0; concepts
 delta 0; no new behavior lock; the simplification objective remains unmet.
