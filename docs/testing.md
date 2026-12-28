@@ -1,5 +1,16 @@
 # Testing Orchestration
 
+The 2026-12-28 architectural simplification review inspected older MOTD,
+system/account statistics, resource counters, dynamic IOPS allocation, pinned
+installers, rTorrent configuration and WireGuard guides beyond the supplied
+recent-file candidates. Statistics already share bucket accumulation and CLI
+dispatch; pinned installers already share artifact lifetime and archive handling.
+No safe, substantial net-negative restructuring was established within the run's
+20-file/2,000-line budget and cooling restrictions. The uncertainty stop applies:
+cumulative runtime LOC delta: 0; concepts delta: 0; no behavior lock added;
+simplification remains unmet. This documentation-only commit needs no PHP/Bash
+syntax checks or deleted-symbol grep; test execution stays on the testing VM/CI.
+
 `RuntimeStreamWriteEvidenceSafetyTest` combines committed memory-stream bytes
 with malformed progress at each write offset and live or retired destinations.
 Both delivered writers must refuse without retries, flushes or closure, preserving
