@@ -54,6 +54,29 @@ echo json_encode([$containers, $rows], JSON_PRESERVE_ZERO_FRACTION);
 PHP));
     }
 
+    public function testUnusableTextCapturesCannotPublishLatency(): void
+    {
+        $this->assertSame(array_fill(0, 18, [null, true]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$override = true;
+$invalid = [];
+foreach (['', 'bad', '1ms', '1.2.3', '-1', 'INF', 'NaN', "1\0", str_repeat('9', 400)] as $value) {
+    $invalid[] = [1 => $value, 2 => 'ms'];
+}
+foreach (['', 'ns', 'm', 'seconds', 'MS ', "ms\0", "\0ms", '1', 'milliseconds'] as $unit) {
+    $invalid[] = [1 => '1', 2 => $unit];
+}
+PHP
+            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach ($invalid as $capture) {
+    $captures = $capture;
+    $average = pmssIopingAverageMsFromOutput('min/avg/max/mdev = 0 ms / 1 ms / 2 ms / 0 ms');
+    $captures = [[1 => '125', 2 => 'us'], $capture, [1 => '3', 2 => 'MS']];
+    $rows[] = [$average, pmssIopingSamplesMsFromOutput('time=1 ms') === [0.125, 3.0]];
+}
+PHP)));
+    }
+
     public function testCaptureContainersAreNeverConvertedOrConsumed(): void
     {
         $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture().'$override = true;', '1', <<<'PHP'

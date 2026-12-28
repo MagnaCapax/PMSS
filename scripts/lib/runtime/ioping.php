@@ -75,7 +75,10 @@ function pmssIopingAverageMsFromOutput(string $output): ?float
     if (preg_match('/min\/avg\/max\/mdev\s*=\s*[^\/]+\/\s*([0-9]+(?:\.[0-9]*)?|\.[0-9]+)\s*(us|ms|s)\s*\//i', $output, $m) !== 1) return null;
     // Missing or malformed capture fields cannot be converted into a zero latency.
     if (!is_array($m) || !is_string($m[1] ?? null) || !is_string($m[2] ?? null)) return null;
-    return pmssFiniteFloat(pmssIopingValueToMs((float) $m[1], $m[2]));
+    // Text alone cannot establish a nonnegative magnitude or a supported latency unit.
+    $number = pmssFiniteFloat($m[1]);
+    if ($number === null || $number < 0 || !in_array(strtolower($m[2]), ['us', 'ms', 's'], true)) return null;
+    return pmssFiniteFloat(pmssIopingValueToMs($number, $m[2]));
 }
 
 /** Parse per-request ioping samples, ignoring summary lines. */
@@ -90,8 +93,11 @@ function pmssIopingSamplesMsFromOutput(string $output): array
     foreach ($matches as $match) {
         // Keep malformed rows on the existing skip path before field access or conversion.
         if (!is_array($match) || !is_string($match[1] ?? null) || !is_string($match[2] ?? null)) continue;
+        // Refuse unusable textual captures without losing valid sibling samples.
+        $number = pmssFiniteFloat($match[1]);
+        if ($number === null || $number < 0 || !in_array(strtolower($match[2]), ['us', 'ms', 's'], true)) continue;
         // Seconds-to-milliseconds conversion can overflow even a finite input.
-        $value = pmssFiniteFloat(pmssIopingValueToMs((float) $match[1], $match[2]));
+        $value = pmssFiniteFloat(pmssIopingValueToMs($number, $match[2]));
         if ($value !== null) $values[] = $value;
     }
     return $values;

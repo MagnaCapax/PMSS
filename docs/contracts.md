@@ -630,6 +630,13 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     timeout) and parses the summary average in milliseconds. Missing binaries,
     empty targets, malformed output and a probe killed at the timeout return
     `null`.
+  - Summary and request-sample captures require a finite, nonnegative numeric
+    magnitude and a recognized `us`, `ms` or `s` unit (case-insensitive) before
+    unit conversion. Unusable text retains `null` for an average or skips only
+    the malformed request row. Native matching, zero, sample order and conversion
+    overflow behavior remain unchanged. `RuntimeIopingCaptureSafetyTest` covers
+    substituted capture contents without running probes; execution stays on the
+    testing machine, with changed-file PHP syntax checks on the devbox.
 - pmssIopingMedianMs(?string $target, bool $keep = false): ?float
   - Uses the same direct-I/O probe, parses per-request latency samples, and
     returns their median in milliseconds. Falls back to the summary average
