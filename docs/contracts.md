@@ -2450,6 +2450,13 @@ Automation often invokes these utilities; below are expected inputs and effects.
     Valid activity names, whitespace normalization, scan order and first-busy selection
     stay unchanged. `StorageBenchmarkMdSyncValueSafetyTest` intercepts filesystem probes;
     execution belongs on the testing machine, with changed-file PHP syntax checks locally.
+  - Idle preflight returns its verdict only after publishing the complete JSONL record.
+    A rejected append enters the existing fatal diagnostic path; writer exceptions and
+    errors propagate unchanged. `StorageBenchmarkIdlePublicationSafetyTest` exercises
+    both publication failures with the real append wrapper, alongside equal/above
+    latency and utilization thresholds, missing telemetry and combined RAID activity
+    evidence (ADR 0273). All probes and writes are intercepted; runtime behavior is
+    unchanged. Execution stays on testing machines, with changed-file PHP lint locally.
 
   - Peer medians in `scripts/lib/storageBenchmark/report.php` validate every non-null
     sample with the shared finite-number parser before sorting. Malformed samples
