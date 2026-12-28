@@ -220,7 +220,12 @@ or a busy system disk it caps how much one account can push there.
   by raising the memory+swap limit first. Runs at boot, every five minutes, after the slice step of `update.php` and
   after `userConfig.php` changes an account.
 - **Consequence:** an account that uses its RAM limit plus its swap bound has processes killed inside its own slice
-  instead of paging without limit. Accounts that ran far above their RAM limit before start losing processes at the bound.
+  instead of paging without limit. An account that is already above its bound the first time the pass finds it keeps
+  what it holds: the hold above the RAM limit, at most 150 percent of the sold RAM and the installed swap, is stored as its
+  own `swapMaxMiB` (`memsw.pin`, never replacing a stored value), so a reboot or a dip in usage does not drop it to the
+  default (ADR 0394, amendment of 2026-12-28).
+  `--swap-max-mib=auto` returns it to the default only while its usage is under it; a number lowers it. An account that
+  is under its bound when found and later needs more still loses processes at the bound.
 - **Rollback:** write `false` to `/etc/seedbox/config/swapEnabled` for one server (the next run lifts every account),
   or `cgroupAccountMemswApply.php --unlimit` for one run (`--user=NAME` for one account); `--dry-run` prints the plan.
 

@@ -71,5 +71,16 @@ function pmssMemswApplyUser(string $user, int $uid, array $json, array $opts, ar
         return 'error';
     }
     $deps['emit']($event);
+    // The first pass that finds an account above its bound stores the hold as the account's own override (the ADR 0394 control), so
+    // a slice a reboot re-creates, or a dip in usage, cannot drop it below the footprint it was running at. An existing value is never
+    // replaced. The stored value is a measurement of what the account used at that moment, so it is capped at PMSS_MEMSW_PIN_MAX_PERCENT_OF_RAM
+    // of the sold RAM and by the installed swap: an account cannot buy a larger bound by filling swap just before the pass.
+    if ($mode === 'ratchet' && $override === null && empty($opts['unlimit']) && isset($deps['pin'])) {
+        $pinMiB = min(intdiv($next - pmssMemswPageFloor(max($limit, $configured)) + 1048575, 1048576), max(0, (int) $deps['swapTotalMiB']), intdiv($ram * PMSS_MEMSW_PIN_MAX_PERCENT_OF_RAM, 100));
+        if ($pinMiB > (int) $headroom) {
+            $stored = (bool) $deps['pin']($user, $pinMiB);
+            $deps['emit'](['event' => $stored ? 'memsw.pin' : 'memsw.pin_failed', 'user' => $user, 'uid' => $uid, 'swapMaxMiB' => $pinMiB, 'heldBytes' => $next]);
+        }
+    }
     return $mode;
 }

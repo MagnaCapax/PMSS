@@ -142,6 +142,128 @@ class CgroupMemswLimitTest extends TestCase
         $this->assertSame(3000 * self::MIB, $this->memsw($env, 1003), 'converged to RAM limit + bound');
     }
 
+    /** A pin dep that stores the value in the account's record like UserConfigStore::setSwapMaxMiBIfAbsent does. */
+    private function withPinStore(array $env, array &$pins, bool $stores = true): array
+    {
+        $deps = $env['deps'];
+        $deps['pin'] = static function (string $user, int $mib) use ($env, &$pins, $stores): bool {
+            $pins[] = [$user, $mib];
+            if (!$stores) return false;
+            $file = $env['users'].'/'.$user.'.json';
+            $record = json_decode((string) file_get_contents($file), true);
+            $record['swapMaxMiB'] = $mib;
+            file_put_contents($file, json_encode($record));
+            return true;
+        };
+        return $deps;
+    }
+
+    public function testFirstHoldIsStoredAsTheAccountsOwnOverrideSoARebootDoesNotSqueezeIt(): void
+    {
+        $env = $this->makeEnv([['carol', 1003, 2000, 2500, 4500, []]]);
+        $pins = [];
+        $deps = $this->withPinStore($env, $pins);
+        $this->assertSame(0, \pmssMemswRunAccounts([], $deps));
+        $this->assertSame([['carol', 2004]], $pins, 'the hold above the RAM limit, rounded up to a MiB');
+        $this->assertSame(['memsw.ratchet', 'memsw.pin'], array_slice(array_column($this->events, 'event'), 0, 2));
+        $this->assertSame(4504 * self::MIB, $this->memsw($env, 1003));
+        // The slice is re-created by a reboot: unlimited again, and nearly empty.
+        $this->setFileRaw($env['root'], 1003, 'memory.memsw.limit_in_bytes', "9223372036854771712\n");
+        $this->setFile($env, 1003, 'memory.memsw.usage_in_bytes', 300 * self::MIB);
+        $this->assertSame(0, \pmssMemswRunAccounts([], $deps));
+        $this->assertSame((2500 + 2004) * self::MIB, $this->memsw($env, 1003), 'the account is bounded at what it held, not at the default 3000 MiB');
+        $this->assertSame([['carol', 2004]], $pins, 'stored once');
+        // A fall in usage no longer squeezes it.
+        $this->setFile($env, 1003, 'memory.memsw.usage_in_bytes', 1000 * self::MIB);
+        \pmssMemswRunAccounts([], $deps);
+        $this->assertSame((2500 + 2004) * self::MIB, $this->memsw($env, 1003));
+    }
+
+    public function testPinNeverReplacesAnOverrideAndIsSkippedWhenNothingIsWritten(): void
+    {
+        foreach ([['swapMaxMiB' => 100], ['swapMaxMiB' => 'auto'], ['swapMaxMiB' => '-5'], ['swapMaxMiB' => 'infinity']] as $extra) {
+            $env = $this->makeEnv([['carol', 1003, 2000, 2500, 5600, $extra]]);
+            $pins = [];
+            \pmssMemswRunAccounts([], $this->withPinStore($env, $pins));
+            $this->assertSame([], $pins, 'stored value kept: '.json_encode($extra));
+        }
+        $env = $this->makeEnv([['carol', 1003, 2000, 2500, 4500, []]]);
+        $pins = [];
+        \pmssMemswRunAccounts(['dryRun' => true], $this->withPinStore($env, $pins));
+        \pmssMemswRunAccounts(['unlimit' => true], $this->withPinStore($env, $pins));
+        $this->assertSame([], $pins, 'a dry run and a rollback store nothing');
+        $env = $this->makeEnv([['carol', 1003, 2000, 2500, 4500, []]]);
+        $env['deps']['policy'] = ['swapEnabled' => false] + self::POLICY;
+        \pmssMemswRunAccounts([], $this->withPinStore($env, $pins));
+        $this->assertSame([], $pins, 'bound switched off');
+        // Under the bound, or equal to what the default already gives: nothing to keep.
+        $env = $this->makeEnv([['carol', 1003, 2000, 2500, 300, []]]);
+        \pmssMemswRunAccounts([], $this->withPinStore($env, $pins));
+        $this->assertSame([], $pins, 'under the bound');
+    }
+
+    public function testPinIsCappedByInstalledSwapAndAFailedStoreChangesNothingElse(): void
+    {
+        $env = $this->makeEnv([['carol', 1003, 2000, 2500, 4500, []]]);
+        $env['deps']['swapTotalMiB'] = 1000;
+        $pins = [];
+        \pmssMemswRunAccounts([], $this->withPinStore($env, $pins));
+        $this->assertSame([['carol', 1000]], $pins, 'capped by the installed swap, as every override is');
+        $env = $this->makeEnv([['carol', 1003, 2000, 2500, 4500, []]]);
+        $env['deps']['swapTotalMiB'] = 500;
+        $pins = [];
+        \pmssMemswRunAccounts([], $this->withPinStore($env, $pins));
+        $this->assertSame([], $pins, 'no larger than the default headroom, nothing to keep');
+        $env = $this->makeEnv([['carol', 1003, 2000, 2500, 4500, []]]);
+        $pins = [];
+        $this->assertSame(0, \pmssMemswRunAccounts([], $this->withPinStore($env, $pins, false)));
+        $this->assertSame(4504 * self::MIB, $this->memsw($env, 1003), 'the hold is written either way');
+        $this->assertSame(['memsw.ratchet', 'memsw.pin_failed'], array_slice(array_column($this->events, 'event'), 0, 2));
+    }
+
+    public function testPinIsCappedAtOneAndAHalfTimesTheSoldRamSoFillingSwapBeforeThePassBuysNoLargerBound(): void
+    {
+        $this->assertSame(150, \PMSS_MEMSW_PIN_MAX_PERCENT_OF_RAM);
+        // A footprint 3104 MiB above the RAM limit of a 2000 MiB account: stored as 3000 MiB (150 percent), not as 3104.
+        $env = $this->makeEnv([['carol', 1003, 2000, 2500, 5600, []]]);
+        $pins = [];
+        \pmssMemswRunAccounts([], $this->withPinStore($env, $pins));
+        $this->assertSame([['carol', 3000]], $pins);
+        // The hold itself is still written at the usage, so the account is not cut on the pass that finds it.
+        $this->assertSame(5604 * self::MIB, $this->memsw($env, 1003));
+        // After the next re-created slice the account is bounded at the cap, not at the default and not at the runaway.
+        $this->setFileRaw($env['root'], 1003, 'memory.memsw.limit_in_bytes', "9223372036854771712\n");
+        $this->setFile($env, 1003, 'memory.memsw.usage_in_bytes', 300 * self::MIB);
+        \pmssMemswRunAccounts([], $this->withPinStore($env, $pins));
+        $this->assertSame((2500 + 3000) * self::MIB, $this->memsw($env, 1003));
+        // The three accounts that were killed in loops held 0.9 to 1.7 GiB above 1250 and 2500 MiB of RAM: all inside the cap.
+        foreach ([[1250, 924], [2500, 1431], [1250, 1720]] as [$ram, $heldAbove]) {
+            $this->assertTrue($heldAbove <= intdiv($ram * \PMSS_MEMSW_PIN_MAX_PERCENT_OF_RAM, 100), "ram=$ram");
+        }
+    }
+
+    public function testStoreWritesTheSwapOverrideOnlyWhereNoneExists(): void
+    {
+        $dir = $this->pmssMakeTempDir('pmss-memsw-store-');
+        $store = new \UserConfigStore($dir.'/config');
+        $this->assertFalse($store->setSwapMaxMiBIfAbsent('nobody', 500), 'no record, no write');
+        $this->assertTrue($store->set('carol', ['ramMiB' => 2000, 'rtorrentPort' => 5000, 'quota' => 5, 'quotaBurst' => 6]));
+        $this->assertFalse($store->setSwapMaxMiBIfAbsent('carol', 0));
+        $this->assertFalse($store->setSwapMaxMiBIfAbsent('../carol', 500));
+        $this->assertTrue($store->setSwapMaxMiBIfAbsent('carol', 2004));
+        $this->assertSame(2004, $store->get('carol')['swapMaxMiB']);
+        $this->assertFalse($store->setSwapMaxMiBIfAbsent('carol', 9999), 'a stored value is never replaced');
+        $this->assertSame(2004, $store->get('carol')['swapMaxMiB']);
+        $this->assertSame(2000, $store->get('carol')['ramMiB'], 'the rest of the record is kept');
+    }
+
+    public function testCronPassesTheStorePinToThePass(): void
+    {
+        $this->pmssAssertRepoFileContainsAllStrings('scripts/cron/cgroupAccountMemswApply.php', [
+            "require_once __DIR__.'/../lib/user/userConfigStore.php';", "'pin' => static function (string \$user, int \$mib)", 'setSwapMaxMiBIfAbsent(',
+        ]);
+    }
+
     public function testRefusedRamRaiseIsRepairedMemswFirst(): void
     {
         $env = $this->makeEnv([['dave', 1004, 4000, 2500, 100, []]]);

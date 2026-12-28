@@ -24,6 +24,7 @@ declare(strict_types=1);
 require_once __DIR__.'/../lib/runtime.php';
 require_once __DIR__.'/../lib/cgroup/memswLimitRun.php';
 require_once __DIR__.'/../lib/cgroup/policy.php';
+require_once __DIR__.'/../lib/user/userConfigStore.php';
 
 $args = $argv ?? [];
 $opts = ['dryRun' => in_array('--dry-run', $args, true), 'unlimit' => in_array('--unlimit', $args, true)];
@@ -80,6 +81,10 @@ $deps = [
         $line = json_encode(['ts' => gmdate('c')] + $event, JSON_UNESCAPED_SLASHES);
         echo $line."\n";
         syslog(strpos((string) $event['event'], 'error') !== false || strpos((string) $event['event'], 'invalid') !== false ? LOG_WARNING : LOG_INFO, (string) $line);
+    },
+    // The first hold of an account above its bound becomes its own stored swapMaxMiB, never replacing a value that exists (ADR 0394).
+    'pin' => static function (string $user, int $mib) use ($configDir): bool {
+        return (new UserConfigStore($configDir))->setSwapMaxMiBIfAbsent($user, $mib);
     },
 ];
 $rc = pmssMemswRunAccounts($opts, $deps);

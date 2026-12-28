@@ -110,3 +110,39 @@ once after `userConfig.php` changes an account) writes for every managed account
   [ADR 0019](0019-production-cgroup-v1-pin.md), [ADR 0192](0192-systemd-slice-setup-policy-boundaries.md).
 - Issues: PMSS#1137, PMSS#1384.
 - docs/cgroup.md "Per-account swap bound (cgroup v1)"; docs/cron.md.
+
+## Amendment 2026-12-28: the first hold is stored as the account's own override
+
+What the first rollout showed. The down-only ratchet holds an account that is above its bound at its usage, but only while
+that slice lives and only while the usage stays above the bound. Accounts that were above their bound when the pass first
+ran on a host were held; a later reboot re-created their slices, the pass bounded the nearly empty slices at the default,
+and when the clients came back and reloaded their saved state they grew past the RAM limit plus the default headroom. They
+were killed inside their slice and started again by their watchdog (a torrent client every two minutes, an agent process
+every ten) for hours. Within one night's kernel-update reboots, ten accounts on nine hosts had kills at the memory+swap
+limit, at least four of them in such a loop. For the accounts read, the hold before the reboot was 0.9 to 1.7 GiB above the RAM limit
+against the default headroom of 500 MiB. The rollout note above (read `memory.memsw.failcnt` per account on a few hosts
+first) was not followed: the pass reached the hosts through the routine update, each host's reboot followed its update, and
+nothing read the kill rate between them.
+
+Decision. The first time a pass finds an account above its bound and the account has no stored `swapMaxMiB`, it stores the
+hold as that account's `swapMaxMiB`: the hold above the RAM limit in MiB, rounded up, capped by the installed swap and at
+150 percent of the account's sold RAM (`PMSS_MEMSW_PIN_MAX_PERCENT_OF_RAM`), and only when that is more than the default headroom. The write is `UserConfigStore::setSwapMaxMiBIfAbsent`, under the per-account
+lock, and it never replaces a stored value (a number, `infinity` or `auto`). The pass logs it as `memsw.pin`
+(`memsw.pin_failed` when the write failed; the hold is written either way). From then on the account is bounded at the
+footprint it had when the bound found it, through reboots and dips in usage; an operator lowers it with
+`userConfig.php USER --swap-max-mib=MIB`. Nothing changes for an account that is under its bound when the pass finds it, and
+the shipped numbers (divider 8, floor 500 MiB, ceiling 12288 MiB) are unchanged.
+
+Consequences.
+- `--swap-max-mib=auto` returns an account to the host default only while its usage is under it; above it the next pass
+  stores the hold again, and an explicit number is the way to lower it.
+- The stored value is the account's usage at one moment, so it is capped: an account that fills swap in the minutes before
+  the boot run bounds a fresh slice gets at most 150 percent of its sold RAM as headroom, never the size it filled, and
+  never more than the installed swap. An account above the cap at that moment is still squeezed down to RAM plus the cap,
+  as the hold-then-default rule did before this amendment. The cap holds the accounts read on the first night (0.9 to 1.7 GiB
+  above 1250 and 2500 MiB of RAM) and is not a measured working-set limit.
+- An account that is under its bound when the pass finds it and later needs more still loses processes at the bound
+  (PMSS#1137, decision 1). The per-account override is its control.
+- Accounts killed before the update that carries this amendment need `--swap-max-mib` by hand, sized from the hold the
+  ratchet rows of `cgroupAccountMemswApply.log` show (`old` of the first `memsw.ratchet` row of the uid, above the RAM limit).
+- Rollback: `swapEnabled` false as above; a stored `swapMaxMiB` is lowered or removed with `--swap-max-mib`.

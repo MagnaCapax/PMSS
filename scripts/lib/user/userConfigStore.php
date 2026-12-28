@@ -92,6 +92,17 @@ class UserConfigStore
         });
     }
 
+    /** Store a per-account swap headroom (MiB) for an account that has none, under the per-user lock; false when the record is missing or already holds a swapMaxMiB, so an operator's value is never replaced (ADR 0394). */
+    public function setSwapMaxMiBIfAbsent(string $username, int $mib): bool
+    {
+        if ($mib < 1) return false;
+        return $this->update($username, static function (?array $current) use ($mib): ?array {
+            if (!is_array($current) || array_key_exists('swapMaxMiB', $current)) return null;
+            $current['swapMaxMiB'] = $mib;
+            return $current;
+        });
+    }
+
     /** Read-modify-write one record under the per-user lock; $mutate returns the new payload or null. */
     private function update(string $username, callable $mutate): bool
     {

@@ -20,6 +20,8 @@ const PMSS_MEMSW_UNLIMITED = -1;
 // Slack above usage for a held account, so growth between the read and the write does not hit EBUSY.
 const PMSS_MEMSW_HOLD_SLACK_BYTES = 4 * 1048576;
 const PMSS_MEMSW_FILES = ['memory.limit_in_bytes', 'memory.memsw.limit_in_bytes', 'memory.memsw.usage_in_bytes'];
+// Largest headroom the first hold of an account can be stored as, in percent of its sold RAM (ADR 0394, amendment of 2026-12-28).
+const PMSS_MEMSW_PIN_MAX_PERCENT_OF_RAM = 150;
 
 /** True for -1 and the kernel's "no limit" readings (PAGE_COUNTER_MAX pages, about 8 EiB). */
 function pmssMemswIsUnlimited(int $bytes): bool { return $bytes < 0 || $bytes >= (1 << 62); }
