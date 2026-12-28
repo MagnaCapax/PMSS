@@ -17,9 +17,9 @@ class UserPanelQbittorrentFrameTest extends TestCase
     public function testNamespaceForwardsLiveFrameDataInsteadOfStubs(): void
     {
         $this->assertStringContainsAndOmitsStrings([
-            "if (!('qBittorrent' in window)) Object.defineProperty(window, 'qBittorrent'",
+            "if (!Object.getOwnPropertyDescriptor(window, 'qBittorrent')) Object.defineProperty(window, 'qBittorrent'",
             'get: function () { var w = pmssQbtWindow(); return w ? w.qBittorrent : undefined; }',
-        ], ['ClientData: {', 'ClientData = {'], $this->renderPanel());
+        ], ['ClientData: {', 'ClientData = {', "'qBittorrent' in window"], $this->renderPanel());
     }
 
     /** The speed-limit dialog must refresh through the same framed window that owns it. */

@@ -996,7 +996,9 @@ function pmssQbtWindow() {
  return null;
 }
 // Forward the live namespace, including stored preferences and dialog callbacks, without inventing defaults.
-if (!('qBittorrent' in window)) Object.defineProperty(window, 'qBittorrent', {configurable: true,
+// Test for an OWN property: the remote master keys the tab 'qBittorrent', so div#qBittorrent makes the
+// 'in' operator true through the named-property rule and the getter would never install.
+if (!Object.getOwnPropertyDescriptor(window, 'qBittorrent')) Object.defineProperty(window, 'qBittorrent', {configurable: true,
  get: function () { var w = pmssQbtWindow(); return w ? w.qBittorrent : undefined; }});
 window.updateMainData = window.updateMainData || function () {
  var w = pmssQbtWindow(); if (w && w.updateMainData) w.updateMainData(); };

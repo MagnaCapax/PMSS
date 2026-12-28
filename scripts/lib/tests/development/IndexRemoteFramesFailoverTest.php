@@ -44,6 +44,19 @@ class IndexRemoteFramesFailoverTest extends EntrypointFixtureTestCase
             ['id="pmss-tab-filemanager"'], $result['html']);
     }
 
+    /** The master keys the tab 'qBittorrent', so div#qBittorrent exists; the bridge must still install its getter. */
+    public function testRemoteMasterQbittorrentContainerDoesNotBlockTheNamespaceBridge(): void
+    {
+        $result = $this->render('', 'return array("welcome" => array("url" => "remote-welcome.php", "title" => "Remote", '
+            .'"linkText" => "Welcome"), "qBittorrent" => array("url" => "qbittorrent/", '
+            .'"title" => "qBittorrent - Torrent web UI", "linkText" => "qBittorrent"));');
+        $this->pmssAssertArraySubsetSame(['status' => 200, 'fetches' => 1, 'errors' => ''], $result);
+        $this->assertStringContainsAndOmitsStrings([
+            '<div id="qBittorrent" class="tabs-container">',
+            "if (!Object.getOwnPropertyDescriptor(window, 'qBittorrent')) Object.defineProperty(window, 'qBittorrent'",
+        ], ["'qBittorrent' in window"], $result['html']);
+    }
+
     public function testExplicitLocalModeDoesNotProbeOrFetch(): void
     {
         foreach (['disabled', 'local-only'] as $mode) {
