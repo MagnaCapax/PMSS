@@ -56,11 +56,9 @@ PHP));
     public function testMetadataRetirementRetainsFailureAndOriginalThrowables(): void
     {
         $this->assertSame(array_fill(0, 9, [null, true, [self::OPEN, 'stat'], false]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$GLOBALS['retire'] = true;
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([false, [], ['dev' => 7, 'ino' => 19]] as $metadata) {
+            $this->pmssRunCaseRowsFixture($this->fixture().'$GLOBALS["retire"] = true;',
+                [false, [], ['dev' => 7, 'ino' => 19]], <<<'PHP'
+    $metadata = $case;
     $GLOBALS['metadata'] = $metadata;
     foreach ([null, 'RuntimeException', 'Error'] as $type) {
         $failure = $type === null ? null : new $type('metadata fault');
@@ -68,8 +66,7 @@ foreach ([false, [], ['dev' => 7, 'ino' => 19]] as $metadata) {
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
         $rows[] = [$result, $caught === $failure, $events, is_resource($GLOBALS['handle'])];
     }
-}
-PHP)));
+PHP));
     }
 
     public function testLiveMetadataFaultsStillCloseBeforePropagation(): void

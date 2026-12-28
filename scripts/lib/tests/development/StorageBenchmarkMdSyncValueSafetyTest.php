@@ -2,10 +2,9 @@
 /** Verify RAID activity raw-value guards and scan ordering through isolated filesystem probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class StorageBenchmarkMdSyncValueSafetyTest extends TextContainerTestCase
+class StorageBenchmarkMdSyncValueSafetyTest extends CaseRowsTestCase
 {
     private const ACTIONS = ['resync', 'recover', 'check', 'repair', 'reshape'];
 
@@ -21,15 +20,14 @@ PHP, ['$scan']));
     public function testNulValuesCannotBecomeRecognizedActivitiesAfterTrimming(): void
     {
         $this->assertSame(array_fill(0, 25, [null, $this->scanEvents(['md0'])]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($actions as $action) {
+            $this->pmssRunCaseRowsFixture($this->fixture(), self::ACTIONS, <<<'PHP'
+    $action = $case;
     foreach (["\0".$action, $action."\0", " \0".$action."\0\n", $action."\0suffix",
         substr($action, 0, 2)."\0".substr($action, 2)] as $raw) {
         $GLOBALS['values'] = [$first => $raw];
         $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkMdSyncBusy', ['/fixture/sys/block']);
     }
-}
-PHP)));
+PHP));
     }
 
     public function testValidActivityNamesKeepWhitespaceNormalizationAndResultBytes(): void
@@ -38,14 +36,13 @@ PHP)));
         foreach (self::ACTIONS as $action) {
             $expected = array_merge($expected, array_fill(0, 3, ['md0 '.$action, $this->scanEvents(['md0'])]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($actions as $action) {
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), self::ACTIONS, <<<'PHP'
+    $action = $case;
     foreach ([$action, $action."\n", " \t".$action."\r\n"] as $raw) {
         $GLOBALS['values'] = [$first => $raw];
         $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkMdSyncBusy', ['/fixture/sys/block///']);
     }
-}
-PHP)));
+PHP));
     }
 
     public function testUnavailableAndInactiveValuesKeepNullAndContinueToTheFirstBusyArray(): void
@@ -80,8 +77,7 @@ PHP)));
     /** Load scripts/lib/storageBenchmark.php with all RAID discovery and reads intercepted. */
     private function fixture(): string
     {
-        return $this->pmssInputObservationFixture('BenchmarkMdSyncValueFixture', 'scripts/lib/storageBenchmark.php',
-            '$actions = '.var_export(self::ACTIONS, true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('BenchmarkMdSyncValueFixture', 'scripts/lib/storageBenchmark.php', <<<'PHP'
 function glob($pattern) { return observe(['glob', $pattern], array_keys($GLOBALS['values']), 'glob'); }
 function is_readable($path) { return observe(['readable', $path], ($GLOBALS['unreadable'] ?? null) !== $path, 'readable'); }
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['values'][$path], 'read'); }

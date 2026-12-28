@@ -1,7 +1,6 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** File-backed benchmark faults release reservations without running disk probes. */
@@ -54,8 +53,9 @@ PHP));
     public function testCleanupThrowablesRetainPrecedenceAndShutdownRetry(): void
     {
         $this->assertSame(array_fill(0, 16, [true, true, true, true]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['cleanup', 'unlink'] as $phase) foreach ([null, 'signals', 'preallocate', 'after-yield'] as $stage) {
+            $this->pmssRunCaseRowsFixture($this->fixture(), ['cleanup', 'unlink'], <<<'PHP'
+$phase = $case;
+foreach ([null, 'signals', 'preallocate', 'after-yield'] as $stage) {
     foreach (caseKinds([$phase => 'cleanup fault']) as $type) {
         $cleanupFault = $GLOBALS['faults'][$phase];
         if ($stage !== null) $GLOBALS['faults'][$stage] = new \RuntimeException('original fault');
@@ -72,7 +72,7 @@ foreach (['cleanup', 'unlink'] as $phase) foreach ([null, 'signals', 'preallocat
             $lastEvent === $phase, !$GLOBALS['present'] && $GLOBALS['events'] === ['cleanup', 'unlink']];
     }
 }
-PHP)));
+PHP));
     }
 
     /** Intercept scripts/lib/storageBenchmark/file.php allocation, signals, jobs and removal in memory. */
