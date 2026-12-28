@@ -74,9 +74,9 @@ foreach ($cases as [$match, $cleanup, $supplied, $retired]) {
         ? new $cleanup('cleanup failure') : null;
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\__OPENER__', ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$GLOBALS['metadata']]);
     $fault = $caught === null ? null : ($caught === $GLOBALS['cleanupFault'] ? 'cleanup' : 'match');
-    $expectedFault = $fault === null ? null : $GLOBALS[$fault.'Fault'];
     $rows[] = [is_resource($result) && $result === $GLOBALS['stream'], $result === false,
-        is_resource($GLOBALS['stream']), $GLOBALS['metadata'], $fault, $caught === $expectedFault, $events];
+        is_resource($GLOBALS['stream']), $GLOBALS['metadata'], $fault,
+        $caught === ($fault === null ? null : $GLOBALS[$fault.'Fault']), $events];
     // Successful transfers and simulated false closes remain live until after observation.
     pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
 }

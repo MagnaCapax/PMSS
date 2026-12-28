@@ -14,10 +14,9 @@ final class RuntimeLockResultSafetyTest extends FunctionObservationTestCase
         $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
             $this->fixture().TextContainerTestCase::pmssTextContainerSource('held', <<<'PHP'
     $failures = []; $context = \stream_context_create();
-    $values = array_merge([false, null, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', 'held', $context], $containers);
     $skip = new \RuntimeException('skip');
     $onBusy = static function ($message) use ($skip): void { observe(['busy', $message], null, 'busy'); throw $skip; };
-    foreach ($values as $index => $value) {
+    foreach (array_merge([false, null, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', 'held', $context], $containers) as $index => $value) {
         // A live stream is the valid case below; every other container must be refused.
         if ($value === $stream) continue;
         $GLOBALS['lockResult'] = $value;

@@ -90,9 +90,8 @@ PHP, ['observe', 'operationObserve', 'operationCaptureObserve'])
     $GLOBALS['stream'] = null;
     $GLOBALS['faults'] = ['open' => $outcome === 'RuntimeException' || $outcome === 'Error' ? new $outcome('open failure') : null];
     [$result, $caught, $events] = operationCaptureObserve($opener, [$path, $mode, 0077]);
-    $live = is_resource($GLOBALS['stream']);
     $rows[] = [is_resource($result) ? null : $result,
-        $live && $result === $GLOBALS['stream'], $caught === $GLOBALS['faults']['open'], $GLOBALS['mask'], $events];
+        is_resource($GLOBALS['stream']) && $result === $GLOBALS['stream'], $caught === $GLOBALS['faults']['open'], $GLOBALS['mask'], $events];
     pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
 PHP));
     }

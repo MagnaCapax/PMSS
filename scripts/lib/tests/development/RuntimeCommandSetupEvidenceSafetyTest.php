@@ -21,9 +21,9 @@ class RuntimeCommandSetupEvidenceSafetyTest extends FunctionObservationTestCase
             if ($stage !== 'blocking-1') $expected[] = ['blocking', 2, false];
             if ($stdinLive) $expected[] = 'close-0';
             $expected = array_merge($expected, ['close-1', 'close-2', 'terminate', 'reap']);
-            $result = ['rc' => 17, 'stdout' => '', 'stderr' => 'proc_open pipes unavailable',
-                'timed_out' => false, 'launch_failed' => false, 'pipe_failed' => true];
-            if (setupObserve($stage, $value, $stdinLive) !== [$result, true, false, $expected]
+            if (setupObserve($stage, $value, $stdinLive) !== [
+                ['rc' => 17, 'stdout' => '', 'stderr' => 'proc_open pipes unavailable',
+                    'timed_out' => false, 'launch_failed' => false, 'pipe_failed' => true], true, false, $expected]
                 || !is_resource($stream) || ftell($stream) !== 0) {
                 $failures[] = [$stage, gettype($value), $stdinLive];
             }

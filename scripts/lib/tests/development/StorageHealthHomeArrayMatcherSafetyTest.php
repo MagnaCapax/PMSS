@@ -12,10 +12,9 @@ final class StorageHealthHomeArrayMatcherSafetyTest extends TextContainerTestCas
     {
         $this->assertSame([[], true, false, 0, 0, 0],
             $this->pmssRunTextContainerRowsFixture($this->fixture(), 'md7', <<<'PHP'
-    $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers);
     // Both the capture row and its selected group must have native shapes.
     $cases = ['', 'md7'];
-    foreach ($values as $value) {
+    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) {
         array_push($cases, $value, [0 => '/md7'], [1 => $value]);
     }
     foreach ($cases as $index => $captures) {
