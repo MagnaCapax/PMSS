@@ -2,10 +2,9 @@
 /** Verify SCGI cleanup results and fault precedence without opening host sockets. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RtorrentScgiCleanupSafetyTest extends InputObservationTestCase
+class RtorrentScgiCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testEveryReturnPathClosesOnceAndRetainsCleanupFaultIdentity(): void
     {
@@ -71,7 +70,7 @@ class RtorrentScgiCleanupSafetyTest extends InputObservationTestCase
     /** Intercept scripts/lib/rtorrent/scgi/transport.php I/O and clock; count leaks before fixture cleanup. */
     private function runCases(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationFixture('ScgiCleanupFixture',
+        return $this->pmssRunCaseRowsFixture($this->pmssObservationFixture('ScgiCleanupFixture',
             'scripts/lib/rtorrent/scgi/transport.php', <<<'PHP'
 // A child-only cap keeps the overflow branch small; no production constants change.
 define('RTORRENT_SCGI_MAX_RESPONSE_BYTES', 8);
@@ -100,7 +99,7 @@ function fread($handle, $length) {
 function stream_get_meta_data($handle) { return observe('meta', ['timed_out' => $GLOBALS['case'] === 'timed-out']); }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['close']); }
 PHP
-            , ['observe', 'releaseThenObserve']).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['observe', 'releaseThenObserve']), $cases, <<<'PHP'
     [$case, $phase, $kind, $close] = $case;
     $GLOBALS['case'] = $case;
     $GLOBALS['events'] = $GLOBALS['handles'] = $GLOBALS['faults'] = [];
@@ -117,6 +116,6 @@ PHP
     [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\rtorrentScgiSend',
         $GLOBALS['handles'], ['/fixture/scgi.socket', "request\0bytes", 1]);
     $rows[] = [$result, $caught === $expectedFault, $live, $GLOBALS['events']];
-PHP));
+PHP);
     }
 }

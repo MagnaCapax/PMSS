@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Memory-only acquisition faults for scripts/lib/user/restart.php. */
-class RestartUserLockCleanupSafetyTest extends InputObservationTestCase
+class RestartUserLockCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testFirstLockClosesWhenSecondLockAcquisitionThrows(): void
     {
@@ -42,7 +41,7 @@ class RestartUserLockCleanupSafetyTest extends InputObservationTestCase
             array_push($expected, ...array_fill(0, 2,
                 [$expectedReason, $expectedResult, true, $live, $success, $closed, $events, $expectedArguments]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('RestartUserLockCleanupFixture', 'scripts/lib/user/restart.php', <<<'PHP'
 function pmssRuntimeLockPath($name) {
     return observe(strpos($name, 'pmss-userRestart-') === 0 ? 'path-restart' : 'path-recreate', '/fixture/locks/'.$name);
@@ -60,7 +59,7 @@ function fclose($handle) {
     return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false');
 }
 PHP
-            , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS), $cases, <<<'PHP'
     [$case, $falseAt, $busy, $stages] = $case;
     foreach (caseKinds($stages, true, ' fault') as $kind) {
         $GLOBALS['arguments'] = [];
@@ -76,6 +75,6 @@ PHP
             $live, $transferred, $GLOBALS['closedOwned'], $GLOBALS['events'], $GLOBALS['arguments']];
         resourcesClose();
     }
-PHP)));
+PHP));
     }
 }

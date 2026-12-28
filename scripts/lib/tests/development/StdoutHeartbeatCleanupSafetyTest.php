@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Heartbeat ownership faults use memory streams without spawning or signalling a child. */
-final class StdoutHeartbeatCleanupSafetyTest extends InputObservationTestCase
+final class StdoutHeartbeatCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testStartupAndStopFaultsStillReleaseTheChild(): void
     {
@@ -31,7 +30,7 @@ final class StdoutHeartbeatCleanupSafetyTest extends InputObservationTestCase
                 [$started ? 42 : null, null, $started ? true : null, false, false,
                     $events, [true, true], true, $failure === '' ? null : $failure.' failure', true]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('HeartbeatCleanupFixture', 'scripts/lib/runtime/stdoutHeartbeat.php', <<<'PHP'
 function getmypid() { return 1234; }
 function proc_open($command, $descriptor, &$pipes) {
@@ -50,8 +49,8 @@ function proc_close($process) {
     return releaseThenObserve('close', $process, 0);
 }
 PHP
-            , ['caseKinds', 'observe', 'operationCapture', 'processOpen', 'releaseThenObserve', 'resourcesClose'], ['commandProcess.php'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['caseKinds', 'observe', 'operationCapture', 'processOpen', 'releaseThenObserve', 'resourcesClose'], ['commandProcess.php']),
+            $cases, <<<'PHP'
     [$phase, $cleanupPhase, $cleanupType] = $case;
 foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
     $GLOBALS['cleared'] = [];
@@ -76,6 +75,6 @@ foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as 
     resourcesClose();
     unset($GLOBALS['PMSS_STDOUT_HEARTBEAT_PROCESS']);
 }
-PHP)));
+PHP));
     }
 }

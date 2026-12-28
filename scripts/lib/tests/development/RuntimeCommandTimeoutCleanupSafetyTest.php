@@ -2,10 +2,9 @@
 /** Verify timeout finalization releases its child after termination faults without real processes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RuntimeCommandTimeoutCleanupSafetyTest extends InputObservationTestCase
+class RuntimeCommandTimeoutCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testTimeoutFinalizationReapsBeforeLoggingAndPreservesFaultPrecedence(): void
     {
@@ -28,7 +27,7 @@ class RuntimeCommandTimeoutCleanupSafetyTest extends InputObservationTestCase
             }
         }
         // Load the real finalizer and shared cleanup into the process interception namespace.
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('CommandTimeoutCleanupFixture', 'scripts/lib/runtime/commandProcess.php', <<<'PHP'
 function pmssCommandTimeoutTerminate($process) { return observe('terminate', $GLOBALS['signal']); }
 function proc_close($process) { return release('reap', $process, $GLOBALS['closeResult']); }
@@ -38,8 +37,8 @@ function pmssTimeoutFireLog(...$arguments) {
     observe('log');
 }
 PHP
-            , ['caseKinds', 'operationCaptureAndClose', 'observe', 'processOpen', 'release'], ['commandTimeoutClose.php'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['caseKinds', 'operationCaptureAndClose', 'observe', 'processOpen', 'release'], ['commandTimeoutClose.php']),
+            $cases, <<<'PHP'
 [$signal, $closeResult, $phases] = $case;
 foreach (caseKinds($phases, $phases !== []) as $kind) {
     // Distinct families expose which failure wins when termination and reaping both throw.
@@ -54,6 +53,6 @@ foreach (caseKinds($phases, $phases !== []) as $kind) {
     $expectedFault = $phases === [] ? null : $GLOBALS['faults'][end($phases)];
     $rows[] = [$result, $caught === $expectedFault, $live, $GLOBALS['events'], $GLOBALS['log']];
 }
-PHP)));
+PHP));
     }
 }

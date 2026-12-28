@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Unpublished staging cleanup in scripts/lib/lighttpd/userFileReplace.php survives close faults. */
-class ManagedFileReplacementCleanupSafetyTest extends InputObservationTestCase
+class ManagedFileReplacementCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testCloseFaultsStillAttemptStagingRemovalWithoutRemovingPublishedFiles(): void
     {
@@ -40,7 +39,7 @@ class ManagedFileReplacementCleanupSafetyTest extends InputObservationTestCase
             ];
             array_push($expected, $row, $row);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('ManagedReplacementCleanupFixture', 'scripts/lib/lighttpd/userFileReplace.php', <<<'PHP'
 // Only memory streams are real; no filesystem path is opened, renamed or removed.
 function pmssManagedAccountHomePath($path) { return false; }
@@ -74,8 +73,8 @@ function fclose($handle) {
     return !in_array('close-false', explode('+', $GLOBALS['case']), true);
 }
 function unlink($path) { $GLOBALS['unlinks'][] = $path; return caseObserve('unlink'); }
-PHP, ['caseObserve', 'caseKinds', 'caseFaultKeys', 'fault', 'operationCaptureAndClose', 'pipeOpen'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+PHP, ['caseObserve', 'caseKinds', 'caseFaultKeys', 'fault', 'operationCaptureAndClose', 'pipeOpen']),
+            $cases, <<<'PHP'
     // Distinct fault objects expose which operation won when several stages throw.
     foreach (caseKinds(caseFaultKeys($case, ['success'])) as $kind) {
         $GLOBALS['unlinks'] = [];
@@ -91,6 +90,6 @@ PHP, ['caseObserve', 'caseKinds', 'caseFaultKeys', 'fault', 'operationCaptureAnd
             $live, $GLOBALS['published'], $GLOBALS['events'],
             $GLOBALS['unlinks'], $GLOBALS['content'], $GLOBALS['verified'], $GLOBALS['rename'], $GLOBALS['prepared']];
     }
-PHP)));
+PHP));
     }
 }

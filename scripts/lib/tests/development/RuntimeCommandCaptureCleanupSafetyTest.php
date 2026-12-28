@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Capture faults use memory streams; no child, signal, clock delay or host I/O. */
-class RuntimeCommandCaptureCleanupSafetyTest extends InputObservationTestCase
+class RuntimeCommandCaptureCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testReadyChildIsReleasedAfterObservationAndFinalizationFaults(): void
     {
@@ -41,7 +40,7 @@ class RuntimeCommandCaptureCleanupSafetyTest extends InputObservationTestCase
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('CommandCaptureCleanupFixture', 'scripts/lib/runtime/commandProcess.php', <<<'PHP'
 function pmssCommandProcessGroupWrap($command, $timeout) { return $command; }
 function pmssProcessPipeDescriptorSpec() { return [0 => [], 1 => [], 2 => []]; }
@@ -76,8 +75,8 @@ function pmssCommandTimeoutClose($process, ...$unused) {
     return releaseThenObserve('timeout-log', $process, 124);
 }
 PHP
-            , ['caseKinds', 'operationCaptureAndClose', 'observe', 'processOpen', 'releaseThenObserve'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['caseKinds', 'operationCaptureAndClose', 'observe', 'processOpen', 'releaseThenObserve']),
+            $cases, <<<'PHP'
     [$inherited, $seconds, $timeout, $phases] = $case;
 foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
     $GLOBALS['cleanup'] = false; $GLOBALS['timeout'] = $timeout;
@@ -87,6 +86,6 @@ foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
     foreach ($GLOBALS['events'] as $phase) $expected = $GLOBALS['faults'][$phase] ?? $expected;
     $rows[] = [$result, $caught === $expected, $live, $GLOBALS['events']];
 }
-PHP)));
+PHP));
     }
 }

@@ -2,10 +2,9 @@
 /** Verify cleanup ownership and fault precedence in both independently delivered regular-file openers. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RegularFileOpenCleanupSafetyTest extends InputObservationTestCase
+class RegularFileOpenCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testRejectedInodesClearMetadataRegardlessOfCleanupReturnEvidence(): void
     {
@@ -79,7 +78,7 @@ class RegularFileOpenCleanupSafetyTest extends InputObservationTestCase
     /** Keep the real opener and inode matcher; only native boundaries use memory streams. */
     private function observeOpens(string $prefix, array $cases): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationFixture('RegularFileOpenCleanupFixture',
+        return $this->pmssRunCaseRowsFixture($this->pmssObservationFixture('RegularFileOpenCleanupFixture',
             $prefix === 'pmss' ? 'scripts/lib/runtime/filesystem.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', <<<'PHP'
 function clearstatcache($clear, $path) { observe('cache'); }
 function lstat($path) { return observe('lstat', $GLOBALS['stat']); }
@@ -103,8 +102,8 @@ function fclose($handle) {
 }
 PHP
             , ['observe', 'releaseThenObserve'], $prefix === 'pmss' ? ['filesystemStream.php'] : [])
-            .'$opener = '.var_export('RegularFileOpenCleanupFixture\\'.$prefix.'RegularFileOpenVerified', true).';'
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            .'$opener = '.var_export('RegularFileOpenCleanupFixture\\'.$prefix.'RegularFileOpenVerified', true).';',
+            $cases, <<<'PHP'
     $case += [3 => null, 4 => null, 5 => null, 6 => false];
     [$supplied, $scenario, $closeResult, $phase, $kind, $closeKind, $before] = $case;
     $GLOBALS['stat'] = ['mode' => 0100600, 'dev' => 7, 'ino' => 19];
@@ -124,6 +123,6 @@ PHP
         // Successful transfers and failed closes remain observable before fixture-owned release.
         \pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
     }
-PHP));
+PHP);
     }
 }

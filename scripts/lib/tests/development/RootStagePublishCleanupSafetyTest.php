@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Publication faults must release the acquired child before diagnostic capture. */
-class RootStagePublishCleanupSafetyTest extends InputObservationTestCase
+class RootStagePublishCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testReapingFaultsAttemptOwnedChildCleanupBeforeStderrInspection(): void
     {
@@ -53,7 +52,7 @@ class RootStagePublishCleanupSafetyTest extends InputObservationTestCase
             ];
             array_push($expected, $row, $row);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('RootStagePublishCleanupFixture', 'scripts/lib/lighttpd/rootStagePublish.php', <<<'PHP'
 // All process operations are intercepted; only memory streams are acquired.
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'reap+terminate-unavailable'; }
@@ -83,8 +82,8 @@ function fread($handle, $length) { $GLOBALS['readLength'] = $length; return obse
 function pmssLogControlCharactersReplace($value) { return observeFirst('sanitize', $value); }
 function fclose($handle) { observeFirst('capture-close'); return \fclose($handle); }
 PHP
-            , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS, ['../runtime/commandProcess.php'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS, ['../runtime/commandProcess.php']),
+            $cases, <<<'PHP'
     foreach (caseKinds(caseFaultKeys($case, ['success', 'terminate-unavailable'])) as $kind) {
         // Distinct throwable objects expose which combined fault took precedence.
         $GLOBALS['counts'] = [];
@@ -96,6 +95,6 @@ PHP
         // Even a failing implementation must not retain the fixture's memory streams.
         resourcesClose();
     }
-PHP)));
+PHP));
     }
 }

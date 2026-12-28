@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Pipe setup faults use memory streams; no command or signal reaches the host. */
-class RuntimeCommandFailureCleanupSafetyTest extends InputObservationTestCase
+class RuntimeCommandFailureCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testFailedPipeSetupAttemptsEveryCleanupStage(): void
     {
@@ -58,7 +57,7 @@ class RuntimeCommandFailureCleanupSafetyTest extends InputObservationTestCase
                 'timed_out' => false, 'launch_failed' => false, 'pipe_failed' => true] : null;
             array_push($expected, ...array_fill(0, $phases === [] ? 1 : 2, [$result, true, false, $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('CommandFailureCleanupFixture', 'scripts/lib/runtime/commandPipes.php', <<<'PHP'
 function pmssCommandProcessGroupWrap($command, $timeout) { return $command; }
 function proc_open($command, $descriptor, &$pipes, $cwd, $env) {
@@ -88,8 +87,8 @@ function proc_terminate($process) { return observe('terminate', !$GLOBALS['retur
 function proc_close($process) { return releaseThenObserve('reap', $process, -1); }
 PHP
             // Keep the real all-pipe cleanup traversal inside the process fixture.
-            , ['caseKinds', 'operationCaptureAndClose', 'observe', 'processOpen', 'pipeOpen', 'releaseThenObserve'], ['commandProcess.php'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['caseKinds', 'operationCaptureAndClose', 'observe', 'processOpen', 'pipeOpen', 'releaseThenObserve'], ['commandProcess.php']),
+            $cases, <<<'PHP'
     [$case, $phases, $returnFalse] = $case;
 foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
     $GLOBALS['stdinFailed'] = false;
@@ -109,6 +108,6 @@ foreach (caseKinds($phases, $phases !== [], ' failure') as $type) {
     $expected = $GLOBALS['faults']['reap'] ?? $GLOBALS['faults']['terminate'] ?? $expected;
     $rows[] = [$result, $caught === $expected, $live, $GLOBALS['events']];
 }
-PHP)));
+PHP));
     }
 }

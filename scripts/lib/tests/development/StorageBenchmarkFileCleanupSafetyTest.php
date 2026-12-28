@@ -2,11 +2,10 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** File-backed benchmark faults release reservations without running disk probes. */
-class StorageBenchmarkFileCleanupSafetyTest extends InputObservationTestCase
+class StorageBenchmarkFileCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testFailuresCleanBeforePropagationAndShutdownRetainsItsRetry(): void
     {
@@ -31,8 +30,8 @@ class StorageBenchmarkFileCleanupSafetyTest extends InputObservationTestCase
                 $reserved && ($kind === 'replacement' || ($kind === 'unlink-false' && $stage === 'register')), $trace,
             ]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .\pmssTestingCaseRowsSource($stages, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(),
+            $stages, <<<'PHP'
     $stage = $case;
     foreach (['owned', 'replacement', 'unlink-false'] as $kind) {
         foreach (caseKinds($stage === null ? [] : [$stage => 'benchmark fault']) as $type) {
@@ -48,7 +47,7 @@ class StorageBenchmarkFileCleanupSafetyTest extends InputObservationTestCase
                 $beforeShutdown, $GLOBALS['present'], $GLOBALS['events']];
         }
     }
-PHP)));
+PHP));
     }
 
     /** A cleanup throwable takes finally precedence; the captured shutdown callback can still retry. */

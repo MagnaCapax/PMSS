@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Sendmail lifetime faults use memory streams without starting a mail process. */
-class SupportSendmailCleanupSafetyTest extends InputObservationTestCase
+class SupportSendmailCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testPipeValidationAndCloseFailuresStillReapTheProcess(): void
     {
@@ -54,7 +53,7 @@ class SupportSendmailCleanupSafetyTest extends InputObservationTestCase
             array_push($expected, ...array_fill(0, $phase === '' ? 1 : 2, [$message, true, false, $events, $launch, $write]));
         }
         $this->assertSame($expected,
-            $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('SupportSendmailCleanupFixture', 'etc/skel/bin/pmssSupport/localProcess.php', <<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('SupportSendmailCleanupFixture', 'etc/skel/bin/pmssSupport/localProcess.php', <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function proc_open($command, $spec, &$pipes) {
     launchRecord([$command, $spec]);
@@ -81,8 +80,8 @@ function fclose($handle) { releaseThenObserve('close '.$GLOBALS['names'][(int) $
 function proc_close($process) { return releaseThenObserve('reap', $process, $GLOBALS['case'] === 'exit' ? 9 : 0); }
 PHP
         // Exercise the real pipe cleanup traversal alongside the transport.
-            , ['caseKinds', 'launchRecord', 'observe', 'operationMessageTrace', 'pipeOpen', 'processOpen', 'releaseThenObserve'], ['envelope.php', 'sendmail.php'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['caseKinds', 'launchRecord', 'observe', 'operationMessageTrace', 'pipeOpen', 'processOpen', 'releaseThenObserve'], ['envelope.php', 'sendmail.php']),
+            $cases, <<<'PHP'
     [$case, $phase, $reapType] = $case;
 foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
     $GLOBALS['case'] = $case;
@@ -93,6 +92,6 @@ foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as 
         ['/fixture/send mail', ['from' => 'sender@example.invalid', 'to' => 'support@example.invalid', 'data' => "message\n"]],
         $GLOBALS['faults']['reap'] ?? $GLOBALS['faults'][$phase] ?? null), 1), [$GLOBALS['launch'], $GLOBALS['write']]);
 }
-PHP)));
+PHP));
     }
 }

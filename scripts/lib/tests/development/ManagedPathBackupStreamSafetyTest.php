@@ -2,10 +2,9 @@
 /** Verify managed backup stream ownership, retirement and original-fault preservation. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class ManagedPathBackupStreamSafetyTest extends InputObservationTestCase
+class ManagedPathBackupStreamSafetyTest extends CaseRowsTestCase
 {
     public function testInvalidAndRetiredStreamsCannotAuthorizeBackupOrReplacement(): void
     {
@@ -48,7 +47,7 @@ class ManagedPathBackupStreamSafetyTest extends InputObservationTestCase
             $result = $fault !== null ? null : ($operation === 'write' ? $success : ($success ? $backup : ''));
             $expected[] = [$result, true, 0, true, $events, $logs, $bytes];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationFixture('ManagedBackupStreamFixture', 'scripts/lib/update/managedPathBackup.php',
                 'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystemStream.php', true).';'.<<<'PHP'
 function pmssManagedPathIsSafe($path, $label, $logger) { return true; }
@@ -101,7 +100,7 @@ function unlink($path) { $GLOBALS['events'][] = 'unlink'; return true; }
 function date($format) { return 'stamp'; }
 function pmssWriteManagedPathFile(...$args) { $GLOBALS['events'][] = 'write'; return true; }
 PHP
-            , ['warningsThrow']).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['warningsThrow']), $cases, <<<'PHP'
     [$operation, $case, $fault] = $case;
     $GLOBALS['failure'] = $fault === null ? null : new $fault('retired');
     $GLOBALS['handles'] = []; $GLOBALS['events'] = []; $GLOBALS['bytes'] = null; $logs = [];
@@ -113,6 +112,6 @@ PHP
         ? 'pmssCreateManagedPathBackup' : 'pmssWriteManagedPathFileWithBackup'), $GLOBALS['handles'], $args);
     $rows[] = [$result, $caught === $GLOBALS['failure'], $live, is_resource($GLOBALS['context']),
         $GLOBALS['events'], $logs, $GLOBALS['bytes']];
-PHP)));
+PHP));
     }
 }

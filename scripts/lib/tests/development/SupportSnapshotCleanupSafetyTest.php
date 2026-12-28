@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Snapshot cleanup faults use memory streams and never create account files. */
-class SupportSnapshotCleanupSafetyTest extends InputObservationTestCase
+class SupportSnapshotCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testIncompleteSnapshotRemovalSurvivesCloseFailures(): void
     {
@@ -39,7 +38,7 @@ class SupportSnapshotCleanupSafetyTest extends InputObservationTestCase
                     $trace, $removed, [$path, 'x', 0077], $write]));
         }
         $this->assertSame($expected,
-            $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('SupportSnapshotCleanupFixture', 'etc/skel/bin/pmssSupport/diagnostics.php', <<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('SupportSnapshotCleanupFixture', 'etc/skel/bin/pmssSupport/diagnostics.php', <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 // Isolate account paths, modes and ownership from the host filesystem.
 function is_dir($path) { return true; }
@@ -70,7 +69,7 @@ function unlink($path) {
 }
 function pmssSupportLocalRegularFilePathIsReadable($path) { return observe('verify', true); }
 PHP
-            , ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve']).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve']), $cases, <<<'PHP'
 [$case, $phase, $closeType] = $case;
 foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
     if ($closeType !== '') $GLOBALS['faults']['close'] = new $closeType('close failure');
@@ -80,6 +79,6 @@ foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as 
         [['home' => '/fixture/fixtur01', 'body' => "snapshot bytes\n"], ['snapshotDirectory' => '.support/requests']],
         $GLOBALS['faults']['close'] ?? $GLOBALS['faults'][$phase] ?? null), [$GLOBALS['removed'], $GLOBALS['open'], $GLOBALS['write']]);
 }
-PHP)));
+PHP));
     }
 }

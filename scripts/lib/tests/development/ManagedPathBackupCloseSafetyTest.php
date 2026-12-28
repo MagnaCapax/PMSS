@@ -2,11 +2,10 @@
 /** Verify backup metadata, close and permission results before publication or managed-file replacement. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-class ManagedPathBackupCloseSafetyTest extends InputObservationTestCase
+class ManagedPathBackupCloseSafetyTest extends CaseRowsTestCase
 {
     public function testCloseFailuresCannotAuthorizeBackupOrReplacement(): void
     {
@@ -60,7 +59,7 @@ class ManagedPathBackupCloseSafetyTest extends InputObservationTestCase
                 $expected[] = [$operation === 'write' ? $success : ($success ? $backup : ''), true, 0, $events, $logs];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('ManagedBackupCloseFixture', 'scripts/lib/update/managedPathBackup.php',
                 'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystemStream.php', true).';'.<<<'PHP'
 // Acquisition and copying are isolated; only real memory streams are opened.
@@ -92,8 +91,8 @@ function date($format) { return 'stamp'; }
 function pmssWriteManagedPathFile($path, $contents, $label, $logger, $owner, $group, $mode, $failure) {
     return observe(['write', $path, $contents, $mode], true, 'write');
 }
-PHP, ['observe', 'releaseThenObserve', 'operationObserve'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+PHP, ['observe', 'releaseThenObserve', 'operationObserve']),
+            $cases, <<<'PHP'
     [$operation, $snapshot, $sourceClosed, $targetClosed, $modeSet] = $case;
     $GLOBALS['handles'] = []; $logs = [];
     $logger = static function ($line) use (&$logs) { $logs[] = $line; };
@@ -104,6 +103,6 @@ PHP, ['observe', 'releaseThenObserve', 'operationObserve'])
         [__NAMESPACE__.'\\'.($operation === 'backup' ? 'pmssCreateManagedPathBackup' : 'pmssWriteManagedPathFileWithBackup'),
             &$GLOBALS['handles'], $arguments]);
     $rows[] = [$result, $caught === null, $live, $events, $logs];
-PHP)));
+PHP));
     }
 }

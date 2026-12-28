@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Exercise scripts/lib/rtorrent/portReservation.php without allocating real ports or files. */
-class RtorrentPortReservationCleanupSafetyTest extends InputObservationTestCase
+class RtorrentPortReservationCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testExclusiveReservationsRollBackAfterCloseAndReadabilityFaults(): void
     {
@@ -48,7 +47,7 @@ class RtorrentPortReservationCleanupSafetyTest extends InputObservationTestCase
             array_push($expected, ...array_fill(0, $phase === '' ? 1 : 2,
                 [$message === null ? 4000 : null, $message, true, false, $events, $open, $removed]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('RtorrentPortReservationCleanupFixture', 'scripts/lib/rtorrent/portReservation.php', <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function pmssPathTargetIsSafe($path, $absolute) { return true; }
@@ -71,8 +70,8 @@ function unlink($path) {
     return observe('unlink', $GLOBALS['case'] !== 'unlink-false');
 }
 PHP
-            , ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['caseKinds', 'observe', 'operationMessageTrace', 'pipeOpen', 'releaseThenObserve']),
+            $cases, <<<'PHP'
     [$case, $phase, $cleanupType] = $case;
 foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as $type) {
     $GLOBALS['removed'] = [];
@@ -81,6 +80,6 @@ foreach (caseKinds($phase === '' ? [] : [$phase], $phase !== '', ' failure') as 
     $rows[] = array_merge(operationMessageTrace(__NAMESPACE__.'\\pmssRtorrentPortReserve',
         ['/fixture/ports', 'scgi', 4000, 4000], $GLOBALS['faults']['unlink'] ?? $GLOBALS['faults'][$phase] ?? null), [$GLOBALS['open'], $GLOBALS['removed']]);
 }
-PHP)));
+PHP));
     }
 }
