@@ -2,7 +2,6 @@
 /** Guard completion-marker inputs in scripts/lib/update/managedPath.php without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 class ManagedPathVersionInputSafetyTest extends CaseRowsTestCase
@@ -66,12 +65,12 @@ PHP));
         $this->assertSame(array_merge($expected, ...array_fill(0, 2, [
             [null, [['read', '/fixture/version']], [], true],
             [null, [['read', '/fixture/version'], $write('git/main')], [], true]])),
-            $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationCasesFixture($this->fixture(), $cases, <<<'PHP'
 foreach ($cases as $case) $rows[] = collect(...$case);
 foreach ([new \RuntimeException('fixture'), new \Error('fixture')] as $failure) {
     $rows[] = collect('/fixture/version', 'git/main', true, $failure);
     $rows[] = collect('/fixture/version', 'git/main', true, null, $failure);
 }
-PHP)));
+PHP));
     }
 }

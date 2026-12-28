@@ -2,11 +2,10 @@
 /** Verify CLI entrypoint path matcher evidence without filesystem access or script execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
-final class RuntimeCliPathMatcherSafetyTest extends InputObservationTestCase
+final class RuntimeCliPathMatcherSafetyTest extends CaseRowsTestCase
 {
     public function testOnlyNativeNoMatchMayReachRelativePathValidation(): void
     {
@@ -49,9 +48,9 @@ PHP));
         ];
         $expected = [];
         foreach ($cases as [, $valid, $events]) $expected[] = [$valid, $events];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export(array_column($cases, 0), true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($paths as $path) $rows[] = operationObserve(__NAMESPACE__.'\\pmssCliEntrypointRelativePathIsSafe', [$path]);
-PHP)));
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), array_column($cases, 0), <<<'PHP'
+$rows[] = operationObserve(__NAMESPACE__.'\\pmssCliEntrypointRelativePathIsSafe', [$case]);
+PHP));
     }
 
     public function testNativeNoMatchRetainsResolvedPathBytesAndProbeOrder(): void

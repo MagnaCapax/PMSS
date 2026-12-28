@@ -2,7 +2,6 @@
 /** Validate acquired topology paths in scripts/lib/blockDeviceLeaves.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 class BlockDeviceLeavesObservationSafetyTest extends CaseRowsTestCase
@@ -34,14 +33,13 @@ PHP
         foreach ($paths as $phase => $path) {
             $expected = array_merge($expected, array_fill(0, strlen($path) + 2, $this->refusal($phase)));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($paths as $phase => $path) {
+        $this->assertSame($expected, $this->pmssRunObservationCasesFixture($this->fixture(), $paths, <<<'PHP'
+foreach ($cases as $phase => $path) {
     foreach (array_merge([''], iterator_to_array(\pmssTestingNulInsertions($path))) as $value) {
         $rows[] = walkObserve($phase, $value);
     }
 }
-PHP)
-        ));
+PHP));
     }
 
     /** A singleton without the native glob index supplies no partition path. */

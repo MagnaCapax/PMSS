@@ -2,7 +2,6 @@
 /** Guard partition discovery in scripts/lib/cgroup/readIopsStorage.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 class CgroupPartitionDiscoverySafetyTest extends CaseRowsTestCase
@@ -38,13 +37,11 @@ PHP)
     /** A singleton with no native zero index is not evidence for a parent disk. */
     public function testMissingListIndexStopsBeforeReading(): void
     {
-        $this->assertSame(array_fill(0, 6, [null, self::DISCOVERY_EVENTS]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([[-1 => '/sys/block/sda/sda1/partition'], [7 => '/sys/block/sda/sda1/partition'],
-    ['parent' => '/sys/block/sda/sda1/partition']] as $paths) {
-    foreach ([false, true] as $injected) $rows[] = resolveObserve($paths, $injected);
-}
-PHP)
-        ));
+        $this->assertSame(array_fill(0, 6, [null, self::DISCOVERY_EVENTS]), $this->pmssRunCaseRowsFixture($this->fixture(),
+            [[-1 => '/sys/block/sda/sda1/partition'], [7 => '/sys/block/sda/sda1/partition'],
+                ['parent' => '/sys/block/sda/sda1/partition']], <<<'PHP'
+    foreach ([false, true] as $injected) $rows[] = resolveObserve($case, $injected);
+PHP));
     }
 
     /** A plausible disk basename is insufficient when discovery returns an unrelated path. */
@@ -93,13 +90,11 @@ PHP
         foreach (['/sys/block/sda/dev', '/sys/block/sda1/dev', '/sys/block/sda1/dev', '/sys/block/sda1/dev'] as $path) {
             array_push($expected, ...array_fill(0, 2, ['8:0', array_merge(self::DISCOVERY_EVENTS, [['read', $path]])]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([['/sys/block/sda/sda1/partition'], [], false,
-    ['/sys/block/sda/sda1/partition', '/sys/block/sdb/sda1/partition']] as $paths) {
-    foreach ([false, true] as $injected) $rows[] = resolveObserve($paths, $injected);
-}
-PHP)
-        ));
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(),
+            [['/sys/block/sda/sda1/partition'], [], false,
+                ['/sys/block/sda/sda1/partition', '/sys/block/sdb/sda1/partition']], <<<'PHP'
+    foreach ([false, true] as $injected) $rows[] = resolveObserve($case, $injected);
+PHP));
     }
 
     /** Inject discovery and intercept default or injected reads without filesystem access. */

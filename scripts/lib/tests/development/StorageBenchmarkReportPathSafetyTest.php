@@ -2,11 +2,10 @@
 /** Verify saved benchmark report path refusals and unchanged valid-path observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-class StorageBenchmarkReportPathSafetyTest extends InputObservationTestCase
+class StorageBenchmarkReportPathSafetyTest extends CaseRowsTestCase
 {
     /** Both probe outcomes exercise identical path bytes except for the absolute filename. */
     private const PATHS = ['/fixture/report.jsonl', 'relative.jsonl', '-h', '0', ' report.jsonl ', "tab\tfile"];
@@ -45,7 +44,7 @@ class StorageBenchmarkReportPathSafetyTest extends InputObservationTestCase
     /** Intercept scripts/lib/storageBenchmark/report.php probes and diagnostics without host I/O. */
     private function observe(array $paths, bool $exists): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationFixture('BenchmarkReportPathFixture',
+        return $this->pmssRunObservationCasesFixture($this->pmssObservationFixture('BenchmarkReportPathFixture',
             'scripts/lib/storageBenchmark/report.php', 'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function is_file($path) { return observe(['file', $path], $GLOBALS['exists'], 'file'); }
@@ -53,15 +52,15 @@ function pmssJsonLineFileRead($path) { return observe(['read', $path], [], 'read
 function pmssCliReturnWithStderr($message, $exitCode = 1) { return observe(['error', $message, $exitCode], $exitCode, 'error'); }
 PHP
         )
-            .'$paths = '.var_export($paths, true).'; $GLOBALS["exists"] = '.var_export($exists, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            .'$GLOBALS["exists"] = '.var_export($exists, true).';', $paths, <<<'PHP'
 try {
-    foreach ($paths as $path) {
+    foreach ($cases as $path) {
         [$captured, $events] = operationObserve('pmssTestingStdoutCapture', [__NAMESPACE__.'\\storageBenchmarkShowLast', [$path]]);
         $rows[] = array_merge($captured, [$events]);
     }
 } finally {
     restore_error_handler();
 }
-PHP));
+PHP);
     }
 }
