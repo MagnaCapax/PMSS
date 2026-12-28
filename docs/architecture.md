@@ -613,6 +613,15 @@ Keep the canonical installer/update details under `docs/install.md` and
   ordering, and `homeStats.php` owns aggregate probes and result interpretation.
   Inode-safe session mutation, category JSON publication, ownership checks and
   advisory execution stay with their existing controllers (ADR 0223).
+  The mode-3 whole-tree follow-up inspected category metadata after reviewing
+  CLI parsing, status probes, host statistics, network rendering and rTorrent
+  configuration. Category preservation skips populated local JSON, prefers
+  nonempty source JSON and otherwise reads legacy Qt metadata. Save-path
+  rewriting belongs only to that legacy reader; JSON option normalization has
+  a different contract. No safe, substantial net-negative arc was established
+  within 20 files/2,000 changed lines, so the uncertainty stop applies. Runtime
+  LOC delta: 0; concepts delta: 0; no behavior lock added; simplification remains
+  unmet. Only this record changed; test execution stays on the testing VM/CI.
 - **scripts/lib/update/runtime/profile.php** retains the profiling include and
   shared command/status row capture. `profileCallables.php` owns PHP invocation
   and classified exceptions; `profileSummary.php` normalizes and counts in one
