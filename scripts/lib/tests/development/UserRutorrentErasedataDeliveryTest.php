@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FileModeTestCase.php';
 require_once dirname(__DIR__, 2).'/update/users.php';
 
 /** Lock the browser patch and account delivery without a full ruTorrent replacement. */
-class UserRutorrentErasedataDeliveryTest extends TestCase
+class UserRutorrentErasedataDeliveryTest extends FileModeTestCase
 {
     public function testLegacyBrowserConvergesAndKeepsMetadataOnRepeat(): void
     {
@@ -22,13 +22,9 @@ class UserRutorrentErasedataDeliveryTest extends TestCase
 
         \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
         $this->assertSame($expected, file_get_contents($target));
-        clearstatcache(true, $target);
-        $metadata = stat($target);
-        $this->assertSame(0640, $metadata['mode'] & 0777);
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        clearstatcache(true, $target);
-        $this->assertSame($expected, file_get_contents($target));
-        $this->assertSame($metadata['ino'], stat($target)['ino']);
+        $this->pmssAssertFileUnchanged($target, $expected, function () use ($home): void {
+            \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
+        }, 0640);
     }
 
     public function testBrowserPatchSkipsMissingSymlinkedAndUnrecognizedFiles(): void

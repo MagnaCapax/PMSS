@@ -3,8 +3,9 @@ namespace PMSS\Tests {
 
 require_once dirname(__DIR__, 2).'/update/users.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/FileModeTestCase.php';
 
-class UserRutorrentCompatPatchTest extends TestCase
+class UserRutorrentCompatPatchTest extends FileModeTestCase
 {
     public function testCompatibilityPatchesLegacyTargets(): void
     {
@@ -130,12 +131,9 @@ class UserRutorrentCompatPatchTest extends TestCase
                 \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
                 // Full-file equality preserves zero-rate guards, named channels and unrelated bytes.
                 $this->assertSame($expected, file_get_contents($target));
-                clearstatcache(true, $target);
-                $inode = stat($target)['ino'];
-                \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-                clearstatcache(true, $target);
-                $this->assertSame($expected, file_get_contents($target));
-                $this->assertSame($inode, stat($target)['ino']);
+                $this->pmssAssertFileUnchanged($target, $expected, function () use ($home): void {
+                    \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
+                });
             }
         }
     }
@@ -162,12 +160,9 @@ class UserRutorrentCompatPatchTest extends TestCase
         // Unrelated plugin settings survive the rewrite.
         $this->assertStringContainsString('$recentTrackersMaxCount = 15;', $patched);
 
-        clearstatcache(true, $target);
-        $inode = stat($target)['ino'];
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        clearstatcache(true, $target);
-        $this->assertSame($patched, file_get_contents($target));
-        $this->assertSame($inode, stat($target)['ino']);
+        $this->pmssAssertFileUnchanged($target, $patched, function () use ($home): void {
+            \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
+        });
     }
 
     public function testCreatePluginKeepsAnAccountThatChoseAnotherCreator(): void
@@ -194,12 +189,10 @@ class UserRutorrentCompatPatchTest extends TestCase
 
         \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
         $this->assertSame($expected, file_get_contents($target));
-        $inode = stat($target)['ino'];
         // A second maintenance pass must leave the already-disabled copy untouched.
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        clearstatcache(true, $target);
-        $this->assertSame($expected, file_get_contents($target));
-        $this->assertSame($inode, stat($target)['ino']);
+        $this->pmssAssertFileUnchanged($target, $expected, function () use ($home): void {
+            \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
+        });
     }
 
     public function testSkeletonHddquotaTooltipLabelsTheBurstCeilingAsTemporary(): void
@@ -257,11 +250,9 @@ class UserRutorrentCompatPatchTest extends TestCase
             $target = $this->pmssWriteRelativeFile($home, $path, $legacy);
             \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
             $this->assertSame($expected, file_get_contents($target), $relative);
-            $metadata = stat($target);
-            \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-            clearstatcache(true, $target);
-            $this->assertSame($expected, file_get_contents($target), $relative.' second pass');
-            $this->assertSame($metadata['ino'], stat($target)['ino'], $relative.' must not be rewritten');
+            $this->pmssAssertFileUnchanged($target, $expected, function () use ($home): void {
+                \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
+            }, null, $relative.' second pass must not rewrite the file');
         }
     }
 
@@ -332,11 +323,9 @@ PHP);
             $target = $this->pmssWriteRelativeFile($home, 'www/rutorrent/'.$relative, $roundOne);
             \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
             $this->assertSame($expected, file_get_contents($target), $relative);
-            $inode = stat($target)['ino'];
-            \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-            clearstatcache(true, $target);
-            $this->assertSame($expected, file_get_contents($target), $relative.' second pass');
-            $this->assertSame($inode, stat($target)['ino']);
+            $this->pmssAssertFileUnchanged($target, $expected, function () use ($home): void {
+                \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
+            }, null, $relative.' second pass');
         }
     }
 

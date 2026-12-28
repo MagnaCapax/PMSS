@@ -1,11 +1,24 @@
 <?php
-/** Share permission guards and scoped mode changes for temporary test fixtures. @license GPL-3.0-only */
+/** Share permission guards, scoped mode changes and repeat-write checks for temporary fixtures. @license GPL-3.0-only */
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../tests/common/TestCase.php';
 
 abstract class FileModeTestCase extends TestCase
 {
+    /** Observe an existing fixture around a repeat operation; callers retain the expected bytes and optional mode. */
+    protected function pmssAssertFileUnchanged(string $path, string $expected, callable $operation,
+        ?int $mode = null, string $message = ''): void
+    {
+        clearstatcache(true, $path);
+        $metadata = stat($path);
+        if ($mode !== null) $this->assertSame($mode, $metadata['mode'] & 0777, $message);
+        $operation();
+        clearstatcache(true, $path);
+        $this->assertSame($expected, file_get_contents($path), $message);
+        $this->assertSame($metadata['ino'], stat($path)['ino'], $message);
+    }
+
     /** File modes only bind accounts other than uid 0; keep permission-refusal cases skipped for root. */
     protected function pmssRequireModesToBind(): void
     {

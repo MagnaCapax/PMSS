@@ -3,9 +3,10 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/update/users.php';
+require_once __DIR__.'/../../testing/FileModeTestCase.php';
 require_once __DIR__.'/../fixtures/NodeBrowserTrait.php';
 
-class RutorrentRecreateDeliveryTest extends TestCase
+class RutorrentRecreateDeliveryTest extends FileModeTestCase
 {
     use NodeBrowserTrait;
 
@@ -77,13 +78,9 @@ JS
         $first = file_get_contents($path);
         $this->assertSame($expected, $first);
         $this->assertSame(1, substr_count($first, $replacement));
-        clearstatcache(true, $path);
-        $metadata = stat($path);
-        $this->assertSame(0640, $metadata['mode'] & 0777);
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        clearstatcache(true, $path);
-        $this->assertSame($expected, file_get_contents($path));
-        $this->assertSame($metadata['ino'], stat($path)['ino']);
+        $this->pmssAssertFileUnchanged($path, $expected, function () use ($home): void {
+            \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
+        }, 0640);
         return $first;
     }
 }
