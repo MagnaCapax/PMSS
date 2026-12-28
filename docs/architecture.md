@@ -46,6 +46,20 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- The 2026-12-28 mode-4 DRY inventory examined 5,800 tracked paths and selected
+  3,968 source candidates by extension, PHP prefix or PHP/shell shebang.
+  Six-significant-line comparisons across 1,151 runtime/support candidates
+  outside known bundled and test/testing trees (variable normalization,
+  180-byte minimum) found three overlapping groups spanning three files:
+  `statsHelpers.php`, `storageHealthNotice.php` and `webCgroupMemoryStatus.php`.
+  ADR 0322 requires these independently delivered facades to retain their local
+  preflights until the delivery baseline guarantees the batch loader.
+  `PanelFacadeLoaderCompatibilityTest::testLegacyLoaderLoadsCompleteGroupsInOrder()`
+  also requires the batch API to remain absent with the older loader. The
+  architectural stop applies; no extraction was made. These fingerprints do
+  not exclude other duplication. Runtime LOC delta: 0; concepts delta: 0;
+  consolidation remains unmet. Only this record changed; whitespace/diff review
+  applies, with test execution left to CI/the testing VM.
 - A further 2026-12-22 mode-3 survey ranked tracked runtime PHP sizes beyond
   recent candidates and inspected critical-config backups, traffic reporting,
   quota snapshots, MOTD, Docker lifecycle and system-status probes. Backup/prune
