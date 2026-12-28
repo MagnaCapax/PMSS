@@ -2,10 +2,9 @@
 /** Verify host-statistics availability gates without kernel reads or disk probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-final class HostStatsAvailabilityProbeSafetyTest extends TextContainerTestCase
+final class HostStatsAvailabilityProbeSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedAvailabilityCannotAuthorizeAcquisition(): void
     {
@@ -25,7 +24,7 @@ PHP));
 
     public function testNativeBooleansRetainExactPathsOrderAndResults(): void
     {
-        $this->assertSame(array_fill(0, 36, true), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource([true, false], <<<'PHP'
+        $this->assertSame(array_fill(0, 36, true), $this->pmssRunCaseRowsFixture($this->fixture(), [true, false], <<<'PHP'
 // Keep availability in child top-level scope for the namespace shims.
 $available = $case;
 foreach (['/fixture/target', 'relative', '/', '0', '/fixture/target/', " /fixture/quote'\t"] as $path) {
@@ -36,34 +35,34 @@ foreach (['/fixture/target', 'relative', '/', '0', '/fixture/target/', " /fixtur
             === [$available ? $value : ($kind === 'disk' ? null : 'na'), $events];
     }
 }
-PHP)));
+PHP));
     }
 
     public function testMalformedSelectorsStillStopBeforeTheAvailabilityGate(): void
     {
-        $this->assertSame(array_fill(0, 18, true), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource(
+        $this->assertSame(array_fill(0, 18, true), $this->pmssRunCaseRowsFixture($this->fixture(),
             ['', "\0", "\0/fixture", "/fix\0ture", "/fixture\0", "/fixture\0/target"], <<<'PHP'
     foreach (['stats', 'disk', 'latency'] as $kind) {
         $rows[] = operationObserve(__NAMESPACE__.'\\'.functionName($kind), [$case])
             === [$kind === 'disk' ? null : 'na', $kind === 'latency' ? [['mode']] : []];
     }
-PHP)));
+PHP));
     }
 
     public function testTestModeSkipsBothDirectoryAndLatencyProbes(): void
     {
-        $this->assertSame(array_fill(0, 5, ['na', [['mode']]]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 5, ['na', [['mode']]]), $this->pmssRunCaseRowsFixture($this->fixture().<<<'PHP'
 $GLOBALS['mode'] = true;
 $GLOBALS['faults']['gate'] = new \RuntimeException('unexpected availability probe');
 PHP
-            .\pmssTestingCaseRowsSource(['/fixture/target', '/', 'relative', '', "\0"], <<<'PHP'
+            , ['/fixture/target', '/', 'relative', '', "\0"], <<<'PHP'
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssSystemStatsIopingMs', [$case]);
-PHP)));
+PHP));
     }
 
     public function testProbeFaultsKeepTheirIdentityAndStopLaterAcquisition(): void
     {
-        $this->assertSame(array_fill(0, 12, true), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource(['stats', 'disk', 'latency'], <<<'PHP'
+        $this->assertSame(array_fill(0, 12, true), $this->pmssRunCaseRowsFixture($this->fixture(), ['stats', 'disk', 'latency'], <<<'PHP'
 foreach (['gate', 'acquire'] as $stage) {
     foreach (operationFaultRows([$stage => 'probe failure'], __NAMESPACE__.'\\'.functionName($case), ['/fixture/target'])
         as [$value, $sameFault, $events]) {
@@ -73,7 +72,7 @@ foreach (['gate', 'acquire'] as $stage) {
         $rows[] = $value === null && $sameFault && $events === $expected;
     }
 }
-PHP)));
+PHP));
     }
 
     /** Load both real collectors beside intercepted acquisition; retain their shared parsers. */

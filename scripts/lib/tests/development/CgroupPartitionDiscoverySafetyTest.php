@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class CgroupPartitionDiscoverySafetyTest extends TextContainerTestCase
+class CgroupPartitionDiscoverySafetyTest extends CaseRowsTestCase
 {
     /** The discovery pattern is fixed independently of the observed paths. */
     private const DISCOVERY_EVENTS = [['glob', '/sys/block/*/sda1/partition']];
@@ -64,10 +63,10 @@ PHP)
             "/sys/block/sda/sda1/partition\r", "/sys/block/sd\na/sda1/partition",
         ];
         $this->assertSame(array_fill(0, count($paths) * 2, [null, self::DISCOVERY_EVENTS]),
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($paths, <<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->fixture(), $paths, <<<'PHP'
     $path = $case;
     foreach ([false, true] as $injected) $rows[] = resolveObserve([$path], $injected);
-PHP)
+PHP
         ));
     }
 
@@ -80,10 +79,10 @@ PHP)
             array_push($expected, ...array_fill(0, 2,
                 ['8:0', array_merge(self::DISCOVERY_EVENTS, [['read', '/sys/block/'.$name.'/dev']])]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($names, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $names, <<<'PHP'
     $name = $case;
     foreach ([false, true] as $injected) $rows[] = resolveObserve(['/sys/block/'.$name.'/sda1/partition'], $injected);
-PHP)
+PHP
         ));
     }
 

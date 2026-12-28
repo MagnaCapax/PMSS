@@ -2,10 +2,9 @@
 /** Verify command working-directory evidence without filesystem probes or child launches. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RuntimeCommandCwdEvidenceSafetyTest extends TextContainerTestCase
+class RuntimeCommandCwdEvidenceSafetyTest extends CaseRowsTestCase
 {
     private const FAILURE = ['rc' => 17, 'stdout' => '', 'stderr' => 'unsafe proc_open cwd',
         'timed_out' => false, 'launch_failed' => true, 'pipe_failed' => false];
@@ -29,11 +28,11 @@ PHP));
     public function testMalformedPathBytesStopBeforeDirectoryProbes(): void
     {
         $this->assertSame(array_fill(0, 10, [self::FAILURE, []]),
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource([false, true], <<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->fixture(), [false, true], <<<'PHP'
     foreach (['', "\0", "\0/fixture/work", "/fixture/wo\0rk", "/fixture/work\0"] as $path) {
         $rows[] = captureObserve($path, $case);
     }
-PHP)));
+PHP));
     }
 
     /** Preserve literal paths and the inherited-terminal mode's existing omission of cwd. */
@@ -49,20 +48,20 @@ PHP)));
                 $inherited ? null : $path, null];
             $expected[] = [$failure, $events];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .'$paths = '.var_export($paths, true).';'.\pmssTestingCaseRowsSource([false, true], <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture()
+            .'$paths = '.var_export($paths, true).';', [false, true], <<<'PHP'
     foreach ($paths as $path) $rows[] = captureObserve($path, $case);
-PHP)));
+PHP));
     }
 
     /** Probe exceptions and errors keep their identity without process setup or retry. */
     public function testDirectoryProbeFaultsPropagateBeforeAnyLaunch(): void
     {
         $this->assertSame(array_fill(0, 4, [null, true, [['directory', '/fixture/work']]]),
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource([false, true], <<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->fixture(), [false, true], <<<'PHP'
     array_push($rows, ...operationFaultRows(['directory' => 'directory probe fault'],
         __NAMESPACE__.'\\captureObserve', ['/fixture/work', $case]));
-PHP)));
+PHP));
     }
 
     /** Intercept scripts/lib/runtime/commandProcess.php before any real process can be acquired. */

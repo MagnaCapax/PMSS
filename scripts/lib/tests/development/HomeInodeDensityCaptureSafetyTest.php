@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class HomeInodeDensityCaptureSafetyTest extends TextContainerTestCase
+class HomeInodeDensityCaptureSafetyTest extends CaseRowsTestCase
 {
     /** Pin the directory probe and stat command independently of the parser. */
     private const PROBE_EVENTS = [['directory', '/fixture/home'], ['build', 'stat', ['-f', '-c', '%S %b %c', '/fixture/home']],
@@ -49,10 +48,10 @@ PHP)
                 'block_size' => 4096, 'blocks' => 1024, 'inodes' => 128,
                 'bytes_per_inode' => 32768, 'threshold_bytes' => 262144]],
             ['log', '[OK] Home inode density is 32.0 KiB per inode on /fixture/home (threshold 256.0 KiB per inode)'],
-        ])), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        ])), $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     $value = $case;
     $rows[] = check(['stdout' => $value]);
-PHP)
+PHP
         ));
     }
 
@@ -67,9 +66,9 @@ PHP)
                     'reason' => 'stat_failed', 'rc' => $rc]],
             ]);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($statuses, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $statuses, <<<'PHP'
 $rows[] = check(['stdout' => "4096 1024 128\0"], $case);
-PHP)
+PHP
         ));
     }
 

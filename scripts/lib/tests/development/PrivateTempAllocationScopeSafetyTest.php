@@ -2,10 +2,9 @@
 /** Verify temporary allocation scope before candidate probes, cleanup or directory conversion. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class PrivateTempAllocationScopeSafetyTest extends InputObservationTestCase
+class PrivateTempAllocationScopeSafetyTest extends CaseRowsTestCase
 {
     /** Foreign allocator results cannot authorize even guarded cleanup in either caller. */
     public function testOutOfScopeAllocationsStopBeforeCandidateProbes(): void
@@ -14,9 +13,9 @@ class PrivateTempAllocationScopeSafetyTest extends InputObservationTestCase
             '/fixture/nested/pmss-temp-token', '/fixture/../pmss-temp-token',
             'pmss-temp-token', '/fixture/other-token', '/fixture/xpmss-temp-token', '/fixture'];
         $this->assertSame(array_fill(0, count($paths) * 2, [null, $this->baseEvents()]),
-            $this->pmssRunInlinePhpJson($this->fixture().'$paths = '.var_export($paths, true).';'.\pmssTestingCaseRowsSource(['file', 'directory'], <<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->fixture().'$paths = '.var_export($paths, true).';', ['file', 'directory'], <<<'PHP'
     foreach ($paths as $path) $rows[] = allocationObserve($case, $path, '/fixture/pmss-temp-token');
-PHP)));
+PHP));
     }
 
     /** Literal suffix bytes stay intact after scope acceptance. */
@@ -27,10 +26,10 @@ PHP)));
         $expected = [];
         foreach ($paths as $path) $expected[] = [$path,
             array_merge($this->baseEvents(), ['link', 'candidate-real', 'file'])];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().\pmssTestingCaseRowsSource($paths, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
+            $this->fixture(), $paths, <<<'PHP'
     $rows[] = allocationObserve('file', $case, $case);
-PHP)));
+PHP));
     }
 
     /** Scope acceptance retains the existing cleanup when canonical validation fails. */

@@ -2,11 +2,10 @@
 /** Guard scheduler observation types in scripts/lib/cgroup/schedulerDrift.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-class SchedulerDriftObservationSafetyTest extends TextContainerTestCase
+class SchedulerDriftObservationSafetyTest extends CaseRowsTestCase
 {
     /** Malformed reads cannot certify even a partial result or invoke text conversion. */
     public function testNonTextReadsRefuseBeforeParsingOrLaterLeafReads(): void
@@ -34,12 +33,12 @@ PHP));
             foreach (\pmssTestingNulInsertions($text) as $raw) $cases[] = $raw;
         }
         $this->assertSame(array_fill(0, count($cases), [null, $this->events(['sda', 'sdb'])]),
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     $raw = $case;
     $GLOBALS['schedulers'] = ['sda' => 'bfq [none]', 'sdb' => $raw, 'sdc' => '[bfq]'];
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountDriftedLeaves',
         ['/home', '/dev/sda', '/fixture/sys']);
-PHP)));
+PHP));
     }
 
     /** Keep scheduler parsing, supported classes, topology order and skipped classes unchanged. */
@@ -56,11 +55,11 @@ PHP)));
         ];
         $expected = [];
         foreach ($cases as [, $drifted, $visited]) $expected[] = [$drifted, $this->events($visited)];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     [$schedulers] = $case;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountDriftedLeaves',
         ['/home', '/dev/sda', '/fixture/sys']);
-PHP)));
+PHP));
     }
 
     /** An incomplete walk still prevents all scheduler acquisition. */

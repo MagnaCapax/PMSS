@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class StorageBenchmarkCaptureSafetyTest extends TextContainerTestCase
+class StorageBenchmarkCaptureSafetyTest extends CaseRowsTestCase
 {
     /** Pin command bytes and timeout independently of the capture-field decoder. */
     private const CAPTURE_EVENTS = [['fixture command', 30], ['fixture command', 30], ["blockdev --getsize64 '/dev/fixture'", 30]];
@@ -46,9 +45,9 @@ PHP)));
         ];
         $expected = [];
         foreach ($cases as $case) $expected[] = [[$case[1], $case[2], $case[3]], self::CAPTURE_EVENTS];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     $rows[] = captureObserve(['rc' => 0, 'stdout' => $case[0]]);
-PHP)));
+PHP));
     }
 
     public function testMalformedDiagnosticsCannotCertifyPlausibleStdoutOrInvokeConversion(): void
@@ -64,19 +63,19 @@ PHP));
     public function testNulDiagnosticsCannotHideBehindValidStdout(): void
     {
         $this->assertSame(array_fill(0, 6, [[null, null, null], self::CAPTURE_EVENTS]),
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource(
+            $this->pmssRunCaseRowsFixture($this->fixture(),
                 ["\0", "\0warning", "warning\0", "war\0ning", "warning\0suffix", " \0warning\0\n"], <<<'PHP'
     $rows[] = captureObserve(['rc' => 0, 'stdout' => '1048576', 'stderr' => $case]);
-PHP)));
+PHP));
     }
 
     public function testTextAndNullDiagnosticsRetainSuccessfulFieldAndDeviceSize(): void
     {
         $this->assertSame(array_fill(0, 5, [['001048576', '001048576', 1048576], self::CAPTURE_EVENTS]),
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource(
+            $this->pmssRunCaseRowsFixture($this->fixture(),
                 [null, '', 'diagnostic', " \t\r\n", "warning\nnext"], <<<'PHP'
     $rows[] = captureObserve(['rc' => 0, 'stdout' => " \t001048576\r\n", 'stderr' => $case]);
-PHP)));
+PHP));
     }
 
     public function testCaptureThrowablesPropagateUnchanged(): void
