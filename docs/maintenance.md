@@ -777,3 +777,18 @@ No safe, substantial net-negative restructuring was established within
 LOC delta: 0; concepts delta: 0; no behavior lock added; the simplification goal
 remains unmet. This record changes documentation only; diff/whitespace review
 applies, with test execution left to the testing VM/CI.
+
+A further 2026-12-28 mode-3 review compared library sizes across the tree and
+inspected CLI parsing, SCGI, path safety, account settings and resource counters
+beyond the recent-file candidates. Integer-setting readers already share
+`pmssIntegerSettingFileParse()`; `pmssIntegerSettingFileReadOrNull()` separately
+preserves absent-file defaults versus unreadable-state nulls. GiB commands
+already share `pmssUserGiBSettingCli()`. In `resources/v1Blkio.php`, BFQ/throttle
+selection prefers nonzero BFQ data but retains a stable BFQ label when both
+sources are zero; collapsing that fallback would change source-switch behavior.
+SCGI already separates XML-RPC codecs, transport and listen-queue observations.
+No safe, substantial net-negative restructuring was established within
+20 files/2,000 changed lines, so the uncertainty stop applies. Cumulative runtime
+LOC delta: 0; concepts delta: 0; no behavior lock added; simplification remains
+unmet. Only this record changes; cooling-period and protected harness files stay
+untouched. Verification is diff/whitespace review; tests stay on the testing VM/CI.
