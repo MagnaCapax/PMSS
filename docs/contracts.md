@@ -2001,6 +2001,18 @@ iptables helpers:
   Retiring detached dispatch requires an explicit contract decision and migration
   plan; relocating it alone preserves the dispatch concepts and does not establish
   a net-negative architectural simplification.
+  The 2026-12-28 mode-3 survey rechecked this boundary after inspecting the
+  whole-tree runtime size inventory, torrent catalogs, diagnostic acquisition,
+  resource/traffic aggregation, iostat, cgroup planning, tracker cleanup and MOTD.
+  `ResourceStatsCliHarness` derives directly from the base processor and asserts
+  that batch dispatch forwards an account rejected by its named-account validator;
+  the concrete-processors' dispatch test instead requires validation before inline
+  processing. Removing the mode switch would change an exercised outcome.
+  No safe, substantial arc was established within 20 files/2,000 changed lines;
+  the uncertainty stop applies. Runtime LOC delta: 0; concepts delta: 0; no new
+  behavior lock added; the simplification objective remains unmet. This record
+  changes documentation only; cooling files and the protected harness are untouched.
+  Verification is diff/whitespace review; test execution stays on the testing VM/CI.
 
 - Resource aggregation uses the persisted payload throughout: `ResourceStatsAccumulator::results()`
   and `resourceStatistics::collectWindowResultsFromData()` return metric-keyed
