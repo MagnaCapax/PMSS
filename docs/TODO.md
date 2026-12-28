@@ -239,8 +239,12 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   catalogs, statistics processing, rTorrent recovery and guide provisioning.
   The [WireGuard guide contract](contracts.md#wireguard-provisioning--scriptslibwireguardphp)
   still requires credential-transport review before guide decomposition; both
-  recovery and address synchronization call `wgDerivePublicKey()`. The
-  architectural stop applies: runtime LOC delta 0, concepts delta 0, no behavior
+  recovery and address synchronization call `wgDerivePublicKey()`.
+  The follow-up inspected the guide's publication boundaries: a failed public-key
+  write removes a newly generated guide or restores its previous contents,
+  whereas recovery from an existing managed guide leaves that guide intact.
+  These rollback policies must survive any common publication controller.
+  The architectural stop applies: runtime LOC delta 0, concepts delta 0, no behavior
   lock added; the net-negative objective remains unmet. Only this backlog record
   changed; diff/whitespace review applies, with tests left to the testing VM/CI.
   A further whole-tree size survey and source review covered host/account stats,
