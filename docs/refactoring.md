@@ -1,5 +1,19 @@
 # Refactoring Guidelines
 
+The next 2026-12-28 mode-3 audit surveyed tracked runtime sizes and compared
+six significant lines at a time across PHP and customer commands, normalizing
+variable names while excluding selected bundled and testing trees. Source review
+covered network rules, diagnostic acquisition, cgroup planning/allocation,
+resource payloads/aggregation, rTorrent configuration and provisioning runtime.
+Both atomic iptables facades already share `networkIptablesRuleSetsApply()`;
+resource window/day totals already share accumulation and projection. Matching
+customer/operator qBittorrent blocks remain separated by ADR 0016. These findings
+do not establish a safe, substantial net-negative arc within 20 files/2,000
+changed lines, so the uncertainty stop applies. Cumulative runtime LOC delta: 0;
+concepts delta: 0; no behavior lock added; simplification remains unmet. This
+audit note changes documentation only; diff/whitespace review applies, with
+execution left to CI/the testing VM.
+
 The 2026-12-28 mode-3 follow-up ranked tracked runtime files across the tree,
 including customer commands and older operator libraries beyond recent commits.
 Statistics dispatch retains directly tested detached-worker APIs even though the
