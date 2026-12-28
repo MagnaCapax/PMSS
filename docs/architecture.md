@@ -71,6 +71,13 @@ Keep the canonical installer/update details under `docs/install.md` and
   parsing and accumulation. WireGuard guide reuse and generation retain distinct
   registration-failure recovery paths. These observations did not establish an
   additional safe, substantial simplification within the same budget.
+  Another tracked-runtime size review inspected proxy routing, torrent-store
+  installation/publication, traffic/resource processors, status rendering and
+  customer statistics. `statsResourceModel.php` already shares period projection;
+  `statsCharts.php` owns dataset normalization and Chart.js rendering for both
+  traffic and resources. Their callers retain different missing-data notices
+  and chart thresholds. The statistics dispatch and customer delivery contracts
+  in `docs/contracts.md` still preclude simply deleting their compatibility paths.
   No safe, substantial net-negative arc was established within 20 files/2,000
   changed lines; the uncertainty stop applies. Runtime LOC delta: 0; concepts
   delta: 0; no behavior lock added; the simplification objective remains unmet.
