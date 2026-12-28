@@ -74,6 +74,18 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   delta 0; concepts delta 0; no behavior lock added; the objective remains unmet.
   Only this audit changed; documentation diff/whitespace review applies, with
   execution left to the testing VM/CI. Cooling and protected files are unchanged.
+  The 2026-12-28 mode-3 recheck ranked tracked operator/customer runtime sizes
+  beyond recent candidates and inspected statistics, configuration, diagnostics,
+  network, installers and cgroup planning. `PmssUserStatsProcessor` retains its
+  public detached-worker path alongside the inline traffic/resource processors.
+  Portable archive installation already shares download and marker lifetimes;
+  tar and zip retain different target-path checks and extraction commands.
+  Cgroup planning already separates parsing, profile expansion and ordered apply.
+  No safe, substantial net-negative arc was established within 20 files/2,000
+  changed lines; selection stopped under the uncertainty rule. Runtime LOC
+  delta 0; concepts delta 0; no behavior lock added; simplification remains unmet.
+  Only this audit changed. Verification is documentation diff/whitespace review;
+  tests stay on the testing VM/CI. Cooling and protected files remain untouched.
 - [ ] Preserve terminal snapshot failure boundaries in a future decomposition.
   The 2026-12-20 devbox size survey reached older runtime and customer commands
   beyond recent commits. `userShowLimits` catches failures per section and
