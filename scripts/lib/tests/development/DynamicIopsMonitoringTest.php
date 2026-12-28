@@ -15,8 +15,8 @@ class DynamicIopsMonitoringTest extends LibraryFixtureTestCase
         $this->pmssAssertArraySubsetSame(['blend' => 10.0, 'iowait' => [5 => null, 15 => null, 60 => null]], $old);
         foreach ($samples as $n => &$sample) $sample['cpuIowaitPct'] = $n === 0 ? 12 : 0;
         unset($sample);
-        $new = \pmssDynamicIopsPressure($samples, $now);
-        $this->pmssAssertArraySubsetSame(['iowait' => [5 => 12.0, 15 => 4.0, 60 => 1.0], 'blend' => $old['blend']], $new);
+        $this->pmssAssertArraySubsetSame(['iowait' => [5 => 12.0, 15 => 4.0, 60 => 1.0], 'blend' => $old['blend']],
+            \pmssDynamicIopsPressure($samples, $now));
         foreach ([null, -1, 101, INF, [], 'bad'] as $bad) {
             $samples[0]['cpuIowaitPct'] = $bad;
             $result = \pmssDynamicIopsPressure($samples, $now);

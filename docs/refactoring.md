@@ -3059,3 +3059,8 @@ shfmt were unavailable locally and are installed by CI. No callable was removed;
 the marker remains only as an account-content preservation fixture. Replacing
 the new protection with plain `str_replace()` in an isolated archive made the
 characterization test fail, confirming the test detects lost protection.
+
+Five monitoring, snapshot, benchmark and delivery suites consume single-use values
+at their assertions and expected projections; case catalogs and test names remain.
+Runtime LOC delta: 0; test LOC delta: -6; staging concepts delta: -8.
+Changed-file PHP syntax is checked here; test execution stays on the testing VM/CI.

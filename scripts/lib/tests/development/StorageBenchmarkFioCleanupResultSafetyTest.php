@@ -64,9 +64,8 @@ PHP)));
 
     public function testNativeRemovalSuccessKeepsMetricsAndEarlierFailureShapes(): void
     {
-        [$success] = $this->pmssFioSuccess([]);
         $expected = [];
-        foreach ([$success, ['ok' => false, 'error' => 'fio failed'],
+        foreach ([$this->pmssFioSuccess([])[0], ['ok' => false, 'error' => 'fio failed'],
             ['ok' => false, 'error' => 'fio failed'], ['ok' => false, 'error' => 'invalid fio JSON']] as $result) {
             $expected[] = [$result, null, ['allocate', 'execute', 'read', 'unlink']];
         }
@@ -80,9 +79,8 @@ PHP));
     {
         $expected = [];
         foreach (['execute', 'read'] as $stage) {
-            $events = $stage === 'execute' ? ['allocate', 'execute', 'unlink']
-                : ['allocate', 'execute', 'read', 'unlink'];
-            $expected = array_merge($expected, array_fill(0, 4, [null, true, $events]));
+            $expected = array_merge($expected, array_fill(0, 4, [null, true,
+                $stage === 'execute' ? ['allocate', 'execute', 'unlink'] : ['allocate', 'execute', 'read', 'unlink']]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['execute', 'read'] as $stage) {
@@ -99,9 +97,8 @@ PHP)));
     {
         $expected = [];
         foreach ([null, 'execute', 'read'] as $stage) {
-            $events = $stage === 'execute' ? ['allocate', 'execute', 'unlink']
-                : ['allocate', 'execute', 'read', 'unlink'];
-            $expected = array_merge($expected, array_fill(0, 2, [null, true, $events]));
+            $expected = array_merge($expected, array_fill(0, 2, [null, true,
+                $stage === 'execute' ? ['allocate', 'execute', 'unlink'] : ['allocate', 'execute', 'read', 'unlink']]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, 'execute', 'read'] as $stage) {

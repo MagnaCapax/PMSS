@@ -76,11 +76,10 @@ PHP)));
     /** Exercise the warning consumer so an unavailable median cannot invent a device warning. */
     public function testUnavailableBaselinesSuppressWarningsAndSuccessfulSortKeepsExactText(): void
     {
-        $warning = "WARN: /dev/fixture0 seqread < 60% median\n"
-            ."WARN: /dev/fixture0 ioping > 2x median\n"
-            ."WARN: /dev/fixture0 4k randread < 50% median\n";
         $expected = array_fill(0, 3, [[null, ''], [['sort'], ['sort'], ['sort']]]);
-        $expected[] = [[null, $warning], [['sort'], ['sort'], ['sort']]];
+        $expected[] = [[null, "WARN: /dev/fixture0 seqread < 60% median\n"
+            ."WARN: /dev/fixture0 ioping > 2x median\n"
+            ."WARN: /dev/fixture0 4k randread < 50% median\n"], [['sort'], ['sort'], ['sort']]];
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
             .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $peer = ['/dev/fixture0' => ['dd_mb' => 1.0, 'iop_ms' => 200.0, 'fio4k_mb' => 1.0],

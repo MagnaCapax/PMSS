@@ -17,7 +17,8 @@ class RutorrentRecreateDeliveryTest extends FileModeTestCase
 
     public function testRecreateUsesRecheckOnlyFromVersion016(): void
     {
-        $actions = $this->pmssNodeRunJson($this->pmssNodeJqueryStandIn()
+        $this->assertSame(['createqueued', 'createqueued', 'recheck', 'recheck', 'recheck'],
+            $this->pmssNodeRunJson($this->pmssNodeJqueryStandIn()
             .'const script = '.json_encode($this->maintainedScript()).';'.<<<'JS'
 global.$ = $;
 global.document = {};
@@ -40,8 +41,7 @@ theWebUI.perform = function (command) {calls.push(command);};
 });
 console.log(JSON.stringify(calls));
 JS
-        );
-        $this->assertSame(['createqueued', 'createqueued', 'recheck', 'recheck', 'recheck'], $actions);
+        ));
     }
 
     public function testMissingSymlinkedAndAnchorlessCopiesAreUntouched(): void
