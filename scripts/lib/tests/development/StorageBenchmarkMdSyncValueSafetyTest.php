@@ -11,10 +11,9 @@ class StorageBenchmarkMdSyncValueSafetyTest extends TextContainerTestCase
 
     public function testNonTextReadsSkipConversionAndContinueScanning(): void
     {
-        $expected = array_merge(...array_fill(0, 18, [
+        $this->assertSame([array_merge(...array_fill(0, 18, [
             [null, $this->scanEvents(['md0'])], ['md1 recover', $this->scanEvents(['md0', 'md1'])],
-        ]));
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), 'resync', <<<'PHP'
+        ])), true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), 'resync', <<<'PHP'
     return $scan(array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers));
 PHP, ['$scan']));
     }

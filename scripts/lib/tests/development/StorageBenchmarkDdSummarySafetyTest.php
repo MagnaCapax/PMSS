@@ -65,12 +65,11 @@ PHP));
             [0, 'copied, .5' ."\t".'s,' ."\t".'2.1' ."\t".'MB/s', ''],
             [0, 'copied, 0.5 s, 2.1 MB/s  ' ."\r\n".'diagnostic', ''],
             [0, 'ignored stdout', $summary]];
-        $expected = [['rc' => 0, 'mbps' => 2.1, 'secs' => 0.5],
+        $this->assertSame(array_fill(0, count($captures), [['rc' => 0, 'mbps' => 2.1, 'secs' => 0.5],
             ['device' => '/dev/fixture', 'test' => 'fixture-dd',
                 'params' => ['bs' => '1M', 'count' => 2, 'skip_blocks' => 3], 'ok' => true,
                 'metrics' => ['seqread_MBps' => 2.1, 'elapsed_s' => 0.5]],
-            [["dd if='/dev/fixture' of=/dev/null bs=1M count=2 skip=3 iflag=direct 2>&1", true]]];
-        $this->assertSame(array_fill(0, count($captures), $expected), $this->observe($captures));
+            [["dd if='/dev/fixture' of=/dev/null bs=1M count=2 skip=3 iflag=direct 2>&1", true]]]), $this->observe($captures));
     }
 
     public function testFailuresAndStderrPrecedenceStillWithholdMeasurements(): void

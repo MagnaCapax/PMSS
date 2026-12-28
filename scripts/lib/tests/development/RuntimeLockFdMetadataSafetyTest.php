@@ -23,11 +23,10 @@ PHP)));
 
     public function testMalformedDescriptorsCannotSelectClosuresOrHideLaterMatches(): void
     {
-        $expected = array_merge(...array_fill(0, $this->snapshotCount(), [
+        $this->assertSame(array_merge(...array_fill(0, $this->snapshotCount(), [
             [false, '', ['directory', 'handle', 'scan', '5'], true],
             ['3', 'exec 3>&-; ', ['directory', 'handle', 'scan', '5', '3'], true],
-        ]));
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        ])), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Test both an entirely unusable list and continuation to a later verified descriptor.
 foreach (invalidSnapshots() as $snapshot) foreach ([false, true] as $keepMatch) {
     $GLOBALS['handleStat'] = ['dev' => 7, 'ino' => 19];

@@ -9,9 +9,8 @@ class ResourceReaderUserInputSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedInputsNeverConvertOrReachReaders(): void
     {
-        $expected = array_fill(0, 10, [['', true], []]);
-        $expected[] = [0, true, 0];
-        $this->assertSame($expected, $this->pmssRunTextContainerRowsFixture($this->readerFixture(), 'fixtur01', <<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 10, [['', true], []]), [[0, true, 0]]),
+            $this->pmssRunTextContainerRowsFixture($this->readerFixture(), 'fixtur01', <<<'PHP'
     $containers['context'] = stream_context_create();
     foreach ($containers as $user) $rows[] = operationObserve(static function () use ($stats, $user, $empty) {
         return [$stats->getData($user), pmssResourceBuildReport('/fixture/stats', [$user]) === $empty];
@@ -43,10 +42,10 @@ PHP));
         foreach ($inputs as $input) {
             $user = (string) $input;
             $accepted = \pmssResourceUserIsValid($user);
-            $events = $accepted ? [['safe', '/fixture/resources/'.$user, false, true],
+            $expected[] = [[$accepted ? 'sample' : '', $accepted && $user !== 'fixtur01' ? [$input] : []],
+                $accepted ? [['safe', '/fixture/resources/'.$user, false, true],
                 ['capture', \pmssCommandArgvShellQuote(['/fixture/tail', '-n', '1', '/fixture/resources/'.$user]), 5],
-                ['read', '/fixture/stats/'.$user]] : [];
-            $expected[] = [[$accepted ? 'sample' : '', $accepted && $user !== 'fixtur01' ? [$input] : []], $events];
+                ['read', '/fixture/stats/'.$user]] : []];
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->readerFixture(), $inputs, <<<'PHP'
     $user = $case;

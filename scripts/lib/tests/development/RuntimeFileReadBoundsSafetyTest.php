@@ -9,7 +9,7 @@ class RuntimeFileReadBoundsSafetyTest extends CaseRowsTestCase
     public function testChangedContentsCannotEscapeSnapshotLengthOrByteLimit(): void
     {
         // Expected contents and consumed bytes are explicit; null consumption means no read is allowed.
-        $cases = [
+        $this->runCases([
             ['', 0, 1, '', 0],
             ['0', 1, 1, '0', 1],
             ['a', 1, 1, 'a', 1],
@@ -30,14 +30,13 @@ class RuntimeFileReadBoundsSafetyTest extends CaseRowsTestCase
             [str_repeat('x', 16), 16, 16, str_repeat('x', 16), 16],
             [str_repeat('x', 17), 16, 16, null, 17],
             [str_repeat('x', 64), 16, 16, null, 17],
-        ];
-        $this->runCases($cases);
+        ]);
     }
 
     public function testUnboundedGrowthStopsAtTheCapDespiteSmallReportedSizes(): void
     {
         // A child-only eight-byte cap exercises real reads without allocating production-sized payloads.
-        $cases = [
+        $this->runCases([
             ['', 0, null, '', 0],
             ['a', 0, null, 'a', 1],
             ['abcdefgh', 0, null, 'abcdefgh', 8],
@@ -51,8 +50,7 @@ class RuntimeFileReadBoundsSafetyTest extends CaseRowsTestCase
             ['', 9, null, null, null],
             ['abcdefgh', 9, null, null, null],
             ['', PHP_INT_MAX, null, null, null],
-        ];
-        $this->runCases($cases, true);
+        ], true);
     }
 
     /** Assert caller-specified contents and consumption while intercepting every pathname operation. */
