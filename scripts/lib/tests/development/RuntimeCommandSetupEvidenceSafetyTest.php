@@ -37,11 +37,11 @@ PHP)));
     /** Native success preserves capture bytes, result fields, setup order and complete resource release. */
     public function testNativeSuccessPreservesCaptureAndReaping(): void
     {
-        $result = ['rc' => 7, 'stdout' => "out\0bytes\n", 'stderr' => "err\0bytes\n",
-            'timed_out' => false, 'launch_failed' => false, 'pipe_failed' => false];
-        $events = ['open', 'close-0', ['blocking', 1, false], ['blocking', 2, false],
-            'clock', 'drain', 'close-1', 'close-2', 'reap'];
-        $this->assertSame(array_fill(0, 3, [$result, true, false, $events]), $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 3, [
+            ['rc' => 7, 'stdout' => "out\0bytes\n", 'stderr' => "err\0bytes\n",
+                'timed_out' => false, 'launch_failed' => false, 'pipe_failed' => false], true, false,
+            ['open', 'close-0', ['blocking', 1, false], ['blocking', 2, false], 'clock', 'drain', 'close-1', 'close-2', 'reap'],
+        ]), $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach (['stdin', 'blocking-1', 'blocking-2'] as $stage) $rows[] = setupObserve($stage, true, false);
 PHP)));
     }

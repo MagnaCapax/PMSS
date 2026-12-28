@@ -60,7 +60,7 @@ PHP);
 
     public function testMalformedOrRetiredBindResultsStopBeforeCloseOrNextAddress(): void
     {
-        $rows = $this->pmssRunInlinePhpJson($this->safetyFixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 22, true), $this->pmssRunInlinePhpJson($this->safetyFixture().<<<'PHP'
 $retired = \fopen('php://memory', 'w+'); \fclose($retired);
 PHP
             ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
@@ -75,13 +75,12 @@ foreach ([false, null, true, 0, 1, 1.0, '', 'fixture-stream', [], new \stdClass(
         if (is_resource($memory)) \fclose($memory);
     }
 }
-PHP));
-        $this->assertSame(array_fill(0, 22, true), $rows);
+PHP)));
     }
 
     public function testOnlyNativeCloseSuccessAllowsTheProbeToContinue(): void
     {
-        $rows = $this->pmssRunInlinePhpJson($this->safetyFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 24, true), $this->pmssRunInlinePhpJson($this->safetyFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([true, false, null, 0, 1, 0.0, 1.0, '', '1', [], new \stdClass()] as $evidence) {
     foreach ([0, 1] as $position) {
         $servers = [\fopen('php://memory', 'w+'), \fopen('php://memory', 'w+')];
@@ -98,7 +97,6 @@ foreach ([new \RuntimeException('close fault'), new \Error('close fault')] as $f
     try { pmssNetworkPortBindIsAvailable(45678); $rows[] = false; }
     catch (\Throwable $caught) { $rows[] = $caught === $fault && count($binds) === 1 && $closes === ['stream']; }
 }
-PHP));
-        $this->assertSame(array_fill(0, 24, true), $rows);
+PHP)));
     }
 }

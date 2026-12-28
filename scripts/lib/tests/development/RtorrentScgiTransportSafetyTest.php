@@ -17,9 +17,8 @@ class RtorrentScgiTransportSafetyTest extends InputObservationTestCase
         foreach ($paths as $path) {
             $invalid = $path === '' || strpos($path, "\0") !== false;
             // Whitespace is preserved in transport arguments; queue columns retain their old splitting.
-            $snapshot = $invalid || strpos($path, ' ') !== false || strpos($path, "\n") !== false
-                ? null : ['recvQ' => 1, 'sendQ' => 2];
-            $expected[] = [false, $snapshot, $invalid ? [] : [['exists', $path], ['type', $path],
+            $expected[] = [false, $invalid || strpos($path, ' ') !== false || strpos($path, "\n") !== false
+                ? null : ['recvQ' => 1, 'sendQ' => 2], $invalid ? [] : [['exists', $path], ['type', $path],
                 ['open', 'unix://'.$path, 0, 7], ['exec', 'ss -xln 2>/dev/null']]];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('ScgiPathInputFixture', 'scripts/lib/rtorrent/scgi/transport.php', <<<'PHP'

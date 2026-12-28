@@ -58,10 +58,8 @@ class WordPressStackTest extends WebServerTestCase
         $conf = preg_replace(['~^user\s+\S+;~m', '~listen unix:\S+;~', '~fastcgi_pass\s+\S+;~', '~\bhttp\s*\{~'],
             ['', 'listen unix:'.$socket.';', 'fastcgi_pass unix:'.$dir.'/php.sock;', "http {\n".$this->pmssNginxFixtureTempPaths($dir)], $shipped);
         $this->pmssWriteFile($dir.'/nginx.conf', "master_process off;\npid $dir/nginx.pid;\nlock_file $dir/nginx.lock;\nerror_log stderr;\n".$conf);
-        $this->pmssEnsureDir($dir.'/bin');
         // The container's `nginx` is this private one, so the rendered command runs unchanged.
-        $this->pmssWriteFile($dir.'/bin/nginx', "#!/bin/sh\nexec ".escapeshellarg($nginx).' -p '.escapeshellarg($dir.'/').' -c '.escapeshellarg($dir.'/nginx.conf')." \"\$@\"\n");
-        chmod($dir.'/bin/nginx', 0755);
+        $this->pmssWriteExecutableFile($dir.'/bin/nginx', "#!/bin/sh\nexec ".escapeshellarg($nginx).' -p '.escapeshellarg($dir.'/').' -c '.escapeshellarg($dir.'/nginx.conf')." \"\$@\"\n");
         $check = $this->pmssExecShellCommand(escapeshellarg($dir.'/bin/nginx').' -t');
         $this->assertSame(0, $check['rc'], 'nginx -t on the shipped config: '.$check['output']);
 

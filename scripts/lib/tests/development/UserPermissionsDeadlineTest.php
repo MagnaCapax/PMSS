@@ -65,10 +65,9 @@ class UserPermissionsDeadlineTest extends TestCase
     {
         $account = posix_getpwuid(posix_geteuid());
         $bin = $this->pmssMakeTempDir('pmss-deadline-bin-');
-        $report = $entries === null ? 'echo "repquota: quota is off" >&2; exit 2'
-            : 'echo "*** Report for user quotas on device /dev/mock"; echo "#'.$account['uid'].' -- 100 200 300 '.$entries.' 0 0"';
-        $this->pmssWriteFile($bin.'/repquota', "#!/bin/sh\n".$report."\n");
-        chmod($bin.'/repquota', 0755);
+        $this->pmssWriteExecutableFile($bin.'/repquota', "#!/bin/sh\n".($entries === null
+            ? 'echo "repquota: quota is off" >&2; exit 2'
+            : 'echo "*** Report for user quotas on device /dev/mock"; echo "#'.$account['uid'].' -- 100 200 300 '.$entries.' 0 0"')."\n");
         $script = <<<'PHP'
 $repoRoot = __REPO_ROOT__;
 $home = sys_get_temp_dir().'/pmss-deadline-'.bin2hex(random_bytes(4));
