@@ -35,7 +35,7 @@ foreach ($cases as $response) {
     // Both an initial refusal and a refusal after one completed job must stop the sequence.
     foreach ([[], [['ok' => false, 'error' => 'earlier failure']]] as $prior) {
         $GLOBALS['responses'] = array_merge($prior, [$response]);
-        [[, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\consume']);
+        [, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
         $expected = [];
         if ($prior !== []) $expected = [['run', 'first'], ['append', '/fixture/log',
             ['run_id' => 'fixture', 'test' => 'first', 'params' => ['rw' => 'read', 'runtime' => 3],
@@ -68,7 +68,7 @@ foreach (['read_bw_MBps', 'write_bw_MBps', 'read_iops', 'write_iops', 'read_p95_
 $valid = true;
 foreach (['unknown', 'fio failed'] as $fallback) foreach ($cases as $response) {
     $GLOBALS['responses'] = [$response, $response];
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\consume', [$fallback]]);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume', [$fallback]);
     $expected = [];
     foreach (['first', 'second'] as $name) {
         $entry = ['run_id' => 'fixture', 'test' => $name, 'params' => ['rw' => 'read', 'runtime' => 3],
@@ -83,7 +83,7 @@ foreach (['unknown', 'fio failed'] as $fallback) foreach ($cases as $response) {
 $identity = true;
 foreach ([new \RuntimeException('runner fault'), new \Error('runner fault')] as $failure) {
     $GLOBALS['responses'] = [$failure];
-    [[, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\consume']);
+    [, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
     $identity = $identity && $caught === $failure && $events === [['run', 'first']];
 }
 echo json_encode([$valid, $identity]);
@@ -100,7 +100,7 @@ foreach ([['ok' => true, 'result' => ['read_bw_MBps' => 12.5]],
     foreach (['first', 'second'] as $failedName) foreach ([new \RuntimeException('append fault'), new \Error('append fault')] as $failure) {
         $GLOBALS['responses'] = [$response, $response];
         $GLOBALS['faults'] = ['append:'.$failedName => $failure];
-        [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\consume']);
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
         $expected = [];
         foreach (['first', 'second'] as $name) {
             $entry = ['run_id' => 'fixture', 'test' => $name, 'params' => ['rw' => 'read', 'runtime' => 3],
@@ -139,6 +139,6 @@ function consume($fallback = 'unknown'): void {
     }
 }
 PHP
-            , ['observe', 'operationObserve', 'warningsThrow']);
+            , ['observe', 'operationCaptureObserve', 'warningsThrow']);
     }
 }

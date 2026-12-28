@@ -30,7 +30,7 @@ foreach (array_keys($base) as $field) {
 }
 $valid = true;
 foreach ($cases as $response) {
-    [[, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\consume']);
+    [, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
     $valid = $valid && $caught instanceof \RuntimeException
         && $caught->getMessage() === 'Invalid dd job result'
         && $events === [['run', '/fixture/data', 2, 0], ['output', '']];
@@ -52,7 +52,7 @@ foreach ([[0, 2.5, 0.5], [0, 0, 0], [0, 2, 1], [0, 0.0, 0.0],
     [1, null, null], [124, null, null], [-1, null, null],
     [0, 2.5, null], [0, null, 0.5], [1, 2.5, 0.5]] as [$rc, $mbps, $secs]) {
     $response = ['rc' => $rc, 'mbps' => $mbps, 'secs' => $secs, 'extension' => ['kept']];
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\consume']);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
     $entry = ['run_id' => 'fixture', 'test' => 'fixture-dd',
         'params' => ['bs' => '1M', 'count' => 2, 'skip_blocks' => 0], 'ok' => $rc === 0 && $mbps !== null];
     $entry += $mbps !== null ? ['metrics' => ['seqread_MBps' => $mbps, 'elapsed_s' => $secs]]
@@ -72,7 +72,7 @@ $valid = true;
 foreach (['run', 'append'] as $phase) foreach ([new \RuntimeException('job fault'), new \Error('job fault')] as $failure) {
     $GLOBALS['response'] = ['rc' => 0, 'mbps' => 2.5, 'secs' => 0.5];
     $GLOBALS['faults'] = [$phase => $failure];
-    [[, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\consume']);
+    [, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
     $expected = [['run', '/fixture/data', 2, 0]];
     if ($phase === 'append') $expected[] = ['append', '/fixture/log', ['run_id' => 'fixture', 'test' => 'fixture-dd',
         'params' => ['bs' => '1M', 'count' => 2, 'skip_blocks' => 0], 'ok' => true,
@@ -95,7 +95,7 @@ foreach ([[2097152, null], [6291456, null], [6291457, 4], [7340032, 5], [1048576
             $GLOBALS['skip'] = $skip;
             $GLOBALS['response'] = ['rc' => 0, 'mbps' => 2.5, 'secs' => 0.5];
             $GLOBALS['faults'] = $failure === null ? [] : ['random' => $failure];
-            [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\consume', [$size]]);
+            [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume', [$size]);
             $expected = $maximum === null ? [] : [['random', 0, $maximum]];
             $blocked = $maximum !== null && $failure !== null;
             if (!$blocked) {
@@ -138,6 +138,6 @@ function consume($size = 2097152) {
 }
 $GLOBALS['faults'] = [];
 PHP
-            , ['observe', 'operationObserve', 'warningsThrow']);
+            , ['observe', 'operationCaptureObserve', 'warningsThrow']);
     }
 }

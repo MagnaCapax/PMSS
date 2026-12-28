@@ -25,7 +25,7 @@ class StorageHealthSmartInventorySafetyTest extends TextContainerTestCase
     }
     // Faults retain their original identity and stop acquisition at the same boundary.
     foreach (caseKinds(['readable' => 'readability fault']) as $kind) {
-        [[$result, $caught], $observed] = operationObserve('pmssTestingOperationCapture', [$probe, $arguments]);
+        [$result, $caught, $observed] = operationCaptureObserve($probe, $arguments);
         if ($result !== null || $caught !== $GLOBALS['faults']['readable'] || $observed !== $events) $rows[] = $kind;
     }
     unset($GLOBALS['faults'], $GLOBALS['readable']);
@@ -119,6 +119,6 @@ function pmssCommandCapture($command, $timeout) {
     return observe(['capture', $command, $timeout], ['rc' => 0, 'stdout' => "SMART Health Status: PASSED\n", 'stderr' => ''], 'capture');
 }
 PHP
-        , ['caseKinds', 'observe', 'operationObserve']);
+        , ['caseKinds', 'observe', 'operationObserve', 'operationCaptureObserve']);
     }
 }

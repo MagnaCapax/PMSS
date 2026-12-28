@@ -96,11 +96,10 @@ function fieldRead($positive, $required) {
         ...($required ? ['fixture command', 'fixture field', $positive] : ['fixture command', $positive]));
 }
 function fieldObserve($positive, $required) {
-    [[$value, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\fieldRead', [$positive, $required]]);
+    [$value, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\fieldRead', [$positive, $required]);
     return [$value, $caught === null ? null : $caught->getMessage(), $events];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP, ['operationFaultArgumentRows', 'observe', 'operationObserve']);
+PHP, ['operationFaultArgumentRows', 'observe', 'operationCaptureObserve']);
     }
 }

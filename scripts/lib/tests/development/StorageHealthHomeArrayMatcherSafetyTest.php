@@ -57,8 +57,7 @@ PHP)));
         $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Both throwable families must escape as the original object after the same probes.
 foreach (caseKinds(['match' => 'matcher fault']) as $kind) {
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', []]);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve');
     if ($result !== null || $caught !== $GLOBALS['faults']['match'] || $events !== $expectedEvents) $rows[] = $kind;
 }
 PHP)));
@@ -82,6 +81,6 @@ function realpath($path) { return observe(['canonical', $path], $GLOBALS['canoni
 $canonical = '/dev/md7';
 $expectedEvents = [['read', '/proc/mounts', FILE_IGNORE_NEW_LINES], ['canonical', '/dev/md1'], ['match', '/dev/md7']];
 PHP
-            , ['observe', 'operationObserve', 'caseKinds']);
+            , ['observe', 'operationObserve', 'caseKinds', 'operationCaptureObserve']);
     }
 }
