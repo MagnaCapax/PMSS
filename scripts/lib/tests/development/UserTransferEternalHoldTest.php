@@ -81,6 +81,8 @@ function pmssUserTransferNamespaceRsyncAvailable($local, $remote) { return true;
 function pmssUserTransferScratchPayloads($cfg, $paths) { return []; }
 function pmssUserTransferAssertSourceNotOlder($cfg, $home, $paths) {}
 function pmssUserTransferSetAsidePikkumiesCheckout($cfg, $head) {}
+function pmssUserTransferRecordStart($cfg, $store) {}
+function pmssUserTransferRestoreUntouched($cfg, $home, $paths) {}
 function pmssUserTransferRunPasses($label, $expect, $script, $passes, $min, $max) { $GLOBALS['steps'][] = $label; return 0; }
 function pmssUserTransferRunsHandOver($cfg) { return true; }
 function pmssUserTransferBuildEternalSourceCommand($cfg, $until) { return ''; }

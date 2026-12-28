@@ -6,7 +6,8 @@ function pmssUserTransferBuildRsyncCommand(
     array $cfg,
     array $sources,
     array $excludes = [],
-    array $rsyncOptions = []
+    array $rsyncOptions = [],
+    ?string $filesFrom = null
 ): string
 {
     $destination = '/home/'.$cfg['localUser'].'/';
@@ -35,15 +36,18 @@ function pmssUserTransferBuildRsyncCommand(
     // --sparse: holes stay holes, so a home that fits its quota on the source also fits it on the target (ADR 0283).
     // A sender older than rsync 3.1.3 rejects the xattr filter rules and copies nothing, so it gets no xattrs at all.
     $xattrs = ($cfg['senderFiltersXattrs'] ?? true) !== false;
-    $rsync = 'rsync -aHA'.($xattrs ? 'X' : '').' --numeric-ids --stats --one-file-system --sparse'
+    $rsync = 'rsync '.implode(' ', pmssUserTransferRsyncBaseOptions($cfg))
         .(!empty($cfg['namespaceRsync']) ? ' --rsync-path='.escapeshellarg('unshare --map-auto --map-root-user rsync')
             : ' --usermap='.escapeshellarg($cfg['receiver']['sourceUid'].':0')
                 .' --groupmap='.escapeshellarg($cfg['receiver']['sourceGid'].':0'))
         .($xattrs ? ' --filter='.escapeshellarg('-x user.rsync.*').' --filter='.escapeshellarg('-x! user.*') : '')
         .($options === '' ? '' : ' '.$options).' -e '
         .escapeshellarg(pmssUserTransferBuildSshCommand($cfg['remoteUser']))
-        .' '.implode(' ', $arguments).' '.escapeshellarg($destination);
-    return "#!/bin/bash\nset -e\n".pmssUserTransferBuildReceiver($cfg, $rsync);
+        .' '.implode(' ', $arguments).' '.escapeshellarg($destination).($filesFrom === null ? '' : ' <&3');
+    // Expect spawns this root launcher with a tty. Open the private list here, after spawn:
+    // the account inherits only the read descriptor, and ssh still prompts on its tty.
+    return "#!/bin/bash\nset -e\n".($filesFrom === null ? '' : 'exec 3< '.escapeshellarg($filesFrom)."\n")
+        .pmssUserTransferBuildReceiver($cfg, $rsync);
 }
 
 /**
@@ -74,11 +78,20 @@ function pmssUserTransferTargetOwnedHomeFiles(): array
     return array_merge(...$groups);
 }
 
-function pmssUserTransferBuildRsyncMain(array $cfg): string
+/** Common local/remote copy options, also consumed by outcome fixtures. */
+function pmssUserTransferRsyncBaseOptions(array $cfg): array
+{
+    // Preserve sparse files and only user xattrs understood by the source sender.
+    return ['-aHA'.(($cfg['senderFiltersXattrs'] ?? true) !== false ? 'X' : ''),
+        '--numeric-ids', '--stats', '--one-file-system', '--sparse'];
+}
+
+/** One pass's sources, excludes and options; restore deliberately uses first-run main rules. */
+function pmssUserTransferRsyncPass(array $cfg, bool $final = false): array
 {
     // Home-level state must not hide customer data with the same names deeper in the tree.
     $targetOwned = array_map(static function (string $path): string { return '/'.$path; }, pmssUserTransferTargetOwnedHomeFiles());
-    return pmssUserTransferBuildRsyncCommand($cfg, ['/home/'.$cfg['remoteUser'].'/'], array_merge([
+    $excludes = array_merge([
         '/.rtorrent.rc', '/.config/qBittorrent/qBittorrent.conf', '/.qbittorrentPort', '/.config/pmss-user.json', '/.config/deluge/core.conf',
         '/.config/deluge/web.conf', '/.cache', '/www', '/session', '/www/rutorrent/share',
         '/.lighttpd', '/.logs', '/.local', '/.lighttpd.conf', '/.quota', '/.rtorrentExecuteRun', '/.trafficData',
@@ -87,17 +100,34 @@ function pmssUserTransferBuildRsyncMain(array $cfg): string
         '/.billingId', '/.billingServiceId', '/.billingClientId',
         '/.mcxPikkumies/pikkumies/local',
         '/.hermes',
-    ], $targetOwned));
+    ], $targetOwned);
+    $sources = [''];
+    $options = isset($cfg['resumeStarted']) && !isset($cfg['into']) && empty($cfg['force']) ? ['--update'] : [];
+    if ($final) {
+        $sources = ['session', 'www/rutorrent/share', '.lighttpd/custom', '.lighttpd/custom.d',
+            '.local', 'www/public', '.mcxPikkumies/pikkumies/local', '.hermes'];
+        // qBittorrent keeps its target config and port, so retain its matching proxy too.
+        $excludes = ['/session/rtorrent.lock', '/.lighttpd/custom.d/pmss-qbittorrent.conf', '/.billingId',
+            '/.billingServiceId', '/.billingClientId', '/.mcxPikkumies/pikkumies/local/eternals.hold'];
+        $options = ['-R', '--ignore-missing-args'];
+    }
+    // --bwlimit and the --into recovery options are added by pmssUserTransferBuildRsyncCommand for every caller.
+    return ['sources' => $sources, 'excludes' => $excludes, 'options' => $options];
 }
 
-function pmssUserTransferBuildRsyncFinal(array $cfg): string
+/** Build either ordinary pass from the same rules used by the restore filter and fixtures. */
+function pmssUserTransferBuildRsyncPass(array $cfg, bool $final): string
 {
     $remoteHome = '/home/'.$cfg['remoteUser'];
-    // qBittorrent keeps its target config and port, so retain its matching proxy too.
-    return pmssUserTransferBuildRsyncCommand($cfg, [
-        $remoteHome.'/./session', $remoteHome.'/./www/rutorrent/share', $remoteHome.'/./.lighttpd/custom',
-        $remoteHome.'/./.lighttpd/custom.d', $remoteHome.'/./.local', $remoteHome.'/./www/public',
-        $remoteHome.'/./.mcxPikkumies/pikkumies/local',
-        $remoteHome.'/./.hermes',
-    ], ['/session/rtorrent.lock', '/.lighttpd/custom.d/pmss-qbittorrent.conf', '/.billingId', '/.billingServiceId', '/.billingClientId', '/.mcxPikkumies/pikkumies/local/eternals.hold'], ['-R', '--ignore-missing-args']);
+    $pass = pmssUserTransferRsyncPass($cfg, $final);
+    $sources = array_map(static function (string $path) use ($remoteHome, $final): string {
+        return $remoteHome.($final ? '/./' : '/').$path;
+    }, $pass['sources']);
+    return pmssUserTransferBuildRsyncCommand($cfg, $sources, $pass['excludes'], $pass['options']);
 }
+
+/** Main copy keeps newer target files only during an unfinished-move resume. */
+function pmssUserTransferBuildRsyncMain(array $cfg): string { return pmssUserTransferBuildRsyncPass($cfg, false); }
+
+/** Volatile state is always handed over from the source, including on resumes. */
+function pmssUserTransferBuildRsyncFinal(array $cfg): string { return pmssUserTransferBuildRsyncPass($cfg, true); }

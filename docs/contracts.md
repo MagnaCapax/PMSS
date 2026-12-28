@@ -1146,8 +1146,27 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     returns nonzero without reporting completion. `--into` skips both new guards
     and never records a migration. Dry runs check stored history but perform no
     timestamp scans or completion writes. Fresh provisioning files or clock skew
-    can trigger the age guard; review before using `--force`. No records are
-    backfilled, and DNS aliases are distinct source keys (ADR 0214).
+    can trigger the age guard on a first migration; review before using `--force`.
+    No records are backfilled, and DNS aliases are distinct source keys (ADR 0214).
+  - An unfinished move is finished by running the same command again (ADR 0411).
+    An in-place run records `userTransferStarted["<lowercase-source-host>/<remote-account>"]`
+    (target wall-clock seconds with microseconds, a decimal string) in the same
+    root-owned store after the age guard passed and before the first write into
+    the home; later runs never move it, a failed write or malformed map refuses.
+    A run without `--into`/`--force` whose source key has a start record and no
+    completion record resumes: it skips the age guard, its main pass adds
+    `--update` (a target file newer than the source's copy is kept), and the final
+    pass is unchanged (the source's volatile state, as on a first run). Before the
+    first `--update` pass it restores, without `--update`, the regular files whose
+    ctime is not later than the recorded start (untouched since the move began, so
+    provisioning copies), minus every path with a main-pass-excluded ancestor or
+    under a final-pass tree; the list is scanned as the account, filtered in PHP,
+    kept in the private scratch root and fed to the account rsync on standard input
+    (`--from0 --files-from=- --ignore-missing-args`). A failed scan or restore
+    refuses before the main passes; paths are never logged. Completion removes the
+    start record; a start record of another source key is not a resume; `--into`
+    removes its source key's record before its first pass; `--force` copies as
+    before and records the start.
   - `--into DIR` (or `--into=DIR`) recovers into `/home/LOCAL_USERNAME/DIR/`
     with `--ignore-existing` and `--compare-dest=/home/LOCAL_USERNAME/` on every rsync pass, so a
     file the live home already holds unchanged is not copied again. `DIR` must be one plain

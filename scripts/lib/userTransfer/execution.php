@@ -40,7 +40,11 @@ function pmssUserTransferExecute(array &$cfg, string $home, array $scratchPaths,
     }
 
     pmssUserTransferAssertSourceNotOlder($cfg, $home, $scratchPaths);
+    // Recorded after the age guard and before the first write into the home; a resume keeps the first start.
+    pmssUserTransferRecordStart($cfg, $transferStore);
+    // Rerun-safe by design: equal HEADs rename nothing, a moved source keeps one more folder (#1400).
     pmssUserTransferSetAsidePikkumiesCheckout($cfg, $source['pikkumies'] ?? null);
+    pmssUserTransferRestoreUntouched($cfg, $home, $scratchPaths);
     $lastMainRc = pmssUserTransferRunPasses('Pulling home data', $scratchPaths['expect'], $scratchPaths['mainScript'], $cfg['mainPasses'], $cfg['sleepMin'], $cfg['sleepMax']);
     // Recovery copies files into a live account; the hand-over of services (Eternals holds, Docker) belongs
     // to a migration only and must never pause, start or hold anything on the live account.

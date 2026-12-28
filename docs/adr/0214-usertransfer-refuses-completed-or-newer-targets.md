@@ -4,7 +4,7 @@ Date: 2026-10-30
 Category: data
 
 ## Status
-Accepted
+Accepted. ADR 0411 amends it for the rerun of a move that started and did not finish.
 
 ## Context
 Repeating a migration can replace a live target's data with an older source copy.

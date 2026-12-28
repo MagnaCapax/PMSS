@@ -22,6 +22,8 @@ require_once __DIR__.'/userLifecycle.php';
 require_once __DIR__.'/update/systemPrep/renderNodeAccess.php';
 pmssRequireRelativeFiles(__DIR__, ['update/runtime/commands.php', 'userTransfer/cliParse.php', 'userTransfer/postSetup.php', 'userTransfer/transferRuntime.php', 'userTransfer/eternalHold.php', 'userTransfer/pikkumiesCheckout.php', 'userTransfer/execution.php']);
 require_once __DIR__.'/userTransfer/repeatSafety.php';
+require_once __DIR__.'/userTransfer/resumeRecord.php';
+require_once __DIR__.'/userTransfer/resumeRestore.php';
 
 /**
  * Entry point used by scripts/util/userTransfer.php.
@@ -36,6 +38,7 @@ function pmssUserTransferMain(array $argv): int
         $home = pmssUserTransferAssertSafeLocalHome($cfg['localUser']);
         $transferStore = new UserConfigStore();
         pmssUserTransferAssertNotRepeated($cfg, $transferStore);
+        pmssUserTransferConfigureResume($cfg, $transferStore);
 
         // Validate options before even the best-effort log directory creation.
         is_dir('/var/log/pmss') || @mkdir('/var/log/pmss', 0755, true);
@@ -53,6 +56,10 @@ function pmssUserTransferMain(array $argv): int
         }
 
         logMessage('[START] User transfer initialised');
+        if (isset($cfg['resumeStarted'])) {
+            logMessage('[INFO] '.($cfg['dryRun'] ? 'Would resume' : 'Resuming')
+                .' the unfinished move started at '.$cfg['resumeStarted']);
+        }
         if (!empty($cfg['force'])) {
             logMessage('[WARN] --force permits overwriting a completed transfer or a newer target home');
         }

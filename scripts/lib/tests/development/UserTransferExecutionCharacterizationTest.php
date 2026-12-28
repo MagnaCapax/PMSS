@@ -31,6 +31,8 @@ function pmssUserTransferScratchPayloads(...$args) {
 }
 function pmssUserTransferAssertSourceNotOlder(...$args) { $GLOBALS['steps'][] = 'newest'; }
 function pmssUserTransferSetAsidePikkumiesCheckout($cfg, $head) { $GLOBALS['steps'][] = 'pikkumies:'.$head; }
+function pmssUserTransferRecordStart(...$args) {}
+function pmssUserTransferRestoreUntouched(...$args) {}
 function pmssUserTransferRunPasses($label, ...$args) {
     $GLOBALS['passes'][] = [$label, $args];
     return runStep($label, '');

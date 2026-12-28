@@ -33,6 +33,7 @@ function pmssUserTransferParseCli(array $argv): array
         'If REMOTE_HOSTNAME does not contain a dot, ".pulsedmedia.com" is appended.',
         'Password can be provided via env: PMSS_USER_TRANSFER_PASSWORD',
         'DIR must be one component: [A-Za-z0-9._-]+, excluding . and ..',
+        'A move that stopped part way is finished by running the same command again (ADR 0411).',
     ], false, ['--help, -h', 'Show this help']);
 
     $optionSpecs = [

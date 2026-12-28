@@ -16,6 +16,7 @@ function pmssUserTransferCompletionPayload(array $cfg, UserConfigStore $store): 
         && !is_array($payload['userTransferCompleted']))) {
         throw new RuntimeException('Cannot read transfer completion history; refusing transfer', 1);
     }
+    pmssUserTransferValidateStarted($payload);
     return $payload;
 }
 
@@ -42,6 +43,7 @@ function pmssUserTransferRecordCompletion(array $cfg, UserConfigStore $store): v
     if (isset($cfg['into'])) return;
     $payload = pmssUserTransferCompletionPayload($cfg, $store);
     $payload['userTransferCompleted'][pmssUserTransferSourceKey($cfg)] = gmdate('c');
+    unset($payload['userTransferStarted'][pmssUserTransferSourceKey($cfg)]);
     if (!$store->set($cfg['localUser'], $payload)) {
         throw new RuntimeException('Cannot save transfer completion history', 1);
     }
@@ -83,7 +85,7 @@ function pmssUserTransferNewestFileTime(string $output): array
 /** Fail closed on scan errors or newer target files before the first data pull. */
 function pmssUserTransferAssertSourceNotOlder(array $cfg, string $home, array $paths, ?callable $runner = null): void
 {
-    if (isset($cfg['into']) || !empty($cfg['force'])) return;
+    if (isset($cfg['into']) || !empty($cfg['force']) || isset($cfg['resumeStarted'])) return;
     $runner = $runner ?? 'runStep';
     $remote = pmssBuildCommand('bash', ['-c', pmssUserTransferBuildNewestFileShell('/home/'.$cfg['remoteUser'])]);
     if (!empty($cfg['namespaceRsync'])) {
