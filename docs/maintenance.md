@@ -2,6 +2,22 @@
 
 This short checklist makes it easy to rehearse and diagnose an update.
 
+The 2026-12-28 mode-4 survey inventoried 5,807 tracked paths and compared
+six-significant-line windows across 2,814 non-binary text candidates outside
+selected bundled, documentation and generated-asset paths. Variable-normalized
+matches spanning three files selected customer facade preflights, proxy output
+also present in expectations, and Debian package baselines. The facade preflights
+remain local under [ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md).
+Function-body comparisons across 2,577 PHP files selected fixture patterns;
+extending the observation-row builder would select at least 308 directly naming
+test files, exceeding the lane's 100-test limit. Reviewed case loops also retain
+post-loop cleanup or compound reports that the existing case-row builder cannot
+emit unchanged. These comparisons do not exclude other duplication. No safe,
+substantial consolidation was established; the uncertainty stop applies.
+Cumulative runtime LOC delta: 0; concepts delta: 0; consolidation remains unmet.
+Only this record changed; verification is diff/whitespace review, with test
+execution left to the testing VM/CI. Cooling and protected harness files stay intact.
+
 `RuntimeLockCleanupSafetyTest` exercises acquisition and release with failed or
 malformed close results, exceptions and errors before or after stream retirement,
 and simultaneous operation/cleanup faults. It checks busy state, transfer ownership
