@@ -102,18 +102,11 @@ function exec($command, &$output, &$rc) {
     $rc = $GLOBALS['report']['rc'];
 }
 function pmssRunSnapshotLogTask($file, $envKey, $defaultLog, $callback) {
-    $handle = fopen('php://temp', 'w+');
-    try {
-        $rc = $callback($handle, '2026-01-01T00:00:00');
-        rewind($handle);
-        $GLOBALS['log'] = stream_get_contents($handle);
-        return $rc;
-    } finally {
-        fclose($handle);
-    }
+    [$rc, $GLOBALS['log']] = \pmssTestingMemoryStreamCapture($callback, ['2026-01-01T00:00:00']);
+    return $rc;
 }
 PHP
-                .'require_once '.var_export($this->pmssRepoPath('scripts/lib/quotaSnapshotCron.php'), true).';'
+                .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/streamFixture.php'), true).';require_once '.var_export($this->pmssRepoPath('scripts/lib/quotaSnapshotCron.php'), true).';'
                 .$this->pmssEntrypointFileSource('scripts/cron/quotaSnapshot.php', [], '/^require_once [^\n]+;\n/m')
                 .'$GLOBALS["commands"] = []; $GLOBALS["report"] = '.var_export(['rc' => $rc, 'output' => $output], true).';'
                 .'$rc = pmssQuotaSnapshotRun('.var_export($fstab, true).');'

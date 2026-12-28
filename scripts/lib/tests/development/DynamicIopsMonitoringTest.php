@@ -55,7 +55,7 @@ class DynamicIopsMonitoringTest extends LibraryFixtureTestCase
     public function testCycleRecordHasExplicitSchemaVersion(): void
     {
         $this->assertSame([true, 2], $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('DynamicIopsSchemaFixture',
-            'scripts/lib/cgroup/dynamicIopsShadow.php', <<<'PHP'
+            'scripts/lib/cgroup/dynamicIopsShadow.php', 'require_once '.var_export(dirname(__DIR__, 2).'/testing/streamFixture.php', true).';'.<<<'PHP'
 function pmssCgroupPolicyMountSourceResolve($mount) { return '/dev/fixture'; }
 function pmssCgroupPolicyDeviceMajorMinorResolve($device) { return null; }
 function pmssCgroupPolicyHomeDeviceIsMdBacked($device) { return false; }
@@ -65,8 +65,8 @@ function pmssIoCeilingPublishedReadIops($path) { return null; }
 function pmssPathTargetIsSafe(...$args) { return false; }
 function pmssDynamicIopsAllocate(...$args) { return ['fallback' => 'missing-ceiling']; }
 function pmssRunSnapshotLogTask($script, $env, $path, $callback) {
-    $h = fopen('php://memory', 'w+');
-    $rc = $callback($h); rewind($h); $GLOBALS['row'] = json_decode(stream_get_contents($h), true); fclose($h); return $rc;
+    [$rc, $bytes] = \pmssTestingMemoryStreamCapture($callback);
+    $GLOBALS['row'] = json_decode($bytes, true); return $rc;
 }
 PHP)
             .'echo json_encode([pmssDynamicIopsShadowCycle([], ["cgroup" => ["dynamicIops" => ["mode" => "enforce"]]]), $GLOBALS["row"]["schema_version"]]);',

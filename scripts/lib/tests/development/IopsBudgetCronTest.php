@@ -19,7 +19,7 @@ final class IopsBudgetCronTest extends EntrypointFixtureTestCase
         return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('IopsBudgetCronFixture',
             ['scripts/lib/cgroup/directApply.php', 'scripts/lib/user/iopsLimit.php', 'scripts/lib/cgroup/readLimitStatus.php',
                 'scripts/lib/cgroup/dynamicIopsContention.php', 'scripts/lib/cgroup/dynamicIopsShadow.php'],
-            ' require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+            ' require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';require_once '.var_export(dirname(__DIR__, 2).'/testing/streamFixture.php', true).';'.<<<'PHP'
 function openlog(...$args) {}
 function syslog(...$args) {}
 function closelog() {}
@@ -72,8 +72,8 @@ function pmssRootStageFileWrite($path, $raw, $account, $mode) {
 function pmssCgroupIopsCensusPrint(...$args) {}
 function pmssRunSnapshotLogTask($script, $env, $path, $callback) {
     if ($env === 'PMSS_DYNAMIC_IOPS_LOG') return (int) !empty($GLOBALS['options']['failedLog']);
-    $handle = fopen('php://memory', 'w+'); $rc = $callback($handle); rewind($handle);
-    $GLOBALS['state']['audits'][] = json_decode(stream_get_contents($handle), true); fclose($handle); return $rc;
+    [$rc, $bytes] = \pmssTestingMemoryStreamCapture($callback);
+    $GLOBALS['state']['audits'][] = json_decode($bytes, true); return $rc;
 }
 PHP, ['directThrottleApply.php'])
             .'$GLOBALS["options"] = '.var_export($options, true).'; $argv = '.var_export($args, true).';'.<<<'PHP'

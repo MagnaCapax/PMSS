@@ -89,12 +89,8 @@ PHP)));
             $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([true, false] as $native) {
     $replacement = null;
-    $handle = \pmssTestingMemoryStreamCreate();
-    try {
-        pmssSnapshotWriteWarn($handle, 'stamp', 'bad code', ['key name' => " a\nb "], ['one', 'two']);
-        rewind($handle);
-        $rows[] = stream_get_contents($handle);
-    } finally { fclose($handle); }
+    [, $rows[]] = \pmssTestingMemoryStreamCapture(__NAMESPACE__.'\\pmssSnapshotWriteWarn',
+        ['stamp', 'bad code', ['key name' => " a\nb "], ['one', 'two']]);
 }
 PHP)));
     }
@@ -105,7 +101,8 @@ PHP)));
         return $this->pmssLibraryFixture('LogTextReplacementFixture', ['scripts/lib/log/text.php',
             'scripts/lib/runtime/snapshot.php', 'scripts/lib/runtime/filesystemStream.php'],
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixtureCapture.php'), true).';'.<<<'PHP'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixtureCapture.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/streamFixture.php'), true).';'.<<<'PHP'
 $native = true; $replacement = null; $fault = null;
 \PMSS\Testing\ProcessFixture\warningsThrow();
 function preg_replace($pattern, $replacement, $subject) {

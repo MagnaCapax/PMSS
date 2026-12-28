@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
+require_once dirname(__DIR__, 2).'/testing/streamFixture.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/mail.php';
 
 class SupportMailTest extends TestCase
@@ -55,22 +56,13 @@ class SupportMailTest extends TestCase
 
     public function testStreamWriteAllWritesFullPayload(): void
     {
-        $stream = \pmssTestingMemoryStreamCreate();
-        \pmssSupportStreamWriteAll($stream, 'hello world', 'test payload');
-        rewind($stream);
-
-        $this->assertSame('hello world', stream_get_contents($stream));
-        fclose($stream);
+        $this->assertSame('hello world', \pmssTestingMemoryStreamCapture('pmssSupportStreamWriteAll',
+            ['hello world', 'test payload'])[1]);
     }
 
     public function testStreamWriteAllAllowsEmptyPayload(): void
     {
-        $stream = \pmssTestingMemoryStreamCreate();
-        \pmssSupportStreamWriteAll($stream, '', 'empty payload');
-        rewind($stream);
-
-        $this->assertSame('', stream_get_contents($stream));
-        fclose($stream);
+        $this->assertSame('', \pmssTestingMemoryStreamCapture('pmssSupportStreamWriteAll', ['', 'empty payload'])[1]);
     }
 
     public function testStreamWriteAllRejectsInvalidHandlesWithExistingError(): void

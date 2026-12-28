@@ -17,7 +17,8 @@ trait DynamicIopsEnforceFixture
 
     private function enforceCycle(array $options = [], array $args = []): array
     {
-        $script = 'namespace DynamicIopsEnforceFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
+        $script = 'namespace DynamicIopsEnforceFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/streamFixture.php'), true).';'.<<<'PHP'
 use \Throwable;
 function time() { return $GLOBALS['options']['now'] ?? 1800000000; }
 function php_uname($mode) { return $GLOBALS['options']['release'] ?? '7.3.4'; }
@@ -79,8 +80,8 @@ function pmssDynamicIopsPressure($samples, $now) {
 }
 function pmssRunSnapshotLogTask($script, $env, $path, $callback) {
     if ($GLOBALS['options']['logFailure'] && $env === 'PMSS_DYNAMIC_IOPS_LOG') return 1;
-    $handle = fopen('php://memory', 'w+'); $rc = $callback($handle); rewind($handle);
-    $GLOBALS['logs'][$env][] = json_decode(stream_get_contents($handle), true); fclose($handle); return $rc;
+    [$rc, $bytes] = \pmssTestingMemoryStreamCapture($callback);
+    $GLOBALS['logs'][$env][] = json_decode($bytes, true); return $rc;
 }
 PHP;
         $options += ['mode' => 'enforce', 'md' => false, 'capacity' => 500.0, 'logFailure' => false,
