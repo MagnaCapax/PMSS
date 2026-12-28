@@ -62,8 +62,8 @@ class StorageBenchmarkFioBoundsSafetyTest extends StorageBenchmarkFioTestCase
     /** Pin command bytes and the complete output acquisition/cleanup sequence independently. */
     private function expectedSuccess(int $size, int $runtime): array
     {
-        $command = sprintf(self::FIO_COMMAND, "'fixture'", $size, $runtime, "'read'", 1, 1, 1);
-        return $this->pmssFioSuccess(['allocate', ['execute', $command, true], 'read', 'unlink']);
+        return $this->pmssFioSuccess(['allocate', ['execute',
+            sprintf(self::FIO_COMMAND, "'fixture'", $size, $runtime, "'read'", 1, 1, 1), true], 'read', 'unlink']);
     }
 
     /** Intercept scripts/lib/storageBenchmark/fio.php without touching files or starting processes. */

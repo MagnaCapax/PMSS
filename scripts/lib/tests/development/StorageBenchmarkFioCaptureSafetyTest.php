@@ -44,8 +44,8 @@ PHP)));
     /** Pin result, command bytes and cleanup order independently of capture validation. */
     private function expected(?string $error, array $parsing = []): array
     {
-        $command = sprintf(self::FIO_COMMAND, "'fixture'", 4096, 1, "'read'", 1, 1, 1);
-        $events = array_merge([['allocate', 'fio-'], ['execute', $command, true],
+        $events = array_merge([['allocate', 'fio-'], ['execute',
+            sprintf(self::FIO_COMMAND, "'fixture'", 4096, 1, "'read'", 1, 1, 1), true],
             ['read', '/fixture/fio.json'], ['unlink', '/fixture/fio.json']], $parsing);
         return $error !== null ? [['ok' => false, 'error' => $error], $events] : $this->pmssFioSuccess($events);
     }

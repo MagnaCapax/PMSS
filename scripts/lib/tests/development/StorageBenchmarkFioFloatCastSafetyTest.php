@@ -61,8 +61,7 @@ class StorageBenchmarkFioFloatCastSafetyTest extends StorageBenchmarkFioTestCase
 function escapeshellarg($value) { $GLOBALS['events'][] = ['quote', $value]; return \escapeshellarg($value); }
 PHP
         ).\pmssTestingCaseRowsSource($cases, <<<'PHP'
-    $options = $case;
-    $rows[] = fioObserve('/fixture/data', 4096, 3, array_replace($job, $options));
+    $rows[] = fioObserve('/fixture/data', 4096, 3, array_replace($job, $case));
 PHP));
     }
 }

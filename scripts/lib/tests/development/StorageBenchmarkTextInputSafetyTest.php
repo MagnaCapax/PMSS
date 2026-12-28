@@ -36,12 +36,12 @@ PHP));
 
     public function testScalarsKeepQuotedCommandBytesResultAndCleanup(): void
     {
-        $values = ['fixture', '', "a'b", " spaced \t", 0, 12, 1.5, false, true];
         $expected = [];
         foreach (\pmssTestingFieldMutations(['name' => "'fixture'", 'rw' => "'read'", 'bs' => "'4k'", 'bssplit' => "'4k/100'"],
             self::TEXT_FIELDS,
             ["'fixture'", "''", "'a'\\''b'", "' spaced \t'", "'0'", "'12'", "'1.5'", "''", "'1'", "'fixture'"]) as [, $options]) $expected[] = $this->expected($options);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$values = '.var_export($values, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$values = '
+            .var_export(['fixture', '', "a'b", " spaced \t", 0, 12, 1.5, false, true], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $values[] = pmssTestingStringableValue('fixture');
 foreach (\pmssTestingFieldMutations($job, $fields, $values) as [, $options]) {
     $rows[] = fioObserve('/fixture/data', 4096, 1, $options);
@@ -56,8 +56,7 @@ PHP)));
             array_push($expected, ...array_fill(0, 2, [true, array_merge(['allocate'], array_fill(0, $quotes, 'quote'), ['unlink'])]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-$value = pmssTestingStringableValue('fixture');
-foreach (\pmssTestingFieldMutations($job, $fields, [$value]) as [, $options]) {
+foreach (\pmssTestingFieldMutations($job, $fields, [pmssTestingStringableValue('fixture')]) as [, $options]) {
     foreach (operationFaultRows(['quote' => 'quoting fault'], __NAMESPACE__.'\\fioRun',
         ['/fixture/data', 4096, 1, $options]) as [, $sameFault, $events]) {
         $rows[] = [$sameFault, $events];

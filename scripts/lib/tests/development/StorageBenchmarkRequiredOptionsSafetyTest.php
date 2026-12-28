@@ -60,9 +60,9 @@ PHP)));
     /** Pin command bytes, measurement shape and the allocation-to-cleanup sequence. */
     private function expected(array $options, int $runtime = 3, string $suffix = ''): array
     {
-        $command = sprintf(self::FIO_COMMAND, $options['name'], 4096, $runtime, $options['rw'],
-            $options['iodepth'], $options['numjobs'], $options['direct']).$suffix;
-        return $this->pmssFioSuccess(['allocate', ['execute', $command, true], 'read', 'unlink']);
+        return $this->pmssFioSuccess(['allocate', ['execute',
+            sprintf(self::FIO_COMMAND, $options['name'], 4096, $runtime, $options['rw'],
+                $options['iodepth'], $options['numjobs'], $options['direct']).$suffix, true], 'read', 'unlink']);
     }
 
     /** Intercept scripts/lib/storageBenchmark/fio.php without touching files or launching fio. */

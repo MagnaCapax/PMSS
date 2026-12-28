@@ -1727,8 +1727,9 @@ DRY audit identified these as candidates, not three interchangeable copies;
 any shared primitive must preserve these distinctions at the existing callers.
 
 Fio option-boundary tests share `testing/StorageBenchmarkFioTestCase.php` for
-the in-memory output stubs, baseline job and fixed success payload. Quoting
-faults, option matrices, command expectations and event assertions stay local.
+output stubs, the baseline job and fixed success payload. Five suites consume
+command, input and fixture values directly, removing six single-use bindings.
+Quoting faults, matrices, command expectations, event assertions and test names stay local.
 
 Invalid stream fixtures share `pmssTestingInvalidStreamValues()` in
 `testing/inputFixture.php` for scalar, container, closed-stream and live-context
