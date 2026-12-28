@@ -51,6 +51,12 @@ at their assertions, removing eleven single-use bindings. Runtime LOC delta: 0;
 test LOC delta: -7; staging concepts delta: -11. Child sources and test IDs remain;
 changed-file PHP syntax passes; execution stays on the testing VM/CI.
 
+Six cgroup CLI profile and IO suites pass results directly to assertions, removing
+28 single-use bindings. Static inlining review preserves all other PHP tokens,
+including test names, inputs and assertions. Runtime LOC delta: 0; test LOC delta:
+-16; staging concepts delta: -28; behavior concepts delta: 0. Devbox checks
+changed-file PHP syntax; execution remains on the testing VM/CI.
+
 The next whole-tree DRY survey inventoried 5,664 tracked paths and compared
 2,583 first-party source files, including PHP-bearing and shebang commands.
 Exact-block and variable-normalized comparisons led to compound row reports in

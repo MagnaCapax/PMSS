@@ -39,19 +39,17 @@ class UserCgroupCliTasksAndCpuProfilesTest extends TestCase
 
     public function testExplicitValuesOverrideNamedProfiles(): void
     {
-        $out = $this->pmssRunUserConfigCgroupCliWithPolicy([], [
-            'root',
-            '--apply',
-            '--dry-run',
-            '--cpu-profile=high',
-            '--cpu-weight=111',
-            '--tasks-profile=high',
-            '--tasks-max=222',
-            '--mem-profile=heavy',
-            '--memory-high=333',
-        ]);
-
         $this->assertStringContainsAndOmitsStrings(['CPUWeight=111', 'TasksMax=222', 'MemoryHigh=333M'],
-            ['CPUWeight=300', 'TasksMax=8192', 'MemoryHigh=1024M'], $out);
+            ['CPUWeight=300', 'TasksMax=8192', 'MemoryHigh=1024M'], $this->pmssRunUserConfigCgroupCliWithPolicy([], [
+                'root',
+                '--apply',
+                '--dry-run',
+                '--cpu-profile=high',
+                '--cpu-weight=111',
+                '--tasks-profile=high',
+                '--tasks-max=222',
+                '--mem-profile=heavy',
+                '--memory-high=333',
+            ]));
     }
 }

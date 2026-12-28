@@ -9,10 +9,10 @@ class UserCgroupCliShorthand2Test extends TestCase
 
     public function testDeviceHomeResolutionPlannedIo(): void
     {
-        $out = $this->pmssRunUserConfigCgroupCliWithPolicy([], ['root', '--apply', '--dry-run', '--device=/home', '--io-profile=hdd'], [
-            'PMSS_HOME_DEVICE' => '/dev/pmssHOME',
-        ]);
-        $this->assertStringContainsAllStrings(['user=root', 'Planned IO properties', 'IOReadBandwidthMax=/dev/pmssHOME 5M', 'IOWriteIOPSMax=/dev/pmssHOME 100'], $out);
+        $this->assertStringContainsAllStrings(['user=root', 'Planned IO properties', 'IOReadBandwidthMax=/dev/pmssHOME 5M', 'IOWriteIOPSMax=/dev/pmssHOME 100'],
+            $this->pmssRunUserConfigCgroupCliWithPolicy([], ['root', '--apply', '--dry-run', '--device=/home', '--io-profile=hdd'], [
+                'PMSS_HOME_DEVICE' => '/dev/pmssHOME',
+            ]));
     }
 
     public function testSingleCpuWeightFlagOnly(): void
@@ -25,7 +25,7 @@ class UserCgroupCliShorthand2Test extends TestCase
 
     public function testMemProfileHeavySetsHigh(): void
     {
-        $out = $this->pmssRunUserConfigCgroupCliWithPolicy([], ['root', '--apply', '--dry-run', '--mem-profile=heavy']);
-        $this->assertStringContainsAllStrings(['Planned properties', 'MemoryHigh=1024M'], $out);
+        $this->assertStringContainsAllStrings(['Planned properties', 'MemoryHigh=1024M'],
+            $this->pmssRunUserConfigCgroupCliWithPolicy([], ['root', '--apply', '--dry-run', '--mem-profile=heavy']));
     }
 }
