@@ -234,6 +234,15 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   behavior lock. The requested net-negative simplification remains unmet;
   cooling-period files and the protected harness are unchanged. Test execution
   stays on the testing VM/CI; documentation received diff review only.
+  The 2026-12-28 mode-3 recheck ranked tracked operator/customer PHP sizes
+  beyond recent commits and inspected CLI parsing, service drop-ins, diagnostic
+  catalogs, statistics processing, rTorrent recovery and guide provisioning.
+  The [WireGuard guide contract](contracts.md#wireguard-provisioning--scriptslibwireguardphp)
+  still requires credential-transport review before guide decomposition; both
+  recovery and address synchronization call `wgDerivePublicKey()`. The
+  architectural stop applies: runtime LOC delta 0, concepts delta 0, no behavior
+  lock added; the net-negative objective remains unmet. Only this backlog record
+  changed; diff/whitespace review applies, with tests left to the testing VM/CI.
   A further whole-tree size survey and source review covered host/account stats,
   status reports, Deluge patch dispatch, rTorrent configuration/watchdog state,
   cgroup CLI planning and torrent-client store convergence. The latter already
