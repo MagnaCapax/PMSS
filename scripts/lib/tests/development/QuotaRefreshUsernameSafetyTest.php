@@ -2,10 +2,9 @@
 /** Verify quota refresh username guards and unchanged valid-account I/O without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class QuotaRefreshUsernameSafetyTest extends InputObservationTestCase
+class QuotaRefreshUsernameSafetyTest extends CaseRowsTestCase
 {
     public function testInvalidNamesAreRejectedBeforeAnyAccountOperation(): void
     {
@@ -39,10 +38,10 @@ PHP);
             $cases[] = [$user, $rc];
             $expected[] = [true, $this->validTrace($user, $rc)];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     [$user, $rc] = $case;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssQuotaSnapshotRefreshUser', [$user, $log]);
-PHP)));
+PHP));
     }
 
     /** Intercept all account I/O while retaining the production username validator. */

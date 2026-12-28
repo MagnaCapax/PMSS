@@ -2,10 +2,9 @@
 /** Lock media-stack snapshot records, failure counters and ordered observation effects. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-final class MediaStackObservationCharacterizationTest extends InputObservationTestCase
+final class MediaStackObservationCharacterizationTest extends CaseRowsTestCase
 {
     /** Load scripts/lib/mediaStackWatchdog.php with its observation module, or the unsplit baseline. */
     private function source(): string
@@ -28,7 +27,7 @@ PHP
 
     private function snapshots(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson($this->source().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        return $this->pmssRunCaseRowsFixture($this->source(), $cases, <<<'PHP'
     [$apps, $previous, $home, $disabled, $running] = $case;
     $GLOBALS['files'] = $disabled;
     $probe = static function ($user, $app) use ($running) {
@@ -36,7 +35,7 @@ PHP
         return $running[$app] ?? false;
     };
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssMediaStackWatchdogSnapshot', ['fixtur01', $apps, $previous, $probe, $home]);
-PHP));
+PHP);
     }
 
     public function testDiscoveryKeepsDefinitionOrderAndDirectoryBeforeBinaryProbes(): void

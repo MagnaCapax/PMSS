@@ -2,10 +2,9 @@
 /** Verify temporary removal validation faults and literal command arguments without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class PrivateTempRemovalBoundarySafetyTest extends InputObservationTestCase
+class PrivateTempRemovalBoundarySafetyTest extends CaseRowsTestCase
 {
     /** Validation failures must stop before either the injected or default executor. */
     public function testValidationThrowablesNeverReachEitherExecutor(): void
@@ -69,12 +68,12 @@ PHP));
             }
         }
         // The raw selector deliberately differs: only the validated canonical path is removed.
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     foreach ([true, false] as $custom) {
         $rows[] = operationObserve(__NAMESPACE__.'\\remove',
             ['/fixture/pmss-temp-selector', 'pmss-temp-', $custom, $case[0]]);
     }
-PHP)));
+PHP));
     }
 
     /** Default-executor availability is checked only after all scope guards succeeded. */

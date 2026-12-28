@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class StorageBenchmarkDdCaptureSafetyTest extends InputObservationTestCase
+class StorageBenchmarkDdCaptureSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedStreamsCannotPublishOrInvokeTextConversion(): void
     {
@@ -67,14 +66,14 @@ PHP)));
         foreach ([0, 1, 124] as $rc) {
             array_push($expected, ...array_fill(0, 10, $this->expected(null, null, $rc)));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource([0, 1, 124], <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), [0, 1, 124], <<<'PHP'
     $rc = $case;
     foreach (\pmssTestingFieldMutations(['rc' => $rc, 'stdout' => $summary, 'stderr' => $summary],
         ['stdout', 'stderr'], ["\0", "\0".$summary, $summary."\0", "diagnostic\0suffix",
             " \0".$summary."\0\n"]) as [, $capture]) {
         $rows[] = observeCapture($capture);
     }
-PHP)));
+PHP));
     }
 
     public function testCommandThrowablesStillPropagateUnchanged(): void

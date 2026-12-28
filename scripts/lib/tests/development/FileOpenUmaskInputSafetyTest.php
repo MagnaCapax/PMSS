@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Check runtime/filesystemStream.php and pmssSupport/localFilesystem.php with memory-only opens. */
-class FileOpenUmaskInputSafetyTest extends InputObservationTestCase
+class FileOpenUmaskInputSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedOpensDoNotChangeUmaskOrReachTheOpener(): void
     {
@@ -84,7 +83,7 @@ PHP, ['observe', 'operationObserve', 'operationCaptureObserve'])
 
     private function observeOpens(array $cases, string $prefix): array
     {
-        return $this->pmssRunInlinePhpJson($this->openFixture($prefix).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        return $this->pmssRunCaseRowsFixture($this->openFixture($prefix), $cases, <<<'PHP'
     [$path, $mode, $outcome] = $case;
     $GLOBALS['mask'] = 0022;
     $GLOBALS['stream'] = null;
@@ -93,6 +92,6 @@ PHP, ['observe', 'operationObserve', 'operationCaptureObserve'])
     $rows[] = [is_resource($result) ? null : $result,
         is_resource($GLOBALS['stream']) && $result === $GLOBALS['stream'], $caught === $GLOBALS['faults']['open'], $GLOBALS['mask'], $events];
     pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
-PHP));
+PHP);
     }
 }

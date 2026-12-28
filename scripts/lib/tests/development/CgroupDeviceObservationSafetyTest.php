@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class CgroupDeviceObservationSafetyTest extends TextContainerTestCase
+class CgroupDeviceObservationSafetyTest extends CaseRowsTestCase
 {
     /** Corrupt targets must stop before command lookup, execution or topology discovery. */
     public function testNulPathsAreRejectedBeforeDiscovery(): void
@@ -66,7 +65,7 @@ PHP
         foreach ($cases as [$number, , $result]) {
             foreach ([false, true] as $injected) $expected[] = [$result, $this->events($injected, $number)];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     [$number, $raw] = $case;
     foreach ([false, true] as $injected) {
         $rows[] = $number
@@ -75,7 +74,7 @@ PHP
             : operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountSourceResolve',
                 ['/home', $injected ? __NAMESPACE__.'\\runner' : null]);
     }
-PHP)
+PHP
         ));
     }
 

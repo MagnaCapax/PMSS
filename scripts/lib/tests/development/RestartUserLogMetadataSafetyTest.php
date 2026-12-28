@@ -3,11 +3,10 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-class RestartUserLogMetadataSafetyTest extends TextContainerTestCase
+class RestartUserLogMetadataSafetyTest extends CaseRowsTestCase
 {
     /** Neither one corrupt identity nor two matching corrupt identities authorize appends. */
     public function testMalformedIdentityFieldsStopBeforeMutation(): void
@@ -90,12 +89,12 @@ PHP, [], 'conversion fault', '[$rows, \\ftell($stream)]'));
     /** Exercise both existing and newly created targets for each independent pair of observations. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        return $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     [$opened, $linked] = $case;
 foreach ([false, true] as $created) {
     $rows[] = auditObserve($opened, $linked, $created);
 }
-PHP));
+PHP);
     }
 
     /** Intercept scripts/lib/user/restartLog.php; only fixture-owned memory handles are opened. */

@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class UserProcHeldDiscoverySafetyTest extends InputObservationTestCase
+class UserProcHeldDiscoverySafetyTest extends CaseRowsTestCase
 {
     public function testMalformedRootsCannotReachFilesystemDiscovery(): void
     {
@@ -42,11 +41,11 @@ PHP)));
         foreach ($cases as [, $pid]) {
             $expected[] = [8, $this->discoveryEvents($pid)];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     [$entry] = $case;
     $GLOBALS['pids'] = [$entry];
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserProcHeldBlocks', [1500, 7, '/fixture/proc', $statReader]);
-PHP)));
+PHP));
     }
 
     /** Pin ordering and normalized paths independently of the discovery implementation. */

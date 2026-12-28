@@ -2,10 +2,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class StorageBenchmarkHomeDeviceInputSafetyTest extends InputObservationTestCase
+class StorageBenchmarkHomeDeviceInputSafetyTest extends CaseRowsTestCase
 {
     /** Pin the shared refusal payload independently of the resolver. */
     private const REFUSED_DEVICE = ['device' => null, 'rota' => null, 'size' => null,
@@ -108,9 +107,9 @@ PHP)));
         $expected = [];
         foreach ($targets as $target) $expected[] = [true, ['command',
             'df -P '.escapeshellarg($target)." | awk 'NR==2 {print $1}'"]];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().\pmssTestingCaseRowsSource($targets, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixtureScript(), $targets, <<<'PHP'
     [$result, $events] = $resolve([$case, null, '/fixture/sys']);
     $rows[] = [$result['ok'], $events[0]];
-PHP)));
+PHP));
     }
 }

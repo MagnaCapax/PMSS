@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class AccountIntegrityTailMetadataSafetyTest extends InputObservationTestCase
+class AccountIntegrityTailMetadataSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedMetadataClosesBeforeSeekingReadingOrLookingUpMtime(): void
     {
@@ -33,10 +32,10 @@ PHP)));
             $expected[] = [['text' => $text, 'truncated' => $truncated, 'mtime' => 123], true, 0,
                 array_merge($events, ['read', 'close', 'mtime']), $truncated ? [$size - $limit] : [], [$limit]];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     [$size, $content, $limit] = $case;
     $rows[] = runTail(['size' => $size], $content, $limit);
-PHP)));
+PHP));
     }
 
     public function testNativeStatFailureAndFalseCloseKeepLegacyReadResults(): void

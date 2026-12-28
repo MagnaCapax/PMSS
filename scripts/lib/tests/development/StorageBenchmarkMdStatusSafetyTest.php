@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class StorageBenchmarkMdStatusSafetyTest extends TextContainerTestCase
+class StorageBenchmarkMdStatusSafetyTest extends CaseRowsTestCase
 {
     /** Load the inspector in isolation; no command, sysfs read or device probe runs. */
     private function fixtureScript(): string
@@ -88,11 +87,11 @@ PHP)
             $expected[] = $base + ($count === null ? ['ok' => false, 'error' => 'unable to read md array status']
                 : ['md' => ['array_state' => $state, 'degraded' => $count, 'level' => $level], 'ok' => true]);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixtureScript(), $cases, <<<'PHP'
     $row = $case;
     $GLOBALS['metadata'] = ['rotational' => "0\n", 'array_state' => " \t".$row[0]."\r\n",
         'level' => " \t".$row[1]."\r\n", 'degraded' => $row[2]];
     $rows[] = $resolve();
-PHP)));
+PHP));
     }
 }

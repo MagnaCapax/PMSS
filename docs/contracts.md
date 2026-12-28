@@ -3649,6 +3649,12 @@ Cleanup fixtures compare complete expected batches built from caller-owned case 
 strict equality covers row count, order, fault identity, leaks and operation traces.
 File-acquisition, pipe read/retry and live-stat ring fixtures use the same batches;
 expected rows come from parent cases rather than labels echoed by child results.
+Fifteen benchmark, quota, cgroup, process-discovery, watchdog and log-reader suites
+reuse `CaseRowsTestCase::pmssRunCaseRowsFixture()` for case serialization and JSON
+execution. Their setup, embedded scenarios, assertions and test names stay intact;
+the existing helper retains child top-level scope and strict result decoding.
+Runtime LOC delta: 0; test LOC delta: -15; behavior concepts delta: 0;
+duplicated execution wrappers: -15. Execution stays on the testing VM/CI.
 Read-completion, quota-path, cgroup-root and RAID-text fixtures embed parent-owned
 case catalogs with `var_export()`. Ioping capture fields use the shared mutation
 iterator; expected results, traces and fault-identity checks remain caller-owned.

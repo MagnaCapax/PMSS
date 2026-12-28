@@ -2,10 +2,9 @@
 /** Cover BFQ scheduler observation guards in scripts/lib/cgroup/readIopsStorage.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class CgroupBfqSchedulerInputSafetyTest extends TextContainerTestCase
+class CgroupBfqSchedulerInputSafetyTest extends CaseRowsTestCase
 {
     /** Malformed observations cannot prove either scheduler state or invoke conversion hooks. */
     public function testMalformedSchedulerReadsKeepUnknownResultWithoutConversion(): void
@@ -40,11 +39,11 @@ PHP
         ];
         $expected = [];
         foreach ($cases as [, $result, $visited]) $expected[] = [$result, $this->events($visited)];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixtureScript(), $cases, <<<'PHP'
     [$schedulers] = $case;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountBfqActive',
         ['/home', '/dev/sda', '/fixture/sys']);
-PHP)));
+PHP));
     }
 
     /** An unreadable scheduler never reaches acquisition or becomes a definitive negative. */

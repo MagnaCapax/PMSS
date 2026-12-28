@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class ManagedPathVersionInputSafetyTest extends InputObservationTestCase
+class ManagedPathVersionInputSafetyTest extends CaseRowsTestCase
 {
     /** Keep every read and publication in memory, retaining the real marker controller. */
     private function fixture(): string
@@ -43,9 +42,9 @@ PHP
             $cases[] = ['/fixture/version', $contents];
             $expected[] = [false, [['read', '/fixture/version']], [$warning.'/fixture/version'], true];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
 $rows[] = collect(...$case);
-PHP)));
+PHP));
     }
 
     public function testValidSourcesRetainBytesWriteResultsAndThrowables(): void
