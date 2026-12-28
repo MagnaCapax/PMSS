@@ -25,8 +25,7 @@ try {
             $GLOBALS['snapshot'] = $boundary === 'lstat' ? $candidate : $snapshot;
             $GLOBALS['openResult'] = $boundary === 'open' ? $candidate : $stream;
             $metadata = ['stale' => true];
-            [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-                [$opener, ['/fixture/state', $supplied ? $snapshot : null, &$metadata]]);
+            [$result, $caught, $events] = operationCaptureObserve($opener, ['/fixture/state', $supplied ? $snapshot : null, &$metadata]);
             $accepted = $boundary === 'open' && $candidate === $stream;
             $expectedEvents = $supplied ? [] : [['cache', true, '/fixture/state'], ['lstat', '/fixture/state']];
             if ($boundary === 'open') $expectedEvents[] = ['open', '/fixture/state', 'rbn'];
@@ -68,8 +67,7 @@ PHP), $prefix.' acquisition results');
     $fault = new $kind('acquisition fault');
     $GLOBALS['faults'] = [$phase => $fault];
     $metadata = ['stale' => true];
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [$opener, ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$metadata]]);
+    [$result, $caught, $events] = operationCaptureObserve($opener, ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$metadata]);
     // No failed acquisition may publish old metadata, verify an inode, close input resources or retry.
     $rows[] = [$result, $metadata, $caught === $fault, $events];
 PHP)), $prefix.' acquisition faults');
@@ -87,7 +85,7 @@ function lstat($path) { return observe(['lstat', $path], $GLOBALS['snapshot'], '
 function fopen($path, $mode) { return observe(['open', $path, $mode], $GLOBALS['openResult'], 'open'); }
 function fstat($handle) { return observe('fstat', $GLOBALS['snapshot']); }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
-PHP, ['observe', 'operationObserve', 'releaseThenObserve'], $prefix === 'pmss' ? ['filesystemStream.php'] : [])
+PHP, ['observe', 'operationCaptureObserve', 'releaseThenObserve'], $prefix === 'pmss' ? ['filesystemStream.php'] : [])
             .'$opener = '.var_export('RegularFileOpenBoundaryFixture\\'.$prefix.'RegularFileOpenVerified', true).';';
     }
 }

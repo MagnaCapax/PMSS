@@ -107,14 +107,13 @@ function payloadObserve(array $results = [], string $payload = 'fresh', array $f
     $GLOBALS['results'] = array_replace(['rewind' => true, 'truncate' => true, 'write' => strlen($payload), 'flush' => true], $results);
     $GLOBALS['faults'] = $faults;
     try {
-        [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-            [__NAMESPACE__.'\\pmssLockHandleWritePayload', [$handle, $payload]]);
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssLockHandleWritePayload', [$handle, $payload]);
         $open = is_resource($handle);
         \rewind($handle);
         return [$result, $caught === ($faults === [] ? null : reset($faults)), $open, $events, \stream_get_contents($handle)];
     } finally { \fclose($handle); }
 }
 PHP
-            , ['observe', 'operationObserve'], ['filesystemStream.php']);
+            , ['observe', 'operationObserve', 'operationCaptureObserve'], ['filesystemStream.php']);
     }
 }

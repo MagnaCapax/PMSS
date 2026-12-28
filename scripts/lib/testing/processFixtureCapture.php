@@ -12,6 +12,13 @@ function operationObserve(callable $operation, array $arguments = []): array
     return [$operation(...$arguments), $GLOBALS['events']];
 }
 
+/** Reset the trace and capture result, actual throwable and events without closing caller-owned resources. */
+function operationCaptureObserve(callable $operation, array $arguments = []): array
+{
+    $GLOBALS['events'] = [];
+    return array_merge(\pmssTestingOperationCapture($operation, $arguments), [$GLOBALS['events']]);
+}
+
 /** Inject each phase's exception then error; retain results, strict fault identity and ordered events. */
 function operationFaultRows(array $messages, callable $operation, array $arguments = []): array
 {
@@ -25,7 +32,7 @@ function operationFaultArgumentRows(array $messages, callable $operation, array 
     foreach ($messages as $phase => $message) {
         foreach (caseKinds([$phase => $message]) as $kind) {
             foreach ($argumentSets as $arguments) {
-                [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [$operation, $arguments]);
+                [$result, $caught, $events] = operationCaptureObserve($operation, $arguments);
                 $rows[] = [$result, $caught === $GLOBALS['faults'][$phase], $events];
             }
         }

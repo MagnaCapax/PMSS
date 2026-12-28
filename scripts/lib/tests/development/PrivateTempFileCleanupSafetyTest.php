@@ -113,7 +113,7 @@ function chmod($path, $mode) { return observe(['chmod', $path, $mode], true, 'ch
 function rmdir($path) { return observe(['rmdir', $path], true, 'rmdir'); }
 function pmssPrivateTempDirRealpath($path, $prefix) { return observe(['verify', $path, $prefix], $path, 'verify'); }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+PHP, ['observe', 'operationCaptureObserve']).\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $phase = $case['phase'];
     $GLOBALS['node'] = 'file'; $GLOBALS['finalizing'] = false; $GLOBALS['faults'] = [];
     if (isset($case['primary'])) {
@@ -124,9 +124,8 @@ PHP).\pmssTestingCaseRowsSource($cases, <<<'PHP'
         $kind = $case['cleanup'];
         $GLOBALS['faults'][$case['cleanupPhase']] = new $kind('cleanup fault');
     }
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\'.(($case['kind'] ?? 'file') === 'file'
-            ? 'pmssCreatePrivateTempFile' : 'pmssCreatePrivateTempDir'), ['pmss-temp-']]);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\'.(($case['kind'] ?? 'file') === 'file'
+            ? 'pmssCreatePrivateTempFile' : 'pmssCreatePrivateTempDir'), ['pmss-temp-']);
     $expectedFault = $phase === 'success' ? null
         : ($GLOBALS['faults'][$case['cleanupPhase'] ?? 'unlink'] ?? $GLOBALS['faults'][$phase] ?? null);
     $rows[] = [$result, $caught === $expectedFault, $GLOBALS['node'], $events];

@@ -43,7 +43,7 @@ $GLOBALS['selectedSignal'] = null;
 $GLOBALS['missing'] = [];
 $malformed = [false, null, 0, 1, -1, 0.0, 1.0, '1', 'true', [], [true], new \stdClass()];
 PHP
-            .'$GLOBALS["signals"] = '.var_export(self::SIGNALS, true).';', ['observe', 'operationObserve', 'operationFaultRows']);
+            .'$GLOBALS["signals"] = '.var_export(self::SIGNALS, true).';', ['observe', 'operationObserve', 'operationCaptureObserve', 'operationFaultRows']);
     }
 
     public function testOnlyNativeRemovalSuccessCertifiesCleanup(): void
@@ -76,9 +76,8 @@ foreach ($GLOBALS['signals'] as $name => $signal) {
     foreach ($malformed as $registered) {
         $GLOBALS['selectedSignal'] = $signal;
         $GLOBALS['shutdown'] = null;
-        [[$result, $caught], $before] = operationObserve('pmssTestingOperationCapture',
-            [__NAMESPACE__.'\\storageBenchmarkRunFileTests',
-                ['/fixture', '/fixture/log', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', 500, 30]]);
+        [$result, $caught, $before] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkRunFileTests',
+                ['/fixture', '/fixture/log', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', 500, 30]);
         if ($GLOBALS['shutdown'] !== null) ($GLOBALS['shutdown'])();
         $rows[] = [$result, $caught !== null && get_class($caught) === 'RuntimeException'
             && $caught->getMessage() === 'Unable to install benchmark signal handler for '.$name,

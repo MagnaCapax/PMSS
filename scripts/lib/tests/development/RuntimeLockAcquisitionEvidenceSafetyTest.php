@@ -92,8 +92,7 @@ function acquisitionObserve($status, $nonBlocking, $closeOnBusy, $parent = false
     // Alternate stale values so both success and refusal must publish their own busy state.
     $busy = $status === true && $failure === null;
     try {
-        [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-            [__NAMESPACE__.'\\pmssLockFileAcquire', ['/fixture/lock', $nonBlocking, $mode, $parent, $closeOnBusy, &$busy]]);
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssLockFileAcquire', ['/fixture/lock', $nonBlocking, $mode, $parent, $closeOnBusy, &$busy]);
         return [$result === $GLOBALS['acquired'], $busy, is_resource($GLOBALS['acquired']), $caught === $failure, $events];
     } finally {
         // Observe runtime cleanup before releasing caller-owned streams outside the interception.
@@ -102,6 +101,6 @@ function acquisitionObserve($status, $nonBlocking, $closeOnBusy, $parent = false
 }
 PHP
             .\pmssTestingMemoryStreamCloseSource('null', 'true', '"close"')
-            , ['observe', 'operationObserve'], ['locks.php']);
+            , ['observe', 'operationCaptureObserve'], ['locks.php']);
     }
 }

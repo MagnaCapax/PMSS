@@ -35,7 +35,7 @@ $GLOBALS['retire'] = false;
 $GLOBALS['metadata'] = ['dev' => 7, 'ino' => 19];
 $GLOBALS['closeResult'] = true;
 PHP
-            , ['observe', 'operationObserve', 'caseKinds']);
+            , ['observe', 'operationObserve', 'operationCaptureObserve', 'caseKinds']);
     }
 
     public function testMalformedOpensCannotReachMetadataOrClosure(): void
@@ -47,8 +47,7 @@ $values[] = $text = \pmssTestingStringableValue('stream');
 $rows = [];
 foreach ($values as $value) {
     $GLOBALS['openResult'] = $value;
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']]);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
     $rows[] = [$result, $caught === null, $events];
 }
 echo json_encode([$rows, is_resource($context), $text->calls]);
@@ -68,8 +67,7 @@ foreach ([false, [], ['dev' => 7, 'ino' => 19]] as $metadata) {
     foreach ([null, 'RuntimeException', 'Error'] as $type) {
         $failure = $type === null ? null : new $type('metadata fault');
         $GLOBALS['faults'] = ['stat' => $failure];
-        [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-            [__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']]);
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
         $rows[] = [$result, $caught === $failure, $events, is_resource($GLOBALS['handle'])];
     }
 }
@@ -81,8 +79,7 @@ PHP)));
         $this->assertSame(array_fill(0, 2, [null, true, [self::OPEN, 'stat', 'close'], false]),
             $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (caseKinds(['stat' => 'metadata fault']) as $type) {
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']]);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
     $rows[] = [$result, $caught === $GLOBALS['faults']['stat'], $events, is_resource($GLOBALS['handle'])];
 }
 PHP)));

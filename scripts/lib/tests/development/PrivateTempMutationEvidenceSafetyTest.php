@@ -62,8 +62,7 @@ foreach (['unlink', 'mkdir', 'chmod'] as $phase) {
     foreach (caseKinds([$phase => 'mutation fault']) as $type) {
         $GLOBALS['node'] = 'file';
         $GLOBALS['value'] = true;
-        [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-            [__NAMESPACE__.'\\pmssCreatePrivateTempDir', ['pmss-temp-']]);
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssCreatePrivateTempDir', ['pmss-temp-']);
         $rows[] = [$result, $caught === $GLOBALS['faults'][$phase], $GLOBALS['node'], $events];
     }
 }
@@ -100,6 +99,6 @@ function mutationObserve($phase, $value) {
     return [$result, $GLOBALS['node'], $events];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP, ['observe', 'operationObserve', 'caseKinds']);
+PHP, ['observe', 'operationObserve', 'operationCaptureObserve', 'caseKinds']);
     }
 }

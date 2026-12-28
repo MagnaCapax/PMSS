@@ -81,11 +81,10 @@ function fileperms($path) { return 0040700; }
 function mkdir($path, $mode, $recursive = false) { throw new \Error('unexpected directory creation'); }
 function chmod($path, $mode) { throw new \Error('unexpected permission change'); }
 function lockPathObserve($name) {
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\pmssRuntimeLockPath', [$name]]);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssRuntimeLockPath', [$name]);
     return [$result, $caught === null ? null : $caught->getMessage(), $events];
 }
 PHP
-            , ['observe', 'operationObserve', 'operationFaultRows', 'warningsThrow']);
+            , ['observe', 'operationCaptureObserve', 'operationFaultRows', 'warningsThrow']);
     }
 }

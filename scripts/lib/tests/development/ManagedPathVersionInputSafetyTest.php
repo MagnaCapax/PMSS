@@ -20,8 +20,7 @@ function collect($path, $contents, $writeResult = true, $readFailure = null, $wr
     $GLOBALS['writeResult'] = $writeResult;
     $logs = [];
     $logger = static function ($line) use (&$logs) { $logs[] = $line; };
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\pmssWriteCompletedVersionMarker', [$path, '/fixture/version.completed', $logger]]);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssWriteCompletedVersionMarker', [$path, '/fixture/version.completed', $logger]);
     // Closures cannot be serialized; assert exact callback forwarding before projecting it.
     foreach ($events as &$event) {
         if ($event[0] === 'write') $event[1][3] = $event[1][3] === $logger;
@@ -29,7 +28,7 @@ function collect($path, $contents, $writeResult = true, $readFailure = null, $wr
     return [$result, $events, $logs, $caught === ($readFailure ?? $writeFailure)];
 }
 PHP
-        );
+        , ['observe', 'operationCaptureObserve']);
     }
 
     public function testMalformedSourcesNeverPublishCompletion(): void

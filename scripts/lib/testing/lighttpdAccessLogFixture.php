@@ -9,7 +9,7 @@ function source(string $namespace, array $overrides = []): string
 {
     $names = array_diff(['pmssUserFilePathIsSafe', 'pmssRegularFilePathIsReadable', 'lstat', 'fopen', 'flock',
         'pmssLockFileHandleMatchesPath', 'fseek', 'fgets', 'ftruncate', 'fflush', 'fclose', 'clearstatcache', 'filesize'], $overrides);
-    return \PMSS\Testing\ProcessFixture\source($namespace, ['observe', 'operationObserve'])
+    return \PMSS\Testing\ProcessFixture\source($namespace, ['observe', 'operationObserve', 'operationCaptureObserve'])
         .\pmssTestingFunctionExports(array_map(static function ($name) { return __NAMESPACE__.'\\'.$name; }, $names), $namespace);
 }
 

@@ -36,15 +36,15 @@ function pmssAccountDirectoryEnsure(...$arguments) {
     return observe(['delegate', array_slice($arguments, 0, 5)], false, 'delegate');
 }
 PHP
-        ).'$GLOBALS["options"] = '.var_export($options + [
+        , ['observe', 'operationCaptureObserve']).'$GLOBALS["options"] = '.var_export($options + [
             'root' => true, 'mode' => 0700, 'uid' => 77, 'gid' => 88,
             'chmod' => true, 'chown' => true, 'chgrp' => true, 'throwGroup' => '',
         ], true).';'.<<<'PHP'
 $GLOBALS['failure'] = $GLOBALS['options']['throwGroup'] === 'error' ? new \Error('group fault') : new \RuntimeException('group fault');
 $GLOBALS['faults'] = ['chgrp' => empty($GLOBALS['options']['throwGroup']) ? null : $GLOBALS['failure']];
-[[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\\pmssEnsureDir',
+[$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssEnsureDir',
     [$GLOBALS['options']['path'] ?? '/fixture/leaf', 0755, 'fixtur01', 'fixtur02',
-        static function ($message) { observe(['log', $message], null, 'log'); }, 0751]]);
+        static function ($message) { observe(['log', $message], null, 'log'); }, 0751]);
 echo json_encode([$result, $events, $caught !== null && $caught === $GLOBALS['failure']]);
 PHP);
     }

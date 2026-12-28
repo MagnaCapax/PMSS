@@ -39,7 +39,7 @@ $GLOBALS['missing'] = [];
 $GLOBALS['failedSignal'] = null;
 $GLOBALS['failure'] = null;
 PHP
-            .'$GLOBALS["signals"] = '.var_export(self::SIGNALS, true).';');
+            .'$GLOBALS["signals"] = '.var_export(self::SIGNALS, true).';', ['observe', 'operationObserve', 'operationCaptureObserve']);
     }
 
     public function testRegistrationFailureCleansBeforePropagationAndKeepsShutdownRetry(): void
@@ -61,9 +61,8 @@ foreach ($GLOBALS['signals'] as $name => $signal) {
     foreach ([null, new \RuntimeException('fixture'), new \Error('fixture')] as $failure) {
         $GLOBALS['failedSignal'] = $signal;
         $GLOBALS['shutdown'] = null;
-        [[$result, $caught], $before] = operationObserve('pmssTestingOperationCapture',
-            [__NAMESPACE__.'\\storageBenchmarkRunFileTests',
-                ['/fixture', '/fixture/log', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', 500, 30]]);
+        [$result, $caught, $before] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkRunFileTests',
+                ['/fixture', '/fixture/log', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', 500, 30]);
         if ($GLOBALS['shutdown'] !== null) ($GLOBALS['shutdown'])();
         $rows[] = [$name, $result, $caught !== null && ($failure === null
             ? get_class($caught) === 'RuntimeException'

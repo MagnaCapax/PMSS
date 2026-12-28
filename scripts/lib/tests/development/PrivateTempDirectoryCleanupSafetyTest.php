@@ -99,13 +99,12 @@ function rmdir($path) {
     return $result;
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+PHP, ['observe', 'operationCaptureObserve']).\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$phase, $cleanupResult, $primary, $cleanup] = $case;
     $GLOBALS['faults'] = [];
     if ($primary !== null) $GLOBALS['faults'][$phase] = new $primary('validation fault');
     if ($cleanup !== null) $GLOBALS['faults']['cleanup'] = new $cleanup('cleanup fault');
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\pmssCreatePrivateTempDir', ['pmss-temp-']]);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssCreatePrivateTempDir', ['pmss-temp-']);
     // Success transfers the directory even with a cleanup fault armed; failures preserve exact objects.
     $expectedFault = $phase === 'success' ? null : ($GLOBALS['faults']['cleanup'] ?? $GLOBALS['faults'][$phase] ?? null);
     $rows[] = [$result, $caught === $expectedFault, $GLOBALS['node'], $events];

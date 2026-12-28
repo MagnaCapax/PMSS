@@ -83,9 +83,8 @@ PHP
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $kind = $case['kind'] ?? null; $failure = $kind === null ? null : new $kind('read failure');
     $GLOBALS['faults'] = [($case['fault'] ?? '') => $failure];
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile',
-            ['/fixture/access.log', $case['threshold'] ?? 1024, array_key_exists('cap', $case) ? $case['cap'] : 86400, 1800000000]]);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile',
+            ['/fixture/access.log', $case['threshold'] ?? 1024, array_key_exists('cap', $case) ? $case['cap'] : 86400, 1800000000]);
     $rows[] = [$result, $events, $GLOBALS['contents'], is_resource($GLOBALS['handle']), $failure !== null && $caught === $failure];
 PHP));
     }

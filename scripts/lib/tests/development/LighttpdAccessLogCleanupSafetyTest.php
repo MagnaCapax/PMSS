@@ -115,9 +115,8 @@ PHP
     $failure = $kind === null ? null : new $kind('I/O fault');
     $closeFailure = $closeKind === null ? null : new $closeKind('cleanup fault');
     $GLOBALS['faults'] = [($case['phase'] ?? '') => $failure, 'close' => $closeFailure];
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile', ['/fixture/access.log',
-            in_array($scenario, ['age', 'below'], true) ? 1024 : 64, $scenario === 'age' ? 86400 : null, 1800000000]]);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile', ['/fixture/access.log',
+            in_array($scenario, ['age', 'below'], true) ? 1024 : 64, $scenario === 'age' ? 86400 : null, 1800000000]);
     $expectedFault = in_array('close', $events, true) && $closeFailure !== null ? $closeFailure : $failure;
     $rows[] = [$result, $events, $GLOBALS['contents'], is_resource($GLOBALS['handle']), $caught === $expectedFault];
 PHP));

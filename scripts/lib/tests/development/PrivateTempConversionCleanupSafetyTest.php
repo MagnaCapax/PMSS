@@ -110,7 +110,7 @@ function chmod($path, $mode) { return observe(['chmod', $path, $mode], true, 'ch
 function pmssPrivateTempDirRealpath($path, $prefix) { return observe(['verify', $path, $prefix], $path, 'verify'); }
 function rmdir($path) { $GLOBALS['node'] = null; return observe(['rmdir', $path], true, 'rmdir'); }
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+PHP, ['observe', 'operationCaptureObserve']).\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $phase = $case['phase'];
     $GLOBALS['node'] = null; $GLOBALS['unlinks'] = 0; $GLOBALS['faults'] = [];
     foreach (['primary' => $phase, 'guard' => 'guard', 'cleanup' => 'cleanup'] as $key => $faultPhase) {
@@ -119,8 +119,7 @@ PHP).\pmssTestingCaseRowsSource($cases, <<<'PHP'
             $GLOBALS['faults'][$faultPhase] = new $kind($key.' fault');
         }
     }
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\pmssCreatePrivateTempDir', ['pmss-temp-']]);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssCreatePrivateTempDir', ['pmss-temp-']);
     // Acquisition happens outside finally; otherwise the first reached cleanup fault wins.
     $expectedFault = $phase === 'allocate' ? ($GLOBALS['faults'][$phase] ?? null)
         : ($GLOBALS['faults']['guard'] ?? $GLOBALS['faults']['cleanup'] ?? $GLOBALS['faults'][$phase] ?? null);

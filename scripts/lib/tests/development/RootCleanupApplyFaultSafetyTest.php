@@ -68,8 +68,7 @@ PHP
         }
         $this->assertSame($expected, $this->fixture('$positions = '.var_export($positions, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($positions as $position) foreach (caseKinds([$position]) as $kind) {
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\pmssSafeRootCleanupApply', [$candidates, 200]]);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApply', [$candidates, 200]);
     $rows[] = [$result, $caught === $GLOBALS['faults'][$position], $events];
 }
 PHP
@@ -90,6 +89,6 @@ function file_exists($path) { return observeNumbered(['exists', $path], false); 
 $candidates = ['rotated_logs' => ['/var/log/fixture.log.1' => 9],
     'atop_logs' => ['/var/log/atop/atop_fixture' => 11],
     'distupgrade_tmp' => ['/var/tmp/mkinitramfs_fixture' => 13]];
-PHP, ['observeNumbered', 'operationObserve', 'caseKinds']).$body);
+PHP, ['observeNumbered', 'operationObserve', 'operationCaptureObserve', 'caseKinds']).$body);
     }
 }

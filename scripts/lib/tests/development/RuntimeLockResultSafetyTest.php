@@ -22,8 +22,7 @@ final class RuntimeLockResultSafetyTest extends FunctionObservationTestCase
         if ($value === $stream) continue;
         $GLOBALS['lockResult'] = $value;
         foreach ([null, static function ($path) { return observe(['callback', $path], $GLOBALS['lockResult'], 'callback'); }] as $acquire) {
-            [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-                [__NAMESPACE__.'\\pmssCronLockAcquire', ['fixture', $onBusy, $acquire]]);
+            [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssCronLockAcquire', ['fixture', $onBusy, $acquire]);
             $expected = [['path', 'pmss-fixture.lock'], $acquire === null
                 ? ['acquire', '/fixture/lock', true] : ['callback', '/fixture/lock'],
                 ['busy', 'fixture already running; skipping']];
@@ -128,6 +127,6 @@ function pmssLockFileAcquire($path, $nonBlocking) { return observe(['acquire', $
 function getmypid() { return observe('pid', $GLOBALS['pid']); }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            , ['observe', 'operationObserve', 'operationFaultRows']);
+            , ['observe', 'operationObserve', 'operationCaptureObserve', 'operationFaultRows']);
     }
 }

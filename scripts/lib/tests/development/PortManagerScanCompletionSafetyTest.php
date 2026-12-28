@@ -70,7 +70,7 @@ function pmssPortManagerReadAssignedPort($path) {
     return ['a' => 24000, 'b' => 26000, 'c' => null][basename($path)];
 }
 PHP
-            , ['observeNumbered', 'operationObserve'])
+            , ['observeNumbered', 'operationCaptureObserve'])
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$mode, $failAt, $class] = $case;
     // Reusing true models a caller that already completed an earlier scan.
@@ -78,8 +78,7 @@ PHP
     $GLOBALS['observed'] = [];
     $GLOBALS['failure'] = $class === null ? null : new $class('fixture scan fault');
     $GLOBALS['faults'] = [$failAt => $GLOBALS['failure']];
-    [[$ports, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\pmssPortManagerUsedPorts', ['/fixture/managed/', '/fixture/legacy/', &$GLOBALS['complete']]]);
+    [$ports, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssPortManagerUsedPorts', ['/fixture/managed/', '/fixture/legacy/', &$GLOBALS['complete']]);
     $rows[] = [$ports, $GLOBALS['complete'],
         $caught === $GLOBALS['failure'], $events, $GLOBALS['observed']];
 PHP)));

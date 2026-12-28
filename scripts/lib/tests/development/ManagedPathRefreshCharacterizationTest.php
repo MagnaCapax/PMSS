@@ -18,7 +18,7 @@ function is_link($path) { return record(['link', $path], $GLOBALS['case'] === 's
 function pmssUserFilePathIsSafe($path) { return record(['safe', $path], !in_array($GLOBALS['case'], ['unsafe-target', 'identical-unsafe'], true)); }
 function pmssAtomicWriteFile($path, $bytes, $mode) { return record(['atomic', $path, $bytes, $mode], $GLOBALS['case'] !== 'write-failed'); }
 function pmssWriteManagedFile($path, $bytes, $owner, $group, $mode) { return record(['owned', $path, $bytes, $owner, $group, $mode], true); }
-PHP, ['observe', 'operationObserve'], ['managedPathWrite.php', 'managedPathRefresh.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+PHP, ['observe', 'operationCaptureObserve'], ['managedPathWrite.php', 'managedPathRefresh.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $bytes = "value\0\n";
 $options = ['skipMessage' => 'same', 'successMessage' => 'changed'];
 foreach (['missing', 'changed', 'identical', 'empty', 'mkdir-failed', 'unsafe-directory', 'symlink-parent',
@@ -37,9 +37,8 @@ foreach (['missing', 'changed', 'identical', 'empty', 'mkdir-failed', 'unsafe-di
     $ready = true;
     $install = strpos($case, 'install') === 0;
     if ($install) $current = $case === 'install-override' ? ['successMessage' => 'custom', 'mode' => 0600] : [];
-    [[$value, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\'.($install ? 'pmssInstallManagedPathFile' : 'pmssRefreshManagedPathFile'),
-            ['/fixture/config', $bytes, 'fixture', $logger, $current, &$ready]]);
+    [$value, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\'.($install ? 'pmssInstallManagedPathFile' : 'pmssRefreshManagedPathFile'),
+            ['/fixture/config', $bytes, 'fixture', $logger, $current, &$ready]);
     $rows[$case] = [$value, $ready, $caught === null ? null : $caught === $GLOBALS['error'], $events];
     $bytes = "value\0\n";
 }

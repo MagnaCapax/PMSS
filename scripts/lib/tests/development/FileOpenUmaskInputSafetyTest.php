@@ -78,7 +78,7 @@ function fopen($path, $mode) {
     if ($GLOBALS['outcome'] === 'false') return false;
     return $GLOBALS['stream'] = pmssTestingMemoryStreamCreate();
 }
-PHP)
+PHP, ['observe', 'operationObserve', 'operationCaptureObserve'])
             .'$opener = '.var_export('FileOpenUmaskFixture\\'.$prefix.'FileOpenWithUmask', true).';';
     }
 
@@ -89,8 +89,7 @@ PHP)
     $GLOBALS['mask'] = 0022;
     $GLOBALS['stream'] = null;
     $GLOBALS['faults'] = ['open' => $outcome === 'RuntimeException' || $outcome === 'Error' ? new $outcome('open failure') : null];
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [$opener, [$path, $mode, 0077]]);
+    [$result, $caught, $events] = operationCaptureObserve($opener, [$path, $mode, 0077]);
     $live = is_resource($GLOBALS['stream']);
     $rows[] = [is_resource($result) ? null : $result,
         $live && $result === $GLOBALS['stream'], $caught === $GLOBALS['faults']['open'], $GLOBALS['mask'], $events];

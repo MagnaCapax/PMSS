@@ -94,8 +94,7 @@ PHP
     $GLOBALS['handle'] = null; $GLOBALS['contents'] = null;
     $kind = $case['kind'] ?? null; $failure = $kind === null ? null : new $kind('mutation failure');
     $GLOBALS['faults'] = [($case['fault'] ?? '') => $failure];
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile', ['/fixture/access.log', empty($case['age']) ? 64 : 1024, 86400, 1800000000]]);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile', ['/fixture/access.log', empty($case['age']) ? 64 : 1024, 86400, 1800000000]);
     $rows[] = [$result, $events, $GLOBALS['contents'], is_resource($GLOBALS['handle']), $failure !== null && $caught === $failure];
 PHP));
     }

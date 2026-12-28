@@ -31,7 +31,7 @@ class StreamCloseEvidenceSafetyTest extends TextContainerTestCase
         $GLOBALS['closeResult'] = $value;
         $GLOBALS['faults'] = [];
         foreach ($operations as $operation) {
-            [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', $operation);
+            [$result, $caught, $events] = operationCaptureObserve(...$operation);
             $rows[] = [$result, $caught === null, $events, is_resource($GLOBALS['handle'])];
         }
     }
@@ -47,7 +47,7 @@ PHP, ['$operations']));
 foreach (caseKinds(['close' => 'close fault']) as $type) {
     $GLOBALS['closeResult'] = true;
     foreach ($operations as $operation) {
-        [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', $operation);
+        [$result, $caught, $events] = operationCaptureObserve(...$operation);
         $rows[] = [$result, $caught === $GLOBALS['faults']['close'], $events, is_resource($GLOBALS['handle'])];
     }
 }
@@ -85,6 +85,6 @@ $operations = [
     [__NAMESPACE__.'\\pmssLighttpdAccessLogTrimFile', ['/fixture/access.log', 64, null]],
 ];
 PHP
-            , ['observe', 'operationObserve', 'caseKinds', 'releaseThenObserve'], ['../liveStats.php', '../lighttpd/accessLog.php']);
+            , ['observe', 'operationCaptureObserve', 'caseKinds', 'releaseThenObserve'], ['../liveStats.php', '../lighttpd/accessLog.php']);
     }
 }

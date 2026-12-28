@@ -7,6 +7,24 @@ require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class LogStreamMetadataSafetyTest extends InputObservationTestCase
 {
+    /** Captured traces retain values, faults, reference outputs and caller-owned streams. */
+    public function testCapturedObserverResetsTraceWithoutClosingCallerResources(): void
+    {
+        $this->assertSame(array_fill(0, 10, [true, true, true, true, ['call']]), $this->pmssRunInlinePhpJson(
+            \PMSS\Testing\ProcessFixture\source('CapturedObserverFixture', ['observe', 'operationCaptureObserve']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+$stream = \pmssTestingMemoryStreamCreate('untouched');
+foreach ([null, false, 0, '', [], ['nested' => [null]], new \stdClass(), $stream, new \RuntimeException('fixture'), new \Error('fixture')] as $value) {
+    $GLOBALS['events'] = ['stale']; $argument = null;
+    [$result, $caught, $events] = operationCaptureObserve(static function (&$argument, $value) {
+        $argument = $value; observe('call'); if ($value instanceof \Throwable) throw $value; return $value;
+    }, [&$argument, $value]);
+    $rows[] = [$result === ($value instanceof \Throwable ? null : $value), $caught === ($value instanceof \Throwable ? $value : null),
+        $argument === $value, is_resource($stream) && ftell($stream) === 0, $events];
+}
+\fclose($stream);
+PHP)));
+    }
+
     /** Pin scripts/lib/testing/processFixtureCapture.php result, trace and throwable contracts. */
     public function testOperationObserverResetsTraceAndPreservesResultsAndFaults(): void
     {

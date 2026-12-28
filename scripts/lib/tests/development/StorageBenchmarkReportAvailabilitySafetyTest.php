@@ -61,8 +61,7 @@ PHP));
             .\pmssTestingCaseRowsSource(['file', 'read'], <<<'PHP'
     $stage = $case;
     foreach (caseKinds([$stage => 'report fault']) as $type) {
-        [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-            [__NAMESPACE__.'\\reportObserve', ['/fixture/report.jsonl']]);
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\reportObserve', ['/fixture/report.jsonl']);
         $rows[] = [$result, $caught === $GLOBALS['faults'][$stage], $events];
     }
 PHP)));
@@ -82,6 +81,6 @@ function reportObserve($path) {
     return array_merge($capture, [$events]);
 }
 PHP
-            , ['observe', 'operationObserve', 'caseKinds']);
+            , ['observe', 'operationObserve', 'operationCaptureObserve', 'caseKinds']);
     }
 }

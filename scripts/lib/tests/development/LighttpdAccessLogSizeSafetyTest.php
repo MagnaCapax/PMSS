@@ -95,8 +95,8 @@ PHP
     $failure = $kind === null ? null : new $kind('size failure');
     $GLOBALS['faults'] = ['size' => $failure];
     $age = !empty($case['age']);
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile',
-        ['/fixture/access.log', $age || $GLOBALS['phase'] === 'skip' ? 1024 : 64, $age ? 86400 : null, 1800000000]]);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile',
+        ['/fixture/access.log', $age || $GLOBALS['phase'] === 'skip' ? 1024 : 64, $age ? 86400 : null, 1800000000]);
     $rows[] = [$result, $events, is_resource($GLOBALS['handle']), $failure !== null && $caught === $failure];
 PHP));
     }

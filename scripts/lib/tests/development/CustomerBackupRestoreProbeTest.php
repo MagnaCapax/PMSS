@@ -51,14 +51,13 @@ function pmssCustomerFileRead($path, $safe) {
 function closedir($handle) {
     \pmssTestingMemoryStreamClose($handle, $GLOBALS['events']);
 }
-PHP)
+PHP, ['observe', 'operationCaptureObserve'])
             .'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure')] as $failure) {
     foreach ($cases as $case) {
         $GLOBALS['entries'] = $case === 'empty' ? ['.', '..', 'self'] : ['self', '123', '456'];
         $GLOBALS['handle'] = null;
-        [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-            [__NAMESPACE__.'\\pmssCustomerBackupRestoreRtorrentProcRunning', ['/fixture/proc/']]);
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssCustomerBackupRestoreRtorrentProcRunning', ['/fixture/proc/']);
         $rows[] = [$case, $result, $caught === $failure, is_resource($GLOBALS['handle']), $events];
     }
 }

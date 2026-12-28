@@ -61,7 +61,7 @@ function __PREFIX__LockFileHandleMatchesPath($handle, $path, $entry, &$metadata)
     return $GLOBALS['match'];
 }
 PHP
-                    ))
+                    ), ['observe', 'operationCaptureObserve'])
                 .'$cases = '.var_export($cases, true).';'.str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', $this->pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['snapshot'] = ['mode' => 0100644, 'dev' => 1, 'ino' => 2];
 foreach ($cases as [$match, $cleanup, $supplied, $retired]) {
@@ -72,8 +72,7 @@ foreach ($cases as [$match, $cleanup, $supplied, $retired]) {
     $GLOBALS['matchFault'] = is_string($match) ? new $match('match failure') : null;
     $GLOBALS['cleanupFault'] = in_array($cleanup, ['RuntimeException', 'Error'], true)
         ? new $cleanup('cleanup failure') : null;
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\__OPENER__', ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$GLOBALS['metadata']]]);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\__OPENER__', ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$GLOBALS['metadata']]);
     $fault = $caught === null ? null : ($caught === $GLOBALS['cleanupFault'] ? 'cleanup' : 'match');
     $expectedFault = $fault === null ? null : $GLOBALS[$fault.'Fault'];
     $rows[] = [is_resource($result) && $result === $GLOBALS['stream'], $result === false,
