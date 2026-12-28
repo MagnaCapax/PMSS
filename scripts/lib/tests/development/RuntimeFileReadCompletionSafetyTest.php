@@ -2,10 +2,9 @@
 /** Verify regular-file read completion and metadata publication with isolated stream faults. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RuntimeFileReadCompletionSafetyTest extends InputObservationTestCase
+class RuntimeFileReadCompletionSafetyTest extends CaseRowsTestCase
 {
     public function testContentsAndMetadataRequireSuccessfulClosure(): void
     {
@@ -27,8 +26,7 @@ class RuntimeFileReadCompletionSafetyTest extends InputObservationTestCase
             }
         }
         // Intercept every path probe and acquisition; only private memory streams are opened.
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     [$bytes, $stat, $limit, $close, $read, $retired] = $case;
     $opened = $stat;
     $closeResult = $close === 'exception' ? new \RuntimeException('close') : ($close === 'error' ? new \Error('close') : $close);
@@ -42,7 +40,7 @@ class RuntimeFileReadCompletionSafetyTest extends InputObservationTestCase
     $rows[] = [$value, $metadata, $caught === (!$retired && $closeResult instanceof \Throwable ? $closeResult
         : ($readResult instanceof \Throwable ? $readResult : null)),
         $GLOBALS['events'], (bool) $live];
-PHP)));
+PHP));
     }
 
     public function testRejectedOpenedMetadataStillClosesAndPreservesCloseFaults(): void
@@ -69,7 +67,7 @@ PHP)));
             }
         }
         $this->assertSame(array_fill(0, count($cases), [null, null, true, ['open', 'close'], false]),
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     [$opened, $limit, $close] = $case;
     $stat = ['mode' => 0100600, 'nlink' => 1, 'size' => 4];
     $bytes = 'data'; $retired = false;
@@ -82,7 +80,7 @@ PHP)));
     [$value, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRegularFileRead',
         $GLOBALS['handles'], ['/fixture/record', null, $limit, &$metadata]);
     $rows[] = [$value, $metadata, $caught === $GLOBALS['faults']['close'], $GLOBALS['events'], (bool) $live];
-PHP)));
+PHP));
     }
 
     /** Keep pathname evidence valid while varying the acquired stream's metadata and closure. */

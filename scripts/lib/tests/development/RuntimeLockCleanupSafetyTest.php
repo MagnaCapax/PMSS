@@ -2,10 +2,9 @@
 /** Verify cleanup results, ownership and fault precedence in scripts/lib/runtime/locks.php with memory streams. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RuntimeLockCleanupSafetyTest extends InputObservationTestCase
+class RuntimeLockCleanupSafetyTest extends CaseRowsTestCase
 {
     /** Cleanup return evidence cannot rescue a refusal, alter busy, or consume a transferred stream. */
     public function testCloseResultsPreserveAcquisitionContentionAndReleaseContracts(): void
@@ -85,7 +84,7 @@ class RuntimeLockCleanupSafetyTest extends InputObservationTestCase
     /** Keep real lifecycle helpers; all path, open, lock and close boundaries are intercepted. */
     private function observeCases(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationFixture('RuntimeLockCleanupFixture',
+        return $this->pmssRunCaseRowsFixture($this->pmssObservationFixture('RuntimeLockCleanupFixture',
             'scripts/lib/runtime/filesystemStream.php', <<<'PHP'
 function pmssLockFilePathIsSafe($path) { return true; }
 function pmssLockFileHandleMatchesPath($handle, $path) {
@@ -107,7 +106,7 @@ function fclose($handle) {
     return releaseThenObserve('close', $handle, $GLOBALS['closeResult']);
 }
 PHP
-            , ['observe', 'releaseThenObserve'], ['locks.php']).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['observe', 'releaseThenObserve'], ['locks.php']), $cases, <<<'PHP'
     $case += [2 => null, 3 => null, 4 => null, 5 => false];
     [$scenario, $closeResult, $phase, $kind, $closeKind, $before] = $case;
     $GLOBALS['events'] = $GLOBALS['faults'] = [];
@@ -130,6 +129,6 @@ PHP
         // Observe unsuccessful closes and transferred handles before native fixture-owned release.
         \pmssTestingStreamLeaksClose([$handle]);
     }
-PHP));
+PHP);
     }
 }

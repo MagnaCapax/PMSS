@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-final class RuntimeLockDescriptorInputSafetyTest extends InputObservationTestCase
+final class RuntimeLockDescriptorInputSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedDirectoryEvidenceClearsExportsWithoutScanning(): void
     {
@@ -60,12 +59,11 @@ PHP));
             ["\0".'3,9', 'exec 9>&-; '], ["3\0,9", 'exec 9>&-; '],
             ["3\0x,9", 'exec 9>&-; '], ["3,\0".'9', 'exec 3>&-; '],
         ];
-        $this->assertSame(array_column($cases, 1), $this->pmssRunInlinePhpJson(
-            $this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame(array_column($cases, 1), $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     [$raw, $expected] = $case;
     $GLOBALS['rawFds'] = $raw;
     $rows[] = pmssLockChildClosePrefix();
-PHP)));
+PHP));
     }
 
     /** Intercept only boundary observations; source helpers retain their real parsing dependencies. */

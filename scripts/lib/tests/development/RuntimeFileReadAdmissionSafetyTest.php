@@ -2,10 +2,9 @@
 /** Verify pre-read rejection and stream cleanup in scripts/lib/runtime/filesystemRead.php without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RuntimeFileReadAdmissionSafetyTest extends InputObservationTestCase
+class RuntimeFileReadAdmissionSafetyTest extends CaseRowsTestCase
 {
     public function testInvalidPathsAndLimitsSkipAllFilesystemOperations(): void
     {
@@ -68,8 +67,7 @@ class RuntimeFileReadAdmissionSafetyTest extends InputObservationTestCase
     /** Run the real reader beside intercepted probes, recording leaks before fixture cleanup. */
     private function runCases(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(
-            $this->pmssObservationFixture('RuntimeReadAdmissionFixture', 'scripts/lib/runtime/filesystemRead.php',
+        return $this->pmssRunCaseRowsFixture($this->pmssObservationFixture('RuntimeReadAdmissionFixture', 'scripts/lib/runtime/filesystemRead.php',
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).';'.<<<'PHP'
 function clearstatcache($clear, $path) { observe('cache'); pathCheck($path); }
 function lstat($path) { observe('lstat'); pathCheck($path); return $GLOBALS['entry']; }
@@ -100,8 +98,8 @@ function readObserve($path, $limit, $entry = true, $opened = true, $acquired = t
     return [$value, $metadata, $GLOBALS['events'], $live, $caught === null];
 }
 PHP
-            , ['observe', 'releaseThenObserve']).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['observe', 'releaseThenObserve']), $cases, <<<'PHP'
     $rows[] = readObserve(...$case);
-PHP));
+PHP);
     }
 }

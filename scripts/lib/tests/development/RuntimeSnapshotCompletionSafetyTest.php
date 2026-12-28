@@ -3,9 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/RuntimeSnapshotFixture.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RuntimeSnapshotCompletionSafetyTest extends InputObservationTestCase
+class RuntimeSnapshotCompletionSafetyTest extends CaseRowsTestCase
 {
     use RuntimeSnapshotFixture;
 
@@ -25,24 +25,22 @@ class RuntimeSnapshotCompletionSafetyTest extends InputObservationTestCase
     private function assertRejectedStatuses(array $phases, array $events, string $bytes = "snapshot\n"): void
     {
         $this->assertSame(array_fill(0, count($phases) * 15, $this->row(1, $events, $bytes)),
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($phases, <<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->fixture(), $phases, <<<'PHP'
     $phase = $case;
     foreach ([false, null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '1', 'true', [], [true], new \stdClass()] as $status) {
         $rows[] = snapshotObserve(0, false, [$phase => $status]);
     }
-PHP)
-        ));
+PHP));
     }
 
     /** Preserve successful bytes and the legacy fallback when locking is unavailable. */
     public function testSuccessfulCompletionKeepsBytesWithAndWithoutLocking(): void
     {
         $this->assertSame(array_fill(0, 2, $this->row(0, ['open', 'callback', 'flush', 'close'])),
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource([false, true], <<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->fixture(), [false, true], <<<'PHP'
     $unlocked = $case;
     $rows[] = snapshotObserve();
-PHP)
-        ));
+PHP));
     }
 
     /** Existing failures retain their code even when cleanup also reports failure. */
@@ -50,11 +48,10 @@ PHP)
     {
         $expected = [];
         foreach ([-1, 1, 7, 255] as $status) $expected[] = $this->row($status, ['open', 'callback', 'close']);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource([-1, 1, 7, 255], <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), [-1, 1, 7, 255], <<<'PHP'
     $status = $case;
     $rows[] = snapshotObserve($status, false, ['flush' => false, 'close' => false]);
-PHP)
-        ));
+PHP));
     }
 
     /** A callback may close its own stream; do not flush or close that handle again. */
@@ -78,12 +75,11 @@ PHP
                 $callbackFailed ? '' : "snapshot\n");
             array_push($expected, $row, $row);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
 foreach (caseKinds(explode('+', $case)) as $type) {
     $rows[] = snapshotObserve(0, false, [], $GLOBALS['faults']);
 }
-PHP)
-        ));
+PHP));
     }
 
     /** Keep status, exact throwable identity, leaks, umask, ordering and bytes in each observation. */

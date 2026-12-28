@@ -3,21 +3,20 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
-final class RuntimeLockBasenameMatcherSafetyTest extends InputObservationTestCase
+final class RuntimeLockBasenameMatcherSafetyTest extends CaseRowsTestCase
 {
     public function testMatcherFailureRefusesBeforeLockRootDiscovery(): void
     {
         $this->assertSame(array_fill(0, 6, [null, 'Unsafe runtime lock basename', ['match']]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->fixture().<<<'PHP'
 $GLOBALS['matchResult'] = false;
 PHP
-            ."\n".\pmssTestingCaseRowsSource(['job.lock', '/job.lock', ' spaced.lock ', "bad\nlock", "bad\rlock", "bad\0lock"], <<<'PHP'
+            ."\n", ['job.lock', '/job.lock', ' spaced.lock ', "bad\nlock", "bad\rlock", "bad\0lock"], <<<'PHP'
 $rows[] = lockPathObserve($case);
-PHP)));
+PHP));
     }
 
     public function testOnlyNativeNoMatchCanAuthorizeDirectorySetup(): void
@@ -39,10 +38,9 @@ PHP)));
             '0', '-job.lock', "tab\tlock", "quote'lock", 'back\\lock'];
         $expected = [];
         foreach ($cases as $name) $expected[] = ['/fixture/locks/'.ltrim($name, '/'), null, ['match', 'root']];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
 $rows[] = lockPathObserve($case);
-PHP)));
+PHP));
     }
 
     public function testInvalidNamesRetainTheirRejectionAndShortCircuitOrder(): void
@@ -50,10 +48,10 @@ PHP)));
         // Lexically refused names never reach PCRE; control bytes reach it but never reach the root.
         $this->assertSame(array_merge(array_fill(0, 9, [null, 'Unsafe runtime lock basename', []]),
             array_fill(0, 6, [null, 'Unsafe runtime lock basename', ['match']])),
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource(['', '/', '////', '.', '..', '/..', '../job.lock', 'a/b', 'job.lock/',
+            $this->pmssRunCaseRowsFixture($this->fixture(), ['', '/', '////', '.', '..', '/..', '../job.lock', 'a/b', 'job.lock/',
     "\njob.lock", "job.lock\n", "\rjob.lock", "job.lock\r", "\0job.lock", "job.lock\0"], <<<'PHP'
 $rows[] = lockPathObserve($case);
-PHP)));
+PHP));
     }
 
     public function testObservationThrowablesRetainIdentityAndStopLaterProbes(): void

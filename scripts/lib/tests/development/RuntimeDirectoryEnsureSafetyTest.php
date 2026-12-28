@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RuntimeDirectoryEnsureSafetyTest extends TextContainerTestCase
+class RuntimeDirectoryEnsureSafetyTest extends CaseRowsTestCase
 {
     /** Corrupt presence observations must not authorize directory creation. */
     public function testMalformedInitialProbesFailBeforeCreation(): void
@@ -69,11 +68,10 @@ PHP
             array_push($expected, [true, [$probe]], [true, [$probe, $mkdir]],
                 [true, [$probe, $mkdir, $probe]], [false, [$probe, $mkdir, $probe]]);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().\pmssTestingCaseRowsSource($inputs, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $inputs, <<<'PHP'
     [$presence, $created, $mode] = $case;
     $rows[] = ensureObserve($presence, $created, ' relative directory/ ', $mode);
-PHP)));
+PHP));
     }
 
     /** Reject unusable paths before either intercepted filesystem operation. */

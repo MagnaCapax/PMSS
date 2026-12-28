@@ -2,10 +2,9 @@
 /** Verify reader/acquisition fault lifetimes together without host filesystem I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RuntimeFileReadAcquisitionSafetyTest extends InputObservationTestCase
+class RuntimeFileReadAcquisitionSafetyTest extends CaseRowsTestCase
 {
     public function testBoundaryFaultsClearMetadataAndReleaseOnlyAcquiredStreams(): void
     {
@@ -97,7 +96,7 @@ class RuntimeFileReadAcquisitionSafetyTest extends InputObservationTestCase
     /** Keep the real reader, opener and inode matcher; intercept only native I/O boundaries. */
     private function runCases(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationFixture('RuntimeReadAcquisitionFixture',
+        return $this->pmssRunCaseRowsFixture($this->pmssObservationFixture('RuntimeReadAcquisitionFixture',
             'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function clearstatcache($clear, $path) { observe('cache'); }
 function lstat($path) { return observe('lstat', $GLOBALS['stat']); }
@@ -128,8 +127,7 @@ function stream_get_contents($handle, $length = -1) {
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['observation'] !== 'close-false'); }
 PHP
-            , ['observe', 'releaseThenObserve'], ['filesystemStream.php', 'filesystemRead.php'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['observe', 'releaseThenObserve'], ['filesystemStream.php', 'filesystemRead.php']), $cases, <<<'PHP'
     $case += [0 => null, 1 => null, 2 => null, 3 => null, 4 => 'normal', 5 => 'data'];
     [$limit, $phase, $kind, $closeKind, $observation, $bytes] = $case;
     $stat = ['mode' => 0100600, 'nlink' => 1, 'dev' => 7, 'ino' => 19, 'size' => strlen($bytes)];
@@ -143,6 +141,6 @@ PHP
     [$value, $caught, $live] = \pmssTestingStreamOperationCapture($reader, $GLOBALS['handles'],
         ['/fixture/record', null, $limit, &$metadata]);
     $rows[] = [$value, $metadata, $caught === $expectedFault, $GLOBALS['events'], $live];
-PHP));
+PHP);
     }
 }

@@ -2,10 +2,9 @@
 /** Verify home-device topology root refusals and cache isolation without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class ResourceHomeDeviceRootInputSafetyTest extends InputObservationTestCase
+class ResourceHomeDeviceRootInputSafetyTest extends CaseRowsTestCase
 {
     private const KEYS = ['9:1' => true, '8:0' => true];
 
@@ -58,8 +57,7 @@ class ResourceHomeDeviceRootInputSafetyTest extends InputObservationTestCase
     private function observe(array $cases): array
     {
         // Real normalization and guard code run; no mount or sysfs operation reaches the host.
-        return $this->pmssRunInlinePhpJson(
-            $this->pmssObservationLibraryFixture('ResourceHomeDeviceRootInputFixture', 'scripts/lib/resources/v1Devices.php', <<<'PHP'
+        return $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('ResourceHomeDeviceRootInputFixture', 'scripts/lib/resources/v1Devices.php', <<<'PHP'
 function pmssCgroupPolicyMountSourceResolve($mount, $runner) {
     return observe(['mount', $mount, $runner !== null], '/dev/md1', 'mount');
 }
@@ -70,12 +68,10 @@ function pmssReadRegularFileContents($path) {
     return observe(['read', $path], basename(dirname($path)) === 'md1' ? "009:001\n" : "008:000\n", 'read');
 }
 PHP
-            )
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            ), $cases, <<<'PHP'
     $runner = empty($case['runner']) ? null : static function () { return '/dev/md1'; };
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssResourceLogHomeDeviceKeys',
         !empty($case['default']) ? [] : [$runner, $case['root']]);
-PHP)
-        );
+PHP);
     }
 }

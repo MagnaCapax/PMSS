@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RuntimeLockPayloadEvidenceSafetyTest extends InputObservationTestCase
+class RuntimeLockPayloadEvidenceSafetyTest extends CaseRowsTestCase
 {
     /** Unknown seek/truncate observations must stop mutation; unknown flush cannot certify completion. */
     public function testMalformedBooleanObservationsStopAtTheirBoundary(): void
@@ -31,10 +30,9 @@ PHP)));
         $payloads = ['', '0', "new\0payload", "line1\r\nline2\n", str_repeat('long', 64)];
         $this->assertSame(array_map(static function (string $payload): array {
             return [true, true, true, ['rewind', ['truncate', 0], ['write', $payload], 'flush'], $payload];
-        }, $payloads), $this->pmssRunInlinePhpJson(
-            $this->fixture().\pmssTestingCaseRowsSource($payloads, <<<'PHP'
+        }, $payloads), $this->pmssRunCaseRowsFixture($this->fixture(), $payloads, <<<'PHP'
 $rows[] = payloadObserve([], $case);
-PHP)));
+PHP));
     }
 
     /** Failed, short and malformed byte counts retain failure without a retry or flush. */
@@ -44,10 +42,9 @@ PHP)));
         $this->assertSame(array_map(static function ($count): array {
             return [false, true, true, ['rewind', ['truncate', 0], ['write', 'fresh']],
                 is_int($count) && $count >= 0 && $count <= 5 ? substr('fresh', 0, $count) : ''];
-        }, $counts), $this->pmssRunInlinePhpJson(
-            $this->fixture().\pmssTestingCaseRowsSource($counts, <<<'PHP'
+        }, $counts), $this->pmssRunCaseRowsFixture($this->fixture(), $counts, <<<'PHP'
 $rows[] = payloadObserve(['write' => $case]);
-PHP)));
+PHP));
     }
 
     /** Each throwable propagates unchanged; the writer never takes ownership of the stream. */

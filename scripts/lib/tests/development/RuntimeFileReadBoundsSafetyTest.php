@@ -2,10 +2,9 @@
 /** Verify bounded and capped read growth, truncation and cleanup in scripts/lib/runtime/filesystemRead.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RuntimeFileReadBoundsSafetyTest extends InputObservationTestCase
+class RuntimeFileReadBoundsSafetyTest extends CaseRowsTestCase
 {
     public function testChangedContentsCannotEscapeSnapshotLengthOrByteLimit(): void
     {
@@ -68,8 +67,7 @@ class RuntimeFileReadBoundsSafetyTest extends InputObservationTestCase
             $expected[] = [$contents, $contents === null ? null : ['mode' => 0100600, 'nlink' => 1, 'size' => $size],
                 $events, 0, true];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->pmssObservationFixture('RuntimeReadBoundsFixture', 'scripts/lib/runtime/filesystemRead.php',
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->pmssObservationFixture('RuntimeReadBoundsFixture', 'scripts/lib/runtime/filesystemRead.php',
             ($smallCap ? "define('PMSS_REGULAR_FILE_READ_CAP_BYTES', 8);" : '').
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).';'.<<<'PHP'
 function clearstatcache($clear, $path) {}
@@ -91,7 +89,7 @@ function fclose($handle) {
     return true;
 }
 PHP
-            ).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            ), $cases, <<<'PHP'
     [$bytes, $size, $limit] = $case;
     $GLOBALS['stat'] = ['mode' => 0100600, 'nlink' => 1, 'size' => $size];
     $GLOBALS['events'] = $GLOBALS['handles'] = [];
@@ -102,6 +100,6 @@ PHP
         __NAMESPACE__.'\\'.$reader, $GLOBALS['handles'],
         ['/fixture/record', null, $limit, &$metadata]);
     $rows[] = [$value, $metadata, $GLOBALS['events'], $live, $caught === null];
-PHP)));
+PHP));
     }
 }

@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RuntimeFileWriteInputSafetyTest extends InputObservationTestCase
+class RuntimeFileWriteInputSafetyTest extends CaseRowsTestCase
 {
     public function testUnusablePathsNeverReachEitherWriter(): void
     {
@@ -38,10 +37,10 @@ PHP)
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->writeFixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->writeFixture(), $cases, <<<'PHP'
     [$path, $bytes, $result, $flags, $custom] = $case;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssFileWriteComplete', [$path, $bytes, $flags, $custom ? $writer : null]);
-PHP)));
+PHP));
     }
 
     public function testMalformedWriteCountsNeverCertifyCompletionOrConvertValues(): void

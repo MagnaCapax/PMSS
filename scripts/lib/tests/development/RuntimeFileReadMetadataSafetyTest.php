@@ -2,10 +2,9 @@
 /** Verify size and closure evidence in scripts/lib/runtime/filesystemRead.php without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RuntimeFileReadMetadataSafetyTest extends TextContainerTestCase
+class RuntimeFileReadMetadataSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedSizesCloseWithoutReadingOrPublishingMetadata(): void
     {
@@ -32,10 +31,9 @@ PHP));
             $cases[] = [$size, null];
             $expected[] = ['data', $size === 'missing' ? null : $size, true, ['open', ['read', 33554433], 'close'], 0, true];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     $rows[] = readObserve(...$case);
-PHP)));
+PHP));
     }
 
     public function testMalformedClosureResultsCannotPublishEitherReadPolicy(): void

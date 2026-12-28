@@ -2,20 +2,19 @@
 /** Verify resource log directory refusal and path forwarding before file or command access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/outputFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime/commandShell.php';
 
-class ResourceLogDirectoryInputSafetyTest extends InputObservationTestCase
+class ResourceLogDirectoryInputSafetyTest extends CaseRowsTestCase
 {
     public function testUnusableDirectoriesNeverReachPathChecksOrCommands(): void
     {
-        $this->assertSame(array_fill(0, 16, [[null, ''], []]), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource(['', "\0", "\0/fixture/resources", "/fixture/resources\0", "/fixture/re\0sources",
+        $this->assertSame(array_fill(0, 16, [[null, ''], []]), $this->pmssRunCaseRowsFixture($this->fixture(), ['', "\0", "\0/fixture/resources", "/fixture/resources\0", "/fixture/re\0sources",
     "/fixture/resources\0suffix", " \0 ", "\0\0"], <<<'PHP'
 foreach (['fixtur01', 'www-data'] as $user) {
     $rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$case, $user, 1]);
 }
-PHP)));
+PHP));
     }
 
     public function testUsableDirectoriesKeepPathsAndTailCommandBytes(): void
@@ -32,12 +31,11 @@ PHP)));
                 ]];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().\pmssTestingCaseRowsSource($directories, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $directories, <<<'PHP'
 foreach (['fixtur01', 'www-data'] as $user) {
     $rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$case, $user, 2]);
 }
-PHP)));
+PHP));
     }
 
     public function testPathCheckRefusalsNeverResolveOrLaunchTail(): void
@@ -48,13 +46,12 @@ PHP)));
             $path = rtrim($directory, '/').'/fixtur01';
             $expected[] = [[null, ''], [['safe', $path, false, true], ['safe', $path, false, true]]];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture().<<<'PHP'
 $GLOBALS['safe'] = false;
 PHP
-            ."\n".\pmssTestingCaseRowsSource($directories, <<<'PHP'
+            ."\n", $directories, <<<'PHP'
 $rows[] = operationObserve(__NAMESPACE__.'\\readDirectory', [$case, 'fixtur01', 1]);
-PHP)));
+PHP));
     }
 
     /** Intercept scripts/lib/resources.php path probes, command lookup and capture without host I/O. */
