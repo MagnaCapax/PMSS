@@ -109,6 +109,10 @@ function storageBenchmarkPrintFileSummary(string $targetDir, string $jsonLog, st
 function storageBenchmarkPeerMedian(array $peer, string $key): float
 {
     $values = array_filter(array_column($peer, $key), static function ($value): bool { return $value !== null; });
+    // A malformed sample cannot establish a comparison baseline through sorting or arithmetic coercion.
+    foreach ($values as $value) {
+        if (pmssFiniteFloat($value) === null) return 0.0;
+    }
     // Failed or unknown sorting evidence cannot establish a peer comparison baseline.
     if (sort($values) !== true) return 0.0;
     $n = count($values);

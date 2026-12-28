@@ -2451,6 +2451,15 @@ Automation often invokes these utilities; below are expected inputs and effects.
     stay unchanged. `StorageBenchmarkMdSyncValueSafetyTest` intercepts filesystem probes;
     execution belongs on the testing machine, with changed-file PHP syntax checks locally.
 
+  - Peer medians in `scripts/lib/storageBenchmark/report.php` validate every non-null
+    sample with the shared finite-number parser before sorting. Malformed samples
+    use the existing `0.0` unavailable baseline for that metric, suppressing its
+    warnings without excluding valid comparisons for other metrics. Null omission,
+    finite signed values, numeric strings, caller data, sort policy and ordinary
+    rounding stay unchanged. `StorageBenchmarkPeerMedianInputSafetyTest` covers
+    refusal before sorting, container ownership, valid arithmetic and warning text;
+    execution stays on the testing VM/CI, with changed-file PHP syntax checks here.
+
 - scripts/util/configureLighttpd.php [<user>]
 - Behavior: Renders per-user lighttpd vhost/fastcgi config from templates. With a username, targets only that user; otherwise (no args) refreshes all.
   - The skeleton and per-account `php.ini` refresh default `expose_php` to `Off` (Refs #1434). The refresh replaces the first matching setting or appends it if absent. Later account overrides survive. Check the `X-Powered-By` header on PHP responses after php-cgi restarts.
