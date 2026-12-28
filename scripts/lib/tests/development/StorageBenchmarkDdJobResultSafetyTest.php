@@ -92,7 +92,6 @@ $valid = true;
 foreach ([[2097152, null], [6291456, null], [6291457, 4], [7340032, 5], [10485761, 8]] as [$size, $maximum]) {
     foreach ($maximum === null ? [0] : [0, $maximum] as $skip) {
         foreach ([null, new \RuntimeException('sampling fault'), new \Error('sampling fault')] as $failure) {
-            $GLOBALS['skip'] = $skip;
             $GLOBALS['response'] = ['rc' => 0, 'mbps' => 2.5, 'secs' => 0.5];
             $GLOBALS['faults'] = $failure === null ? [] : ['random' => $failure];
             [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume', [$size]);

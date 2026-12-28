@@ -67,8 +67,6 @@ $GLOBALS['snapshot'] = ['mode' => 0100644, 'dev' => 1, 'ino' => 2];
 foreach ($cases as [$match, $cleanup, $supplied, $retired]) {
     $GLOBALS['stream'] = null;
     $GLOBALS['metadata'] = ['stale' => true];
-    $GLOBALS['match'] = $match; $GLOBALS['cleanup'] = $cleanup;
-    $GLOBALS['retired'] = $retired;
     $GLOBALS['matchFault'] = is_string($match) ? new $match('match failure') : null;
     $GLOBALS['cleanupFault'] = in_array($cleanup, ['RuntimeException', 'Error'], true)
         ? new $cleanup('cleanup failure') : null;

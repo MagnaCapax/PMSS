@@ -63,7 +63,6 @@ PHP
             )
             .'$snapshots = '.var_export($snapshots, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($snapshots as $snapshot) {
-    $GLOBALS['snapshot'] = $snapshot;
     $GLOBALS['closes'] = 0;
     $reserved = storageBenchmarkFileReserve('/unused/reserved.dat');
     $cleanups = [];
@@ -101,9 +100,7 @@ PHP
 foreach ([true, false, new \RuntimeException('close failure'), new \Error('close failure')] as $closeResult) {
     foreach ([new \RuntimeException('metadata failure'), new \Error('metadata failure'), null] as $failure) {
         foreach ([false, ['dev' => 7, 'ino' => 19]] as $metadata) {
-            $GLOBALS['closeResult'] = $closeResult;
             $GLOBALS['faults'] = ['metadata' => $failure, 'close' => $closeResult instanceof \Throwable ? $closeResult : null];
-            $GLOBALS['metadata'] = $metadata;
             $GLOBALS['closes'] = 0;
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\storageBenchmarkFileReserve',
                 ['/unused/reserved.dat']);

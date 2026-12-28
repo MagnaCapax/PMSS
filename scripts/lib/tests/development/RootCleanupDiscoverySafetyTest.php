@@ -121,7 +121,6 @@ PHP)));
 $object = \pmssTestingStringableValue('/var/log/first.log.1', new \Error('conversion'));
 foreach (array_merge([null, false, true, 0, 1.5, [], ['path'], new \stdClass(), $object, ''],
     iterator_to_array(\pmssTestingNulInsertions('/var/log/first.log.1'))) as $path) {
-    $GLOBALS['path'] = $path;
     $rows[] = array_slice(collect(), 0, 3) === [['/var/log/second.log.1' => 9], null,
         ['directory', 'open', 'wrap', 'first-file', 'first-path', 'second-file', 'second-path',
             'rotated', 'second-mtime', 'guard', 'second-size']] && $object->calls === 0;

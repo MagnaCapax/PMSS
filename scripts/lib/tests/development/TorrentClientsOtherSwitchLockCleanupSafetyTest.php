@@ -67,7 +67,6 @@ foreach (['deluge', 'transmission', 'rtorrent'] as $client) foreach ([false, tru
         $cases[] = [$mode, ['backup', 'unlock', 'close'], array_merge(array_slice($trace, 0, array_search('backup', $trace, true) + 1), ['unlock', 'close']), null];
     }
     foreach ($cases as [$mode, $stages, $trace, $status]) foreach (caseKinds($stages, true, ' fault') as $kind) {
-        $GLOBALS['client'] = $client; $GLOBALS['legacy'] = $legacy; $GLOBALS['mode'] = $mode;
         $GLOBALS['counts'] = []; $GLOBALS['handle'] = null;
         $ops = ['versions' => ['4.2.0' => ['kind' => $client === 'deluge' ? 'venv' : 'static', 'rpcUnixSocket' => true]]];
         foreach (['resolve', 'backup', 'stop', 'repoint', 'start'] as $name) {
