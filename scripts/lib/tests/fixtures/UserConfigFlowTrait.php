@@ -9,6 +9,8 @@ require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
  */
 trait UserConfigFlowTrait
 {
+    use InlinePhpJsonTestTrait;
+
     /**
      * Scenario: live (pids of a running qBittorrent), user (fields added to the prepared account), present (files that exist).
      *
@@ -18,10 +20,8 @@ trait UserConfigFlowTrait
     {
         $source = EntrypointFixtureTestCase::pmssEntrypointSource($this->pmssReadRepoFile('scripts/util/userConfig.php'), '/^\h*require_once [^\n]+;\n/m');
         $script = 'namespace UserConfigFlowFixture; $GLOBALS["scenario"] = '.var_export($scenario + ['live' => [], 'user' => [],
-            'present' => ['/home/fixtur01/session/rtorrent.lock', '/bin/bash']], true).';'.<<<'PHP'
-$GLOBALS['events'] = [];
-register_shutdown_function(static function () { echo "\n@@EVENTS@@".json_encode($GLOBALS['events'])."\n"; });
-function ev(string $kind, ...$data): void { $GLOBALS['events'][] = array_merge([$kind], $data); }
+            'present' => ['/home/fixtur01/session/rtorrent.lock', '/bin/bash']], true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/eventFixture.php'), true).';use function PMSS\Testing\EventFixture\ev;'.<<<'PHP'
 class Store { public function persist($name, $payload) { ev('persist', $payload); return true; } }
 class rtorrentConfig {
     public function __construct($resources) {}
@@ -59,9 +59,8 @@ function pmssUserConfigApplyCgroupAndDocker($user, $store) { ev('cgroup-docker')
 PHP
             .'eval('.var_export('namespace UserConfigFlowFixture;'.$source, true).');';
         $run = $this->pmssExecInlinePhp($script);
-        $parts = explode('@@EVENTS@@', $run['output']);
-        $events = json_decode((string) end($parts), true);
-        $this->assertTrue(is_array($events) && $events !== [], 'userConfig flow run failed: '.substr($run['output'], 0, 1500));
+        $events = $this->pmssDecodeMarkedJsonArray($run['output'], '@@EVENTS@@');
+        $this->assertTrue($events !== [], 'userConfig flow run failed: '.substr($run['output'], 0, 1500));
         return $events;
     }
 }

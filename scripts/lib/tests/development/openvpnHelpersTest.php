@@ -28,10 +28,8 @@ class OpenvpnHelpersTest extends EntrypointFixtureTestCase
         $scenario = $scenario + ['hostname' => 'node.example.test', 'openvpn' => false, 'present' => $base];
         $source = $this->pmssEntrypointSource($this->pmssReadRepoFile('scripts/util/configureOpenvpn.php'), '/^\h*require_once [^\n]+;\n/m');
         $script = 'namespace OpenvpnFixture; $GLOBALS["scenario"] = '.var_export($scenario, true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystemHost.php'), true).';'.<<<'FIXTURE'
-$GLOBALS['events'] = [];
-register_shutdown_function(static function () { echo "\n@@EVENTS@@".json_encode($GLOBALS['events'])."\n"; });
-function ev(string $kind, ...$data): void { $GLOBALS['events'][] = array_merge([$kind], $data); }
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystemHost.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/eventFixture.php'), true).';use function PMSS\Testing\EventFixture\ev;'.<<<'FIXTURE'
 function requireRoot() {}
 function pmssHostnameRead($default = '') { return $GLOBALS['scenario']['hostname']; }
 function pmssCommandPath($name) { return $GLOBALS['scenario']['openvpn'] ? '/usr/sbin/openvpn' : ''; }
@@ -51,9 +49,8 @@ function chmod($path, $mode) { return true; }
 FIXTURE
             .'eval('.var_export('namespace OpenvpnFixture;'.$source, true).');';
         $run = $this->pmssExecInlinePhp($script);
-        $parts = explode('@@EVENTS@@', $run['output']);
-        $events = json_decode((string) end($parts), true);
-        $this->assertTrue(is_array($events) && $events !== [], 'configureOpenvpn run failed: '.substr($run['output'], 0, 1500));
+        $events = $this->pmssDecodeMarkedJsonArray($run['output'], '@@EVENTS@@');
+        $this->assertTrue($events !== [], 'configureOpenvpn run failed: '.substr($run['output'], 0, 1500));
         return $events;
     }
 

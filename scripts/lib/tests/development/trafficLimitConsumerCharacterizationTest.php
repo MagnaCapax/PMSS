@@ -56,9 +56,8 @@ final class trafficLimitConsumerCharacterizationTest extends EntrypointFixtureTe
             .'require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/trafficLimitsCronFlow.php'), true).';'
             .'eval('.var_export('namespace TrafficLimitsCronFixture;'.$this->pmssEntrypointFileSource('scripts/cron/trafficLimits.php',
                 ['__DIR__' => var_export($scripts.'/cron', true), "'/scripts/" => "'".$scripts.'/']), true).');').' </dev/null');
-        $parts = explode('@@EVENTS@@', $result['output']);
-        $events = json_decode((string) end($parts), true);
-        $this->assertTrue(is_array($events) && $result['rc'] === 0, 'cron run failed: '.$result['output']);
+        $events = $this->pmssDecodeMarkedJsonArray($result['output'], '@@EVENTS@@');
+        $this->assertTrue($result['rc'] === 0, 'cron run failed: '.$result['output']);
         return $events;
     }
 

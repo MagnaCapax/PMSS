@@ -22,8 +22,7 @@ trait TerminateUserFlowTrait
             .'eval('.var_export('namespace TerminateFlowFixture;'.$source, true).');';
         $result = $this->pmssExecShellCommand('timeout --kill-after=5 60 '.$this->pmssBuildInlinePhpCommand($script).' </dev/null');
         $parts = explode('@@EVENTS@@', $result['output']);
-        $events = json_decode((string) end($parts), true);
-        $this->assertTrue(is_array($events), 'termination run produced no event record: '.$result['output']);
+        $events = $this->pmssDecodeJsonArray((string) end($parts), 'termination run produced no event record: '.$result['output']);
         $steps = array_values(array_filter($events, static function (array $event): bool { return $event[0] === 'step'; }));
         return ['rc' => $result['rc'], 'out' => $parts[0], 'events' => $events, 'steps' => $steps,
             'names' => array_map(static function (array $step): string { return $step[1]; }, $steps)];

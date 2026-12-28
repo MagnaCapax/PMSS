@@ -6,10 +6,8 @@
  */
 namespace TrafficLimitsCronFixture;
 
-$GLOBALS['events'] = [];
-register_shutdown_function(static function () { echo "\n@@EVENTS@@".json_encode($GLOBALS['events'])."\n"; });
-
-function ev(string $kind, ...$data): void { $GLOBALS['events'][] = array_merge([$kind], $data); }
+require_once __DIR__.'/../../testing/eventFixture.php';
+use function PMSS\Testing\EventFixture\ev;
 
 function pmssCronLockAcquire($name) { return true; }
 function pmssDirEnsureExists($path, $mode) { return true; }

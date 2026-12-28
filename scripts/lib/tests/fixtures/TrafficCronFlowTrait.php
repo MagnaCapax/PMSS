@@ -9,6 +9,8 @@ require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
  */
 trait TrafficCronFlowTrait
 {
+    use InlinePhpJsonTestTrait;
+
     /**
      * Scenario: helper (monitoring helper output lines), listing (iptables OUTPUT listing lines), linkSpeed (Mbit/s or null),
      * ingress (uid => ['ingress' => bytes, 'delta' => bytes]).
@@ -29,10 +31,7 @@ trait TrafficCronFlowTrait
         $script = 'namespace TrafficCronFixture; $GLOBALS["scenario"] = '.var_export($scenario, true).';'
             .'$linkSpeed = $GLOBALS["scenario"]["linkSpeed"] ?? null;'
             .'foreach (["network/iptables.php", "traffic.php", "resources/log.php"] as $lib) require_once '.var_export($this->pmssRepoPath('scripts/lib/'), true).'.$lib;'
-            .<<<'PHP'
-$GLOBALS['events'] = [];
-register_shutdown_function(static function () { echo "\n@@EVENTS@@".json_encode($GLOBALS['events'])."\n"; });
-function ev(string $kind, ...$data): void { $GLOBALS['events'][] = array_merge([$kind], $data); }
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/eventFixture.php'), true).';use function PMSS\Testing\EventFixture\ev;'.<<<'PHP'
 class Logger { public function __construct($file) {} public function msg($message) { ev('log', $message); } }
 function pmssCronLockAcquire($name, $onBusy = null) { return true; }
 function pmssEnsureSafeDir($dir, $mode) { return true; }
@@ -55,14 +54,12 @@ function pmssTrafficCollectOutputUsage($runner = null, $logger = null) {
     }, $logger);
 }
 foreach (['exec', 'passthru', 'shell_exec', 'system', 'proc_open', 'popen'] as $name) {
-    eval('namespace TrafficCronFixture; function '.$name.'(...$args) { ev("shell", $args[0] ?? null); return false; }');
+    eval('namespace TrafficCronFixture; use function PMSS\Testing\EventFixture\ev; function '.$name.'(...$args) { ev("shell", $args[0] ?? null); return false; }');
 }
 PHP
             .'eval('.var_export('namespace TrafficCronFixture;'.$source, true).');';
         $run = $this->pmssExecInlinePhp($script);
-        $parts = explode('@@EVENTS@@', $run['output']);
-        $events = json_decode((string) end($parts), true);
-        $this->assertTrue(is_array($events), 'traffic cron run produced no event record: '.substr($run['output'], 0, 1500));
+        $events = $this->pmssDecodeMarkedJsonArray($run['output'], '@@EVENTS@@');
         $logs = [];
         foreach (array_merge(glob($root.'/traffic/*') ?: [], glob($root.'/ingress/*') ?: []) as $file) {
             $logs[substr($file, strlen($root) + 1)] = (string) preg_replace('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/m', 'T', (string) file_get_contents($file));
