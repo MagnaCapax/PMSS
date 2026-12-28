@@ -3,9 +3,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 
 final class IoPriorityAccountDemoteCheckpointCharacterizationTest extends InputObservationTestCase
 {
+    use InlinePhpJsonTestTrait;
     private const PATH = '/fixture/state/ioPriorityAccountDemote';
     private const SUMMARY = 'I/O class pass: checked=1 realtime=1 demoted=1 failed=0 unread=0';
     /** Fixed completed-pass observations; retry cases adjust their own copies. */
@@ -19,7 +21,7 @@ final class IoPriorityAccountDemoteCheckpointCharacterizationTest extends InputO
     {
         $result = array_replace(['checked' => 1, 'realtime' => 1, 'demoted' => 1, 'failed' => 0, 'unread' => 0,
             'truncated' => '', 'lastPid' => 4000, 'lines' => ['demoted task 4000 of process 4000']], $scenario['result'] ?? []);
-        $run = $this->pmssExecInlinePhpWithTempStderr(
+        return $this->pmssExecInlinePhpJsonWithTempStderr(
             $this->pmssObservationLibraryFixture('PMSS\\IoPriorityCheckpointFixture', 'scripts/lib/update/ioPriorityAccountDemote.php', <<<'PHP'
 function pmssStateDir() { return '/fixture/state'; }
 function pmssReadRegularFileContentsVerified($path, $owner, $limit) {
@@ -37,8 +39,6 @@ PHP
             .'$GLOBALS["faults"] = isset($GLOBALS["scenario"]["throwAt"]) ? [$GLOBALS["scenario"]["throwAt"] => $GLOBALS["faults"]["fixture"]] : [];'
             .'echo json_encode(operationObserve(__NAMESPACE__."\\\\pmssIoPriorityAccountDemoteUpdateStep", [null, null, "/fixture/proc",'
             .'static function ($line) { observeNumbered(["log", $line]); }]));');
-        $this->assertSame(0, $run['result']['rc'], $this->pmssReadFileOrEmpty($run['stderrPath']));
-        return $this->pmssDecodeJsonArray($run['result']['output']);
     }
 
     public function testCompletedMissingAndMalformedCheckpointsRetainTheirDispatch(): void

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep.php';
 
 /** Locks scripts/lib/update/systemPrep/bootTuning.php through its historical facade.
@@ -11,6 +12,7 @@ require_once dirname(__DIR__, 2).'/update/systemPrep.php';
  */
 class BootTuningStagesCharacterizationTest extends FunctionObservationTestCase
 {
+    use InlinePhpJsonTestTrait;
     private const SCRIPT = '/fixture/config/template.pmss-boot-tuning.sh';
     private const SERVICE = '/fixture/config/template.systemd.pmss-boot-tuning.service';
     private const SCRIPT_TARGET = '/usr/local/sbin/pmss-boot-tuning.sh';
@@ -19,7 +21,7 @@ class BootTuningStagesCharacterizationTest extends FunctionObservationTestCase
     /** Export only the controller; every host operation records an in-memory event. */
     private function observe(array $scenario = []): array
     {
-        $run = $this->pmssExecInlinePhpWithTempStderr($this->pmssObservationFunctionsFixture('PMSS\\BootTuningStagesFixture',
+        return $this->pmssExecInlinePhpJsonWithTempStderr($this->pmssObservationFunctionsFixture('PMSS\\BootTuningStagesFixture',
             ['pmssEnsureBootTuning'], <<<'PHP'
 function pmssResolvePathFromEnv($key, $default) { return '/fixture/config'; }
 function is_file($path) { observeNumbered(['exists', $path]); return ($GLOBALS['scenario']['missing'] ?? '') !== $path; }
@@ -41,8 +43,6 @@ PHP, ['observeNumbered', 'caseStart'])
             .'static function ($message) { \\PMSS\\Testing\\ProcessFixture\\observeNumbered(["log", $message]); }, '
             .var_export($scenario['scriptTarget'] ?? null, true).', '.var_export($scenario['serviceTarget'] ?? null, true).']);'
             .'echo json_encode([$GLOBALS["events"], $error]);');
-        $this->assertSame(0, $run['result']['rc'], $this->pmssReadFileOrEmpty($run['stderrPath']));
-        return $this->pmssDecodeJsonArray($run['result']['output']);
     }
 
     /** $changed: the fixture install reports a content change (its default), so the unit is re-run, not just started. */

@@ -3,14 +3,16 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 require_once dirname(__DIR__, 2).'/update/ioPriorityAccountPolicy.php';
 
 final class IoPriorityAccountTasksCharacterizationTest extends InputObservationTestCase
 {
+    use InlinePhpJsonTestTrait;
     /** Exercise scripts/lib/update/ioPriorityAccountTasks.php with in-memory directory and command observations. */
     private function observe(string $helper, array $scenario): array
     {
-        $run = $this->pmssExecInlinePhpWithTempStderr($this->pmssObservationLibraryFixture('PMSS\\IoPriorityTasksFixture', 'scripts/lib/update/ioPriorityAccountTasks.php', <<<'PHP'
+        return $this->pmssExecInlinePhpJsonWithTempStderr($this->pmssObservationLibraryFixture('PMSS\\IoPriorityTasksFixture', 'scripts/lib/update/ioPriorityAccountTasks.php', <<<'PHP'
 function pmssDirectoryEntriesRead($path) { return observe(['list', $path], $GLOBALS['scenario']['entries'], 'list'); }
 function exec($command, &$output, &$rc) {
     observe([$command, $output, $rc], null, 'exec');
@@ -22,8 +24,6 @@ PHP
             .'$GLOBALS["scenario"] = '.var_export($scenario, true).';'
             .'echo json_encode(operationObserve(__NAMESPACE__.'.var_export('\\'.$helper, true).', '
             .'['.var_export($helper === 'pmssIoPriorityNumericEntries' ? '/fixture/proc' : 4000, true).']));');
-        $this->assertSame(0, $run['result']['rc'], $this->pmssReadFileOrEmpty($run['stderrPath']));
-        return $this->pmssDecodeJsonArray($run['result']['output']);
     }
 
     public function testNumericEntriesRetainSortingDuplicatesAndEmptyFallbacks(): void

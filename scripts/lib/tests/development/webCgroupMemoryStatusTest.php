@@ -306,13 +306,13 @@ class WebCgroupMemoryStatusTest extends TestCase
     {
         $fixture = $this->welcomeViewFixture($this->pmssMakeTempPath('pmss-welcome-throttle-', '.php'), ['scriptsInc.php', 'webCgroupMemoryStatus.php']);
         $home = $this->pmssMakeUserWebHome('pmss-welcome-throttle-', 'home').'/www';
-        $html = $this->pmssDecodeJsonArray($this->pmssRunInlinePhpRequire($fixture,
+        $html = $this->pmssRunInlinePhpRequireJson($fixture,
             'chdir('.var_export($home, true).'); @mkdir("../.config", 0755, true);'
             .'file_put_contents("../.config/pmss-user.json", json_encode(array("ramMiB" => 1024)));'
             .'file_put_contents("../.resourceData", serialize(array("memory" => array("current" => 536870912, "anon" => 268435456, "file" => 134217728))));'
             .'$base = array("available" => true, "status" => "LOW", "status_color" => "#81c784", "max_events" => 0, "oom_events" => 0, "oom_kill_events" => 0, "message" => "");'
             .'echo json_encode(array_map(function ($events) use ($base) { return pmssWelcomeMemorySectionHtmlBuild($base + array("throttle_events" => $events)); },'
-            .' array("none" => null, "zero" => 0, "three" => 3)));', [], '2>&1'));
+            .' array("none" => null, "zero" => 0, "three" => 3)));', [], '2>&1');
 
         foreach ($html as $name => $section) {
             $this->assertStringContainsString('Memory pressure:', $section, $name.': the section is rendered');

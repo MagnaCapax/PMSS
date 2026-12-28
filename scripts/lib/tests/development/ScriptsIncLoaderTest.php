@@ -33,8 +33,8 @@ final class ScriptsIncLoaderTest extends TestCase
         $home = $this->makeHome(self::PARTS);
         $probe = $this->pmssWriteFile($home.'/probe.php', '<?php require '.var_export($home.'/.scriptsInc.php', true).';'
             .'echo json_encode(get_defined_functions()["user"]);');
-        $functions = array_fill_keys(array_map('strtolower', $this->pmssDecodeJsonArray(
-            $this->pmssRunInlinePhpRequire($probe, '', array(), '2>&1'))), true);
+        $functions = array_fill_keys(array_map('strtolower',
+            $this->pmssRunInlinePhpRequireJson($probe, '', array(), '2>&1')), true);
         $this->assertTrue(isset($functions['writelog']));
 
         $www = $this->pmssRepoPath('etc/skel/www');
@@ -78,10 +78,9 @@ final class ScriptsIncLoaderTest extends TestCase
         $home = $this->makeHome($parts);
         $this->assertTrue(symlink($this->pmssRepoPath('etc/skel/www/scriptsIncCgroup.php'),
             $home.'/www/scriptsIncCgroup.php'));
-        $result = $this->pmssRunInlinePhpRequire($home.'/.scriptsInc.php',
+        $this->assertSame(array(true, true, false, false), $this->pmssRunInlinePhpRequireJson($home.'/.scriptsInc.php',
             'echo json_encode(array(function_exists("writeLog"), function_exists("pmssFormatBytes"),'
             .'function_exists("pmssCustomerBonusDisplayStateRead"), function_exists("pmssCustomerCgroupMemoryRead")));',
-            array(), '2>&1');
-        $this->assertSame(array(true, true, false, false), $this->pmssDecodeJsonArray($result));
+            array(), '2>&1'));
     }
 }

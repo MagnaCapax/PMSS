@@ -4,6 +4,14 @@ namespace PMSS\Tests;
 
 trait InlinePhpJsonTestTrait
 {
+    /** Keep stderr out of JSON while retaining its tracked-file lifetime and exit-failure diagnostics. */
+    protected function pmssExecInlinePhpJsonWithTempStderr(string $script, array $environment = [], string $stderrPrefix = 'pmss-stderr-'): array
+    {
+        $run = $this->pmssExecInlinePhpWithTempStderr($script, $environment, $stderrPrefix);
+        $this->assertSame(0, $run['result']['rc'], $this->pmssReadFileOrEmpty($run['stderrPath']));
+        return $this->pmssDecodeJsonArray($run['result']['output']);
+    }
+
     /** Require exit zero before decoding either the whole output or its final marked payload. */
     protected function pmssExecInlinePhpJson(string $script, array $environment = [], string $stderrRedirect = '2>&1', string $marker = ''): array
     {

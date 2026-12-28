@@ -2,11 +2,13 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep.php';
 
 /** Locks scripts/lib/update/systemPrep/locale.php without reading or changing host locale state. */
 class LocaleBaselineCharacterizationTest extends FunctionObservationTestCase
 {
+    use InlinePhpJsonTestTrait;
     private const LINE = 'en_US.UTF-8 UTF-8';
     private const DEFAULTS = "LANG=en_US.UTF-8\nLC_TIME=en_US.UTF-8\n";
     /** Fixed converged observations; scenarios copy and adjust this baseline. */
@@ -20,7 +22,7 @@ class LocaleBaselineCharacterizationTest extends FunctionObservationTestCase
         $scenario['files'] = ($scenario['files'] ?? []) + ['/etc/locale.gen' => self::LINE."\n",
             '/etc/default/locale' => self::DEFAULTS, '/etc/timezone' => "Europe/Helsinki\n"];
         $scenario += ['available' => ['en_US.utf8']];
-        $run = $this->pmssExecInlinePhpWithTempStderr($this->pmssObservationFunctionsFixture('PMSS\\LocaleBaselineFixture',
+        return $this->pmssExecInlinePhpJsonWithTempStderr($this->pmssObservationFunctionsFixture('PMSS\\LocaleBaselineFixture',
             ['pmssEnsureLocaleBaseline'], <<<'PHP'
 function file_get_contents($path) { observeNumbered(['read', $path]); return $GLOBALS['scenario']['files'][$path]; }
 function exec($command, &$output) { observeNumbered(['exec', $command]); $output = $GLOBALS['scenario']['available']; return false; }
@@ -34,8 +36,6 @@ PHP
             .'$GLOBALS["faults"] = isset($GLOBALS["scenario"]["throwAt"]) ? [$GLOBALS["scenario"]["throwAt"] => $GLOBALS["faults"]["fixture"]] : [];'
             .'[, $error] = pmssTestingOperationSnapshot("PMSS\\\\LocaleBaselineFixture\\\\pmssEnsureLocaleBaseline", [static function () { observeNumbered(["motd"]); }]);'
             .'echo json_encode([$GLOBALS["events"], $error]);');
-        $this->assertSame(0, $run['result']['rc'], $this->pmssReadFileOrEmpty($run['stderrPath']));
-        return $this->pmssDecodeJsonArray($run['result']['output']);
     }
 
     public function testConvergedLocalePreservesAcceptedLibcSpellingsAndPrefixMatching(): void

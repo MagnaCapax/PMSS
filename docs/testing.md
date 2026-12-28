@@ -1,5 +1,11 @@
 # Testing Orchestration
 
+Five boot, locale and account I/O suites share the stderr/exit/JSON envelope in
+`testing/InlinePhpJsonTestTrait.php`. Loader, quota and memory fixtures reuse
+`pmssRunInlinePhpRequireJson()`; raw-output warning checks remain local.
+Fixture inputs, expected outcomes and test names remain unchanged. Devbox checks
+changed-file PHP syntax; test execution stays on the testing VM/CI.
+
 The 2026-12-28 architectural simplification review inspected older MOTD,
 system/account statistics, resource counters, dynamic IOPS allocation, pinned
 installers, rTorrent configuration and WireGuard guides beyond the supplied

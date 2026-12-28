@@ -3,9 +3,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 
 final class IoPriorityAccountDemoteWalkCharacterizationTest extends InputObservationTestCase
 {
+    use InlinePhpJsonTestTrait;
     private const STATUS = "PPid:\t1000\nUid:\t1000\t1000\t1000\t1000\n";
     private const PATH = '/fixture/proc/4000/task/4000/status';
     /** Fixed successful walk observations, including the final class readback. */
@@ -15,7 +17,7 @@ final class IoPriorityAccountDemoteWalkCharacterizationTest extends InputObserva
     /** Load scripts/lib/update/ioPriorityAccountDemoteWalk.php and ioPriorityAccountTasks.php beside intercepted I/O. */
     private function observe(array $scenario = []): array
     {
-        $run = $this->pmssExecInlinePhpWithTempStderr($this->pmssObservationLibraryFixture('PMSS\\IoPriorityWalkFixture', 'scripts/lib/update/ioPriorityAccountTasks.php', <<<'PHP'
+        return $this->pmssExecInlinePhpJsonWithTempStderr($this->pmssObservationLibraryFixture('PMSS\\IoPriorityWalkFixture', 'scripts/lib/update/ioPriorityAccountTasks.php', <<<'PHP'
 function pmssDirectoryEntriesRead($path) {
     return observeNumbered(['list', $path], ['4000']);
 }
@@ -34,8 +36,6 @@ PHP
             .'$scenario["dryRun"] ?? false, $scenario["maxTasks"] ?? 20000, $scenario["maxSeconds"] ?? 120, $scenario["afterPid"] ?? 0,'
             .'static function () { return \\PMSS\\Testing\\ProcessFixture\\observeNumbered(["clock"], 0.0); }]);'
             .'echo json_encode([$result, $error, $GLOBALS["events"]]);');
-        $this->assertSame(0, $run['result']['rc'], $this->pmssReadFileOrEmpty($run['stderrPath']));
-        return $this->pmssDecodeJsonArray($run['result']['output']);
     }
 
     /** Ordered walk result baseline; scenarios replace only their expected outcome fields. */

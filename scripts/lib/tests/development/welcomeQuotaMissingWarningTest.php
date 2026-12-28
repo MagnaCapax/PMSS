@@ -99,16 +99,6 @@ final class welcomeQuotaMissingWarningTest extends TestCase
 
     public function testWelcomeRemoteFetchRejectsUnexpectedEndpoints(): void
     {
-        $output = $this->pmssRunInlinePhpRequire($this->makeWelcomeUsageFixture(),
-            'echo json_encode(array('
-            .'"http" => pmssWelcomeRemoteFetch("http://pulsedmedia.com/clients/announcementsrss.php") === false,'
-            .'"otherHost" => pmssWelcomeRemoteFetch("https://example.invalid/clients/announcementsrss.php") === false,'
-            .'"otherPath" => pmssWelcomeRemoteFetch("https://pulsedmedia.com/remote/other.php") === false,'
-            .'"credentials" => pmssWelcomeRemoteFetch("https://user:p@pulsedmedia.com/clients/announcementsrss.php") === false,'
-            .'"control" => pmssWelcomeRemoteFetch("https://pulsedmedia.com/clients/announcementsrss.php'."\n".'") === false'
-            .'));'
-        );
-
         $this->assertSame(
             array(
                 'http' => true,
@@ -117,8 +107,15 @@ final class welcomeQuotaMissingWarningTest extends TestCase
                 'credentials' => true,
                 'control' => true,
             ),
-            $this->pmssDecodeJsonArray($output)
-        );
+            $this->pmssRunInlinePhpRequireJson($this->makeWelcomeUsageFixture(),
+                'echo json_encode(array('
+                .'"http" => pmssWelcomeRemoteFetch("http://pulsedmedia.com/clients/announcementsrss.php") === false,'
+                .'"otherHost" => pmssWelcomeRemoteFetch("https://example.invalid/clients/announcementsrss.php") === false,'
+                .'"otherPath" => pmssWelcomeRemoteFetch("https://pulsedmedia.com/remote/other.php") === false,'
+                .'"credentials" => pmssWelcomeRemoteFetch("https://user:p@pulsedmedia.com/clients/announcementsrss.php") === false,'
+                .'"control" => pmssWelcomeRemoteFetch("https://pulsedmedia.com/clients/announcementsrss.php'."\n".'") === false'
+                .'));'
+        ));
     }
 
     public function testWelcomeLocalHelperRejectsTraversalPaths(): void
@@ -126,75 +123,63 @@ final class welcomeQuotaMissingWarningTest extends TestCase
         $fixture = $this->makeWelcomeSafetyFixture();
         $this->pmssWriteFile(dirname($fixture).'/safeHelper.php', "<?php\nfunction pmssWelcomeSafeHelperLoaded() { return true; }\n");
 
-        $output = $this->pmssRunInlinePhpRequire(
-            $fixture,
-            'echo json_encode(array('
-            .'"empty" => pmssWelcomeRequireLocalHelpers(array()),'
-            .'"missing" => pmssWelcomeRequireLocalHelpers(array("safeHelper.php", "absent.php")),'
-            .'"batchTraversal" => pmssWelcomeRequireLocalHelpers(array("safeHelper.php", "../safeHelper.php")),'
-            .'"invalid" => pmssWelcomeRequireLocalHelpers(array("safeHelper.php", null)),'
-            .'"notLoaded" => function_exists("pmssWelcomeSafeHelperLoaded"),'
-            .'"safe" => pmssWelcomeRequireLocalHelper("safeHelper.php"),'
-            .'"repeated" => pmssWelcomeRequireLocalHelpers(array("safeHelper.php", "safeHelper.php")),'
-            .'"loaded" => function_exists("pmssWelcomeSafeHelperLoaded"),'
-            .'"traversal" => pmssWelcomeRequireLocalHelper("../safeHelper.php"),'
-            .'"absolute" => pmssWelcomeRequireLocalHelper("/tmp/safeHelper.php")'
-            .'));'
-        );
-
         $this->assertSame(
             array('empty' => true, 'missing' => false, 'batchTraversal' => false, 'invalid' => false, 'notLoaded' => false,
                 'safe' => true, 'repeated' => true, 'loaded' => true, 'traversal' => false, 'absolute' => false),
-            $this->pmssDecodeJsonArray($output)
-        );
+            $this->pmssRunInlinePhpRequireJson(
+                $fixture,
+                'echo json_encode(array('
+                .'"empty" => pmssWelcomeRequireLocalHelpers(array()),'
+                .'"missing" => pmssWelcomeRequireLocalHelpers(array("safeHelper.php", "absent.php")),'
+                .'"batchTraversal" => pmssWelcomeRequireLocalHelpers(array("safeHelper.php", "../safeHelper.php")),'
+                .'"invalid" => pmssWelcomeRequireLocalHelpers(array("safeHelper.php", null)),'
+                .'"notLoaded" => function_exists("pmssWelcomeSafeHelperLoaded"),'
+                .'"safe" => pmssWelcomeRequireLocalHelper("safeHelper.php"),'
+                .'"repeated" => pmssWelcomeRequireLocalHelpers(array("safeHelper.php", "safeHelper.php")),'
+                .'"loaded" => function_exists("pmssWelcomeSafeHelperLoaded"),'
+                .'"traversal" => pmssWelcomeRequireLocalHelper("../safeHelper.php"),'
+                .'"absolute" => pmssWelcomeRequireLocalHelper("/tmp/safeHelper.php")'
+                .'));'
+        ));
     }
 
     public function testWelcomeQuotaReaderAcceptsSerializedArrayContract(): void
     {
         $payload = array('hardLimit' => 200, 'totalSpace' => 100, 'usedBytes' => 25);
-        $output = $this->pmssRunInlinePhpRequire($this->makeWelcomeSafetyFixture(),
+        $this->assertSame($payload, $this->pmssRunInlinePhpRequireJson($this->makeWelcomeSafetyFixture(),
             '$_GET["quota"] = urlencode(serialize('.var_export($payload, true).'));'
             .'echo json_encode(pmssWelcomeQuotaInfoRead());'
-        );
-
-        $this->assertSame($payload, $this->pmssDecodeJsonArray($output));
+        ));
     }
 
     public function testWelcomeQuotaReaderRejectsObjectPayloads(): void
     {
-        $output = $this->pmssRunInlinePhpRequire($this->makeWelcomeSafetyFixture(),
+        $this->assertSame(array(), $this->pmssRunInlinePhpRequireJson($this->makeWelcomeSafetyFixture(),
             '$_GET["quota"] = urlencode(serialize(array("hardLimit" => new stdClass())));'
             .'echo json_encode(pmssWelcomeQuotaInfoRead());'
-        );
-
-        $this->assertSame(array(), $this->pmssDecodeJsonArray($output));
+        ));
     }
 
     public function testWelcomeQuotaReaderRejectsNonScalarAndOversizeInput(): void
     {
-        $arrayOutput = $this->pmssRunInlinePhpRequire($this->makeWelcomeSafetyFixture(),
+        $this->assertSame(array(), $this->pmssRunInlinePhpRequireJson($this->makeWelcomeSafetyFixture(),
             '$_GET["quota"] = array("not-scalar");'
             .'echo json_encode(pmssWelcomeQuotaInfoRead());'
-        );
-        $largeOutput = $this->pmssRunInlinePhpRequire($this->makeWelcomeSafetyFixture(),
+        ));
+        $this->assertSame(array(), $this->pmssRunInlinePhpRequireJson($this->makeWelcomeSafetyFixture(),
             '$_GET["quota"] = str_repeat("x", 8193);'
             .'echo json_encode(pmssWelcomeQuotaInfoRead());'
-        );
-
-        $this->assertSame(array(), $this->pmssDecodeJsonArray($arrayOutput));
-        $this->assertSame(array(), $this->pmssDecodeJsonArray($largeOutput));
+        ));
     }
 
     public function testWelcomeQuotaReaderRejectsPathologicallyDeepInput(): void
     {
-        $output = $this->pmssRunInlinePhpRequire($this->makeWelcomeSafetyFixture(),
+        $this->assertSame(array(), $this->pmssRunInlinePhpRequireJson($this->makeWelcomeSafetyFixture(),
             '$payload = array(); $cursor =& $payload;'
             .'for ($i = 0; $i < 34; $i++) { $cursor["child"] = array(); $cursor =& $cursor["child"]; }'
             .'$_GET["quota"] = urlencode(serialize($payload));'
             .'echo json_encode(pmssWelcomeQuotaInfoRead());'
-        );
-
-        $this->assertSame(array(), $this->pmssDecodeJsonArray($output));
+        ));
     }
 
     public function testWelcomePageStateAcceptsPositiveBonusQuota(): void
@@ -481,7 +466,7 @@ final class welcomeQuotaMissingWarningTest extends TestCase
     {
         $fixture = $this->makeWelcomeUsageFixture();
         $home = $this->pmssMakeUserWebHome('pmss-welcome-memory-', 'home').'/www';
-        $output = $this->pmssRunInlinePhpRequire(
+        $html = $this->pmssRunInlinePhpRequireJson(
             $fixture,
             '$home = '.var_export($home, true).';'
             .'chdir($home);'
@@ -497,8 +482,6 @@ final class welcomeQuotaMissingWarningTest extends TestCase
             [],
             '2>&1'
         );
-
-        $html = $this->pmssDecodeJsonArray($output);
         // A quarter of the limit in use: the gauge shows process, cache and limit, the pressure status shows its name and event count.
         foreach ($html as $name => $section) {
             $this->assertStringContainsAllStrings(['RAM Info', 'Process:', 'Cache:', 'Limit:', 'Memory pressure:'], $section, $name);
