@@ -2,12 +2,11 @@
 /** Verify ownership-scan writer lock cleanup, publication order and unchanged failure results. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 // Also load the existing scripts/lib/user/homeOwnerScanState.php facade for dependency coverage.
 require_once __DIR__.'/../../user/homeOwnerScanState.php';
 
-class HomeOwnerScanStateCleanupSafetyTest extends InputObservationTestCase
+class HomeOwnerScanStateCleanupSafetyTest extends CaseRowsTestCase
 {
     /** Both entrypoints keep their original sequence, including encoding before short-circuit writes. */
     private const TRACES = [
@@ -19,7 +18,7 @@ class HomeOwnerScanStateCleanupSafetyTest extends InputObservationTestCase
     /** Intercept scripts/lib/user/homeOwnerScanStateWrite.php without touching host state or locks. */
     private function results(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture(
+        return $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture(
             'HomeOwnerScanStateCleanupFixture', 'scripts/lib/user/homeOwnerScanStateWrite.php', <<<'PHP'
 function pmssEnsureSafeDir($dir, $mode) {
     $GLOBALS['requests'][] = [$dir, $mode];
@@ -44,7 +43,7 @@ function pmssWriteManagedFile($path, $bytes, $owner, $group, $mode) {
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false'); }
 PHP
             , ['caseKinds', 'caseObserve', 'observe', 'releaseThenObserve'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , $cases, <<<'PHP'
 [$writer, $case, $faults] = $case;
 foreach (caseKinds($faults, $faults !== []) as $kind) {
     $GLOBALS['writes'] = $GLOBALS['requests'] = [];
@@ -54,7 +53,7 @@ foreach (caseKinds($faults, $faults !== []) as $kind) {
         $GLOBALS['handles'], ['/fixture/state', $commit ? ['events' => []] : 600, $commit ? 600 : 'fixture']);
     $rows[] = [$result, $caught === $GLOBALS['lastFault'], $live, $GLOBALS['events'], $GLOBALS['writes'], $GLOBALS['requests']];
 }
-PHP));
+PHP);
     }
 
     public function testSuccessAndOrdinaryRefusalsKeepTheirResultsAndOrder(): void

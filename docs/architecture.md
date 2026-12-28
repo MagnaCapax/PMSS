@@ -46,6 +46,14 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- A whole-tree DRY scan of 5,807 tracked paths selected 2,690 first-party source
+  candidates outside known bundled trees. Thirteen input/path-observation suites
+  now execute fifteen case tables through the existing `CaseRowsTestCase` runner.
+  Case bodies still run at child top level, preserving shim globals and row order;
+  assertions and test names remain local. Runtime LOC and behavior concepts deltas
+  are zero; fifteen local assembly sites are removed. Changed-file PHP syntax checks
+  apply here; test execution stays on the testing VM/CI. Protected harness and
+  cooling-period files are unchanged.
 - The 2026-12-28 mode-3 devbox survey ranked tracked PHP/shell candidates across
   the tree, then inspected status probes, service configuration, diagnostics,
   resource/traffic processing, quota snapshots, torrent stores and tracker cleanup.

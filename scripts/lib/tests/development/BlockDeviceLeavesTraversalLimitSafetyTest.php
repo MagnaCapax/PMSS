@@ -2,10 +2,9 @@
 /** Verify bounded recursion in scripts/lib/blockDeviceLeaves.php without host filesystem probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class BlockDeviceLeavesTraversalLimitSafetyTest extends InputObservationTestCase
+class BlockDeviceLeavesTraversalLimitSafetyTest extends CaseRowsTestCase
 {
     /** Both recursive paths accept depth eight and refuse depth nine before callbacks or probes. */
     public function testChainsKeepTheExactDepthBoundary(): void
@@ -95,7 +94,7 @@ class BlockDeviceLeavesTraversalLimitSafetyTest extends InputObservationTestCase
     /** Execute the real walker against an in-memory graph with every filesystem operation intercepted. */
     private function walk(array $cases, string $mode = 'slave'): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationFixture('BlockDeviceLeavesTraversalLimitFixture',
+        return $this->pmssRunCaseRowsFixture($this->pmssObservationFixture('BlockDeviceLeavesTraversalLimitFixture',
             'scripts/lib/blockDeviceLeaves.php', <<<'PHP'
 function is_dir($path) {
     $name = basename($path);
@@ -117,12 +116,12 @@ function visit($name) {
     observe(['visit', $name], null, 'visit');
 }
 PHP
-            ).'$mode = '.var_export($mode, true).';'.\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            ).'$mode = '.var_export($mode, true).';', $cases, <<<'PHP'
     [$device, $graph] = $case;
     $visits = 0;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssBlockDeviceLeaves', [$device, '/fixture/sys',
         __NAMESPACE__.'\\glob', __NAMESPACE__.'\\visit']);
 PHP
-            ));
+            );
     }
 }

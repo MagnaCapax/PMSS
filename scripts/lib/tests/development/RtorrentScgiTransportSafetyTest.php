@@ -2,12 +2,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Socket fault injection uses memory streams and never opens a real connection. */
-class RtorrentScgiTransportSafetyTest extends InputObservationTestCase
+class RtorrentScgiTransportSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedPathsStopBeforeFilesystemSocketAndQueueProbes(): void
     {
@@ -21,7 +20,7 @@ class RtorrentScgiTransportSafetyTest extends InputObservationTestCase
                 ? null : ['recvQ' => 1, 'sendQ' => 2], $invalid ? [] : [['exists', $path], ['type', $path],
                 ['open', 'unix://'.$path, 0, 7], ['exec', 'ss -xln 2>/dev/null']]];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('ScgiPathInputFixture', 'scripts/lib/rtorrent/scgi/transport.php', <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('ScgiPathInputFixture', 'scripts/lib/rtorrent/scgi/transport.php', <<<'PHP'
 // Record every system boundary; these fixtures never inspect or connect to a host socket.
 function file_exists($path) { return observe(['exists', $path], true, 'exists'); }
 function filetype($path) { return observe(['type', $path], 'socket', 'type'); }
@@ -35,12 +34,12 @@ function exec($command, &$output, &$rc) {
 }
 PHP
             .'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';', ['observe'], ['queue.php'])
-            .\pmssTestingCaseRowsSource($paths, <<<'PHP'
+            , $paths, <<<'PHP'
     $GLOBALS['path'] = $path = $case;
     $GLOBALS['events'] = [];
     $sent = rtorrentScgiSend($path, "request\0bytes", 7);
     $rows[] = [$sent, rtorrentScgiSocketQueueSnapshot($path), $GLOBALS['events']];
-PHP)));
+PHP));
     }
 
     public function testSocketLifetimePreservesReturnsArgumentsAndThrownObjects(): void

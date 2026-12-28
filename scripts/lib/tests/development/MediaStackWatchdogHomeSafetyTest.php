@@ -2,11 +2,10 @@
 /** Verify media-watchdog home boundaries without account files or service operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-final class MediaStackWatchdogHomeSafetyTest extends InputObservationTestCase
+final class MediaStackWatchdogHomeSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedHomesNeverReachFilesystemProbes(): void
     {
@@ -101,7 +100,7 @@ final class MediaStackWatchdogHomeSafetyTest extends InputObservationTestCase
     /** Load scripts/lib/mediaStackWatchdog.php with every reachable system boundary intercepted. */
     private function observe(string $suffix, array $cases): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('MediaStackWatchdogHomeFixture',
+        return $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('MediaStackWatchdogHomeFixture',
             'scripts/lib/mediaStackWatchdog.php', <<<'PHP'
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['values']['directory'], 'directory'); }
 function is_link($path) { return observe(['link', $path], $GLOBALS['values']['link'], 'link'); }
@@ -118,7 +117,7 @@ PHP
             .'$suffix = '.var_export($suffix, true).';'.<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 PHP
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , $cases, <<<'PHP'
     [$arguments, $values] = $case;
     $kind = $case[3] ?? null;
     $fault = $kind === null ? null : new $kind('probe failure');
@@ -128,6 +127,6 @@ PHP
     [[$value, $caught], $events] = operationObserve('pmssTestingOperationCapture',
         [__NAMESPACE__.'\\pmssMediaStackWatchdog'.$suffix, $arguments]);
     $rows[] = [$value, $events, $caught === $fault];
-PHP));
+PHP);
     }
 }

@@ -2,10 +2,9 @@
 /** Verify complete discovery scopes in scripts/lib/blockDeviceLeaves.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class BlockDeviceLeavesDiscoveryScopeSafetyTest extends InputObservationTestCase
+class BlockDeviceLeavesDiscoveryScopeSafetyTest extends CaseRowsTestCase
 {
     /** A disk name extracted from an unrelated path must never be visited. */
     public function testPartitionPathsMustMatchTheWholeLookup(): void
@@ -77,7 +76,7 @@ class BlockDeviceLeavesDiscoveryScopeSafetyTest extends InputObservationTestCase
     /** Intercept all filesystem calls and record the caller's globber and visits. */
     private function walk(string $phase, array $paths, string $root = '/fixture/sys'): array
     {
-        return $this->pmssRunInlinePhpJson(
+        return $this->pmssRunCaseRowsFixture(
             $this->pmssObservationFixture('BlockDeviceLeavesScopeFixture', 'scripts/lib/blockDeviceLeaves.php', <<<'PHP'
 function is_dir($path) {
     return observe(['dir', $path], !($GLOBALS['phase'] === 'parent' && $path === $GLOBALS['root'].'/sda1'), 'dir');
@@ -94,11 +93,10 @@ function glob($pattern) {
 PHP
             )
             .'$phase = '.var_export($phase, true).'; $root = '.var_export($root, true)
-            .'; $paths = '.var_export($paths, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($paths as $value) {
+            .';', $paths, <<<'PHP'
+    $value = $case;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssBlockDeviceLeaves', [$phase === 'parent' ? 'sda1' : 'top0',
         $root, __NAMESPACE__.'\\glob', static function ($name) { observe(['visit', $name], null, 'visit'); }]);
-}
-PHP));
+PHP);
     }
 }

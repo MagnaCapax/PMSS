@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Path and mode guards in scripts/lib/runtime/filesystemStream.php precede stream acquisition. */
-class RegularFileAcquisitionSafetyTest extends InputObservationTestCase
+class RegularFileAcquisitionSafetyTest extends CaseRowsTestCase
 {
     public function testInvalidPathsSkipAcquisitionAndValidPathsKeepTheirBytes(): void
     {
@@ -39,7 +38,7 @@ class RegularFileAcquisitionSafetyTest extends InputObservationTestCase
         }
         // Only memory streams are opened; record the original path at each boundary.
         // Exercise the real path predicate and inode matcher through the existing facade.
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('RegularFileAcquisitionFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function clearstatcache($clear, $path) { observe(['cache', $clear, $path], null, 'cache'); }
@@ -50,7 +49,7 @@ function fopen($path, $mode) {
 }
 function fstat($handle) { return observe(['fstat'], $GLOBALS['snapshot'], 'fstat'); }
 PHP, ['observe', 'operationObserve'], ['filesystemStream.php'])
-            .'$snapshots = '.var_export($snapshots, true).';'.\pmssTestingCaseRowsSource($paths, <<<'PHP'
+            .'$snapshots = '.var_export($snapshots, true).';', $paths, <<<'PHP'
     $path = $case;
     foreach ($snapshots as $snapshot) {
         foreach ([false, true] as $supplied) {
@@ -68,6 +67,6 @@ PHP, ['observe', 'operationObserve'], ['filesystemStream.php'])
             }
         }
     }
-PHP)));
+PHP));
     }
 }

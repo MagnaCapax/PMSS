@@ -2,11 +2,10 @@
 /** Verify kernel-observation path refusals and forwarding without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
-class HostStatsObservationPathSafetyTest extends InputObservationTestCase
+class HostStatsObservationPathSafetyTest extends CaseRowsTestCase
 {
     private const PSI = "some avg10=0 avg300=4.25\nfull avg300=0.567\n";
     private const CONTENTION = ['psiSomeAvg300' => 4.25, 'procsBlocked' => 0,
@@ -101,7 +100,7 @@ class HostStatsObservationPathSafetyTest extends InputObservationTestCase
     private function observe(array $cases): array
     {
         // The real parsers and path guard remain active; only acquisition is replaced.
-        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('HostStatsObservationPathFixture',
+        return $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('HostStatsObservationPathFixture',
             'scripts/lib/systemStats/observe.php', 'require '.var_export(dirname(__DIR__, 2).'/diskIostat.php', true).';'
             .'$GLOBALS["psi"] = '.var_export(self::PSI, true).';'.<<<'PHP'
 function is_readable($path) { return observe(['readable', $path], ($GLOBALS['case']['state'] ?? 'ok') !== 'unreadable'); }
@@ -125,8 +124,8 @@ PHP
 $functions = ['text' => 'pmssSystemStatsPsiRead', 'number' => 'pmssDiskIostatReadPsiFullAvg300',
     'contention' => 'pmssDiskIostatReadContention', 'journal' => 'pmssSystemStatsJbd2HomeRead'];
 PHP
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , $cases, <<<'PHP'
     $rows[] = operationObserve(__NAMESPACE__.'\\'.$functions[$case['kind']], $case['paths']);
-PHP));
+PHP);
     }
 }

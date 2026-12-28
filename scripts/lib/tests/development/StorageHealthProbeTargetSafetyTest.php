@@ -2,12 +2,11 @@
 /** Verify SMART/NVMe target refusal and command forwarding without device or process access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/storageHealth.php';
 
-class StorageHealthProbeTargetSafetyTest extends InputObservationTestCase
+class StorageHealthProbeTargetSafetyTest extends CaseRowsTestCase
 {
     public function testEmptyAndNulTargetsCannotReachFilesystemOrProbeAcquisition(): void
     {
@@ -86,7 +85,7 @@ class StorageHealthProbeTargetSafetyTest extends InputObservationTestCase
     /** Intercept scripts/lib/storageHealth/deviceProbe.php acquisition boundaries. */
     private function observe(string $backend, array $paths, bool $readable = true, bool $available = true): array
     {
-        return $this->pmssRunInlinePhpJson(
+        return $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('StorageProbeTargetFixture', 'scripts/lib/storageHealth/deviceProbe.php', <<<'PHP'
 function is_readable($path) { return observe(['readable', $path], $GLOBALS['readable'], 'readable'); }
 function pmssCommandPath($name) { return observe(['lookup', $name], $GLOBALS['available'] ? '/fixture/'.$name : '', 'lookup'); }
@@ -99,7 +98,6 @@ function pmssCommandCapture($command, $timeout) {
 PHP
         // Production parsers load normally; only acquisition operations are replaced.
             )
-            .'$paths = '.var_export($paths, true).';'
             .'$GLOBALS["readable"] = '.var_export($readable, true).';'
             .'$GLOBALS["available"] = '.var_export($available, true).';'
             .'$backend = '.var_export($backend, true).';'.<<<'PHP'
@@ -107,10 +105,11 @@ set_error_handler(static function ($level, $message) { throw new \RuntimeExcepti
 $GLOBALS['output'] = $backend === 'smart' ? "SMART Health Status: PASSED\n" : "temperature : 42 C\n";
 $probe = __NAMESPACE__.'\\pmssStorageHealthSnapshot'.ucfirst($backend);
 PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            , $paths, <<<'PHP'
 // Reset each trace so a prior successful probe cannot conceal a later acquisition.
-foreach ($paths as $path) $rows[] = operationObserve($probe, [['path' => $path, 'kname' => 'nvme0n1'], [], 'fixture']);
-PHP)
+    $path = $case;
+    $rows[] = operationObserve($probe, [['path' => $path, 'kname' => 'nvme0n1'], [], 'fixture']);
+PHP
         );
     }
 }

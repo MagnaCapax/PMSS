@@ -2,15 +2,14 @@
 /** Verify corrupt media-stack port observations without accessing account files or ports. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-final class MediaStackPortInputSafetyTest extends InputObservationTestCase
+final class MediaStackPortInputSafetyTest extends CaseRowsTestCase
 {
     /** Intercept every observation and refuse accidental reservation or publication. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(
+        return $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('MediaStackPortInputFixture', 'scripts/lib/mediaStackPorts.php', <<<'PHP'
 function realpath($path) { return observe(['realpath', $path], $path, 'realpath'); }
 function filesize($path) {
@@ -28,13 +27,13 @@ PHP
             .<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 PHP
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , $cases, <<<'PHP'
     [$operation, $home, $app, $content, $relative] = $case;
     $definition = pmssMediaStackPortDefinitions()[$app];
     if ($relative !== null) $definition['path'] = $relative;
     $rows[] = $operation === 'ensure' ? operationObserve(__NAMESPACE__.'\\pmssMediaStackPortsEnsure', ['fixtur01', $home])
         : operationObserve(__NAMESPACE__.'\\pmssMediaStackConfiguredPortRead', [$home, $definition]);
-PHP));
+PHP);
     }
 
     public function testMalformedPathsStopBeforeFilesystemOrAllocation(): void

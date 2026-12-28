@@ -2,10 +2,9 @@
 /** Verify host-stat latency selectors and journal link observations without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class HostStatsProbeInputSafetyTest extends InputObservationTestCase
+class HostStatsProbeInputSafetyTest extends CaseRowsTestCase
 {
     /** A directory shim claiming success cannot rescue a malformed selector. */
     public function testMalformedLatencySelectorsNeverReachDirectoryOrLatencyProbes(): void
@@ -82,7 +81,7 @@ class HostStatsProbeInputSafetyTest extends InputObservationTestCase
     /** Load scripts/lib/systemStats/observe.php beside acquisition shims, retaining its guards and parsers. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('HostStatsProbeInputFixture',
+        return $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('HostStatsProbeInputFixture',
             'scripts/lib/systemStats/observe.php', <<<'PHP'
 function pmssTestModeEnabled() { return observe(['mode'], $GLOBALS['case']['mode'] ?? false); }
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['case']['directory'] ?? true); }
@@ -95,9 +94,9 @@ function readlink($path) { return observe(['link', $path], $GLOBALS['case']['lin
 function scandir($path) { return observe(['scan', $path], $GLOBALS['case']['entries'] ?? ['md1-8']); }
 PHP
             )
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , $cases, <<<'PHP'
     $rows[] = $case['kind'] === 'latency' ? operationObserve(__NAMESPACE__.'\\pmssSystemStatsIopingMs', [$case['path']])
         : operationObserve(__NAMESPACE__.'\\pmssSystemStatsJbd2HomeRead', ['/fixture/mounts', '/fixture/sys', '/fixture/journal']);
-PHP));
+PHP);
     }
 }

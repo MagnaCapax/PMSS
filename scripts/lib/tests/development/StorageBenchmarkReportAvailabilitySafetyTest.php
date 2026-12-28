@@ -2,10 +2,9 @@
 /** Verify saved benchmark report availability evidence without host filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class StorageBenchmarkReportAvailabilitySafetyTest extends TextContainerTestCase
+class StorageBenchmarkReportAvailabilitySafetyTest extends CaseRowsTestCase
 {
     public function testMalformedAvailabilityCannotAuthorizeJsonReadsOrConversionHooks(): void
     {
@@ -29,11 +28,11 @@ PHP));
                 ? [0, "No runs found.\n", [['file', $path], ['read', $path]]]
                 : [1, '', [['file', $path], ['error', "No log at {$path}\n", 1]]];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .'$paths = '.var_export($paths, true).';'.\pmssTestingCaseRowsSource([false, true], <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture()
+            .'$paths = '.var_export($paths, true).';', [false, true], <<<'PHP'
     $available = $case;
     foreach ($paths as $path) $rows[] = reportObserve($path);
-PHP)));
+PHP));
     }
 
     public function testMalformedPathsStopBeforeEvenPositiveFileEvidence(): void
@@ -41,10 +40,9 @@ PHP)));
         $paths = ['', "\0", "\0/fixture/report.jsonl", "/fixture/re\0port.jsonl", "/fixture/report.jsonl\0"];
         $expected = [];
         foreach ($paths as $path) $expected[] = [1, '', [['error', "No log at {$path}\n", 1]]];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .'$paths = '.var_export($paths, true).';'.<<<'PHP'
-$GLOBALS['available'] = true;
-echo json_encode(array_map(__NAMESPACE__.'\\reportObserve', $paths));
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture()
+            .'$GLOBALS["available"] = true;', $paths, <<<'PHP'
+    $rows[] = reportObserve($case);
 PHP));
     }
 

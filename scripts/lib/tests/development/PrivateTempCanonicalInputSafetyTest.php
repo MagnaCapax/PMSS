@@ -2,10 +2,9 @@
 /** Guard allocated and canonical workspace paths before probes, ownership transfer or removal. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class PrivateTempCanonicalInputSafetyTest extends TextContainerTestCase
+class PrivateTempCanonicalInputSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedCanonicalObservationsRefuseWithoutConversionOrRemoval(): void
     {
@@ -41,11 +40,10 @@ PHP);
             ['/fixture/pmss-temp-token', array_merge($base, ['allocate', 'link', 'candidate-real', 'file-probe'])],
             ['/fixture/pmss-temp-token', $directory],
             [0, array_merge($directory, [['run', 'fixture removal', "rm -rf '/fixture/pmss-temp-token'"]])],
-        ], $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['base', 'file', 'directory', 'remove'] as $mode) {
+        ], $this->pmssRunCaseRowsFixture($this->fixtureScript(), ['base', 'file', 'directory', 'remove'], <<<'PHP'
+    $mode = $case;
     $rows[] = runCase($mode, $mode === 'base' ? '/fixture/' : '/fixture/pmss-temp-token');
-}
-PHP)));
+PHP));
     }
 
     public function testValidAllocatedPathsRetainBytesAndProbeOrder(): void
@@ -55,9 +53,8 @@ PHP)));
         $expected = [];
         foreach ($paths as $path) $expected[] = [$path,
             ['base-real', 'directory-probe', 'writable', 'allocate', 'link', 'candidate-real', 'file-probe']];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript()
-            .'$paths = '.var_export($paths, true).';'.<<<'PHP'
-echo json_encode(array_map(static function ($path) { return runCase('allocate-file', $path); }, $paths));
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixtureScript(), $paths, <<<'PHP'
+    $rows[] = runCase('allocate-file', $case);
 PHP
         ));
     }
