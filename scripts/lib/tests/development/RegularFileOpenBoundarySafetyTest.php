@@ -2,10 +2,9 @@
 /** Verify regular-file acquisition boundary results and early faults in both filesystem copies. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RegularFileOpenBoundarySafetyTest extends InputObservationTestCase
+class RegularFileOpenBoundarySafetyTest extends CaseRowsTestCase
 {
     public function testUnusableResultsCannotTransferOwnershipOrConsumeInputs(): void
     {
@@ -60,8 +59,7 @@ PHP), $prefix.' acquisition results');
             }
         }
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
-            $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture($prefix)
-                .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture($prefix), $cases, <<<'PHP'
     [$phase, $supplied, $kind] = $case;
     $GLOBALS['snapshot'] = ['mode' => 0100600, 'dev' => 7, 'ino' => 19];
     $fault = new $kind('acquisition fault');
@@ -70,7 +68,7 @@ PHP), $prefix.' acquisition results');
     [$result, $caught, $events] = operationCaptureObserve($opener, ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$metadata]);
     // No failed acquisition may publish old metadata, verify an inode, close input resources or retry.
     $rows[] = [$result, $metadata, $caught === $fault, $events];
-PHP)), $prefix.' acquisition faults');
+PHP), $prefix.' acquisition faults');
         }
     }
 

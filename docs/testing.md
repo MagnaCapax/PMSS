@@ -192,6 +192,15 @@ retain their globals; scenarios, assertions and resource lifetimes stay local.
 Production runtime LOC delta: 0; test LOC delta: -44; behavior concepts delta: 0.
 Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
 
+Fifteen account-tail, block-device, quota, cgroup, media-stack, port-scan,
+iostat, version-marker, file-open and watchdog suites now share
+`CaseRowsTestCase::pmssRunCaseRowsFixture()` for seventeen execution wrappers.
+Setup, case catalogs, child scenarios, assertions and test names remain local.
+The shared helper is unchanged; reverse expansion reconstructs the original
+suite sources. Runtime LOC delta: 0; test PHP delta: -29; behavior concepts
+delta: 0; duplicated execution wrappers: -17. Changed-file PHP syntax checks
+run on the devbox; test execution stays on the testing VM/CI.
+
 Eight more reader, directory, process-scan, cleanup and benchmark suites share
 the case-row assembler for ten exported case loops. Top-level destructuring keeps
 shim globals intact; catalogs, assertions, nested fault loops and resource cleanup

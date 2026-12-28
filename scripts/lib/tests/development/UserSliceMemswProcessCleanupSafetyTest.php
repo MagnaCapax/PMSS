@@ -2,10 +2,9 @@
 /** Verify owned-child recovery after reap faults in scripts/lib/cgroup/userSliceMemsw.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/outputFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class UserSliceMemswProcessCleanupSafetyTest extends InputObservationTestCase
+class UserSliceMemswProcessCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testReapFaultsRetainOwnershipCleanupAndThrowablePrecedence(): void
     {
@@ -23,7 +22,7 @@ class UserSliceMemswProcessCleanupSafetyTest extends InputObservationTestCase
             }
             array_push($expected, ...array_fill(0, 2, [$case === 'success' ? true : null, true, $events, false, false]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('MemswProcessCleanupFixture', 'scripts/lib/runtime/commandProcess.php', <<<'PHP'
 // In-memory handles replace the pipe and child; no process or sysfs operation runs.
 function function_exists($name) { return $name !== 'proc_terminate' || $GLOBALS['case'] !== 'unavailable'; }
@@ -47,8 +46,8 @@ function proc_close($handle) {
     return observe($stage, 0);
 }
 PHP
-            , ['caseKinds', 'observe', 'processOpen', 'releaseThenObserve', 'resourcesClose'], ['../cgroup/userSliceMemsw.php'])
-            .\pmssTestingCaseRowsSource(array_map(null, array_keys($cases), array_values($cases)), <<<'PHP'
+            , ['caseKinds', 'observe', 'processOpen', 'releaseThenObserve', 'resourcesClose'], ['../cgroup/userSliceMemsw.php']),
+            array_map(null, array_keys($cases), array_values($cases)), <<<'PHP'
     [$case, $stages] = $case;
     foreach (caseKinds($stages) as $kind) {
         $GLOBALS['reaps'] = 0;
@@ -59,6 +58,6 @@ PHP
         // Inspect ownership first, then release any leaked fixture handles.
         resourcesClose();
     }
-PHP)));
+PHP));
     }
 }

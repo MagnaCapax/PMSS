@@ -2,10 +2,9 @@
 /** Verify combined port-scan completion across namespace refusals and throwables. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-final class PortManagerScanCompletionSafetyTest extends InputObservationTestCase
+final class PortManagerScanCompletionSafetyTest extends CaseRowsTestCase
 {
     public function testCompletionRequiresBothNamespaceScansToFinish(): void
     {
@@ -42,7 +41,7 @@ final class PortManagerScanCompletionSafetyTest extends InputObservationTestCase
             // No callback may observe stale success, even while the second scan runs.
             $expected[] = [$ports, $complete, true, $events, array_fill(0, count($events), false)];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('PortManagerScanCompletionFixture', 'scripts/lib/portManager/state.php', <<<'PHP'
 // Every host boundary is synthetic; no directory, reservation or socket is opened.
 function boundary($stage) {
@@ -70,8 +69,7 @@ function pmssPortManagerReadAssignedPort($path) {
     return ['a' => 24000, 'b' => 26000, 'c' => null][basename($path)];
 }
 PHP
-            , ['observeNumbered', 'operationCaptureObserve'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['observeNumbered', 'operationCaptureObserve']), $cases, <<<'PHP'
     [$mode, $failAt, $class] = $case;
     // Reusing true models a caller that already completed an earlier scan.
     $GLOBALS['complete'] = true;
@@ -81,6 +79,6 @@ PHP
     [$ports, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssPortManagerUsedPorts', ['/fixture/managed/', '/fixture/legacy/', &$GLOBALS['complete']]);
     $rows[] = [$ports, $GLOBALS['complete'],
         $caught === $GLOBALS['failure'], $events, $GLOBALS['observed']];
-PHP)));
+PHP));
     }
 }

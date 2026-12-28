@@ -2,11 +2,10 @@
 /** Exercise pinned version-marker acquisition and cleanup without installing applications. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once dirname(__DIR__, 2).'/update/apps/remoteBinary.php';
 
-class PinnedVersionMarkerSafetyTest extends InputObservationTestCase
+class PinnedVersionMarkerSafetyTest extends CaseRowsTestCase
 {
     public function testRegularMarkersKeepWhitespaceHardLinksAndBinarySymlinks(): void
     {
@@ -47,7 +46,7 @@ class PinnedVersionMarkerSafetyTest extends InputObservationTestCase
                 in_array('open', $expected, true) && $case !== 'open-throw' ? ['rbn'] : []]));
         }
         // Inline the existing opener so real inode checks run against injected metadata.
-        $this->assertSame($rows, $this->pmssRunInlinePhpJson(
+        $this->assertSame($rows, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('PinnedVersionMarkerFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function is_file($path) { return observe('binary', $GLOBALS['case'] !== 'binary-missing'); }
 function lstat($path) {
@@ -78,13 +77,12 @@ function fclose($handle) {
 }
 PHP
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
-            ['caseFailures', 'observe', 'releaseThenObserve'], ['filesystemStream.php', '../update/apps/remoteBinary.php'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            ['caseFailures', 'observe', 'releaseThenObserve'], ['filesystemStream.php', '../update/apps/remoteBinary.php']), $cases, <<<'PHP'
     foreach (caseFailures($case) as $failure) {
         [$matches, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssPinnedRemoteVersionMatches',
             $GLOBALS['handles'], ['/fixture/binary', '/fixture/marker', $case === 'empty-read' ? '' : ($case === 'mismatch' ? '2.0' : '1.2.3')]);
         $rows[] = [$matches, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
     }
-PHP)));
+PHP));
     }
 }

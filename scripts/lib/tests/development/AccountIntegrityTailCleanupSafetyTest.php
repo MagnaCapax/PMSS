@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class AccountIntegrityTailCleanupSafetyTest extends InputObservationTestCase
+class AccountIntegrityTailCleanupSafetyTest extends CaseRowsTestCase
 {
     /** Intercept scripts/lib/accountIntegrity/logs.php I/O without opening host logs. */
     private function fixture(): string
@@ -91,8 +90,8 @@ PHP)));
             $expected[] = [['text' => $text, 'truncated' => $truncated, 'mtime' => 123], null, 0,
                 [['/fixture/log', 'rb']], array_merge($events, ['read', 'close', 'mtime'])];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
+            $this->fixture(), $cases, <<<'PHP'
     [$content, $limit] = $case;
     caseStart([], null);
     $GLOBALS['modes'] = [];
@@ -100,6 +99,6 @@ PHP)));
     [$result, $caught, $live] = \pmssTestingStreamOperationCapture(
         __NAMESPACE__.'\\pmssAccountIntegrityTailRead', $GLOBALS['handles'], ['/fixture/log', $limit]);
     $rows[] = [$result, $caught, $live, $GLOBALS['modes'], $GLOBALS['events']];
-PHP)));
+PHP));
     }
 }

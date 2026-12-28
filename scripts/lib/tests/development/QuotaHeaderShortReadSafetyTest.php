@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class QuotaHeaderShortReadSafetyTest extends InputObservationTestCase
+class QuotaHeaderShortReadSafetyTest extends CaseRowsTestCase
 {
     public function testShortReadsRequireVerifiedTruncationAndAlwaysClose(): void
     {
@@ -54,7 +53,7 @@ class QuotaHeaderShortReadSafetyTest extends InputObservationTestCase
             $events[] = ['close', true];
             $expected[] = [$throws ? null : ['quotacheck -v'.$type[0].'mn'.($fresh ? 'cb' : '').' /home'], true, false, $events];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('QuotaHeaderShortReadFixture', 'scripts/lib/quota/recovery.php', <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 // Only private memory streams are acquired; quota commands and live files are never used.
@@ -76,8 +75,7 @@ function pmssQuotaCommandRun($command, $runner) {
 }
 PHP
             .\pmssTestingMemoryStreamCloseSource('$GLOBALS["closeFailure"]', '$GLOBALS["closed"]', '["close", $handle === $GLOBALS["stream"]]')
-            , ['observe'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['observe']), $cases, <<<'PHP'
     [$type, $header, $stat, $statFault, $closeFault, $closed] = $case;
     $GLOBALS['events'] = $GLOBALS['handles'] = [];
     foreach (['stat' => $statFault, 'close' => $closeFault] as $stage => $fault) {
@@ -90,6 +88,6 @@ PHP
     $short = $header !== null && strlen($header) < 16;
     $failure = $GLOBALS['closeFailure'] ?? ($short ? $GLOBALS['statFailure'] : null);
     $rows[] = [$commands, $caught === $failure, (bool) $live, $GLOBALS['events']];
-PHP)));
+PHP));
     }
 }

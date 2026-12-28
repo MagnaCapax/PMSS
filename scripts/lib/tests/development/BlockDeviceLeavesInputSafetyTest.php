@@ -2,15 +2,14 @@
 /** Verify block-device topology input guards without probing the host filesystem. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class BlockDeviceLeavesInputSafetyTest extends InputObservationTestCase
+class BlockDeviceLeavesInputSafetyTest extends CaseRowsTestCase
 {
     /** Intercept filesystem operations and both callbacks in the topology walker. */
     private function walk(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(
+        return $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('BlockDeviceLeavesInputFixture', 'scripts/lib/blockDeviceLeaves.php', <<<'PHP'
 function is_dir($path) {
     return observe(['is_dir', $path], $GLOBALS['mode'] !== 'missing', 'is_dir');
@@ -25,12 +24,10 @@ $globber = static function ($pattern) {
     return observe(['glob', $pattern], $GLOBALS['mode'] === 'failed' ? false : [], 'glob');
 };
 $visit = static function ($name) { observe(['visit', $name], null, 'visit'); };
-PHP
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+PHP, $cases, <<<'PHP'
     [$root, $device, $GLOBALS['mode']] = $case + [1 => 'sda', 2 => 'leaf'];
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssBlockDeviceLeaves', [$device, $root, $globber, $visit]);
-PHP)
-        );
+PHP);
     }
 
     public function testMalformedRootsStopBeforeProbesAndCallbacks(): void

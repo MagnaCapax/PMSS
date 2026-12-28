@@ -2,11 +2,10 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Verify scripts/lib/user/watchdogProcess.php lock ownership using memory streams only. */
-class WatchdogLockSafetyTest extends InputObservationTestCase
+class WatchdogLockSafetyTest extends CaseRowsTestCase
 {
     public function testLockOwnershipTransfersOnlyAfterDescriptorExport(): void
     {
@@ -19,7 +18,7 @@ class WatchdogLockSafetyTest extends InputObservationTestCase
                 [$case === 'busy', $success, $success, true, $events, ['/fixture/watchdog.lock', true],
                     in_array('export', $events, true) ? [true] : []]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture(
             'WatchdogLockFixture', 'scripts/lib/user/watchdogProcess.php', <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function pmssLockFileAcquire($path, $nonBlocking) {
@@ -36,8 +35,7 @@ function pmssLockHandleExportChildCloseFds($handle) {
 }
 PHP
             .\pmssTestingMemoryStreamCloseSource('null', 'true', '"close"')
-            , ['caseKinds', 'observe'])
-            .\pmssTestingCaseRowsSource(array_keys($cases), <<<'PHP'
+            , ['caseKinds', 'observe']), array_keys($cases), <<<'PHP'
 foreach (caseKinds([$case], in_array($case, ['acquire', 'export'], true)) as $type) {
     $GLOBALS['arguments'] = []; $GLOBALS['exports'] = [];
     $GLOBALS['handle'] = null;
@@ -48,6 +46,6 @@ foreach (caseKinds([$case], in_array($case, ['acquire', 'export'], true)) as $ty
         $live, $caught === $GLOBALS['faults'][$case], $GLOBALS['events'], $GLOBALS['arguments'], $GLOBALS['exports']];
     pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
 }
-PHP)));
+PHP));
     }
 }

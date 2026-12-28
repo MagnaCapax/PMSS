@@ -2,11 +2,10 @@
 /** Guard iostat device arguments against option injection without running probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once dirname(__DIR__, 2).'/diskIostat.php';
 
-class DiskIostatDeviceArgumentSafetyTest extends InputObservationTestCase
+class DiskIostatDeviceArgumentSafetyTest extends CaseRowsTestCase
 {
     public function testFixtureCaptureKeepsResultsReferencesAndExceptionClasses(): void
     {
@@ -29,14 +28,14 @@ class DiskIostatDeviceArgumentSafetyTest extends InputObservationTestCase
     public function testOptionShapedDevicesFailBeforeBinaryLookupOrQuoting(): void
     {
         $this->assertSame(array_fill(0, 48, [false, 'Unsafe block device name for iostat', []]),
-            $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('DiskIostatDeviceArgumentFixture',
+            $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('DiskIostatDeviceArgumentFixture',
             'scripts/lib/diskIostat/devices.php', 'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function pmssCommandPath($name) { return observe(['lookup', $name], '/fixture/iostat', 'lookup'); }
 function escapeshellarg($value) { observe(['quote', $value], null, 'quote'); return \escapeshellarg($value); }
 PHP
-            ).\pmssTestingCaseRowsSource(['-', '--', '--help', '-V', '-x', '-123', '-disk.name', '--disk_name'], <<<'PHP'
+            ), ['-', '--', '--help', '-V', '-x', '-123', '-disk.name', '--disk_name'], <<<'PHP'
     foreach (['', '/fixture/iostat'] as $binary) {
         // A valid prefix must not cause any command preparation before the bad entry is checked.
         foreach ([[$case], ['sda', $case], [$case, 'sda']] as $devices) {
@@ -45,7 +44,7 @@ PHP
             $rows[] = [pmssDiskIostatDeviceNameIsSafe($case), $error ?? $result, $events];
         }
     }
-PHP)));
+PHP));
     }
 
     public function testValidDeviceArgumentsRetainTheirCommandBytes(): void

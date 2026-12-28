@@ -2,10 +2,9 @@
 /** Verify account-integrity tail input refusals before I/O and unchanged positive-cap reads. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class AccountIntegrityTailInputSafetyTest extends InputObservationTestCase
+class AccountIntegrityTailInputSafetyTest extends CaseRowsTestCase
 {
     /** Intercept scripts/lib/accountIntegrity/logs.php without opening host log paths. */
     private function fixture(): string
@@ -35,15 +34,14 @@ PHP, ['caseStart', 'observe', 'releaseThenObserve']);
             ['/fixture/log', PHP_INT_MIN], ['', 5], ["\0/fixture/log", 5],
             ["/fixture/\0log", 5], ["/fixture/log\0", 5]];
         $this->assertSame(array_fill(0, count($cases), [null, null, 0, []]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->fixture().<<<'PHP'
 $GLOBALS['content'] = "discard\nkeep\n";
-PHP
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+PHP, $cases, <<<'PHP'
     caseStart([], null);
     [$result, $caught, $live] = \pmssTestingStreamOperationCapture(
         __NAMESPACE__.'\\pmssAccountIntegrityTailRead', $GLOBALS['handles'], $case);
     $rows[] = [$result, $caught, $live, $GLOBALS['events']];
-PHP)));
+PHP));
     }
 
     public function testPositiveCapsRetainReadLimitsOffsetsPartialLinesAndCleanup(): void
@@ -59,8 +57,8 @@ PHP)));
                 array_merge($events, ['read', 'close', 'mtime']), [['/fixture/log', 'rb']],
                 $truncated ? [strlen($content) - $limit] : [], [$limit]];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
+            $this->fixture(), $cases, <<<'PHP'
     [$content, $limit] = $case;
     caseStart([], null);
     $GLOBALS['content'] = $content;
@@ -68,6 +66,6 @@ PHP)));
     [$result, $caught, $live] = \pmssTestingStreamOperationCapture(
         __NAMESPACE__.'\\pmssAccountIntegrityTailRead', $GLOBALS['handles'], ['/fixture/log', $limit]);
     $rows[] = [$result, $caught, $live, $GLOBALS['events'], $GLOBALS['opened'], $GLOBALS['offsets'], $GLOBALS['lengths']];
-PHP)));
+PHP));
     }
 }

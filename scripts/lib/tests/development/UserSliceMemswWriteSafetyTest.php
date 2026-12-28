@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class UserSliceMemswWriteSafetyTest extends InputObservationTestCase
+class UserSliceMemswWriteSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedWriteInputsNeverLaunchAChild(): void
     {
@@ -29,7 +28,7 @@ class UserSliceMemswWriteSafetyTest extends InputObservationTestCase
                 ['write', $value."\n"], 'close', 'reap'] : [];
             $expected[] = [$accepted, $events];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('MemswWriteInputFixture', 'scripts/lib/cgroup/userSliceMemsw.php', <<<'PHP'
 use function pmssTestingMemoryStreamCreate;
 // Intercept every process operation; accepted inputs use memory streams only.
@@ -42,11 +41,10 @@ function fwrite($handle, $input) { $GLOBALS['events'][] = ['write', $input]; ret
 function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handle); }
 function proc_close($handle) { $GLOBALS['events'][] = 'reap'; \fclose($handle); return 0; }
 PHP
-            , ['operationObserve'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['operationObserve']), $cases, <<<'PHP'
     [$file, $value, $accepted] = $case;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserSliceMemswWrite', [$file, $value]);
-PHP)));
+PHP));
     }
 
     public function testWriteFailuresStillCloseStdinAndReapTheChild(): void
@@ -66,7 +64,7 @@ PHP)));
                     [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']]],
                 $launched ? "-1\n" : null, false, false]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('MemswWriteFixture', 'scripts/lib/cgroup/userSliceMemsw.php', <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 // Memory streams stand in for both handles; no command or sysfs write runs.
@@ -91,8 +89,7 @@ function proc_close($handle) {
 }
 PHP
             .\pmssTestingMemoryStreamCloseSource('$GLOBALS["faults"]["close"] ?? null', '$GLOBALS["case"] !== "close-false"', '"close"')
-            , ['caseKinds', 'releaseThenObserve'])
-            .\pmssTestingCaseRowsSource(array_map(null, array_keys($cases), array_values($cases)), <<<'PHP'
+            , ['caseKinds', 'releaseThenObserve']), array_map(null, array_keys($cases), array_values($cases)), <<<'PHP'
     [$case, $stages] = $case;
     foreach (caseKinds($stages) as $faultType) {
         $GLOBALS['pipe'] = null; $GLOBALS['input'] = null;
@@ -104,6 +101,6 @@ PHP
             is_resource($GLOBALS['pipe']), is_resource($GLOBALS['process'])];
         pmssTestingStreamLeaksClose([$GLOBALS['pipe'], $GLOBALS['process']]);
     }
-PHP)));
+PHP));
     }
 }

@@ -2,27 +2,25 @@
 /** Verify read-only dd block-count boundaries without launching commands or reading devices. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class StorageBenchmarkDdRangeSafetyTest extends InputObservationTestCase
+class StorageBenchmarkDdRangeSafetyTest extends CaseRowsTestCase
 {
     /** Capture command bytes and supply a summary entirely within the fixture. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(
+        return $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('BenchmarkDdRangeFixture', 'scripts/lib/storageBenchmark/device.php', <<<'PHP'
 function runCommand($command, $verbose) { return observe([$command, $verbose], 0, 'execute'); }
 PHP
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';')
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'), $cases, <<<'PHP'
     [$count, $skip] = $case;
     // A prior successful command must not turn a refused request into a measurement.
     $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = ['stdout' => "1048576 bytes copied, 0.5 s, 2.1 MB/s\n", 'stderr' => ''];
     $before = $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'];
     $rows[] = array_merge(operationObserve(__NAMESPACE__.'\\storageBenchmarkDdSeqread', ['/dev/fixture', $count, $skip]),
         [$before === $GLOBALS['PMSS_LAST_COMMAND_OUTPUT']]);
-PHP));
+PHP);
     }
 
     public function testNegativeCountsAndOffsetsCannotLaunchDdOrReuseStaleOutput(): void

@@ -2,11 +2,10 @@
 /** Verify media-stack observation boundaries without account files or tmux processes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-final class MediaStackObservationInputSafetyTest extends InputObservationTestCase
+final class MediaStackObservationInputSafetyTest extends CaseRowsTestCase
 {
     private const COMMAND = 'cd "$HOME/.bin/Sonarr" && dotnet Sonarr.dll';
     private const QUERY = "tmux list-panes -s -t '=sonarr' -F '#{pane_start_command}'";
@@ -91,7 +90,7 @@ final class MediaStackObservationInputSafetyTest extends InputObservationTestCas
     /** Intercept all system boundaries; only the real observation functions run in the child. */
     private function observe(string $function, array $cases): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('MediaStackObservationInputFixture',
+        return $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('MediaStackObservationInputFixture',
             'scripts/lib/mediaStackWatchdogObserve.php', <<<'PHP'
 function is_dir($path) { return observe(['directory', $path], $path === '/fixture/home/.config/sonarr', 'directory'); }
 function is_file($path) { return observe(['file', $path], $path === '/fixture/home/.bin/Radarr/Radarr.dll', 'file'); }
@@ -102,14 +101,13 @@ PHP
             )
             .'$function = '.var_export($function, true).';'.<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
-PHP
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+PHP, $cases, <<<'PHP'
     [$arguments, $capture] = $case;
     $kind = $case[2] ?? null;
     $fault = $kind === null ? null : new $kind('capture failure');
     $GLOBALS['faults'] = ['capture' => $fault];
     [[$value, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\\'.$function, $arguments]);
     $rows[] = [$value, $events, $caught === $fault];
-PHP));
+PHP);
     }
 }

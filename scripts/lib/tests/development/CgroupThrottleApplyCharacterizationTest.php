@@ -2,14 +2,13 @@
 /** Lock directThrottleApply.php reporting and read-clear traces without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class CgroupThrottleApplyCharacterizationTest extends InputObservationTestCase
+class CgroupThrottleApplyCharacterizationTest extends CaseRowsTestCase
 {
     private function observe(array $cases, bool $clear = false): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('CgroupThrottleApplyFixture',
+        return $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('CgroupThrottleApplyFixture',
             'scripts/lib/cgroup/directThrottleApply.php', 'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
 function syslog($level, $message) { observe(['log', $level, $message], null, 'log'); }
 function pmssCgroupDirectAudit(...$args) { return observe(array_merge(['audit'], $args), false, 'audit'); }
@@ -20,15 +19,14 @@ PHP
             , ['observe'])
             .'$clear = '.var_export($clear, true).';'.<<<'PHP'
 $operation = __NAMESPACE__.'\\'.($clear ? 'pmssCgroupIopsReadClear' : 'pmssCgroupThrottleResultLog');
-PHP
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+PHP, $cases, <<<'PHP'
     $GLOBALS['events'] = []; $written = 7; $errors = 3;
     [$result, $output] = \pmssTestingStdoutCapture($operation, $clear
         ? ['fixtur01', 1001, '8:0', $case['dry'] ?? false, &$written, &$errors, $case['recorded'] ?? null]
         : [$case['result'], 'fixtur01', 1001, 'read', $case['unit'],
             '8:0', 20, 'fixture-source', $case['preview'] ?? false, &$written, &$errors]);
     $rows[] = [$result, $written, $errors, $GLOBALS['events'], $output];
-PHP));
+PHP);
     }
 
     public function testBothUnitsRetainMessagesAuditsCountersAndPreviewBytes(): void
