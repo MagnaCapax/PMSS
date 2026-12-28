@@ -2,7 +2,6 @@
 /** Verify mandatory fio job keys before allocation, quoting or command execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
 
 class StorageBenchmarkRequiredOptionsSafetyTest extends StorageBenchmarkFioTestCase
@@ -49,12 +48,11 @@ PHP)));
         $options = ['name' => "'fixture'", 'rw' => "'read'", 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
         $this->assertSame([$this->expected($options), $this->expected($options),
             $this->expected($options, 7, " --bs='4k' --bssplit='4k/100' --rwmixread=95 --readonly")],
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([[], ['runtime' => null, 'bs' => null, 'bssplit' => null, 'rwmixread' => null, 'readonly' => null],
-    ['runtime' => 7, 'bs' => '4k', 'bssplit' => '4k/100', 'rwmixread' => 95, 'readonly' => true]] as $options) {
-    $rows[] = fioObserve('/fixture/data', 4096, 3, array_replace($job, $options));
-}
-PHP)));
+            $this->pmssRunCaseRowsFixture($this->fixture(),
+                [[], ['runtime' => null, 'bs' => null, 'bssplit' => null, 'rwmixread' => null, 'readonly' => null],
+                ['runtime' => 7, 'bs' => '4k', 'bssplit' => '4k/100', 'rwmixread' => 95, 'readonly' => true]], <<<'PHP'
+    $rows[] = fioObserve('/fixture/data', 4096, 3, array_replace($job, $case));
+PHP));
     }
 
     /** Pin command bytes, measurement shape and the allocation-to-cleanup sequence. */

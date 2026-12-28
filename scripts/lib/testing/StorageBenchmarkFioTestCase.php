@@ -2,10 +2,10 @@
 /** Shared in-memory fio boundary fixtures and fixed success observations. @license GPL-3.0-only */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/InputObservationTestCase.php';
+require_once __DIR__.'/CaseRowsTestCase.php';
 require_once __DIR__.'/inputFixture.php';
 
-abstract class StorageBenchmarkFioTestCase extends InputObservationTestCase
+abstract class StorageBenchmarkFioTestCase extends CaseRowsTestCase
 {
     /** Expected command bytes; callers supply already-quoted text and independently expected numbers. */
     protected const FIO_COMMAND = "fio --output-format=json --output '/fixture/fio.json' --name=%s"

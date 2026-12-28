@@ -2,11 +2,9 @@
 /** Guard benchmark reservation stream lifetimes without filesystem mutations or commands. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class StorageBenchmarkReservationLifetimeSafetyTest extends InputObservationTestCase
+class StorageBenchmarkReservationLifetimeSafetyTest extends CaseRowsTestCase
 {
     private const OPEN = ['open', '/fixture/reserved.dat', 'x'];
 
@@ -128,13 +126,12 @@ PHP)));
         foreach ($identities as $identity) foreach ([true, false] as $closed) {
             $expected[] = [$closed ? $identity : null, [self::OPEN, 'stat', 'close'], false];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .\pmssTestingCaseRowsSource($identities, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $identities, <<<'PHP'
 foreach ([true, false] as $closed) {
     $GLOBALS['metadata'] = $case; $GLOBALS['closeResult'] = $closed;
     [$result, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
     $rows[] = [$result, $events, is_resource($GLOBALS['handle'])];
 }
-PHP)));
+PHP));
     }
 }

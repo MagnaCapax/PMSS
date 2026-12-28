@@ -2,15 +2,14 @@
 /** Verify complete single-line dd measurement fields with intercepted command output. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class StorageBenchmarkDdSummarySafetyTest extends InputObservationTestCase
+class StorageBenchmarkDdSummarySafetyTest extends CaseRowsTestCase
 {
     /** Load scripts/lib/storageBenchmark/device.php without reading devices or starting dd. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(
+        return $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('BenchmarkDdSummaryFixture', 'scripts/lib/storageBenchmark/device.php', <<<'PHP'
 function runCommand($command, $verbose) {
     [$rc, $stdout, $stderr] = observe([$command, $verbose], $GLOBALS['capture'], 'execute');
@@ -18,12 +17,11 @@ function runCommand($command, $verbose) {
     return $rc;
 }
 PHP
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';')
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'), $cases, <<<'PHP'
     $capture = $case;
     [$dd, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDdSeqread', ['/dev/fixture', 2, 3]);
     $rows[] = [$dd, storageBenchmarkDdResultEntry(['device' => '/dev/fixture'], 'fixture-dd', 2, 3, $dd), $events];
-PHP));
+PHP);
     }
 
     /** Pin the unavailable measurement and downstream publication shape. */

@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
 
 class StorageBenchmarkFioFloatCastSafetyTest extends StorageBenchmarkFioTestCase
 {
@@ -57,11 +56,11 @@ class StorageBenchmarkFioFloatCastSafetyTest extends StorageBenchmarkFioTestCase
     /** Intercept scripts/lib/storageBenchmark/fio.php to observe refusals before quoting or allocation. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssFioFixture('BenchmarkFioFloatCastFixture', <<<'PHP'
+        return $this->pmssRunCaseRowsFixture($this->pmssFioFixture('BenchmarkFioFloatCastFixture', <<<'PHP'
 function escapeshellarg($value) { $GLOBALS['events'][] = ['quote', $value]; return \escapeshellarg($value); }
 PHP
-        ).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        ), $cases, <<<'PHP'
     $rows[] = fioObserve('/fixture/data', 4096, 3, array_replace($job, $case));
-PHP));
+PHP);
     }
 }
