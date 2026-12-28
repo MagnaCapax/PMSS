@@ -378,6 +378,13 @@ summary captures retain their values and publication shape (ADR 0189).
 `StorageBenchmarkDdCaptureShapeSafetyTest` injects capture faults with memory
 streams; execution stays on the testing machine, with changed-file PHP lint here.
 
+Shared dd execution requires a native integer within the requested sampling
+bounds before passing an offset to the reader. Malformed samples raise
+`Invalid dd read offset` before reading, publication or display. Legal endpoints,
+the four-MiB no-sampling margin and sampling throwable identity stay unchanged.
+`StorageBenchmarkDdOffsetSafetyTest` intercepts sampling, reads and publication;
+execution stays on the testing machine, with changed-file PHP lint on the devbox.
+
 The shared fio executor also enforces the CLI's positive size and duration bounds
 before quoting, allocating output or launching a job. A nonpositive size or
 effective integer duration returns the existing `fio failed` result. Positive

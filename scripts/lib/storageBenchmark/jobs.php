@@ -47,8 +47,15 @@ function storageBenchmarkDdTestRun(string $jsonLog, string $path, array $row, st
 {
     $count = (int) floor($ddSizeBytes / (1024 * 1024));
     // Choose an in-bounds MiB offset with the existing four-MiB tail margin.
-    $skip = $size > ($count * 1024 * 1024 + 4 * 1024 * 1024)
-        ? random_int(0, (int) floor(($size - $count * 1024 * 1024) / (1024 * 1024))) : 0;
+    $skip = 0;
+    if ($size > ($count * 1024 * 1024 + 4 * 1024 * 1024)) {
+        $maximum = (int) floor(($size - $count * 1024 * 1024) / (1024 * 1024));
+        $skip = random_int(0, $maximum);
+        // Only a native, in-range sample authorizes the read; never coerce unknown offsets.
+        if (!is_int($skip) || $skip < 0 || $skip > $maximum) {
+            throw new \RuntimeException('Invalid dd read offset');
+        }
+    }
     $dd = ($runner ?: 'storageBenchmarkDdSeqread')($path, $count, $skip);
     // Validate before publication or formatting can consume malformed runner evidence.
     if (!is_array($dd) || !is_int($dd['rc'] ?? null)) {
