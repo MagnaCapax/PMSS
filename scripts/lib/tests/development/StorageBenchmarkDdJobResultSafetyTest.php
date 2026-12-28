@@ -124,14 +124,13 @@ function random_int($minimum, $maximum) {
     return observe(['random', $minimum, $maximum], $GLOBALS['skip'], 'random');
 }
 function consume($size = 2097152) {
-    $runner = static function ($path, $count, $skip) {
-        return observe(['run', $path, $count, $skip], $GLOBALS['response'], 'run');
-    };
     ob_start();
     try {
         // The default small device needs no sampling; larger cases use the intercepted random source.
         return storageBenchmarkDdTestRun('/fixture/log', '/fixture/data', ['run_id' => 'fixture'],
-            'fixture-dd', $size, 2097152, "%s\t%s\n", $runner);
+            'fixture-dd', $size, 2097152, "%s\t%s\n", static function ($path, $count, $skip) {
+                return observe(['run', $path, $count, $skip], $GLOBALS['response'], 'run');
+            });
     } finally {
         observe(['output', ob_get_clean()], null, 'output');
     }

@@ -126,15 +126,14 @@ PHP));
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
 function storageBenchmarkAppendJsonLine($path, $entry) { observe(['append', $path, $entry], null, 'append:'.$entry['test']); }
 function consume($fallback = 'unknown'): void {
-    $runner = static function ($path, $size, $runtime, $job) {
-        observe(['run', $job['name']], null, 'run:'.$job['name']);
-        $response = array_shift($GLOBALS['responses']);
-        if ($response instanceof \Throwable) throw $response;
-        return $response;
-    };
     foreach (storageBenchmarkFioJobsRun('/fixture/log', '/fixture/data', 4096, 3,
         [['name' => 'first', 'rw' => 'read'], ['name' => 'second', 'rw' => 'read']],
-        ['run_id' => 'fixture'], ['rw' => null], $fallback, $runner) as $name => $result) {
+        ['run_id' => 'fixture'], ['rw' => null], $fallback, static function ($path, $size, $runtime, $job) {
+            observe(['run', $job['name']], null, 'run:'.$job['name']);
+            $response = array_shift($GLOBALS['responses']);
+            if ($response instanceof \Throwable) throw $response;
+            return $response;
+        }) as $name => $result) {
         observe(['yield', $name, $result], null, 'yield:'.$name);
     }
 }

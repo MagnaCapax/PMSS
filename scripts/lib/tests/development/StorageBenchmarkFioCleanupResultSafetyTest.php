@@ -128,8 +128,8 @@ function file_get_contents($path) { return observe('read', $GLOBALS['payload'], 
 function unlink($path) { return observe('unlink', $GLOBALS['removed'], 'unlink'); }
 function fioObserve($removed, $rc, $payload, $expectedFault = null, array $options = []) {
     $GLOBALS['removed'] = $removed; $GLOBALS['rc'] = $rc; $GLOBALS['payload'] = $payload;
-    $job = $options + ['name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
-    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\fioRun', ['/fixture/data', 4096, 1, $job]);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\fioRun', ['/fixture/data', 4096, 1,
+        $options + ['name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1]]);
     return [$result, $caught === null ? null : $caught === $expectedFault, $events];
 }
 $valid = '{"jobs":[{"read":{"iops":2}}]}';

@@ -48,9 +48,8 @@ PHP
 
     public function testOnlyNativeRemovalSuccessCertifiesCleanup(): void
     {
-        $expected = array_fill(0, 12, [false, self::CLEANUP]);
-        $expected[] = [true, self::CLEANUP];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 12, [false, self::CLEANUP]), [[true, self::CLEANUP]]),
+            $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach (array_merge($malformed, [true]) as $removed) {
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup',
         ['/fixture/data', ['dev' => 7, 'ino' => 19]]);
