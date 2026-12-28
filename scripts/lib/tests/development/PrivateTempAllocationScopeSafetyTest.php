@@ -13,8 +13,8 @@ class PrivateTempAllocationScopeSafetyTest extends CaseRowsTestCase
             '/fixture/nested/pmss-temp-token', '/fixture/../pmss-temp-token',
             'pmss-temp-token', '/fixture/other-token', '/fixture/xpmss-temp-token', '/fixture'];
         $this->assertSame(array_fill(0, count($paths) * 2, [null, $this->baseEvents()]),
-            $this->pmssRunCaseRowsFixture($this->fixture().'$paths = '.var_export($paths, true).';', ['file', 'directory'], <<<'PHP'
-    foreach ($paths as $path) $rows[] = allocationObserve($case, $path, '/fixture/pmss-temp-token');
+            $this->pmssRunObservationCasesFixture($this->fixture(), $paths, <<<'PHP'
+foreach (['file', 'directory'] as $kind) foreach ($cases as $path) $rows[] = allocationObserve($kind, $path, '/fixture/pmss-temp-token');
 PHP));
     }
 

@@ -16,12 +16,11 @@ class PrivateTempRemovalBoundarySafetyTest extends CaseRowsTestCase
             $expected = array_merge($expected, array_fill(0, 4,
                 [null, true, array_slice($phases, 0, $index + 1)]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .'$phases = '.var_export(array_fill_keys($phases, 'validation fault'), true).';'.<<<'PHP'
-echo json_encode(operationFaultArgumentRows($phases, __NAMESPACE__.'\\remove', [
+        $this->assertSame($expected, $this->pmssRunObservationCasesFixture($this->fixture(), array_fill_keys($phases, 'validation fault'), <<<'PHP'
+$rows = operationFaultArgumentRows($cases, __NAMESPACE__.'\\remove', [
     ['/fixture/pmss-temp-token', 'pmss-temp-', true],
     ['/fixture/pmss-temp-token', 'pmss-temp-', false],
-]));
+]);
 PHP));
     }
 
@@ -42,9 +41,8 @@ PHP));
             foreach ([true, false] as $custom) $arguments[] = [$path, $prefix, $custom, $canonical];
             $expected = array_merge($expected, array_fill(0, 2, [null, true, $events]));
         }
-        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($this->fixture()
-            .'$arguments = '.var_export($arguments, true).';'.<<<'PHP'
-echo json_encode(operationFaultArgumentRows(['log' => 'logger fault'], __NAMESPACE__.'\\remove', $arguments));
+        $this->assertSame(array_merge($expected, $expected), $this->pmssRunObservationCasesFixture($this->fixture(), $arguments, <<<'PHP'
+$rows = operationFaultArgumentRows(['log' => 'logger fault'], __NAMESPACE__.'\\remove', $cases);
 PHP));
     }
 

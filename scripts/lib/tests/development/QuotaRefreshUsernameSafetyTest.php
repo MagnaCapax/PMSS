@@ -15,13 +15,11 @@ class QuotaRefreshUsernameSafetyTest extends CaseRowsTestCase
             "\0", "\0fixtur01", "fixtur\0".'01', "fixtur01\0", "fixtur01\0suffix",
             "fixtur'1", 'fixtur;1'];
         // One fixed diagnostic must not echo control bytes or use a malformed account-log path.
-        $observed = $this->pmssRunInlinePhpJson($this->fixture()
-            .'$users = '.var_export($users, true).';'.<<<'PHP'
-$results = [];
-foreach ($users as $user) $results[] = operationObserve(__NAMESPACE__.'\\pmssQuotaSnapshotRefreshUser', [$user, $log]);
+        $observed = $this->pmssRunObservationCasesFixture($this->fixture(), $users, <<<'PHP'
+foreach ($cases as $user) $rows[] = operationObserve(__NAMESPACE__.'\\pmssQuotaSnapshotRefreshUser', [$user, $log]);
 // Invalid names must not stop the sweep or prevent the next valid account's refresh.
-echo json_encode(array_merge([$results], operationObserve('pmssQuotaSweepRun', [array_merge($users, ['fixtur01']),
-    static function ($user) use ($log) { return pmssQuotaSnapshotRefreshUser($user, $log); }, $log])));
+$rows = array_merge([$rows], operationObserve('pmssQuotaSweepRun', [array_merge($cases, ['fixtur01']),
+    static function ($user) use ($log) { return pmssQuotaSnapshotRefreshUser($user, $log); }, $log]));
 PHP);
         $refusal = ['log', 'Refusing quota refresh: invalid username'];
         $this->assertSame(array_fill(0, count($users), [true, [$refusal]]), $observed[0]);

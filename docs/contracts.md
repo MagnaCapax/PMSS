@@ -3655,6 +3655,10 @@ execution. Their setup, embedded scenarios, assertions and test names stay intac
 the existing helper retains child top-level scope and strict result decoding.
 Runtime LOC delta: 0; test LOC delta: -15; behavior concepts delta: 0;
 duplicated execution wrappers: -15. Execution stays on the testing VM/CI.
+Quota-refresh, lock-descriptor, command-cwd and temporary-path suites also use
+`pmssRunObservationCasesFixture()` for six manually serialized catalogs. Callers
+retain traversal order, keyed faults, cleanup and report projection; execution
+stays at child top level through the existing strict JSON runner.
 Read-completion, quota-path, cgroup-root and RAID-text fixtures embed parent-owned
 case catalogs with `var_export()`. Ioping capture fields use the shared mutation
 iterator; expected results, traces and fault-identity checks remain caller-owned.

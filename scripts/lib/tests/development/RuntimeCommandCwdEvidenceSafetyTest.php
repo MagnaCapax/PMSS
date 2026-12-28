@@ -48,9 +48,8 @@ PHP));
                 $inherited ? null : $path, null];
             $expected[] = [$failure, $events];
         }
-        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture()
-            .'$paths = '.var_export($paths, true).';', [false, true], <<<'PHP'
-    foreach ($paths as $path) $rows[] = captureObserve($path, $case);
+        $this->assertSame($expected, $this->pmssRunObservationCasesFixture($this->fixture(), $paths, <<<'PHP'
+foreach ([false, true] as $inherited) foreach ($cases as $path) $rows[] = captureObserve($path, $inherited);
 PHP));
     }
 

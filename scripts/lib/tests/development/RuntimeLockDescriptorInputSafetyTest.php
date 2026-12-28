@@ -2,7 +2,6 @@
 /** Verify descriptor input boundaries in scripts/lib/runtime/lockDescriptors.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 final class RuntimeLockDescriptorInputSafetyTest extends CaseRowsTestCase
@@ -11,10 +10,10 @@ final class RuntimeLockDescriptorInputSafetyTest extends CaseRowsTestCase
     {
         $values = [null, false, 0, 1, -1, 0.0, 1.0, '', '0', '1', [], [1]];
         $this->assertSame(array_fill(0, count($values) + 2, [false, ['directory'], true]),
-            $this->pmssRunInlinePhpJson($this->fixture().'$values = '.var_export($values, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationCasesFixture($this->fixture(), $values, <<<'PHP'
 $handle = \pmssTestingMemoryStreamCreate();
 try {
-    foreach (array_merge($values, [new \stdClass(), $handle]) as $value) {
+    foreach (array_merge($cases, [new \stdClass(), $handle]) as $value) {
         $GLOBALS['directory'] = $value;
         $GLOBALS['events'] = [];
         putenv('PMSS_UPDATE_LOCK_FDS=41');
@@ -24,7 +23,7 @@ try {
 } finally {
     \fclose($handle);
 }
-PHP)));
+PHP));
     }
 
     public function testOversizedNamesAreSkippedBeforeStatAndValidAliasesRemainSorted(): void
