@@ -41,6 +41,38 @@ PHP)));
 PHP)));
     }
 
+    public function testParsingThrowablesPropagateAfterCleanupWithoutRetry(): void
+    {
+        $valid = '{"jobs":[{"read":{"iops":2}}]}';
+        $cases = $expected = [];
+        foreach (['trim' => ['', " \t\r\n", '{', $valid], 'decode' => ['{', 'null', '[]', $valid]] as $stage => $payloads) {
+            foreach ($payloads as $payload) {
+                $cases[] = [$stage, $payload];
+                $parsing = $stage === 'trim' ? ['trim'] : ['trim', ['decode', $payload]];
+                // Both throwable families must escape unchanged after exactly one output removal.
+                array_push($expected, ...array_fill(0, 2, [null, true, $this->expected('invalid fio JSON', $parsing)[1]]));
+            }
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$stage, $payload] = $case;
+    array_push($rows, ...operationFaultRows([$stage => 'parsing fault'], __NAMESPACE__.'\\fioObserve', [$payload]));
+PHP)));
+    }
+
+    public function testCleanupThrowablesPreventPendingParsingFaults(): void
+    {
+        $this->assertSame(array_fill(0, 2, [null, true, $this->expected('fio failed')[1]]),
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+$rows = [];
+// Arm later parsing faults too: cleanup must remain the first and only observed failure.
+foreach (caseKinds(['unlink' => 'cleanup fault', 'trim' => 'normalization fault', 'decode' => 'decoding fault']) as $kind) {
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\fioObserve', [$valid]);
+    $rows[] = [$result, $caught === $GLOBALS['faults']['unlink'], $events];
+}
+echo json_encode($rows);
+PHP));
+    }
+
     /** Pin result, command bytes and cleanup order independently of capture validation. */
     private function expected(?string $error, array $parsing = []): array
     {
@@ -70,6 +102,7 @@ function fioObserve($payload, $rc = 0) {
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $valid = '{"jobs":[{"read":{"iops":2}}]}';
 PHP
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';');
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';',
+            ['observe', 'operationObserve', 'operationFaultRows', 'operationCaptureObserve', 'caseKinds']);
     }
 }
