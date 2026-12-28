@@ -40,19 +40,11 @@ class RutorrentSchedulerIgnoreDeliveryTest extends FileModeTestCase
     public function testHandEditedMissingAndSymlinkedStubsAreUntouched(): void
     {
         $home = $this->pmssMakeTrackedUserHomeTree('pmss-scheduler-safe-', 'fixtur01', 'www/rutorrent/plugins/scheduler');
-        $path = $home.'/www/rutorrent/plugins/scheduler/init.js';
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        $this->assertFalse(file_exists($path));
         $custom = "rTorrentStub.prototype.schignore = function() { /* account customization */ };\n";
-        $outside = $this->pmssWriteRelativeFile($this->pmssMakeTempDir('pmss-scheduler-outside-'), 'init.js', $custom);
-        symlink($outside, $path);
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        $this->assertTrue(is_link($path));
-        $this->assertSame($custom, file_get_contents($outside));
-        unlink($path);
-        $this->pmssWriteFile($path, $custom);
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        $this->assertSame($custom, file_get_contents($path));
+        $this->pmssAssertFileMutationGuards($home.'/www/rutorrent/plugins/scheduler/init.js',
+            $this->pmssMakeTempDir('pmss-scheduler-outside-').'/init.js', $custom, $custom, function () use ($home): void {
+                \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
+            });
     }
 
     /** Apply the production writer to the shipped stub, preserving permissions and the second-run inode. */

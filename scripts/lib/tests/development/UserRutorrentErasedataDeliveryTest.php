@@ -16,7 +16,7 @@ class UserRutorrentErasedataDeliveryTest extends FileModeTestCase
         $expected = $this->pmssReadRepoFile('etc/skel/www/rutorrent/'.$relative);
         $this->assertSame(1, substr_count($expected, $patched));
         $original = str_replace($patched, $legacy, $expected);
-        $home = $this->pmssMakeTrackedUserHomeTree('pmss-erasedata-home-', 'dummy', 'www/rutorrent/plugins/erasedata');
+        $home = $this->pmssMakeTrackedUserHomeTree('pmss-erasedata-home-', 'fixtur01', 'www/rutorrent/plugins/erasedata');
         $target = $this->pmssWriteRelativeFile($home, 'www/rutorrent/'.$relative, $original);
         chmod($target, 0640);
 
@@ -30,18 +30,10 @@ class UserRutorrentErasedataDeliveryTest extends FileModeTestCase
     public function testBrowserPatchSkipsMissingSymlinkedAndUnrecognizedFiles(): void
     {
         [$relative, $legacy] = \pmssUserRutorrentEraseDataActionPatches()[0];
-        $home = $this->pmssMakeTrackedUserHomeTree('pmss-erasedata-safe-', 'dummy', 'www/rutorrent/plugins/erasedata');
-        $target = $home.'/www/rutorrent/'.$relative;
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        $this->assertTrue(!file_exists($target));
-        $outside = $this->pmssWriteRelativeFile($this->pmssMakeTempDir('pmss-erasedata-outside-'), 'init.js', $legacy);
-        symlink($outside, $target);
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        $this->assertTrue(is_link($target));
-        $this->assertSame($legacy, file_get_contents($outside));
-        unlink($target);
-        $this->pmssWriteFile($target, 'custom browser code');
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        $this->assertSame('custom browser code', file_get_contents($target));
+        $home = $this->pmssMakeTrackedUserHomeTree('pmss-erasedata-safe-', 'fixtur01', 'www/rutorrent/plugins/erasedata');
+        $this->pmssAssertFileMutationGuards($home.'/www/rutorrent/'.$relative,
+            $this->pmssMakeTempDir('pmss-erasedata-outside-').'/init.js', $legacy, 'custom browser code', function () use ($home): void {
+                \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
+            });
     }
 }

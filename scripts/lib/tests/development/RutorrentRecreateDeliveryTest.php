@@ -47,22 +47,13 @@ JS
     public function testMissingSymlinkedAndAnchorlessCopiesAreUntouched(): void
     {
         $home = $this->pmssMakeTrackedUserHomeTree('pmss-recreate-safe-', 'fixtur01', 'www/rutorrent/js');
-        $path = $home.'/www/rutorrent/js/webui.js';
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        $this->assertFalse(file_exists($path));
-        $outside = $this->pmssWriteRelativeFile($this->pmssMakeTempDir('pmss-recreate-outside-'), 'webui.js',
-            $this->pmssReadRepoFile('etc/skel/www/rutorrent/js/webui.js'));
-        $original = file_get_contents($outside);
-        symlink($outside, $path);
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        $this->assertTrue(is_link($path));
-        $this->assertSame($original, file_get_contents($outside));
-        unlink($path);
+        $original = $this->pmssReadRepoFile('etc/skel/www/rutorrent/js/webui.js');
         // An account copy of the complete WebUI without the exact anchor remains its owner's choice.
         $custom = str_replace('this.perform("createqueued");', 'this.perform("recheck");', $original);
-        $this->pmssWriteFile($path, $custom);
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        $this->assertSame($custom, file_get_contents($path));
+        $this->pmssAssertFileMutationGuards($home.'/www/rutorrent/js/webui.js',
+            $this->pmssMakeTempDir('pmss-recreate-outside-').'/webui.js', $original, $custom, function () use ($home): void {
+                \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
+            });
     }
 
     /** Apply the production writer twice to the skeleton and check the complete output and metadata. */

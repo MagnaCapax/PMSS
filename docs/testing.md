@@ -447,6 +447,13 @@ diagnostics. rTorrent, nginx, quota and updater-marker tests retain their link
 targets and refusal assertions, including dangling links. Keep assertion-based
 or optional symlink probes explicit when they have a different failure policy.
 
+History, scheduler, Recreate and erasedata delivery fixtures share
+`FileModeTestCase::pmssAssertFileMutationGuards()` for the ordered missing-file,
+symlink and custom-file checks. Callers supply the target and outside paths,
+expected contents and maintenance callback; the helper checks each state before
+preparing the next. Test method names and production behavior remain unchanged.
+Run these fixtures only on the testing machine; devbox verification is PHP syntax.
+
 Inline PHP fixtures share `TestCase::pmssBuildInlinePhpCommand()` across captured,
 timed and asynchronous launches. Use `pmssExecInlinePhp()` for exit status and
 line output, or `pmssExecInlinePhpWithTempStderr()` for a tracked stderr file.

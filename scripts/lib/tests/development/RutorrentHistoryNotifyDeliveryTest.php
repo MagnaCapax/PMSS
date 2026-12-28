@@ -30,19 +30,11 @@ class RutorrentHistoryNotifyDeliveryTest extends FileModeTestCase
     public function testHandEditedMissingAndSymlinkedStubsAreUntouched(): void
     {
         $home = $this->pmssMakeTrackedUserHomeTree('pmss-history-safe-', 'fixtur01', 'www/rutorrent/plugins/history');
-        $path = $home.'/www/rutorrent/plugins/history/init.js';
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        $this->assertFalse(file_exists($path));
         $custom = "rTorrentStub.prototype.setpushbullet = function() { /* account customization */ };\n";
-        $outside = $this->pmssWriteRelativeFile($this->pmssMakeTempDir('pmss-history-outside-'), 'init.js', $custom);
-        symlink($outside, $path);
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        $this->assertTrue(is_link($path));
-        $this->assertSame($custom, file_get_contents($outside));
-        unlink($path);
-        $this->pmssWriteFile($path, $custom);
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        $this->assertSame($custom, file_get_contents($path));
+        $this->pmssAssertFileMutationGuards($home.'/www/rutorrent/plugins/history/init.js',
+            $this->pmssMakeTempDir('pmss-history-outside-').'/init.js', $custom, $custom, function () use ($home): void {
+                \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
+            });
     }
 
     /** The production writer preserves metadata and leaves the second run's inode unchanged. */

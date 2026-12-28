@@ -6,6 +6,23 @@ require_once __DIR__.'/../tests/common/TestCase.php';
 
 abstract class FileModeTestCase extends TestCase
 {
+    /** Exercise missing, linked and custom targets in order; expected bytes and the mutation stay caller-owned. */
+    protected function pmssAssertFileMutationGuards(string $path, string $outside, string $original,
+        string $custom, callable $operation): void
+    {
+        $operation();
+        $this->assertFalse(file_exists($path));
+        $this->pmssWriteFile($outside, $original);
+        symlink($outside, $path);
+        $operation();
+        $this->assertTrue(is_link($path));
+        $this->assertSame($original, file_get_contents($outside));
+        unlink($path);
+        $this->pmssWriteFile($path, $custom);
+        $operation();
+        $this->assertSame($custom, file_get_contents($path));
+    }
+
     /** Observe an existing fixture around a repeat operation; callers retain the expected bytes and optional mode. */
     protected function pmssAssertFileUnchanged(string $path, string $expected, callable $operation,
         ?int $mode = null, string $message = ''): void
