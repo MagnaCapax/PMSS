@@ -2,7 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/appsRuntime.php';
 
 /** Stream cleanup in etc/skel/www/appsRuntime.php and userMediaStackPanel.php. */
@@ -64,7 +64,7 @@ function stream_get_contents($handle, $length = -1) {
 PHP
             .\pmssTestingMemoryStreamCloseSource('in_array($GLOBALS["case"], ["close-throw", "read-close-throw"], true) ? $GLOBALS["faults"]["close"] : null')
             , ['caseKinds'])
-            .'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
+            .CaseRowsTestCase::pmssObservationCasesSource($cases, <<<'PHP'
 foreach (['panel', 'apps'] as $reader) {
     foreach ($cases as $case) {
         foreach (caseKinds(['read' => 'I/O fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {

@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once dirname(__DIR__, 2).'/lighttpd/userFileWrite.php';
 
 /** Immutable restoration in scripts/lib/lighttpd/rootStage.php survives publication faults. */
@@ -87,7 +87,7 @@ function unlink($path) { return caseObserve('unlink'); }
 function rmdir($path) { return caseObserve('rmdir'); }
 PHP
             , ['caseObserve', 'caseKinds', 'caseFaultKeys', 'operationCaptureAndClose', 'pipeOpen'])
-            .'$cases = '.var_export(array_keys($cases), true).';'.$this->pmssObservationRowsSource(<<<'PHP'
+            .CaseRowsTestCase::pmssObservationCasesSource(array_keys($cases), <<<'PHP'
 $GLOBALS['old'] = ['dev' => 7, 'ino' => 11, 'mode' => 0100640, 'nlink' => 1];
 $GLOBALS['new'] = ['dev' => 7, 'ino' => 19, 'mode' => 0100640, 'nlink' => 1];
 foreach ($cases as $case) {

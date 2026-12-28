@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class LiveStatsTailCompletionSafetyTest extends InputObservationTestCase
+class LiveStatsTailCompletionSafetyTest extends CaseRowsTestCase
 {
     public function testTailPublicationRequiresSuccessfulClosure(): void
     {
@@ -27,7 +26,7 @@ class LiveStatsTailCompletionSafetyTest extends InputObservationTestCase
             }
         }
         // All path probes are intercepted; only fixture-owned memory streams open.
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunObservationCasesFixture(
             $this->pmssObservationLibraryFixture('LiveStatsTailCompletionFixture', 'scripts/lib/liveStats.php', <<<'PHP'
 function is_link($path) { return false; }
 function is_file($path) { return true; }
@@ -47,8 +46,7 @@ function stream_get_contents($handle, $length) {
 }
 PHP
             .\pmssTestingMemoryStreamCloseSource('$result instanceof \\Throwable ? $result : null', '$result === true', '"close"', '$result = $GLOBALS["closeResult"];')
-            , ['caseFailures', 'observe'])
-            .'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            , ['caseFailures', 'observe']), $cases, <<<'PHP'
 foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $closeResult) {
     foreach ($cases as $case) {
         foreach (caseFailures($case) as $operationFault) {
@@ -61,6 +59,6 @@ foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $
         }
     }
 }
-PHP)));
+PHP));
     }
 }

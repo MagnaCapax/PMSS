@@ -2,7 +2,7 @@
 /** Verify benchmark target refusal and path forwarding without host filesystem probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once dirname(__DIR__, 2).'/storageBenchmark.php';
 
 class StorageBenchmarkTargetInputSafetyTest extends FunctionObservationTestCase
@@ -91,7 +91,7 @@ function is_writable($path) {
     return observe(['writable', $path], array_key_exists(4, $GLOBALS['case']) ? $GLOBALS['case'][4] : true, 'writable');
 }
 PHP)
-            .'$cases = '.var_export($cases, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
+            .CaseRowsTestCase::pmssObservationCasesSource($cases, <<<'PHP'
 // Surface notices as failures, including accidental indexing of an empty target.
 \PMSS\Testing\ProcessFixture\warningsThrow();
 foreach ($cases as $case) {

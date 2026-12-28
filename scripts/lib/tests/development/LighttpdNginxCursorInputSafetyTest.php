@@ -2,10 +2,9 @@
 /** Guard saved nginx watchdog cursor and recovery fields before coercion and seeking. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class LighttpdNginxCursorInputSafetyTest extends InputObservationTestCase
+class LighttpdNginxCursorInputSafetyTest extends CaseRowsTestCase
 {
     /** A complete malformed cursor must not consume evidence or authorize recovery. */
     public function testMalformedCursorFieldsCloseWithoutSeekingReadingOrPublishing(): void
@@ -78,7 +77,7 @@ class LighttpdNginxCursorInputSafetyTest extends InputObservationTestCase
     /** Intercept scripts/lib/lighttpd/watchdogNginxLogReader.php using memory-only observations. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(
+        return $this->pmssRunObservationCasesFixture(
             $this->pmssObservationLibraryFixture('NginxCursorFixture', 'scripts/lib/lighttpd/watchdogNginxLogReader.php', <<<'PHP'
 function pmssRegularFilePathIsReadable($path) { return true; }
 function pmssPathTargetIsSafe($path, $links, $missing) { return true; }
@@ -97,10 +96,9 @@ function pmssAtomicJsonFileWrite($path, $state, $mode) {
 }
 PHP)
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
-            .'$cases = '.var_export($cases, true).';$GLOBALS["text"] = '.var_export(self::LINE, true).';'.<<<'PHP'
+            .'$GLOBALS["text"] = '.var_export(self::LINE, true).';'.<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+PHP."\n", $cases, <<<'PHP'
 foreach ($cases as $case) {
     [$field, $value] = $case;
     $kind = $case[2] ?? '';
@@ -124,6 +122,6 @@ foreach ($cases as $case) {
     if (is_resource($extra)) \fclose($extra);
 }
 restore_error_handler();
-PHP));
+PHP);
     }
 }

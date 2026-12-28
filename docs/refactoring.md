@@ -1679,6 +1679,9 @@ callers retain file guards, schema checks, and missing/malformed-data fallbacks.
 
 ## Helper Extraction Rules
 
+Twelve case-table builders share `CaseRowsTestCase` assembly; six also share its JSON runner. Loops and cleanup remain local.
+Runtime LOC delta: 0; test/support PHP delta: -4; assembly concepts delta: -11. PHP syntax passes; execution stays on CI/the VM.
+
 The 2026-12-20 whole-tree DRY inventory examined 5,643 tracked paths, tokenized
 2,775 PHP-bearing files and compared significant-line windows across 3,917
 source paths, including extensionless commands and bundled sources. Fourteen

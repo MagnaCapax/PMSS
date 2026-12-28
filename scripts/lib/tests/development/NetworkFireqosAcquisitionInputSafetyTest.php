@@ -2,11 +2,10 @@
 /** Verify raw UID and cap observations in scripts/lib/network/fireqos.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
-class NetworkFireqosAcquisitionInputSafetyTest extends InputObservationTestCase
+class NetworkFireqosAcquisitionInputSafetyTest extends CaseRowsTestCase
 {
     public function testCorruptUidOutputSkipsMarkerReadsAndKeepsLaterAccounts(): void
     {
@@ -73,7 +72,7 @@ class NetworkFireqosAcquisitionInputSafetyTest extends InputObservationTestCase
     /** Load the real facade beside command and marker shims; no account or filesystem lookup runs. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson(
+        return $this->pmssRunObservationCasesFixture(
             $this->pmssInputObservationFixture('FireqosAcquisitionInputFixture', 'scripts/lib/network/fireqos.php', <<<'PHP'
 function pmssResolvePathFromEnv($key, $default) {
     return observe(['path', $key, $default], '/fixture/state', 'path');
@@ -87,8 +86,7 @@ function pmssReadRegularFileContentsVerified($path, $owner, $limit) {
     return observe(['read', $path, $owner, $limit], $GLOBALS['storedCap'], 'read');
 }
 PHP
-            )
-            .'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            ), $cases, <<<'PHP'
 foreach ($cases as $case) {
     $GLOBALS['uidOutputs'] = [$case[0], "1002\n"];
     $GLOBALS['storedCap'] = $case[1];
@@ -98,6 +96,6 @@ foreach ($cases as $case) {
         [$case[3] ?? ['throttle' => ['max' => 90]], ['fixtur01', 'fixtur02']]);
 }
 restore_error_handler();
-PHP));
+PHP);
     }
 }

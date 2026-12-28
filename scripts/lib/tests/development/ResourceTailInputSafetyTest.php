@@ -2,11 +2,10 @@
 /** Verify resource tail counts reject containers and handles while preserving scalar command arguments. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime/commandShell.php';
 
-class ResourceTailInputSafetyTest extends InputObservationTestCase
+class ResourceTailInputSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedCountsUseMinimumWithoutConversionOrHandleChanges(): void
     {
@@ -40,14 +39,13 @@ PHP)
             [PHP_INT_MAX, 10080], [INF, 1], [-INF, 1], [NAN, 1]];
         $expected = [];
         foreach ($cases as $case) $expected[] = $this->expectedRow($case[1]);
-        $this->assertSame(array_merge($expected, [$this->expectedRow(10080)]), $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge($expected, [$this->expectedRow(10080)]), $this->pmssRunObservationCasesFixture($this->fixture(), $cases, <<<'PHP'
 foreach ($cases as [$count, $expected]) {
     $rows[] = array_merge([pmssResourceTailLineCount($count)], operationObserve([$stats, 'getData'], ['fixtur01', $count]));
 }
 // The ordinary call still uses the maximum when the caller omits a count.
 $rows[] = array_merge([PMSS_RESOURCE_LOG_TAIL_LINES_MAX], operationObserve([$stats, 'getData'], ['fixtur01']));
-PHP)
-        ));
+PHP));
     }
 
     /** Keep expected command arguments explicit without depending on the count normalizer. */

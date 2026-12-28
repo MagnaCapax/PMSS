@@ -2,9 +2,7 @@
 /** Verify bounded progress in scripts/lib/runtime/filesystemStream.php and etc/skel/bin/pmssSupport/localFilesystem.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 class RuntimeStreamWriteCountSafetyTest extends InputObservationTestCase
 {
@@ -72,7 +70,7 @@ PHP));
             return [true, array_map(static function (string $bytes): array {
                 return ['write', $bytes];
             }, $requests), true, []];
-        }, array_column($cases, 2)), '$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        }, array_column($cases, 2)), CaseRowsTestCase::pmssObservationCasesSource($cases, <<<'PHP'
 $handle = \pmssTestingMemoryStreamCreate();
 try {
     foreach ($cases as [$payload, $counts]) {

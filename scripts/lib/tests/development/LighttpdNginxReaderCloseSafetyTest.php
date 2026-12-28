@@ -2,10 +2,9 @@
 /** Guard nginx watchdog cursor publication and recovery actions after stream observation failures. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class LighttpdNginxReaderCloseSafetyTest extends InputObservationTestCase
+class LighttpdNginxReaderCloseSafetyTest extends CaseRowsTestCase
 {
     private const MODES = ['failure', 'healthy', 'partial', 'baseline', 'rotation', 'empty', 'escalation'];
 
@@ -92,7 +91,7 @@ class LighttpdNginxReaderCloseSafetyTest extends InputObservationTestCase
     /** Intercept scripts/lib/lighttpd/watchdogNginxLogReader.php without log paths or service operations. */
     private function observe(array $cases): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('NginxReaderCloseFixture',
+        return $this->pmssRunObservationCasesFixture($this->pmssObservationLibraryFixture('NginxReaderCloseFixture',
             'scripts/lib/lighttpd/watchdogNginxLogReader.php', <<<'PHP'
 function pmssRegularFilePathIsReadable($path) { return true; }
 function pmssPathTargetIsSafe($path, $links, $missing) { return true; }
@@ -118,11 +117,9 @@ function pmssAtomicJsonFileWrite($path, $state, $mode) {
     $GLOBALS['published'][] = [$path, $state, $mode];
     return true;
 }
-PHP, ['caseStart', 'observe', 'releaseThenObserve', 'operationTrace'])
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
+PHP, ['caseStart', 'observe', 'releaseThenObserve', 'operationTrace']).<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+PHP."\n", $cases, <<<'PHP'
 foreach ($cases as $case) {
     [$mode, $closeResult, $faults, $kind] = $case;
     caseStart($faults, $kind);
@@ -138,6 +135,6 @@ foreach ($cases as $case) {
         ['/fixture/access.log', '/fixture/state.json', [25000 => 'fixtur01']]), [$GLOBALS['published'], strlen($line)]);
 }
 restore_error_handler();
-PHP));
+PHP);
     }
 }

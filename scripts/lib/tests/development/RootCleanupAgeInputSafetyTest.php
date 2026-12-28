@@ -2,9 +2,7 @@
 /** Verify root-cleanup age guards and exact cutoff boundaries without host log access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
 class RootCleanupAgeInputSafetyTest extends InputObservationTestCase
@@ -43,7 +41,7 @@ PHP, ['observe', 'operationObserve']).$body);
         $cases = [[-1, 100000], [-2, 100000], [PHP_INT_MIN, 100000],
             [PHP_INT_MAX, 100000], [intdiv(PHP_INT_MAX, 86400) + 1, PHP_INT_MAX],
             [1, PHP_INT_MIN], [1, PHP_INT_MIN + 86399]];
-        $this->assertSame(array_fill(0, 2 * count($cases), [[], []]), $this->fixture('$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 2 * count($cases), [[], []]), $this->fixture(CaseRowsTestCase::pmssObservationCasesSource($cases, <<<'PHP'
 foreach (['rotated', 'atop'] as $kind) {
     foreach ($cases as [$days, $now]) {
         $rows[] = collect($kind, $days, $now);

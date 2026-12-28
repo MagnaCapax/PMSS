@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Exercise restore's process observation with in-memory handles and recorded reads. */
-class CustomerBackupRestoreProbeTest extends InputObservationTestCase
+class CustomerBackupRestoreProbeTest extends CaseRowsTestCase
 {
     public function testProcessScanClosesOnReturnsAndPreservesReadExceptions(): void
     {
@@ -25,7 +24,7 @@ class CustomerBackupRestoreProbeTest extends InputObservationTestCase
             }
             $rows[] = [$case, $throws ? null : $case === 'match', $throws, false, $expected];
         }
-        $this->assertSame(array_merge($rows, $rows), $this->pmssRunInlinePhpJson(
+        $this->assertSame(array_merge($rows, $rows), $this->pmssRunObservationCasesFixture(
             $this->pmssObservationLibraryFixture('RestoreProcessProbeFixture', 'etc/skel/www/scriptsIncRestore.php', <<<'PHP'
 function function_exists($name) { return $name === 'posix_geteuid' && $GLOBALS['case'] !== 'no-posix'; }
 function posix_geteuid() { return 1000; }
@@ -51,8 +50,7 @@ function pmssCustomerFileRead($path, $safe) {
 function closedir($handle) {
     \pmssTestingMemoryStreamClose($handle, $GLOBALS['events']);
 }
-PHP, ['observe', 'operationCaptureObserve'])
-            .'$cases = '.var_export($cases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+PHP, ['observe', 'operationCaptureObserve']), $cases, <<<'PHP'
 foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure')] as $failure) {
     foreach ($cases as $case) {
         $GLOBALS['entries'] = $case === 'empty' ? ['.', '..', 'self'] : ['self', '123', '456'];
@@ -61,6 +59,6 @@ foreach ([new \RuntimeException('fixture failure'), new \Error('fixture failure'
         $rows[] = [$case, $result, $caught === $failure, is_resource($GLOBALS['handle']), $events];
     }
 }
-PHP)));
+PHP));
     }
 }
