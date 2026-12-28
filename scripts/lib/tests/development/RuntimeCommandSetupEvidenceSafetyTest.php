@@ -93,7 +93,7 @@ function setupObserve($stage, $value, $stdinLive) {
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/commandPipes.php'), true).';',
-            \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
+            ['observe', 'processOpen', 'releaseThenObserve', 'caseStart', 'operationCaptureAndClose'])
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandProcess.php', 'CommandSetupEvidenceFixture');
     }
 }

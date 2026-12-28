@@ -25,9 +25,9 @@ PHP)));
     public function testOnlyNativeMatcherResultsAuthorizeFurtherValidation(): void
     {
         // Truthy and falsey malformed observations cannot stand in for PCRE's integer results.
-        $expected = array_merge(array_fill(0, 7, [false, ['space']]),
-            array_fill(0, 10, [false, ['space', 'ipv4', 'shape']]));
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 7, [false, ['space']]),
+            array_fill(0, 10, [false, ['space', 'ipv4', 'shape']])),
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, true, '0', '1', [], new \stdClass(), 0.0] as $result) {
     $GLOBALS['results'] = ['space' => $result];
     $rows[] = hostnameObserve();
@@ -111,6 +111,6 @@ function hostnameObserve($hostname = 'node.example.test', $allow = true) {
     return operationObserve(__NAMESPACE__.'\\pmssHostnameIsValid', [$hostname, $allow]);
 }
 PHP
-        , ['observe', 'operationObserve', 'operationFaultRows', 'warningsThrow']);
+        , ['observe', 'operationObserve', 'operationFaultRows']);
     }
 }

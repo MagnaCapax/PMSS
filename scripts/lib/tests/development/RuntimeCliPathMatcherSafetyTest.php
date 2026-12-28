@@ -94,6 +94,6 @@ function realpath($path) { observe(['realpath', $path]); return $path; }
 function is_dir($path) { observe(['directory', $path]); return true; }
 function is_file($path) { observe(['file', $path]); return true; }
 PHP
-            , ['observe', 'operationObserve', 'operationFaultRows', 'warningsThrow']);
+            , ['observe', 'operationObserve', 'operationFaultRows']);
     }
 }

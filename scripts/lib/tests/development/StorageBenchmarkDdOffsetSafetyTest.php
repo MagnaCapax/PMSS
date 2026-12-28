@@ -117,6 +117,6 @@ function consume($size = 6291457) {
 }
 $GLOBALS['sample'] = 0;
 PHP
-            , ['observe', 'operationCaptureObserve', 'warningsThrow']);
+            , ['observe', 'operationCaptureObserve']);
     }
 }

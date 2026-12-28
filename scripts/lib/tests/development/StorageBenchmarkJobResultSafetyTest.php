@@ -138,6 +138,6 @@ function consume($fallback = 'unknown'): void {
     }
 }
 PHP
-            , ['observe', 'operationCaptureObserve', 'warningsThrow']);
+            , ['observe', 'operationCaptureObserve']);
     }
 }

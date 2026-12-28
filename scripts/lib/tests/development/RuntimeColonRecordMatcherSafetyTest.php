@@ -27,8 +27,8 @@ PHP)));
     public function testInvalidSelectorsRetainTheirEarlyRefusalOrder(): void
     {
         // Empty names, colons and invalid minima short-circuit before the forbidden-byte matcher.
-        $expected = array_merge(array_fill(0, 4, [null, []]), array_fill(0, 5, [null, ['match']]));
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 4, [null, []]), array_fill(0, 5, [null, ['match']])),
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([['', 2], ['bad:name', 2], ['fixtur01', 0], ['fixtur01', -1],
     ["bad\rname", 2], ["bad\nname", 2], ["\0fixtur01", 2], ["fixtur01\0", 2], ['bad/name', 2]] as [$name, $minimum]) {
     $rows[] = lookupObserve($name, $minimum);
@@ -49,8 +49,8 @@ foreach ([
 ] as $index => [$records, $minimum, $expected]) {
     foreach ([false, true] as $skip) {
         // Acquisition flags are passed through; the shim supplies the selected rows unchanged.
-        $events = ['match', 'probe', ['read', '/fixture/records', FILE_IGNORE_NEW_LINES | ($skip ? FILE_SKIP_EMPTY_LINES : 0)]];
-        if (lookupObserve('fixtur01', $minimum, $skip) !== [$expected, $events]) $rows[] = [$index, $skip];
+        if (lookupObserve('fixtur01', $minimum, $skip) !== [$expected, ['match', 'probe',
+            ['read', '/fixture/records', FILE_IGNORE_NEW_LINES | ($skip ? FILE_SKIP_EMPTY_LINES : 0)]]]) $rows[] = [$index, $skip];
     }
 }
 PHP)));
@@ -98,6 +98,6 @@ function lookupObserve($name = 'fixtur01', $minimum = 2, $skip = true) {
     return operationObserve(__NAMESPACE__.'\\pmssColonRecordFieldsLookup', ['/fixture/records', $name, $minimum, $skip]);
 }
 PHP
-        , ['observe', 'operationObserve', 'operationFaultRows', 'warningsThrow']);
+        , ['observe', 'operationObserve', 'operationFaultRows']);
     }
 }
