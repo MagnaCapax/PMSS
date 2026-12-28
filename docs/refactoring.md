@@ -1,5 +1,18 @@
 # Refactoring Guidelines
 
+The 2026-12-28 mode-3 follow-up ranked tracked runtime files across the tree,
+including customer commands and older operator libraries beyond recent commits.
+Statistics dispatch retains directly tested detached-worker APIs even though the
+shipped traffic/resource processors run inline. Direct IOPS and bandwidth writes
+retain different read-failure, convergence and clear policies. Reconfiguration
+also has a source-sensitive swap-order test in the cooling-period
+`cgroupMemswLimitTest.php`; moving that wiring would require a prohibited test
+edit in this run. No safe, substantial net-negative arc was established in the
+inspected targets, so the uncertainty stop applies. Runtime LOC delta: 0;
+concepts delta: 0; no behavior lock added; the simplification objective remains
+unmet. Only this record changes; whitespace/diff review applies, with test
+execution left to the testing VM/CI.
+
 `RuntimeFileReadMetadataSafetyTest` combines malformed read results with successful,
 failed and throwing closure for both read policies. It checks cleared metadata,
 exact cleanup throwable identity, released acquired streams, and untouched borrowed
