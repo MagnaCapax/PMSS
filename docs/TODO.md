@@ -86,6 +86,18 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   delta 0; concepts delta 0; no behavior lock added; simplification remains unmet.
   Only this audit changed. Verification is documentation diff/whitespace review;
   tests stay on the testing VM/CI. Cooling and protected files remain untouched.
+  A further 2026-12-28 review compared tracked runtime sizes and normalized
+  four-line operator-source windows, then inspected reporting, installers,
+  cgroup planning/allocation and resource acquisition. In
+  `dynamicIopsAllocation.php`, proposed floor charging excludes explicit caps;
+  counterfactual charging includes them. Both already share projection-keyed
+  calculation, reusing water filling when charged pools match
+  ([allocation contracts](contracts.md#utilities-script-contracts)). Resource billing
+  requires complete IO byte/operation groups; telemetry retains partial IO.
+  No safe, substantial net-negative arc was established within 20 files/2,000
+  changed lines; the uncertainty stop applies. Runtime LOC delta 0; concepts
+  delta 0; no behavior lock added; simplification remains unmet. Only this audit
+  changed; whitespace/diff review applies, with tests left to the testing VM/CI.
 - [ ] Preserve terminal snapshot failure boundaries in a future decomposition.
   The 2026-12-20 devbox size survey reached older runtime and customer commands
   beyond recent commits. `userShowLimits` catches failures per section and
