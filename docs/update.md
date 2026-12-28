@@ -426,6 +426,13 @@ output stay unchanged. `StorageBenchmarkJobsCharacterizationTest` covers extreme
 and ordinary medians and exact warning text; execution stays on the testing machine,
 with changed-file PHP syntax checks on the devbox.
 
+Peer medians also require native `true` from sorting before selecting middle
+samples. Failed or malformed sorting evidence uses the existing `0.0`
+unavailable baseline, suppressing comparisons for that metric. Native sorting,
+rounding and warning text stay unchanged; sorting throwables propagate unchanged.
+`StorageBenchmarkPeerMedianSortSafetyTest` covers these boundaries without host
+probes; execution stays on the testing VM/CI, with changed-file PHP lint here.
+
 Saved benchmark reports require native `true` file evidence before reading JSONL.
 Malformed availability observations retain the existing missing-log diagnostic
 and status without conversion hooks or report reads. Native booleans, path bytes,

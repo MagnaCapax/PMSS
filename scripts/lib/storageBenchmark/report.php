@@ -109,7 +109,8 @@ function storageBenchmarkPrintFileSummary(string $targetDir, string $jsonLog, st
 function storageBenchmarkPeerMedian(array $peer, string $key): float
 {
     $values = array_filter(array_column($peer, $key), static function ($value): bool { return $value !== null; });
-    sort($values);
+    // Failed or unknown sorting evidence cannot establish a peer comparison baseline.
+    if (sort($values) !== true) return 0.0;
     $n = count($values);
     if ($n === 0) return 0.0;
     $m = (int) floor(($n - 1) / 2);
