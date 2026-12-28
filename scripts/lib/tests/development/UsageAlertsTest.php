@@ -266,8 +266,7 @@ $GLOBALS['result'] = ['exit' => null, 'stderr' => [], 'lines' => []];
 });
 PHP
             .'eval('.var_export('namespace UsageCronFixture;use Throwable;'.$source, true).');');
-        $result = json_decode((string) end($run['lines']), true);
-        $this->assertTrue(is_array($result), 'usage alert cron fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
+        $result = $this->pmssDecodeJsonArray((string) end($run['lines']), 'usage alert cron fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
         $result['lines'] = array_values($result['lines']);
         return $result;
     }

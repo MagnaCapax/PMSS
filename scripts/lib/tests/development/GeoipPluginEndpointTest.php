@@ -104,8 +104,7 @@ class GeoipPluginEndpointTest extends TestCase
             $geoipDir
         );
         $this->assertSame(0, $rc, 'lookup.php run failed: '.$out.$err);
-        $json = json_decode($out, true);
-        $this->assertTrue(is_array($json), 'lookup.php must answer JSON, got: '.$out.$err);
+        $json = $this->pmssDecodeJsonArray($out, 'lookup.php must answer JSON, got: '.$out.$err);
         $byIp = [];
         foreach ($json as $row) {
             $byIp[$row['ip']] = $row['info'];

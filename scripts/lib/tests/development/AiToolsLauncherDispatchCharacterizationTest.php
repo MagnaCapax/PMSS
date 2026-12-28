@@ -51,8 +51,7 @@ PHP;
             foreach (['credits', 'own-key', 'state-failure', 'exec-failure'] as $mode) {
                 $result = $this->dispatch($tool, $mode);
                 $this->pmssAssertArraySubsetSame(['rc' => 17, 'stderr' => ''], $result);
-                $payload = json_decode($result['output'], true);
-                $this->assertTrue(is_array($payload));
+                $payload = $this->pmssDecodeJsonArray($result['output'], 'Assertion failed: expected true');
                 $this->assertSame($tool === 'codex' ? [$tool] : ['node', $tool], $payload['trace']);
                 $decisions = $payload['decisions'];
                 $this->assertSame($mode === 'exec-failure' ? 2 : 1, count($decisions));

@@ -32,8 +32,7 @@ PHP
             .'try { pmssAddUserUserConfigApply(new users(), '.var_export(($case['user'] ?? []) + ['name' => 'fixtur01', 'memory' => 1024, 'quota' => 100], true)
             .', "/fixture/home"); } catch (Stop $stop) {} echo json_encode($GLOBALS["events"]);';
         $run = $this->pmssExecInlinePhp($script);
-        $events = json_decode((string) end($run['lines']), true);
-        $this->assertTrue(is_array($events), 'userConfigApply fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
+        $events = $this->pmssDecodeJsonArray((string) end($run['lines']), 'userConfigApply fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
         return $events;
     }
 

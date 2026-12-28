@@ -105,8 +105,7 @@ function pmssRunAndLog($user, $label, $command, $asUser = false) { $GLOBALS['run
 $GLOBALS['runs'] = [];
 PHP
             ).'pmssEnsureRootlessDockerInstalled("fixtur01"); echo json_encode($GLOBALS["runs"]);');
-        $runs = json_decode((string) end($run['lines']), true);
-        $this->assertTrue(is_array($runs), 'docker unit fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1000)));
+        $runs = $this->pmssDecodeJsonArray((string) end($run['lines']), 'docker unit fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1000)));
         clearstatcache();
         return ['runs' => $runs, 'unitIsLink' => is_link($unit), 'unitIsFile' => is_file($unit),
             'outsideUnitStillLinked' => is_link($outside.'/systemd/user/docker.service') && readlink($outside.'/systemd/user/docker.service') === '/dev/null'];

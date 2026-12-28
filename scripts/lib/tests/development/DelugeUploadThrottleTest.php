@@ -211,8 +211,7 @@ $GLOBALS['events'] = [];
 register_shutdown_function(static function () { echo json_encode($GLOBALS['events']); });
 PHP
             .'eval('.var_export('namespace DelugeCronFixture;'.$source, true).'); }');
-        $events = json_decode((string) end($run['lines']), true);
-        $this->assertTrue(is_array($events), 'deluge watchdog fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
+        $events = $this->pmssDecodeJsonArray((string) end($run['lines']), 'deluge watchdog fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
         return $events;
     }
 }

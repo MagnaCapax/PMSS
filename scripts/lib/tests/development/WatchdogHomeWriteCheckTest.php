@@ -315,8 +315,7 @@ PHP;
         $script .= 'eval('.var_export('namespace WatchdogInstallFixture;'.$source, true).');'
             .'echo json_encode(["commands" => $GLOBALS["commands"]]);';
         $run = $this->pmssExecInlinePhp($script);
-        $result = json_decode((string) end($run['lines']), true);
-        $this->assertTrue(is_array($result), 'watchdog installer fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
+        $result = $this->pmssDecodeJsonArray((string) end($run['lines']), 'watchdog installer fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
         $result['commands'] = array_values(array_filter($result['commands'], static function ($command): bool { return is_string($command) && strpos($command, 'systemctl') === 0; }));
         $result['templates'] = $templates;
         $result['installed'] = [];

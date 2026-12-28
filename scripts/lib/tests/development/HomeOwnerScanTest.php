@@ -538,8 +538,7 @@ class HomeOwnerScanTest extends TestCase
         }
         // PMSS_HOME_DIR keeps a temp dir that lives under a real /home out of the account-home rules, which are not what is tested here.
         $run = $this->pmssExecShellCommand($prefix.$this->pmssBuildInlinePhpCommand($script), ['PMSS_HOME_DIR' => '/srv/pmss-fixture-home']);
-        $report = json_decode((string) end($run['lines']), true);
-        $this->assertTrue(is_array($report), 'the commit could not run as root (needs root or a user namespace): '.str_replace("\n", ' // ', substr($run['output'], 0, 600)));
+        $report = $this->pmssDecodeJsonArray((string) end($run['lines']), 'the commit could not run as root (needs root or a user namespace): '.str_replace("\n", ' // ', substr($run['output'], 0, 600)));
         $this->assertTrue($report['committed'], 'commit refused: '.json_encode($report).' '.str_replace("\n", ' // ', substr($run['output'], 0, 900)));
         foreach (['summary.json', 'state.json', 'events.jsonl'] as $file) {
             $this->assertSame([0600, 0], $report['files'][$file], $file.' is private and root-owned');

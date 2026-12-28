@@ -209,8 +209,7 @@ class UserTrafficStateHelpersTest extends EntrypointFixtureTestCase
         $run = $this->pmssExecShellCommand($this->pmssBuildArgvCommand($argv));
         // The stats directory is 0600; open it so the test cleanup can remove what the save left in it.
         @chmod($runtime.'/trafficStats', 0700);
-        $result = json_decode((string) end($run['lines']), true);
-        $this->assertTrue(is_array($result), 'the save could not run as root: '.substr($run['output'], 0, 600));
+        $result = $this->pmssDecodeJsonArray((string) end($run['lines']), 'the save could not run as root: '.substr($run['output'], 0, 600));
 
         $this->assertEquals('keep-me', $result['target']);
         $this->assertTrue($result['link']);
@@ -446,8 +445,7 @@ $GLOBALS['events'] = [];
 PHP;
         $script .= 'eval('.var_export('namespace TrafficCronFixture; use UserConfigStore;'.$source, true).'); }';
         $run = $this->pmssExecInlinePhp($script, ['PMSS_RUNTIME_DIR' => $runtime]);
-        $result = json_decode((string) end($run['lines']), true);
-        $this->assertTrue(is_array($result), 'traffic limits cron fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
+        $result = $this->pmssDecodeJsonArray((string) end($run['lines']), 'traffic limits cron fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
         return $result;
     }
 }

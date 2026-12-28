@@ -74,8 +74,7 @@ function pmssUserRefreshAlreadyDone($user, $signature) { return true; }
 function pmssUserCgroupSliceSelfHeal($user, $store) { return true; }
 PHP
             ).'echo json_encode(pmssUpdateAllUsers("fixture-sha"));', ['PMSS_TEST_MODE' => '1']);
-        $summary = json_decode((string) end($run['lines']), true);
-        $this->assertTrue(is_array($summary), 'updater fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
+        $summary = $this->pmssDecodeJsonArray((string) end($run['lines']), 'updater fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
         $this->assertSame(2, $summary['total'], 'only the provisioned accounts are counted');
         $this->assertSame(2, $summary['processed']);
     }
