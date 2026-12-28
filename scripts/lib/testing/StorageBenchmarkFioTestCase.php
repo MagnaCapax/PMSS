@@ -7,6 +7,11 @@ require_once __DIR__.'/inputFixture.php';
 
 abstract class StorageBenchmarkFioTestCase extends InputObservationTestCase
 {
+    /** Expected command bytes; callers supply already-quoted text and independently expected numbers. */
+    protected const FIO_COMMAND = "fio --output-format=json --output '/fixture/fio.json' --name=%s"
+        ." --filename='/fixture/data' --size=%d --time_based=1 --runtime=%d --rw=%s"
+        .' --ioengine=libaio --iodepth=%d --numjobs=%d --direct=%d --group_reporting=1';
+
     /** Keep quoting policy local while sharing the output acquisition and baseline job. */
     protected function pmssFioFixture(string $namespace, string $setup, array $job = [
         'name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1,

@@ -187,6 +187,9 @@ and status bindings stay at top level for shims. Expected results and fault chec
 stay local. Runtime LOC and behavior concepts are unchanged; test PHP delta: -18.
 Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
 
+Four fio suites share `StorageBenchmarkFioTestCase::FIO_COMMAND`; expected values, quoting, suffixes
+and event assertions stay local. Runtime LOC delta: 0; duplicated command templates: -3.
+
 PMSS splits tests into two tiers:
 - Development: `php scripts/lib/tests/development/Runner.php` — hermetic, fast, no network/system mutation.
 - Production: `php scripts/lib/tests/production/Runner.php` — read-only probes on live hosts after provisioning.

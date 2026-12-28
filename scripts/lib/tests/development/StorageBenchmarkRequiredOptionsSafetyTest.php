@@ -60,10 +60,8 @@ PHP)));
     /** Pin command bytes, measurement shape and the allocation-to-cleanup sequence. */
     private function expected(array $options, int $runtime = 3, string $suffix = ''): array
     {
-        $command = "fio --output-format=json --output '/fixture/fio.json' --name=".$options['name']
-            ." --filename='/fixture/data' --size=4096 --time_based=1 --runtime=".$runtime.' --rw='.$options['rw']
-            .' --ioengine=libaio --iodepth='.$options['iodepth'].' --numjobs='.$options['numjobs']
-            .' --direct='.$options['direct'].' --group_reporting=1'.$suffix;
+        $command = sprintf(self::FIO_COMMAND, $options['name'], 4096, $runtime, $options['rw'],
+            $options['iodepth'], $options['numjobs'], $options['direct']).$suffix;
         return $this->pmssFioSuccess(['allocate', ['execute', $command, true], 'read', 'unlink']);
     }
 

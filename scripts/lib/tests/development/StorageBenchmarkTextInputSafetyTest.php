@@ -79,9 +79,7 @@ PHP)));
     /** Pin the complete command and successful payload independently of fio's argument casts. */
     private function expected(array $options): array
     {
-        $command = "fio --output-format=json --output '/fixture/fio.json' --name=".$options['name']
-            ." --filename='/fixture/data' --size=4096 --time_based=1 --runtime=1 --rw=".$options['rw']
-            .' --ioengine=libaio --iodepth=1 --numjobs=1 --direct=1 --group_reporting=1';
+        $command = sprintf(self::FIO_COMMAND, $options['name'], 4096, 1, $options['rw'], 1, 1, 1);
         foreach (['bs', 'bssplit'] as $key) if (isset($options[$key])) $command .= ' --'.$key.'='.$options[$key];
         return $this->pmssFioSuccess(array_merge(['allocate'], array_fill(0, count($options) + 2, 'quote'),
             [['execute', $command, true], 'read', 'unlink']));
