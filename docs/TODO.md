@@ -98,6 +98,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   changed lines; the uncertainty stop applies. Runtime LOC delta 0; concepts
   delta 0; no behavior lock added; simplification remains unmet. Only this audit
   changed; whitespace/diff review applies, with tests left to the testing VM/CI.
+  A further 2026-12-28 mode-3 review ranked tracked operator/customer runtime
+  PHP and shell sizes beyond recent candidates and inspected configuration,
+  client stores, network observations, host statistics and reporting. Storage
+  reporting already shares section traversal and row projection; resource CLIs
+  already share ordered option metadata. `getDetectedLinkSpeed()` returns a
+  bounded integer with an explicit sysfs-fixture policy, while MOTD retains
+  textual ethtool labels and a configured-speed fallback. Combining those
+  readers must preserve their distinct parsing and fallback contracts. No safe,
+  substantial net-negative arc was established within 20 files/2,000 changed
+  lines; the uncertainty stop applies. Runtime LOC delta 0; concepts delta 0;
+  no behavior lock added; simplification remains unmet. Only this audit changed;
+  documentation diff/whitespace review applies, with tests left to the testing
+  VM/CI. Cooling-period and protected harness files remain untouched.
 - [ ] Preserve terminal snapshot failure boundaries in a future decomposition.
   The 2026-12-20 devbox size survey reached older runtime and customer commands
   beyond recent commits. `userShowLimits` catches failures per section and
