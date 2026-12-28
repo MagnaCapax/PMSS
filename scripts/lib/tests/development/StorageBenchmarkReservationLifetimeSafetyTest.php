@@ -85,6 +85,40 @@ foreach (caseKinds(['stat' => 'metadata fault']) as $type) {
 PHP)));
     }
 
+    /** Failed acquisition owns no stream and must preserve the original failure without later I/O. */
+    public function testOpenFaultsCannotReachMetadataOrClosure(): void
+    {
+        $this->assertSame(array_fill(0, 2, [null, true, [self::OPEN], null]),
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach (caseKinds(['open' => 'acquisition fault']) as $type) {
+    $GLOBALS['handle'] = null;
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
+    $rows[] = [$result, $caught === $GLOBALS['faults']['open'], $events, $GLOBALS['handle']];
+}
+PHP)));
+    }
+
+    /** Cleanup faults take finally precedence; unsuccessful closure cannot hide an earlier metadata fault. */
+    public function testCompetingMetadataAndCloseFaultsPreservePrecedenceAndRelease(): void
+    {
+        $this->assertSame(array_fill(0, 54, [true, true, [self::OPEN, 'stat', 'close'], false]),
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+$identity = ['dev' => 7, 'ino' => 19];
+foreach ([false, [], $identity] as $metadata) foreach ([false, true] as $closed) {
+    foreach ([null, new \RuntimeException('metadata fault'), new \Error('metadata fault')] as $statFault) {
+        foreach ([null, new \RuntimeException('close fault'), new \Error('close fault')] as $closeFault) {
+            $GLOBALS['metadata'] = $metadata; $GLOBALS['closeResult'] = $closed;
+            $GLOBALS['faults'] = ['stat' => $statFault, 'close' => $closeFault];
+            [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
+            $expectedFault = $closeFault ?? $statFault;
+            $expected = $expectedFault === null && $closed && $metadata === $identity ? $identity : null;
+            $rows[] = [$result === $expected, $caught === $expectedFault, $events, is_resource($GLOBALS['handle'])];
+        }
+    }
+}
+PHP)));
+    }
+
     /** Zero, signed and extreme native identities retain their bytes and native close-success requirement. */
     public function testLiveReservationsPreserveIdentityAndCloseResultPolicy(): void
     {

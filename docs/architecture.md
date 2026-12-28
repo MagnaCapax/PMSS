@@ -287,6 +287,13 @@ Keep the canonical installer/update details under `docs/install.md` and
   successful inputs, commands and output shapes remain unchanged (ADR 0189).
   `StorageBenchmarkMatcherEvidenceSafetyTest` intercepts these boundaries without
   host probes; tests run on the testing machine, with changed-file PHP lint here.
+- `StorageBenchmarkReservationLifetimeSafetyTest` also covers failed acquisition
+  and competing metadata/close faults: no later I/O follows an open fault, live
+  streams close before propagation, and cleanup throwables retain PHP's finally
+  precedence over metadata faults. False close results cannot suppress an earlier
+  fault or establish a reservation. Only memory streams and intercepted filesystem
+  operations are used; runtime behavior is unchanged. Execution stays on the
+  testing VM/CI; cumulative runtime LOC delta: 0; runtime concepts delta: 0.
 - The 2026-12-13 mode-3 survey reviewed older terminal-statistics, resource and
   traffic aggregation, customer-statistics rendering, and application installers
   beyond the recent-file candidates. Resource daily totals omit the first observed
