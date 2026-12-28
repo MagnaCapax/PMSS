@@ -104,7 +104,8 @@ function pmssIopingMedianMsFromSamples(array $values): ?float
     foreach ($values as $value) {
         if (pmssFiniteFloat($value) === null) return null;
     }
-    sort($values, SORT_NUMERIC);
+    // Failed or unknown sorting evidence cannot establish the middle samples.
+    if (sort($values, SORT_NUMERIC) !== true) return null;
     $count = count($values);
     $mid = (int) floor(($count - 1) / 2);
     if ($count % 2 === 1) return (float) $values[$mid];

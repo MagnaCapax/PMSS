@@ -645,6 +645,11 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     ordering, odd/even rounding and overflow-safe averaging without mutating
     the input. `IopingMedianInputSafetyTest` covers this boundary without probes;
     execution stays on the testing machine, with changed-file PHP lint here.
+    Selecting middle samples also requires native `true` from sorting. Failed
+    or malformed sort results return `null` even after partial mutation;
+    sorting exceptions and errors propagate unchanged. `IopingMedianSortSafetyTest`
+    intercepts sorting to cover these refusals, untouched caller arrays and
+    native successful medians without launching a probe.
 - pmssSystemStatsIopingMs(string $path): string
   - Formats the host-stats ioping latency as `<n.n>ms`, or `na` when the probe yields
     nothing. Under `PMSS_TEST_MODE` it returns `na` without launching ioping, so the
