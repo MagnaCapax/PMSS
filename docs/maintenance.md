@@ -747,3 +747,18 @@ uncertainty stop applies: consolidation remains unmet, runtime LOC delta 0 and
 concepts delta 0. Only this record changed; cooling-period and protected harness
 files remain untouched. Verify the documentation diff/whitespace; test execution
 stays on the testing VM/CI.
+
+The 2026-12-28 mode-3 maintenance review compared runtime file sizes across the
+tree and inspected older RAID, iostat, rTorrent, storage-report, MOTD, network
+and media-stack owners beyond the supplied recent-file candidates. Iostat already
+shares its latest-report selector; storage reports already share section traversal.
+SMART can parse output after a nonzero exit and adds a finding for exit 124,
+whereas NVMe requires exit zero and returns no entry on failure
+(`storageHealth/deviceProbe.php`). Media-stack boot recovery publishes its decision
+before launching; observation retains its separate failure counters and transition
+logging (`mediaStackWatchdog.php`). These differences must survive any consolidation.
+No safe, substantial net-negative arc was established within 20 files/2,000 changed
+lines; the safety-uncertainty stop applies. Runtime LOC delta: 0; concepts delta: 0;
+no behavior lock added; the simplification objective remains unmet. Only this audit
+record changed. Verification is diff/whitespace review; execution stays on the
+testing VM/CI. Cooling-period and protected harness files remain untouched.
