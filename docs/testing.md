@@ -11,6 +11,21 @@ cumulative runtime LOC delta: 0; concepts delta: 0; no behavior lock added;
 simplification remains unmet. This documentation-only commit needs no PHP/Bash
 syntax checks or deleted-symbol grep; test execution stays on the testing VM/CI.
 
+A follow-up ranked operator-library and entrypoint sizes beyond the recent-file
+candidates and inspected status probes, diagnostics, path safety, quota snapshots,
+traffic/resource reporting, MOTD, cgroup planning and transfer codecs.
+`pmssStatusProbeViews()` already shares binary/path report projection;
+`pmssStorageHealthPrintTable()` already shares section rendering.
+Quota aggregation replaces usage while retaining primary limits and grace state;
+the statistics base still exposes detached dispatch despite inline concrete
+processors. Removing those distinctions would change behavior, while moving
+their implementations alone establishes no concept reduction. No safe,
+substantial net-negative arc was established within 20 files/2,000 changed lines;
+the uncertainty stop applies. Runtime LOC delta: 0; concepts delta: 0; no new
+behavior lock; the objective remains unmet. Runtime, tests, cooling files and
+the protected harness are unchanged. Verification is diff/whitespace review;
+executable tests remain on the testing VM/CI.
+
 `RuntimeStreamWriteEvidenceSafetyTest` combines committed memory-stream bytes
 with malformed progress at each write offset and live or retired destinations.
 Both delivered writers must refuse without retries, flushes or closure, preserving
