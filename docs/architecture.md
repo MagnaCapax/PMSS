@@ -54,6 +54,15 @@ Keep the canonical installer/update details under `docs/install.md` and
   `pmssAgentDiagnosticsSpecCollect()` already shares recursive acquisition and
   preserves format-specific failure results. Tracker cleanup already separates
   selection/mutation, verified backups, account logs and bounded execution.
+  A follow-up ranked tracked runtime PHP sizes beyond the supplied candidates
+  and inspected pinned installers, statistics dispatch, resource-log codecs,
+  durable account settings and WireGuard guide provisioning. Installer download
+  and publication already share helpers; rclone preserves its existing binary
+  until verification, while Syncthing removes a stale binary before download.
+  Resource-log schemas already share field definitions across serialization,
+  parsing and accumulation. WireGuard guide reuse and generation retain distinct
+  registration-failure recovery paths. These observations did not establish an
+  additional safe, substantial simplification within the same budget.
   No safe, substantial net-negative arc was established within 20 files/2,000
   changed lines; the uncertainty stop applies. Runtime LOC delta: 0; concepts
   delta: 0; no behavior lock added; the simplification objective remains unmet.
