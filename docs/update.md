@@ -363,6 +363,14 @@ cleanup stay with the file-backed controller. Consult [ADR 0178](adr/0178-storag
 and [ADR 0189](adr/0189-storage-benchmark-probe-boundaries.md) before consolidating
 these boundaries further.
 
+`StorageBenchmarkJobLifetimeSafetyTest` covers deferred fio execution and consumer
+failure boundaries: unstarted or empty sequences acquire nothing, repeated result
+inspection does not advance jobs, and early exit or consumer throwables leave later
+jobs unstarted. It also checks suspended-generator fault identity and publication
+before consumption for successful and failed results. Execution and JSONL writes
+are intercepted; runtime behavior is unchanged. Tests run on the testing VM/CI,
+with changed-file PHP syntax checks on the devbox.
+
 Dd measurement decoding rejects NUL bytes in either captured stream, including
 stdout when stderr supplies a valid summary. Corrupt output retains the existing
 unavailable measurement and `dd parse failed` publication with the command's
