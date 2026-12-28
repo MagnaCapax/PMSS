@@ -58,8 +58,7 @@ STUBS;
             .'eval('.var_export($stubs, true).');'
             .'try { '.$this->pmssEntrypointEvalSource('scripts/addUser.php', 'AddUserFlowFixture').' } catch (\RuntimeException $stop) {}'
             .'echo "\n@@".json_encode($GLOBALS["events"]);';
-        $result = $this->pmssExecInlinePhp($script, ['PMSS_RUNTIME_LOCK_DIR' => $lockDir]);
-        return $this->pmssDecodeJsonArray(substr($result['output'], (int) strrpos($result['output'], '@@') + 2), $result['output']);
+        return $this->pmssDecodeMarkedJsonArray($this->pmssExecInlinePhp($script, ['PMSS_RUNTIME_LOCK_DIR' => $lockDir])['output']);
     }
 
     /** Provisioning order: the account exists before anything else, the web root converges before any service starts, apps start in profile order, and the traffic limit is written once. */

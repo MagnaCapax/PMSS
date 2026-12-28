@@ -2,11 +2,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
-require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 
 class UserRootArtifactPermissionsTest extends EntrypointFixtureTestCase
 {
-    use InlinePhpJsonTestTrait;
     /** Exercise the lstat decision and captured user log without system changes. */
     private function decide(string $path, $stat, string $writer = 'scripts/util/writeHomeMarker.php'): array
     {

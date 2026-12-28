@@ -68,8 +68,7 @@ function pmssUserPermissionsModeApply($user, $home, $uid, $path, $mode) { note('
 STUBS;
         $script = '$GLOBALS["events"] = []; $GLOBALS["home"] = '.var_export($home, true).'; $argv = ["setupUserHomePermissions.php", "fixtur01"]; eval('.var_export($stubs, true).');'
             .$this->pmssEntrypointEvalSource('scripts/util/setupUserHomePermissions.php', 'LegacyPermissionsFixture').' echo "\n@@".json_encode($GLOBALS["events"]);';
-        $result = $this->pmssExecInlinePhp($script);
-        $events = $this->pmssDecodeJsonArray(substr($result['output'], (int) strrpos($result['output'], '@@') + 2), $result['output']);
+        $events = $this->pmssDecodeMarkedJsonArray($this->pmssExecInlinePhp($script)['output']);
         $expected = [];
         foreach (['/.rtorrent.rc', '/www/rutorrent/conf/config.php', '/www/rutorrent/conf/plugins.ini'] as $target) {
             $expected[] = ['owner', $home.$target, 'root:root'];

@@ -315,9 +315,7 @@ function pmssLighttpdProxyRouteConverge(...$args) {}
 function pmssUserWatchdogBackoffActive($user, $service) { $GLOBALS['events'][] = ['backoff skip', $user, $service]; return true; }
 PHP
             .'eval('.var_export('namespace RetryCronFixture;'.$this->pmssEntrypointFileSource('scripts/cron/checkLighttpdInstances.php'), true).');';
-        $run = $this->pmssExecInlinePhp($script, ['PMSS_HOME_DIR' => '/fixture/homes']);
-        $this->assertSame(0, $run['rc'], $run['output']);
-        return $this->pmssDecodeJsonArray(substr($run['output'], (int) strrpos($run['output'], '@@') + 2), $run['output']);
+        return $this->pmssExecInlinePhpJson($script, ['PMSS_HOME_DIR' => '/fixture/homes'], '2>&1', '@@');
     }
 
     public function testCronChoosesBeforeTheLoopAndRetriesTheChosenAccountAfterIt(): void

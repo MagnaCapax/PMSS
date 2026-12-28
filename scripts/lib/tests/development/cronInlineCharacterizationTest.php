@@ -55,9 +55,7 @@ function pmssReplaceAccountFileWithLegacyFallback(...$arguments) { note('replace
 STUBS;
         $run = '$GLOBALS["certbotRc"] = '.$certbotRc.'; register_shutdown_function(function () { echo "\n@@".json_encode($GLOBALS["events"]); });'
             .$this->pmssEntrypointEvalSource('scripts/cron/webPublicCertsProcess.php', 'WebCertCronFixture');
-        $result = $this->pmssExecInlinePhp($stubs.$run);
-        $this->assertSame(0, $result['rc'], $result['output']);
-        return $this->pmssDecodeJsonArray(substr($result['output'], (int) strrpos($result['output'], '@@') + 2), $result['output']);
+        return $this->pmssExecInlinePhpJson($stubs.$run, [], '2>&1', '@@');
     }
 
     /** Root cron never writes, replaces or unlinks an account's flag files itself: every change is made by the account-run helpers. */
@@ -174,8 +172,7 @@ STUBS;
         $source = $this->pmssEntrypointEvalSource('scripts/cron/mediaStackInstancesCheck.php', 'MediaStackCronFixture');
         $result = $this->pmssExecInlinePhp($stubs.$source, ['PMSS_RUNTIME_LOCK_DIR' => $lockDir]);
         if ($held !== null) fclose($held);
-        $events = $this->pmssDecodeJsonArray(substr($result['output'], (int) strrpos($result['output'], '@@') + 2), $result['output']);
-        return [$result['rc'], $events];
+        return [$result['rc'], $this->pmssDecodeMarkedJsonArray($result['output'])];
     }
 
     /** Root-run ARR apps are found and stopped before anything else, even when another run holds the lock; accounts are checked only by the run that holds it. */

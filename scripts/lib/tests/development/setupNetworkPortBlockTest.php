@@ -9,7 +9,7 @@ class SetupNetworkPortBlockTest extends EntrypointFixtureTestCase
     private function setupNetworkEvents(bool $ownerMatch, bool $atomicApplies): array
     {
         $path = $this->pmssRepoPath('scripts/util/setupNetwork.php');
-        $result = $this->pmssExecInlinePhp('$GLOBALS["events"] = []; $GLOBALS["ownerMatch"] = '.var_export($ownerMatch, true).'; $GLOBALS["atomicApplies"] = '.var_export($atomicApplies, true).';'
+        return $this->pmssExecInlinePhpJson('$GLOBALS["events"] = []; $GLOBALS["ownerMatch"] = '.var_export($ownerMatch, true).'; $GLOBALS["atomicApplies"] = '.var_export($atomicApplies, true).';'
             .'register_shutdown_function(function () { echo "\n@@".json_encode($GLOBALS["events"]); }); eval('.var_export(<<<'STUBS'
 namespace SetupNetworkFixture;
 function note(...$event) { $GLOBALS['events'][] = $event; }
@@ -31,9 +31,7 @@ function networkApplyFireqos($config) { note('fireqos-apply', $config); return t
 STUBS
             , true).');'
             .'eval('.var_export('namespace SetupNetworkFixture;'.$this->pmssEntrypointFileSource(
-                'scripts/util/setupNetwork.php', ["'/scripts/" => "'".dirname($path, 2)."/"]), true).');');
-        $this->assertSame(0, $result['rc'], $result['output']);
-        return $this->pmssDecodeJsonArray(substr($result['output'], (int) strrpos($result['output'], '@@') + 2), $result['output']);
+                'scripts/util/setupNetwork.php', ["'/scripts/" => "'".dirname($path, 2)."/"]), true).');', [], '2>&1', '@@');
     }
 
     /**

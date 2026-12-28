@@ -3,9 +3,12 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/LibraryFixtureTestCase.php';
+require_once __DIR__.'/InlinePhpJsonTestTrait.php';
 
 abstract class EntrypointFixtureTestCase extends LibraryFixtureTestCase
 {
+    use InlinePhpJsonTestTrait;
+
     /** Read in the child at the original evaluation point, retaining both reads and caller-owned dependencies. */
     protected function pmssEntrypointEvalSource(string $relativePath, string $namespace): string
     {

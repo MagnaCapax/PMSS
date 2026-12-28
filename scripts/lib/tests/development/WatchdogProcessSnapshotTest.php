@@ -141,7 +141,7 @@ PHP
     /** Run one whole cron for account fixtur01 with its helpers recorded; returns the live probes and the actions taken. */
     private function cronRun(string $path, array $values, string $stubs): array
     {
-        $run = $this->pmssExecInlinePhp('namespace WatchdogSnapshotCronFixture;extract('.var_export($values, true).');'.<<<'PHP'
+        return $this->pmssExecInlinePhpJson('namespace WatchdogSnapshotCronFixture;extract('.var_export($values, true).');'.<<<'PHP'
 $live = $actions = [];
 register_shutdown_function(static function () { echo "\n@@".json_encode([$GLOBALS['live'], $GLOBALS['actions']]); });
 function pmssCronLockAcquire(...$args) { return true; }
@@ -154,9 +154,7 @@ function pmssUserWatchdogSnapshotRead() { return $GLOBALS['snapshot']; }
 PHP
             .$stubs.'eval('.var_export('namespace WatchdogSnapshotCronFixture;'.$this->pmssEntrypointFileSource($path), true).');',
             // The lighttpd cron reads the backoff markers of its accounts: keep that read in a temporary runtime directory.
-            ['PMSS_RUNTIME_DIR' => $this->pmssMakeTempDir('pmss-snapshot-cron-runtime-')]);
-        $this->assertSame(0, $run['rc'], $run['output']);
-        return $this->pmssDecodeJsonArray(substr($run['output'], (int) strrpos($run['output'], '@@') + 2), $run['output']);
+            ['PMSS_RUNTIME_DIR' => $this->pmssMakeTempDir('pmss-snapshot-cron-runtime-')], '2>&1', '@@');
     }
 
     public function testLighttpdCronStartsOnlyWhatALiveProbeConfirmsMissing(): void
