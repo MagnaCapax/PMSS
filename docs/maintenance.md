@@ -762,3 +762,18 @@ lines; the safety-uncertainty stop applies. Runtime LOC delta: 0; concepts delta
 no behavior lock added; the simplification objective remains unmet. Only this audit
 record changed. Verification is diff/whitespace review; execution stays on the
 testing VM/CI. Cooling-period and protected harness files remain untouched.
+
+A follow-up mode-3 review ranked tracked runtime PHP sizes and inspected older
+transfer, statistics, WireGuard, cleanup and web-configuration owners alongside
+the supplied candidates. In `wireguard/guides.php`, a failed public-key write
+removes or restores a newly written guide, while recovery from an existing
+managed guide leaves that guide intact. Those paths cannot share rollback
+unconditionally. `stats/userStatsProcessor.php` retains both its callable
+detached-worker interface and the inline loop used by traffic/resources; moving
+dispatch alone removes neither mode. Transfer rsync passes already share
+selection and command construction in `userTransfer/rsyncScripts.php`.
+No safe, substantial net-negative restructuring was established within
+20 files/2,000 changed lines, so the uncertainty stop applies. Cumulative runtime
+LOC delta: 0; concepts delta: 0; no behavior lock added; the simplification goal
+remains unmet. This record changes documentation only; diff/whitespace review
+applies, with test execution left to the testing VM/CI.
