@@ -13,6 +13,18 @@ concepts delta: 0; no behavior lock added; the simplification objective remains
 unmet. Only this record changes; whitespace/diff review applies, with test
 execution left to the testing VM/CI.
 
+A further mode-3 devbox survey inspected resource acquisition, rTorrent config,
+iostat collection, account-integrity reporting, transfer codecs and storage
+reporting, then returned to the larger customer-panel candidates. The 798-line
+`userMediaStackPanel.php` still has a two-file delivery readback in
+`update/users/panelCompatibility.php`. Extracting required siblings needs
+external retrieval allowlisting and dependency-before-caller delivery, as
+documented in [the delivery contract](contracts.md) and ADR 0322.
+That prerequisite triggers the architectural stop; no runtime extraction or
+behavior lock was added. Cumulative runtime LOC delta: 0; concepts delta: 0;
+the simplification objective remains unmet. Only this record changed; whitespace
+review applies, and tests remain on the testing VM/CI.
+
 `RuntimeFileReadMetadataSafetyTest` combines malformed read results with successful,
 failed and throwing closure for both read policies. It checks cleared metadata,
 exact cleanup throwable identity, released acquired streams, and untouched borrowed
