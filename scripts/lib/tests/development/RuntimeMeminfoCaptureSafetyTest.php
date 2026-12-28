@@ -2,6 +2,7 @@
 /** Verify meminfo capture shapes and counter ordering without reading host files. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -15,7 +16,8 @@ $bad = [null, false, true, 0, 1, 0.5, '2048', [], [1 => 'MemTotal'], [2 => '2048
 $cases = $bad;
 foreach (\pmssTestingFieldMutations([1 => 'MemTotal', 2 => '2048'], [1, 2],
     [null, false, true, 0, 1, 0.5, [], ['2048']]) as [, $capture]) $cases[] = $capture;
-$valid = true;
+PHP
+            ."\n".\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach ($cases as $captures) {
     foreach ([
         [['MemTotal: 2048 kB'], [], 0],
@@ -28,8 +30,7 @@ foreach ($cases as $captures) {
             && pmssProcMeminfoTotalMiBRead('/fixture/meminfo') === $mib;
     }
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     public function testCaptureContainersNeverInvokeHooksOrConsumeStreams(): void
@@ -52,8 +53,7 @@ PHP));
 
     public function testNativeCapturesKeepUnitsBoundsZeroesAndDuplicateOrdering(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach ([
     [[], [], 0],
     [['MemTotal: 0002048 kB', 'MemFree: 0 kB'], ['MemTotal' => 2048, 'MemFree' => 0], 2],
@@ -67,15 +67,15 @@ foreach ([
     $valid = $valid && pmssProcMeminfoFieldsRead('/fixture/meminfo') === $expected
         && pmssProcMeminfoTotalMiBRead('/fixture/meminfo') === $mib;
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     public function testObservationThrowablesRetainTheirIdentity(): void
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $lines = ['MemTotal: 2048 kB'];
-$valid = true;
+PHP
+            ."\n".\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (['read', 'match'] as $phase) {
     $expected = [['read', '/fixture/meminfo']];
     if ($phase === 'match') $expected[] = ['match', 'MemTotal: 2048 kB'];
@@ -84,8 +84,7 @@ foreach (['read', 'match'] as $phase) {
         [__NAMESPACE__.'\\pmssProcMeminfoTotalMiBRead', '/fixture/meminfo'],
     ]) as [, $same, $events]) $valid = $valid && $same && $events === $expected;
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/runtime/filesystemHost.php reads and matching in the child namespace. */

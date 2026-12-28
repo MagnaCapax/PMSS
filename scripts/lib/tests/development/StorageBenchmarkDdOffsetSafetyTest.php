@@ -2,6 +2,7 @@
 /** Verify dd offset sampling evidence before reads, publication or display with isolated operations. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class StorageBenchmarkDdOffsetSafetyTest extends InputObservationTestCase
@@ -31,8 +32,7 @@ PHP));
 
     public function testOutOfRangeIntegersCannotReachReadsPublicationOrDisplay(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach ([[6291457, 4], [7340032, 5], [10485761, 8]] as [$size, $maximum]) {
     foreach ([PHP_INT_MIN, -1, $maximum + 1, PHP_INT_MAX] as $sample) {
         $GLOBALS['sample'] = $sample;
@@ -42,14 +42,12 @@ foreach ([[6291457, 4], [7340032, 5], [10485761, 8]] as [$size, $maximum]) {
             && $events === [['random', 0, $maximum], ['output', '']];
     }
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     public function testLegalEndpointsAndInteriorSamplesKeepReadAndReportValues(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach ([[6291457, 4], [7340032, 5], [10485761, 8]] as [$size, $maximum]) {
     foreach ([0, 1, $maximum] as $sample) {
         $GLOBALS['sample'] = $sample;
@@ -58,14 +56,12 @@ foreach ([[6291457, 4], [7340032, 5], [10485761, 8]] as [$size, $maximum]) {
             && $events === array_merge([['random', 0, $maximum]], expectedCompletion($sample));
     }
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     public function testSmallDevicesKeepZeroOffsetWithoutSampling(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 // Below and at the four-MiB margin, an unusable sample remains unobserved.
 $GLOBALS['sample'] = new \stdClass();
 foreach ([2097152, 6291455, 6291456] as $size) {
@@ -73,22 +69,19 @@ foreach ([2097152, 6291455, 6291456] as $size) {
     $valid = $valid && $caught === null && $result === ['rc' => 0, 'mbps' => 2.5, 'secs' => 0.5]
         && $events === expectedCompletion(0);
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     public function testSamplingThrowablesRetainIdentityAndStopTheRead(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach ([new \RuntimeException('sampling fault'), new \Error('sampling fault')] as $failure) {
     $GLOBALS['faults'] = ['random' => $failure];
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
     $valid = $valid && $result === null && $caught === $failure
         && $events === [['random', 0, 4], ['output', '']];
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/storageBenchmark/jobs.php without block-device reads or filesystem writes. */

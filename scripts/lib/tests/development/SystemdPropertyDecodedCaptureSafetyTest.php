@@ -2,6 +2,7 @@
 /** Verify systemd property capture shapes without querying the host. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
@@ -12,20 +13,21 @@ final class SystemdPropertyDecodedCaptureSafetyTest extends TextContainerTestCas
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $override = true;
-$valid = true;
+PHP
+            ."\n".\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach ([null, false, true, 0, 1, 0.5, '12', [], [0 => '12'],
     [1 => null], [1 => false], [1 => 12], [1 => 1.5], [1 => []]] as $captures) {
     $valid = $valid && pmssSystemdPropertyTrailingInt('8:0 12') === null;
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     public function testMalformedDurationCapturesCannotPublishPartialSumsOrQuotas(): void
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $override = true;
-$valid = true;
+PHP
+            ."\n".\pmssTestingBooleanChecksSource(<<<'PHP'
 $bad = [null, false, true, 0, 1, 0.5, '500ms', [], [1 => '500'], [2 => 'ms'],
     [1 => null, 2 => 'ms'], [1 => 500, 2 => 'ms'], [1 => [], 2 => 'ms'],
     [1 => '500', 2 => false], [1 => '500', 2 => []], [1 => '500', 2 => 'unknown']];
@@ -39,8 +41,7 @@ foreach ($cases as $captures) {
     $valid = $valid && pmssSystemdTimeSpanUsec('1s 500ms') === null
         && pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s 500ms']) === null;
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     public function testIncompleteDurationExtractionCannotPublishSumsOrQuotas(): void
@@ -113,16 +114,14 @@ PHP));
 
     public function testMatchingFaultsRetainTheirIdentity(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (['match' => [[__NAMESPACE__.'\\pmssSystemdPropertyTrailingInt', ['12']]],
     'extract' => [[__NAMESPACE__.'\\pmssSystemdTimeSpanUsec', ['1s']],
         [__NAMESPACE__.'\\pmssSystemdCpuQuotaPercent', [['CPUQuotaPerSecUSec' => '1s']]]]] as $phase => $calls) {
     foreach (operationFaultArgumentRows([$phase => 'capture fault'], 'call_user_func_array', $calls)
         as [, $same]) $valid = $valid && $same;
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/runtime/systemdProperties.php matching; numeric helpers remain native. */

@@ -2,6 +2,7 @@
 /** Verify dd summary capture shapes before numeric decoding without storage probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -41,8 +42,7 @@ PHP));
 
     public function testNativeTextCapturesKeepCommandsMeasurementValuesAndDecodeOrder(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (['copied, 0.5 s, 2.1 MB/s', 'copied, 0 s, 0 MB/s',
     "copied, 00.50\ts,\t002.10 MB/s\n", 'copied, .5 s, 2.1 MB/s'] as $summary) {
     \preg_match('/[ \t]([0-9.]+)[ \t]+s,[ \t]+([0-9.]+)[ \t]+MB\/s/', $summary, $expected);
@@ -50,14 +50,12 @@ foreach (['copied, 0.5 s, 2.1 MB/s', 'copied, 0 s, 0 MB/s',
     $valid = $valid && $result === ['rc' => 0, 'mbps' => (float) $expected[2], 'secs' => (float) $expected[1]]
         && $events === ['execute', 'match', ['decode', $expected[1]], ['decode', $expected[2]]];
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     public function testMalformedNumericTextRetainsTheUnavailableResult(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (['', '.', '1.2.3', 'invalid', str_repeat('9', 400), "2\0"] as $text) {
     foreach ([1, 2] as $field) {
         $captures = array_replace([1 => '0.5', 2 => '2.1'], [$field => $text]);
@@ -66,8 +64,7 @@ foreach (['', '.', '1.2.3', 'invalid', str_repeat('9', 400), "2\0"] as $text) {
             && $events === ['execute', 'match', ['decode', $captures[1]], ['decode', $captures[2]]];
     }
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     /** Intercept scripts/lib/storageBenchmark/device.php execution, matching and numeric decoding. */

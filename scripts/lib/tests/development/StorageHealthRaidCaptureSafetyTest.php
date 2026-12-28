@@ -2,6 +2,7 @@
 /** Verify RAID capture shapes without commands, devices or host observations. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -31,7 +32,8 @@ PHP));
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $object = \pmssTestingStringableValue('', new \Error('unexpected conversion'));
-$valid = true;
+PHP
+            ."\n".\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (['bitmap' => [1 => 'Internal'], 'members' => [1 => '2', 2 => '2', 3 => 'UU'],
     'array' => [1 => 'md1', 2 => 'active', 3 => 'raid1', 4 => '[2/1] [U_]'],
     'activity' => [1 => 'recovery']] as $target => $base) {
@@ -47,14 +49,12 @@ foreach (['bitmap' => [1 => 'Internal'], 'members' => [1 => '2', 2 => '2', 3 => 
         }
     }
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     public function testMissingMembersRemainDecisiveDespiteUnusableCounts(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach ([1, 2] as $field) {
     $cases = [[3 => 'UU']];
     foreach ([null, false, true, 2, 2.0, [], new \stdClass, PHP_INT_MAX.'0'] as $value) {
@@ -66,8 +66,7 @@ foreach ([1, 2] as $field) {
         $valid = $valid && parseObserve('members') === true;
     }
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     public function testNativeCapturesKeepBitmapAndMemberBoundaryPolicy(): void

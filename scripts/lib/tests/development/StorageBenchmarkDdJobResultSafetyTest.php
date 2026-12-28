@@ -2,6 +2,7 @@
 /** Verify dd job-result refusal and publication ordering without commands or filesystem writes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class StorageBenchmarkDdJobResultSafetyTest extends InputObservationTestCase
@@ -44,8 +45,7 @@ PHP));
 
     public function testValidResultsKeepPayloadTypesAndPublicationBeforeDisplay(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 // Preserve null measurements, integer/float types, failed statuses and extension fields.
 foreach ([[0, 2.5, 0.5], [0, 0, 0], [0, 2, 1], [0, 0.0, 0.0],
     [0, PHP_INT_MAX, PHP_INT_MAX], [0, 1.0e100, 1.0e100], [0, null, null],
@@ -61,14 +61,12 @@ foreach ([[0, 2.5, 0.5], [0, 0, 0], [0, 2, 1], [0, 0.0, 0.0],
     $valid = $valid && $caught === null && $result === $response
         && $events === [['run', '/fixture/data', 2, 0], ['append', '/fixture/log', $entry], ['output', $text]];
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     public function testRunnerAndPublicationThrowablesRetainIdentityWithoutDisplay(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (['run', 'append'] as $phase) foreach ([new \RuntimeException('job fault'), new \Error('job fault')] as $failure) {
     $GLOBALS['response'] = ['rc' => 0, 'mbps' => 2.5, 'secs' => 0.5];
     $GLOBALS['faults'] = [$phase => $failure];
@@ -80,14 +78,12 @@ foreach (['run', 'append'] as $phase) foreach ([new \RuntimeException('job fault
     $expected[] = ['output', ''];
     $valid = $valid && $caught === $failure && $events === $expected;
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     public function testOffsetBoundsAndSamplingFaultsPrecedeReadsPublicationAndDisplay(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 // Below and at the four-MiB margin no sampling is needed; above it both endpoints are legal.
 foreach ([[2097152, null], [6291456, null], [6291457, 4], [7340032, 5], [10485761, 8]] as [$size, $maximum]) {
     foreach ($maximum === null ? [0] : [0, $maximum] as $skip) {
@@ -109,8 +105,7 @@ foreach ([[2097152, null], [6291456, null], [6291457, 4], [7340032, 5], [1048576
         }
     }
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     /** Load scripts/lib/storageBenchmark/jobs.php beside in-memory runner and log observations. */

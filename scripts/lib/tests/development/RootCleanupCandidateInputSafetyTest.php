@@ -2,6 +2,7 @@
 /** Verify cleanup candidate validation before metadata probes and destructive operations. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class RootCleanupCandidateInputSafetyTest extends InputObservationTestCase
@@ -48,8 +49,7 @@ PHP));
     /** Refuse integer, empty and corrupt keys before even the security age comparator. */
     public function testMalformedPathsNeverReachFilesystemOperations(): void
     {
-        $this->assertSame([true], $this->fixture(<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->fixture(\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach ([0, 1, -1, '', "\0/fixture/rejected", "/fixture/\0rejected", "/fixture/rejected\0"] as $path) {
     foreach (['rotated_logs', 'atop_logs', 'distupgrade_tmp', 'security'] as $kind) {
         foreach ([[$path => 9, '/fixture/kept' => 7], ['/fixture/kept' => 7, $path => 9]] as $map) {
@@ -57,22 +57,19 @@ foreach ([0, 1, -1, '', "\0/fixture/rejected", "/fixture/\0rejected", "/fixture/
         }
     }
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     /** Zero-byte and largest native counts retain exact accounting and warning bytes. */
     public function testNativeCountsKeepCanonicalCommandsAndRemovalResults(): void
     {
-        $this->assertSame([true], $this->fixture(<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->fixture(\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach ([0, 1, 7, PHP_INT_MAX] as $size) {
     foreach (['rotated_logs', 'atop_logs', 'distupgrade_tmp', 'security'] as $kind) {
         $valid = candidateMatches($kind, ['/fixture/kept' => $size], $size) && $valid;
     }
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     /** Filtering retains discovery order, while security logs retain their independent age order. */

@@ -2,6 +2,7 @@
 /** Verify fio job-result refusal and publication ordering without commands or filesystem writes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class StorageBenchmarkJobResultSafetyTest extends InputObservationTestCase
@@ -92,8 +93,7 @@ PHP));
 
     public function testPublicationFaultsStopBeforeYieldAndLaterJobs(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 // Failure after an earlier publication must preserve that result without yielding the current one.
 foreach ([['ok' => true, 'result' => ['read_bw_MBps' => 12.5]],
     ['ok' => false, 'error' => 'fixture failure']] as $response) {
@@ -115,8 +115,7 @@ foreach ([['ok' => true, 'result' => ['read_bw_MBps' => 12.5]],
             && count($GLOBALS['responses']) === ($failedName === 'first' ? 1 : 0);
     }
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     /** Load scripts/lib/storageBenchmark/jobs.php beside in-memory runner and log observations. */

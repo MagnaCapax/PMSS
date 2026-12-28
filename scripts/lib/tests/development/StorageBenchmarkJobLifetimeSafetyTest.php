@@ -2,6 +2,7 @@
 /** Verify benchmark consumer lifetime cannot start or publish unrequested fio jobs. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class StorageBenchmarkJobLifetimeSafetyTest extends InputObservationTestCase
@@ -21,8 +22,7 @@ PHP));
 
     public function testSuspendedResultsAreStableAndResumptionRunsEachJobOnce(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (responses() as $response) {
     $GLOBALS['response'] = $response;
     $GLOBALS['events'] = [];
@@ -40,14 +40,12 @@ foreach (responses() as $response) {
     $valid = !$sequence->valid() && $sequence->getReturn() === null
         && $GLOBALS['events'] === expected(['first', 'second', 'third']) && $valid;
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     public function testEarlyBreakAndDestructionLeaveLaterJobsUnstarted(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (responses() as $response) foreach (['first', 'second'] as $stop) {
     $GLOBALS['response'] = $response;
     $GLOBALS['events'] = [];
@@ -61,14 +59,12 @@ foreach (responses() as $response) foreach (['first', 'second'] as $stop) {
     $names = $stop === 'first' ? ['first'] : ['first', 'second'];
     $valid = $seen === array_fill_keys($names, $response) && $GLOBALS['events'] === expected($names) && $valid;
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     public function testConsumerThrowablesKeepIdentityAndStopLaterJobs(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (responses() as $response) foreach (['first', 'second'] as $stop) {
     $GLOBALS['response'] = $response;
     foreach ([new \RuntimeException('consumer fault'), new \Error('consumer fault')] as $failure) {
@@ -81,14 +77,12 @@ foreach (responses() as $response) foreach (['first', 'second'] as $stop) {
             && $events === expected($stop === 'first' ? ['first'] : ['first', 'second']) && $valid;
     }
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     public function testInjectedThrowablesCloseSuspendedSequencesWithoutLaterJobs(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (responses() as $response) foreach ([false, true] as $advance) {
     $GLOBALS['response'] = $response;
     foreach ([new \RuntimeException('suspended fault'), new \Error('suspended fault')] as $failure) {
@@ -102,8 +96,7 @@ foreach (responses() as $response) foreach ([false, true] as $advance) {
             && $GLOBALS['events'] === expected($advance ? ['first', 'second'] : ['first']) && $valid;
     }
 }
-echo json_encode([$valid]);
-PHP));
+PHP)));
     }
 
     /** Exercise scripts/lib/storageBenchmark/jobs.php with intercepted execution and JSONL publication. */
