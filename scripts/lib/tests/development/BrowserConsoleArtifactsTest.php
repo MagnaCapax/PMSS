@@ -1,6 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/update.php';
 require_once dirname(__DIR__, 2).'/update/users.php';
 
@@ -12,7 +13,7 @@ require_once dirname(__DIR__, 2).'/update/users.php';
  * pinned-binary install, loopback-socket proxy, customer-tree separation,
  * no-root / no-request-data-in-command, and disabled-path fail-soft behaviour.
  */
-class BrowserConsoleArtifactsTest extends TestCase
+class BrowserConsoleArtifactsTest extends EntrypointFixtureTestCase
 {
     public function testInstallerUsesPinnedChecksumPath(): void
     {
@@ -24,8 +25,7 @@ class BrowserConsoleArtifactsTest extends TestCase
             'install' => "#!/bin/sh\necho \"install \$*\" >> \"\$CMD_LOG\"\n",
         ]);
         // The installer runs as written; only the check for an already installed ttyd is skipped, since the testing machine has one.
-        $installer = $this->pmssRepoPath('scripts/lib/update/apps/ttyd.php');
-        $source = str_replace('__DIR__', var_export(dirname($installer), true), preg_replace('/\A<\?php\n/', '', (string) file_get_contents($installer)));
+        $source = $this->pmssEntrypointFileSource('scripts/lib/update/apps/ttyd.php');
         $script = $this->pmssWriteFile($dir.'/install.php', "<?php\nnamespace PMSS\\TtydFixture;\nrequire_once ".var_export(dirname(__DIR__, 2).'/update/runtime/commands.php', true).";\n"
             ."function pmssPinnedRemoteBinaryPrepareInstall(...\$arguments) { return true; }\n".$source);
         $env = $this->pmssPathPrefixedEnvironment($dir.'/bin', ['CMD_LOG' => $log, 'PMSS_DRY_RUN' => '0']);
@@ -384,7 +384,6 @@ for arg in "$@"; do [ "$prev" = '-i' ] && sock="$arg"; prev="$arg"; done
 : > "$sock"
 SH
         );
-        $source = preg_replace('/\A<\?php\n/', '', $this->pmssReadRepoFile('etc/skel/www/console.php'));
         $this->pmssWriteFile($dir.'/launch.php', <<<'PHP'
 <?php
 namespace {
@@ -398,7 +397,7 @@ function is_executable($path) { return $path === '/usr/bin/ttyd' ? true : \is_ex
 function exec($command) { \exec(str_replace('/usr/bin/ttyd', getenv('CONSOLE_DIR').'/ttyd', $command)); }
 if (getenv('CONSOLE_MODE') !== false && getenv('CONSOLE_MODE') !== '') $_GET['mode'] = getenv('CONSOLE_MODE');
 PHP
-            ."\n".$source."\n}\n");
+            ."\n".$this->pmssEntrypointFileSource('etc/skel/www/console.php', [])."\n}\n");
         return ['dir' => $dir];
     }
 

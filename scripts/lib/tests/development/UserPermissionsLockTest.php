@@ -1,13 +1,13 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
 /**
  * Concurrent userPermissions passes on one account raced on the traffic files'
  * immutable flag (EPERM on chown); the per-account lock must be held before any change.
  */
-class UserPermissionsLockTest extends TestCase
+class UserPermissionsLockTest extends EntrypointFixtureTestCase
 {
     public function testPerAccountLockPrecedesEveryMutation(): void
     {
@@ -30,8 +30,6 @@ class UserPermissionsLockTest extends TestCase
     /** Run scripts/util/userPermissions.php for fixtur01 with the repair steps recorded; the lock helpers are real. */
     private function runPermissionsPass(string $lockDir, string $marker): array
     {
-        $source = $this->pmssReadRepoFile('scripts/util/userPermissions.php');
-        $source = preg_replace('/\A#![^\n]*\n<\?php\n/', '', preg_replace('/^(if \(is_file[^\n]+\{\n)?\h*require_once [^\n]+;\n(\}\n)?/m', '', $source));
         $script = 'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';$marker = '.var_export($marker, true).';'.<<<'PHP'
 class userFilesystem { public static function requireCliUserHome($user, ...$rest) { return ['username' => $user, 'homeDir' => '/fixture/home/'.$user]; } }
 function pmssUserAccountLookup($user) { return ['uid' => 1001, 'gid' => 1001]; }
@@ -46,7 +44,7 @@ function pmssUserPermissionsConverge($user, $home, $ids) { file_put_contents($GL
 function pmssUserPermissionsResult() { file_put_contents($GLOBALS['marker'], 'result '.lockStateOfFixture()."\n", FILE_APPEND); return 0; }
 $argv = ['userPermissions.php', 'fixtur01'];
 PHP;
-        $script .= 'eval('.var_export($source, true).');';
+        $script .= 'eval('.var_export($this->pmssEntrypointFileSource('scripts/util/userPermissions.php', [], '/^(if \(is_file[^\n]+\{\n)?\h*require_once [^\n]+;\n(\}\n)?/m'), true).');';
         return $this->pmssExecShellCommand('timeout --kill-after=5 1 '.$this->pmssBuildInlinePhpCommand($script), ['PMSS_RUNTIME_LOCK_DIR' => $lockDir]);
     }
 }

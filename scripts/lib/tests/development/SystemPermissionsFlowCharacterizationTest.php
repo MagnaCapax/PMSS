@@ -1,12 +1,12 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/update/systemPermissionsTrees.php';
 require_once dirname(__DIR__, 2).'/update/systemPermissionsSecrets.php';
 
 /** Lock the complete setupPermissions.php action stream without touching host paths. */
-class SystemPermissionsFlowCharacterizationTest extends TestCase
+class SystemPermissionsFlowCharacterizationTest extends EntrypointFixtureTestCase
 {
     public function testAllPresentTargetsRetainExactCommandsModesAndOrder(): void
     {
@@ -181,8 +181,7 @@ PHP;
         $script .= \pmssTestingFunctionExports(['pmssSkipSymlink', 'pmssPermissionTargetExists', 'pmssEnsureRootOwnership', 'pmssPermissionStepsRun',
             'pmssSystemPermissionsTreesApply', 'pmssSystemPermissionsSecretsApply'], 'SystemPermissionsFixture');
         // Execute the actual CLI wiring too, replacing only includes already exported above.
-        $main = preg_replace('/\A#![^\n]*\n<\?php\s*|^require_once [^\n]*;\n/m', '', $this->pmssReadRepoFile('scripts/util/setupPermissions.php'));
-        $script .= 'try { '.$main.' } catch (\\Throwable $error) {'
+        $script .= 'try { '.$this->pmssEntrypointFileSource('scripts/util/setupPermissions.php', [], '/^require_once [^\n]*;\n/m').' } catch (\\Throwable $error) {'
             .'$GLOBALS["events"][] = ["throw", get_class($error), $error->getMessage()]; exit(99); }';
         $result = $this->pmssExecInlinePhp($script);
         return ['rc' => $result['rc'], 'events' => $this->pmssDecodeJsonArray($result['output'])];

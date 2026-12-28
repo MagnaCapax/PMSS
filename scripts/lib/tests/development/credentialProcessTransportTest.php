@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once __DIR__.'/../fixtures/RecordedScriptTrait.php';
 require_once dirname(__DIR__, 2).'/user/credentialProcess.php';
 require_once dirname(__DIR__, 2).'/user/changePwCredential.php';
@@ -10,7 +10,7 @@ require_once dirname(__DIR__, 2).'/user/passwordFile.php';
 require_once dirname(__DIR__, 2).'/user/add/cli.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssAccountAgent.php';
 
-class CredentialProcessTransportTest extends TestCase
+class CredentialProcessTransportTest extends EntrypointFixtureTestCase
 {
     use RecordedScriptTrait;
 
@@ -158,8 +158,6 @@ STUBS;
      */
     private function changePwScript(bool $toTheEnd): string
     {
-        $source = $this->pmssReadRepoFile('scripts/changePw.php');
-        $source = preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
         $stubs = 'namespace ChangePwFixture; class userFilesystem { public static function requireCliUserHome($user, ...$rest) { return ["username" => $user, "homeDir" => "/home/".$user]; } } '
             .'function record($entry) { \file_put_contents(\getenv("FIXTURE_RECORD"), \json_encode($entry)."\n", FILE_APPEND); } '
             .'function pmssRequireHomeMounted($context) {} function pmssChangePwBcryptSupported() { return true; } function pmssAccountPathRun($user, $home, $paths, $command) { return true; } function is_dir($path) { return '.($toTheEnd ? 'true' : 'false').'; } '
@@ -170,7 +168,7 @@ STUBS;
             .'function pmssQbittorrentConfigPath($user) { return "/fixture/qBittorrent.conf"; } '
             .'function pmssQbittorrentPasswordSyncWarning($updated, $configExists) { record(["sync-warning"]); } ';
         return 'require '.var_export($this->pmssRepoPath('scripts/lib/user/changePwCredential.php'), true).'; require '.var_export($this->pmssRepoPath('scripts/lib/user/credentialGenerate.php'), true).'; '
-            .'$argv = json_decode(getenv("FIXTURE_ARGV"), true); eval('.var_export($stubs.$source, true).');';
+            .'$argv = json_decode(getenv("FIXTURE_ARGV"), true); eval('.var_export($stubs.$this->pmssEntrypointFileSource('scripts/changePw.php', [], '/^require_once .*;\n/m'), true).');';
     }
     /**
      * changePw reads the credential from standard input with --password-stdin, generates one only for an empty line or an

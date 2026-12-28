@@ -2,14 +2,13 @@
 /** Run the Debian 10 Deluge 2.0.5 source build with host effects recorded; lock where it unpacks and compiles. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 
-class DelugeInstallerFlowCharacterizationTest extends TestCase
+class DelugeInstallerFlowCharacterizationTest extends EntrypointFixtureTestCase
 {
     /** Inline deluge.php with every host effect replaced by a recorder (state: debian, version, archiveFailure). */
     private function fixture(array $state = []): array
     {
-        $source = preg_replace('/^require_once .*;$/m', '', $this->pmssReadRepoFile('scripts/lib/update/apps/deluge.php'));
         return $this->pmssRunInlinePhpJson('namespace DelugeInstallerFixture;require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function event($kind, ...$args) { $GLOBALS['events'][] = array_merge([$kind], $args); }
 function pmssEnvFlagEnabled($key) { return false; }
@@ -22,7 +21,7 @@ function pmssDelugePatchAll($dryRun, $log) { event('patch', $dryRun); }
 PHP
             .'$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["events"] = [];'
             // Model the include's implicit EOF result as well as the explicit refusal return.
-            .'[[$returned, $error], $output] = \\pmssTestingStdoutCapture("pmssTestingOperationSnapshot", [static function () { return eval('.var_export('namespace DelugeInstallerFixture;'.substr($source, 5)."\nreturn 1;", true).'); }]);'
+            .'[[$returned, $error], $output] = \\pmssTestingStdoutCapture("pmssTestingOperationSnapshot", [static function () { return eval('.var_export('namespace DelugeInstallerFixture;'.$this->pmssEntrypointFileSource('scripts/lib/update/apps/deluge.php', [], '/^require_once .*;$/m')."\nreturn 1;", true).'); }]);'
             .'echo json_encode(["events" => $GLOBALS["events"], "output" => $output, "error" => $error, "returned" => $returned]);');
     }
 

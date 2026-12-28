@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 
 /** Lock the runtime include surface, value bytes and both process observation policies. */
-class RuntimeBoundariesCharacterizationTest extends LibraryFixtureTestCase
+class RuntimeBoundariesCharacterizationTest extends EntrypointFixtureTestCase
 {
     public function testEnvironmentAloneExportsEveryResponsibilityWithoutOutput(): void
     {
@@ -81,7 +81,7 @@ class RuntimeBoundariesCharacterizationTest extends LibraryFixtureTestCase
             // Supply the real pipe descriptor helper while keeping process I/O stubbed.
             $this->assertSame([$expected, $trace], $this->pmssRunInlinePhpJson(
                 $this->pmssLibraryFixture('RuntimeProcessCharacterization', 'scripts/lib/runtime/commandProcess.php',
-                    substr($this->pmssReadRepoFile('scripts/lib/tests/fixtures/runtimeProcessCharacterization.php'), 5)
+                    $this->pmssEntrypointFileSource('scripts/lib/tests/fixtures/runtimeProcessCharacterization.php', [])
                     .'require_once '.var_export(dirname(__DIR__, 2).'/runtime/commandPipes.php', true).';')
                 .'$GLOBALS["case"] = '.var_export(['inherited' => $inherited, 'timeout' => $timeout,
                 'statuses' => $statuses, 'times' => $times, 'drain_timeout' => $drainTimeout], true).';'.<<<'PHP'

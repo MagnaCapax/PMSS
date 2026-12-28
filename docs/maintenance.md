@@ -2,6 +2,14 @@
 
 This short checklist makes it easy to rehearse and diagnose an update.
 
+A whole-tree inventory of 5,809 tracked paths selected 2,664 first-party source
+candidates. Nine suites now reuse `EntrypointFixtureTestCase` at ten source-preparation
+sites for PHP-prefix removal, dependency filtering and directory substitution.
+Caller filters, shims and assertions stay local; static expansion preserves the
+generated executable tokens and all 84 test method IDs. Runtime LOC delta: 0;
+test PHP delta: -10; duplicated preparation sites: -10; behavior concepts delta: 0.
+Devbox checks changed-file PHP syntax; test execution stays on the testing VM/CI.
+
 The 2026-12-28 mode-4 survey inventoried 5,807 tracked paths and compared
 six-significant-line windows across 2,814 non-binary text candidates outside
 selected bundled, documentation and generated-asset paths. Variable-normalized

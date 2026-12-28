@@ -1,14 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once __DIR__.'/../../user/passwordFile.php';
 require_once __DIR__.'/../../user/changePwCredential.php';
 require_once __DIR__.'/../../user/credentialGenerate.php';
 require_once __DIR__.'/../../lighttpd/htpasswd.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/panelSessionAuth.php';
 
-class changePwPasswdFailureGuardTest extends TestCase
+class changePwPasswdFailureGuardTest extends EntrypointFixtureTestCase
 {
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-change-pw-']; }
 
@@ -214,9 +214,7 @@ SH;
     /** Run scripts/changePw.php for fixtur01 with every credential helper recorded instead of run. */
     private function observeChangePw(array $case): array
     {
-        $source = $this->pmssReadRepoFile('scripts/changePw.php');
-        $source = substr($source, strpos($source, '<?php') + 5);
-        $source = preg_replace('/\bexit\(/', 'fixtureExit(', preg_replace('/^\h*require_once [^\n]+;\n/m', '', $source));
+        $source = preg_replace('/\bexit\(/', 'fixtureExit(', $this->pmssEntrypointFileSource('scripts/changePw.php', [], '/^\h*require_once [^\n]+;\n/m'));
         $script = 'namespace ChangePwFixture;require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 class userFilesystem { public static function requireCliUserHome($username, ...$rest) { return ['username' => $username]; } }
 function record(...$event) { $GLOBALS['result']['events'][] = $event; }

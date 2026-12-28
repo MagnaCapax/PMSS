@@ -50,7 +50,7 @@ register_shutdown_function(static function () {
 });
 try {
 PHP
-            ."\n".preg_replace('/\A#![^\n]*\n<\?php\n/', '', $this->pmssReadRepoFile('etc/skel/.rtorrentRestart.php'))
+            ."\n".$this->pmssEntrypointFileSource('etc/skel/.rtorrentRestart.php', [])
             ."\n} catch (\\Throwable \$e) {\n\$GLOBALS['error'] = get_class(\$e).': '.\$e->getMessage();\n}\n");
         return $this->pmssRunInlinePhpJson('chdir('.var_export($home, true).'); require '.var_export($script, true).';');
     }

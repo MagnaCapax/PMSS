@@ -1,9 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/user/passwords.php';
 
-class DelugeServicePasswordTest extends TestCase
+class DelugeServicePasswordTest extends EntrypointFixtureTestCase
 {
     protected function pmssTempDirFixtureArguments(): array { return ['tempDir', 'pmss-deluge-passwords']; }
 
@@ -43,8 +44,6 @@ class DelugeServicePasswordTest extends TestCase
     /** The watchdog asks the credential gate before it applies configuration or starts either daemon, and a shared template token stops both. */
     public function testWatchdogChecksCredentialBeforeEitherStart(): void
     {
-        $source = $this->pmssReadRepoFile('scripts/cron/checkDelugeInstances.php');
-        $source = preg_replace('/^require_once .*;\n/m', '', substr($source, strpos($source, '<?php') + 5));
         // The service loop and the process controls are recording stand-ins; the credential gate and the account files are real.
         $stubs = 'namespace DelugeWatchdogFixture; function pmssCronLockAcquire(...$a) { return true; } function pmssUserWatchdogServiceSpec(...$a) { return $a; } '
             .'function pmssUserWatchdogRunService($heading, $marker, $names, $message, $specs, $builder = null) { $GLOBALS["state"] = $builder("fixtur01"); } '
@@ -53,7 +52,7 @@ class DelugeServicePasswordTest extends TestCase
             .'function pmssUserWatchdogApplyManagedConfigWhenStopped($user, $running, $function) { $GLOBALS["applied"][] = $function; } function pmssUserLog($user, $message) {} '
             .'$GLOBALS["applied"] = []; ';
         $script = 'function pmssLogStatus($status, $message, $rc = 0) {} $GLOBALS["PMSS_JSON_LOG_PATH"] = getenv("FIXTURE_LOG"); '
-            .'require '.var_export($this->pmssRepoPath('scripts/lib/user/delugePasswords.php'), true).'; eval('.var_export($stubs.$source, true).'); '
+            .'require '.var_export($this->pmssRepoPath('scripts/lib/user/delugePasswords.php'), true).'; eval('.var_export($stubs.$this->pmssEntrypointFileSource('scripts/cron/checkDelugeInstances.php', [], '/^require_once .*;\n/m'), true).'); '
             .'echo \json_encode(["state" => $GLOBALS["state"], "applied" => $GLOBALS["applied"]]);';
         $run = function (string $name) use ($script): array {
             $logPath = $this->tempDir.'/'.$name.'.jsonl';
