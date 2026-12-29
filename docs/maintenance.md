@@ -296,6 +296,15 @@ sizes and the output path. Allocation failures perform no cleanup; quoting fault
 release the acquired output exactly once before propagation. Cleanup throwables
 retain PHP's finally precedence. These intercepted cases run on the testing VM/CI.
 
+Benchmark reservation and removal tests also arm competing filesystem faults.
+`StorageBenchmarkFileIdentitySafetyTest` checks that empty or NUL-bearing paths
+reach no I/O and malformed inode fields reach neither comparison nor unlink,
+even when those callbacks would throw. `StorageBenchmarkFileMutationEvidenceSafetyTest`
+checks that the first cleanup fault retains its identity with later faults armed;
+a retry reads fresh metadata and leaves a faulting unlink unreachable for replaced,
+missing or malformed inodes. Runtime LOC and concepts deltas are zero. Devbox
+verification checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
 The file-backed benchmark controller also rejects empty, leading-dash and
 CR/LF/NUL-containing targets before free-space probing, reservation or
 preallocation, using the CLI's existing unsafe-target diagnostic. Valid target

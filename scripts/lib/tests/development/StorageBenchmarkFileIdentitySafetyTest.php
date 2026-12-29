@@ -58,16 +58,34 @@ PHP, '[$rows, $stillOpen]')));
 
     public function testEitherMalformedSnapshotRefusesComparisonAndRemoval(): void
     {
-        $this->assertSame(array_fill(0, 28, [false, ['clear', 'current']]),
+        $this->assertSame(array_fill(0, 84, [false, ['clear', 'current']]),
             $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $valid = ['dev' => 7, 'ino' => 19];
 foreach (\pmssTestingFieldMutations($valid, ['dev', 'ino'],
     [null, false, true, '7', 7.0, [], new \stdClass()]) as [, $malformed]) {
     foreach ([[$valid, $malformed], [$malformed, $valid]] as [$identity, $current]) {
-        $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup', ['/fixture/reserved.dat', $identity]);
+        foreach ([null, new \RuntimeException('pending mutation'), new \Error('pending mutation')] as $pending) {
+            // Corrupt metadata must stop before comparison even when both later callbacks would throw.
+            $GLOBALS['faults'] = ['compare' => $pending, 'unlink' => $pending];
+            $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup', ['/fixture/reserved.dat', $identity]);
+        }
     }
 }
 PHP)));
+    }
+
+    /** Malformed raw paths must win over every armed filesystem callback at both lifecycle boundaries. */
+    public function testMalformedPathsCannotReachFaultingReservationOrRemovalOperations(): void
+    {
+        $this->assertSame(array_fill(0, 8, [[null, false], []]), $this->pmssRunCaseRowsFixture(
+            $this->fixture(), ['', "\0", "/fixture/\0reserved.dat", "/fixture/reserved.dat\0"], <<<'PHP'
+foreach ([new \RuntimeException('pending I/O'), new \Error('pending I/O')] as $pending) {
+    $GLOBALS['faults'] = array_fill_keys(['open', 'inspect', 'close', 'clear', 'current', 'compare', 'unlink'], $pending);
+    $rows[] = operationObserve(static function () use ($case) {
+        return [storageBenchmarkFileReserve($case), storageBenchmarkFileCleanup($case, ['dev' => 7, 'ino' => 19])];
+    });
+}
+PHP));
     }
 
     /** Metadata containers remain borrowed evidence, never conversion hooks or proof of ownership. */
