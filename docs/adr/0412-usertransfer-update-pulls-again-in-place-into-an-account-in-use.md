@@ -6,6 +6,7 @@ Category: data
 ## Status
 Accepted (maintainer decision, 2026-12-29). Amends ADR 0214 (a third opt-in past its two refusals) and ADR 0411 (the
 refusal texts and the passes of a run that is not a resume). `--into` and `--force` keep their rules.
+ADR 0414 removes `--into`; `--update` and `--force` retain their rules and remain mutually exclusive.
 
 ## Context
 The maintainer's rule for a move is one direct copy: `scripts/util/userTransfer.php` run in screen or tmux on the

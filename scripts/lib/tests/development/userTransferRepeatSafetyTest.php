@@ -46,7 +46,7 @@ class UserTransferRepeatSafetyTest extends TestCase
         }
     }
 
-    public function testUpdateIsABareFlagThatNeverCombinesWithForceOrInto(): void
+    public function testUpdateIsABareFlagThatNeverCombinesWithForce(): void
     {
         $argv = ['transfer', 'fixtur01', 'source.example'];
         $this->assertFalse(array_key_exists('update', \pmssUserTransferParseCli($argv)), 'no flag keeps the legacy shape');
@@ -57,10 +57,10 @@ class UserTransferRepeatSafetyTest extends TestCase
                 \pmssUserTransferParseCli(array_merge($argv, [$flag]));
             }, 'Option --update does not accept a value');
         }
-        foreach ([['--update', '--force'], ['--force', '--update'], ['--update', '--into', 'old-copy'], ['--into=old-copy', '--update']] as $flags) {
+        foreach ([['--update', '--force'], ['--force', '--update']] as $flags) {
             $this->assertThrowsRuntime(static function () use ($argv, $flags): void {
                 \pmssUserTransferParseCli(array_merge($argv, $flags));
-            }, 'cannot be combined with --force or --into');
+            }, 'cannot be combined with --force');
         }
     }
 
@@ -124,9 +124,9 @@ class UserTransferRepeatSafetyTest extends TestCase
         $this->assertSame(0, $store->writes);
     }
 
-    public function testFirstTransferOtherSourcesForceAndRecoveryRemainAvailable(): void
+    public function testFirstTransferOtherSourcesAndForceRemainAvailable(): void
     {
-        foreach ([[], ['hostname' => 'another.example'], ['remoteUser' => 'fixtur03'], ['force' => true], ['into' => 'old-copy']] as $overrides) {
+        foreach ([[], ['hostname' => 'another.example'], ['remoteUser' => 'fixtur03'], ['force' => true]] as $overrides) {
             $payload = $overrides === [] ? [] : ['userTransferCompleted' => ['source.example/fixtur02' => 'completed']];
             $store = new UserTransferCompletionStoreStub($payload);
             \pmssUserTransferAssertNotRepeated($this->config($overrides), $store);
@@ -144,7 +144,6 @@ class UserTransferRepeatSafetyTest extends TestCase
                     \pmssUserTransferAssertNotRepeated($cfg, $store);
                 }, 'Cannot read transfer completion history');
             }
-            \pmssUserTransferAssertNotRepeated($this->config(['into' => 'old-copy']), $store);
         }
     }
 
@@ -163,16 +162,14 @@ class UserTransferRepeatSafetyTest extends TestCase
         }, 'already completed');
     }
 
-    public function testCompletionWriteFailureIsFatalAndRecoveryDoesNotRecord(): void
+    public function testCompletionWriteFailureIsFatal(): void
     {
         $store = new UserTransferCompletionStoreStub();
         $store->failWrite = true;
         $this->assertThrowsRuntime(function () use ($store): void {
             \pmssUserTransferRecordCompletion($this->config(), $store);
         }, 'Cannot save transfer completion history');
-        $store->writes = 0;
-        \pmssUserTransferRecordCompletion($this->config(['into' => 'old-copy']), $store);
-        $this->assertSame(0, $store->writes);
+        $this->assertSame(1, $store->writes);
     }
 
     public function testTimestampParserRetainsFractionalPrecisionAndAcceptsProbeBanners(): void
@@ -251,15 +248,13 @@ class UserTransferRepeatSafetyTest extends TestCase
         }
     }
 
-    public function testRecoveryAndForceSkipOnlyTheNewTimestampGuard(): void
+    public function testForceSkipsTheTimestampGuard(): void
     {
-        $passed = 0;
-        foreach ([['into' => 'old-copy'], ['force' => true]] as $overrides) {
-            \pmssUserTransferAssertSourceNotOlder($this->config($overrides), '/unused', [], static function (): int {
-                throw new \RuntimeException('No scan should run');
-            });
-            $passed++;
-        }
-        $this->assertSame(2, $passed, 'recovery and --force return without scanning');
+        $scanned = false;
+        \pmssUserTransferAssertSourceNotOlder($this->config(['force' => true]), '/unused', [], static function () use (&$scanned): int {
+            $scanned = true;
+            return 0;
+        });
+        $this->assertFalse($scanned, '--force returns without scanning');
     }
 }

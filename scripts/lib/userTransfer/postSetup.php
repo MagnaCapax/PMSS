@@ -18,10 +18,6 @@ require_once dirname(__DIR__).'/update/systemPrep/renderNodeDeny.php';
 
 function pmssUserTransferPostSetup(array $cfg, string $home, array $scratchPaths): void
 {
-    // Recovery adds files under the live home; its existing setup must stay intact.
-    if (isset($cfg['into'])) {
-        return;
-    }
     $localUser = $cfg['localUser'];
     $remoteUser = $cfg['remoteUser'];
 

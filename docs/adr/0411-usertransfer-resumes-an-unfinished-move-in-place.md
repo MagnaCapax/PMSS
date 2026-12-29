@@ -8,6 +8,7 @@ Accepted (maintainer decision, 2026-12-28). Amends ADR 0214 for one case: a reru
 not finish. The completed-transfer refusal, the first-run newer-target check, `--force` and `--into` keep ADR 0214's
 rules. ADR 0412 adds `--update` for a pull into an account in use, and its refusal texts replace the ones that
 recommended `--into`.
+ADR 0414 removes `--into` and the recovery branch that removed a start record; unfinished moves still resume in place.
 
 ## Context
 A move is one direct copy: `scripts/util/userTransfer.php` run in screen or tmux on the target. When it dies part way

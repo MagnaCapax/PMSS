@@ -7,7 +7,7 @@ require_once dirname(__DIR__, 2).'/userTransfer/postSetup.php';
 
 class UserTransferGpuPolicyTest extends FunctionObservationTestCase
 {
-    public function testNormalTransfersRepairDeniesBeforeServicesAndRecoverySkipsSetup(): void
+    public function testTransfersRepairDeniesBeforeServicesIncludingUpdate(): void
     {
         $start = ['permissions', ['denies', 'logMessage']];
         $finish = ['rtorrent', 'qbittorrent', 'lighttpd', 'completeness'];
@@ -15,7 +15,7 @@ class UserTransferGpuPolicyTest extends FunctionObservationTestCase
         $renamed = array_merge($start, ['clients', 'rename', 'ownership'], $finish);
         // Export only the controller; every filesystem, command and service boundary is intercepted.
         $this->assertSame([
-            [$normal, null], [$renamed, null], [$renamed, null], [[], null], [[], null],
+            [$normal, null], [$renamed, null], [$normal, null], [$renamed, null],
             [$start, 'deny boundary'], [$start, 'deny boundary'],
         ], $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('TransferGpuFixture', ['pmssUserTransferPostSetup'], 'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
@@ -37,8 +37,8 @@ function pmssUserTransferRequestLighttpdReload(...$args) { $GLOBALS['events'][] 
 function pmssUserTransferVerifyCompleteness(...$args) { $GLOBALS['events'][] = 'completeness'; }
 PHP, []).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([
-    ['fixtur01', [], false], ['fixtur02', [], false], ['fixtur02', ['into' => null], false],
-    ['fixtur01', ['into' => 'old-copy'], false], ['fixtur02', ['into' => '0'], false],
+    ['fixtur01', [], false], ['fixtur02', [], false],
+    ['fixtur01', ['update' => true], false], ['fixtur02', ['update' => true], false],
     ['fixtur01', [], true], ['fixtur02', [], true],
 ] as [$remote, $options, $throw]) {
     $GLOBALS['events'] = [];

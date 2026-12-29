@@ -27,12 +27,11 @@ function pmssUserTransferSourceKey(array $cfg): string
 }
 
 /**
- * Check before authentication, setup, or any rsync pass; recovery never replaces files.
+ * Check before authentication, setup, or any rsync pass.
  * --update pulls a completed source again in place and keeps every newer target file (ADR 0412).
  */
 function pmssUserTransferAssertNotRepeated(array $cfg, UserConfigStore $store): void
 {
-    if (isset($cfg['into'])) return;
     $payload = pmssUserTransferCompletionPayload($cfg, $store);
     if (array_key_exists(pmssUserTransferSourceKey($cfg), $payload['userTransferCompleted'] ?? [])
         && empty($cfg['force']) && empty($cfg['update'])) {
@@ -44,7 +43,6 @@ function pmssUserTransferAssertNotRepeated(array $cfg, UserConfigStore $store): 
 /** Save only after successful migration; preserve history for every earlier source. */
 function pmssUserTransferRecordCompletion(array $cfg, UserConfigStore $store): void
 {
-    if (isset($cfg['into'])) return;
     $payload = pmssUserTransferCompletionPayload($cfg, $store);
     $payload['userTransferCompleted'][pmssUserTransferSourceKey($cfg)] = gmdate('c');
     unset($payload['userTransferStarted'][pmssUserTransferSourceKey($cfg)]);
@@ -89,7 +87,7 @@ function pmssUserTransferNewestFileTime(string $output): array
 /** Fail closed on scan errors or newer target files before the first data pull; --update keeps those files instead. */
 function pmssUserTransferAssertSourceNotOlder(array $cfg, string $home, array $paths, ?callable $runner = null): void
 {
-    if (isset($cfg['into']) || !empty($cfg['force']) || !empty($cfg['update']) || isset($cfg['resumeStarted'])) return;
+    if (!empty($cfg['force']) || !empty($cfg['update']) || isset($cfg['resumeStarted'])) return;
     $runner = $runner ?? 'runStep';
     $remote = pmssBuildCommand('bash', ['-c', pmssUserTransferBuildNewestFileShell('/home/'.$cfg['remoteUser'])]);
     if (!empty($cfg['namespaceRsync'])) {

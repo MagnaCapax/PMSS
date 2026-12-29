@@ -33,7 +33,6 @@ function pmssUserTransferRecordStart($cfg, $store) { $GLOBALS['steps'][] = 'reco
 function pmssUserTransferSetAsidePikkumiesCheckout($cfg, $head) { $GLOBALS['steps'][] = 'pikkumies set-aside'; }
 function pmssUserTransferRestoreUntouched($cfg, $home, $paths) { $GLOBALS['steps'][] = 'restore untouched'; }
 function pmssUserTransferRunPasses($label, $expect, $script, $passes, $min, $max) { $GLOBALS['steps'][] = $label; return 0; }
-function pmssUserTransferRunsHandOver($cfg) { return true; }
 function pmssUserTransferBuildEternalSourceCommand($cfg, $until) { return ''; }
 function pmssUserTransferTargetEternalHold($user, $until) { return 0; }
 function pmssUserTransferDockerHandover($cfg, $home, $paths, $recovery) { return 0; }
@@ -83,7 +82,7 @@ class UserTransferResumeStoreStub extends \UserConfigStore
 /**
  * Rerunning the same command finishes an unfinished move: the main pass keeps newer target files, files the
  * move never touched take the source version, the final pass hands over the source's volatile state, and
- * completed, recovered and other-source runs keep their earlier rules (ADR 0411); --update pulls a completed source
+ * completed and other-source runs keep their earlier rules (ADR 0411); --update pulls a completed source
  * again in place and keeps every newer target file (ADR 0412). Covers scripts/lib/userTransfer/resumeRecord.php and
  * resumeRestore.php with the pass builders of rsyncScripts.php.
  */
@@ -340,23 +339,19 @@ class UserTransferResumeTest extends TestCase
         $this->assertSame(['other.example/fixtur09', self::KEY], array_keys($store->payload['userTransferStarted']));
     }
 
-    public function testRecoveryAndForceCopyAsBeforeAndOnlyRecoveryDropsTheRecord(): void
+    public function testForceCopiesAsBeforeAndKeepsTheStartRecord(): void
     {
         $record = ['userTransferStarted' => [self::KEY => '1750000000.5', 'other.example/fixtur09' => '1750000001.5']];
-        foreach ([['into' => 'old-copy'], ['force' => true], ['into' => 'old-copy', 'bwlimit' => 5000]] as $overrides) {
+        foreach ([['force' => true], ['force' => true, 'bwlimit' => 5000]] as $overrides) {
             $store = new UserTransferResumeStoreStub($record);
             $cfg = $this->config($overrides);
             \pmssUserTransferConfigureResume($cfg, $store);
-            $this->assertFalse(isset($cfg['resumeStarted']), 'neither recovery nor --force resumes');
+            $this->assertFalse(isset($cfg['resumeStarted']), '--force never resumes');
             $plain = $this->config($overrides);
             $this->assertSame(\pmssUserTransferRsyncPass($plain), \pmssUserTransferRsyncPass($cfg));
             $this->assertSame(\pmssUserTransferRsyncPass($plain, true), \pmssUserTransferRsyncPass($cfg, true));
             \pmssUserTransferRecordStart($cfg, $store);
-            if (isset($overrides['into'])) {
-                $this->assertSame(['other.example/fixtur09' => '1750000001.5'], $store->payload['userTransferStarted']);
-            } else {
-                $this->assertSame($record['userTransferStarted'], $store->payload['userTransferStarted'], '--force keeps the first start');
-            }
+            $this->assertSame($record['userTransferStarted'], $store->payload['userTransferStarted'], '--force keeps the first start');
         }
         $store = new UserTransferResumeStoreStub([]);
         $cfg = $this->config(['force' => true]);

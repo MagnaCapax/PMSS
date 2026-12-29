@@ -34,7 +34,7 @@ function pmssUserTransferPikkumiesPreinstallRunning(int $uid, string $proc = '/p
  */
 function pmssUserTransferSetAsidePikkumiesCheckout(array $cfg, ?string $sourceHead, array $ops = []): void
 {
-    if (isset($cfg['into']) || !empty($cfg['update']) || $sourceHead === null) return;
+    if (!empty($cfg['update']) || $sourceHead === null) return;
     $running = $ops['running'] ?? static function () use ($cfg): bool {
         return pmssUserTransferPikkumiesPreinstallRunning((int) $cfg['receiver']['uid']);
     };

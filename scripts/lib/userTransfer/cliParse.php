@@ -5,7 +5,6 @@
  * @license GPL-3.0-only
  */
 require_once __DIR__.'/../cli/optionParser.php';
-require_once __DIR__.'/intoDestination.php';
 
 /**
  * Parse argv and return a normalised configuration array.
@@ -14,11 +13,17 @@ require_once __DIR__.'/intoDestination.php';
  */
 function pmssUserTransferParseCli(array $argv): array
 {
+    // Refuse the removed route before any other option or positional validation.
+    foreach (array_slice($argv, 1) as $argument) {
+        if ($argument === '--into' || (is_string($argument) && strncmp($argument, '--into=', 7) === 0)) {
+            throw new RuntimeException('--into has been removed; rerun the same command without --into to resume an unfinished move '
+                .'in place (ADR 0411), or add --update for an account already in use on this server (ADR 0412)', 1);
+        }
+    }
     $usageText = pmssCliHelpUsageOptions([
         '/scripts/util/userTransfer.php LOCAL_USERNAME REMOTE_HOSTNAME',
         '/scripts/util/userTransfer.php LOCAL_USERNAME REMOTE_USERNAME REMOTE_HOSTNAME',
     ], [
-        ['--into DIR', 'Recover into DIR without replacing existing files; skip post-transfer setup'],
         ['--force', 'Permit overwriting a completed transfer or newer target files'],
         ['--update', 'Pull again in place into an account in use, keeping newer target files'],
         ['--main-passes N', 'Number of passes for the main rsync (default 31)'],
@@ -33,13 +38,11 @@ function pmssUserTransferParseCli(array $argv): array
     ], 20, [
         'If REMOTE_HOSTNAME does not contain a dot, ".pulsedmedia.com" is appended.',
         'Password can be provided via env: PMSS_USER_TRANSFER_PASSWORD',
-        'DIR must be one component: [A-Za-z0-9._-]+, excluding . and ..',
         'A move that stopped part way is finished by running the same command again (ADR 0411).',
         'A completed move that came up short is pulled again in place with --update (ADR 0412).',
     ], false, ['--help, -h', 'Show this help']);
 
     $optionSpecs = [
-        'into' => ['field' => 'into', 'default' => null, 'expectsValue' => true],
         'force' => ['field' => 'force', 'default' => false, 'expectsValue' => false],
         'update' => ['field' => 'update', 'default' => false, 'expectsValue' => false],
         'main-passes' => ['field' => 'mainPasses', 'default' => 31, 'expectsValue' => true, 'range' => [1, 500]],
@@ -71,10 +74,6 @@ function pmssUserTransferParseCli(array $argv): array
                 throw new RuntimeException('Option --'.$key.' does not accept a value', 1);
             }
             $options[$spec['field']] = true;
-            continue;
-        }
-        if ($key === 'into') {
-            $options['into'] = pmssUserTransferValidateInto($value);
             continue;
         }
         if (!is_string($value) || $value === '') {
@@ -120,9 +119,9 @@ function pmssUserTransferParseCli(array $argv): array
         throw new RuntimeException('Invalid hostname', 1);
     }
 
-    // --update keeps newer target files, --force replaces them and --into writes beside them: one rule per run.
-    if ($options['update'] && ($options['force'] || $options['into'] !== null)) {
-        throw new RuntimeException('Option --update cannot be combined with --force or --into', 1);
+    // --update keeps newer target files and --force replaces them: one rule per run.
+    if ($options['update'] && $options['force']) {
+        throw new RuntimeException('Option --update cannot be combined with --force', 1);
     }
 
     if ($options['sleepMin'] < 0 || $options['sleepMax'] < 0) {
@@ -144,10 +143,6 @@ function pmssUserTransferParseCli(array $argv): array
 
     foreach (['mainPasses', 'finalPasses', 'sleepMin', 'sleepMax', 'verifyThreshold', 'dryRun', 'printPassword'] as $field) {
         $cfg[$field] = $options[$field];
-    }
-    // Preserve the legacy configuration shape when recovery was not requested.
-    if ($options['into'] !== null) {
-        $cfg['into'] = $options['into'];
     }
     if ($options['force']) $cfg['force'] = true;
     if ($options['update']) $cfg['update'] = true;

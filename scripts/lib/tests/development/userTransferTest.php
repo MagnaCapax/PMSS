@@ -89,7 +89,8 @@ class UserTransferTest extends TestCase
         } catch (\RuntimeException $e) {
             // Help is a normal exit (code 0) and names every option the parser accepts.
             $this->assertEquals(0, $e->getCode());
-            $this->assertStringContainsAllStrings(['Usage:', 'LOCAL_USERNAME', 'REMOTE_HOSTNAME', '--into', '--force', '--update', '--main-passes',
+            $this->assertStringNotContainsString('--into', $e->getMessage());
+            $this->assertStringContainsAllStrings(['Usage:', 'LOCAL_USERNAME', 'REMOTE_HOSTNAME', '--force', '--update', '--main-passes',
                 '--final-passes', '--sleep-min', '--sleep-max', '--verify-threshold', '--bwlimit', '--no-sleep', '--dry-run',
                 '--print-password', '--help'], $e->getMessage());
         }

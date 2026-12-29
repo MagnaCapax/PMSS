@@ -1,6 +1,12 @@
 <?php
 /** Ordered transfer execution from authentication through durable completion. @license GPL-3.0-only */
 
+/** A migration hands services over; an --update pull leaves the live account running (ADR 0412). */
+function pmssUserTransferRunsHandOver(array $cfg): bool
+{
+    return empty($cfg['update']);
+}
+
 /** Caller owns credentials, scratch cleanup and the two hold flags, including on throwables. */
 function pmssUserTransferExecute(array &$cfg, string $home, array $scratchPaths, string $password, UserConfigStore $transferStore, bool &$sourceHeld, bool &$targetHeld): int
 {
@@ -46,7 +52,7 @@ function pmssUserTransferExecute(array &$cfg, string $home, array $scratchPaths,
     pmssUserTransferSetAsidePikkumiesCheckout($cfg, $source['pikkumies'] ?? null);
     pmssUserTransferRestoreUntouched($cfg, $home, $scratchPaths);
     $lastMainRc = pmssUserTransferRunPasses('Pulling home data', $scratchPaths['expect'], $scratchPaths['mainScript'], $cfg['mainPasses'], $cfg['sleepMin'], $cfg['sleepMax']);
-    // Recovery copies files into a live account; the hand-over of services (Eternals holds, Docker) belongs
+    // An --update pull copies files into a live account; the hand-over of services (Eternals holds, Docker) belongs
     // to a migration only and must never pause, start or hold anything on the live account.
     $recovery = !pmssUserTransferRunsHandOver($cfg);
     if (!$recovery) {

@@ -84,7 +84,6 @@ function pmssUserTransferSetAsidePikkumiesCheckout($cfg, $head) {}
 function pmssUserTransferRecordStart($cfg, $store) {}
 function pmssUserTransferRestoreUntouched($cfg, $home, $paths) {}
 function pmssUserTransferRunPasses($label, $expect, $script, $passes, $min, $max) { $GLOBALS['steps'][] = $label; return 0; }
-function pmssUserTransferRunsHandOver($cfg) { return true; }
 function pmssUserTransferBuildEternalSourceCommand($cfg, $until) { return ''; }
 function pmssUserTransferTargetEternalHold($user, $until) { $GLOBALS['steps'][] = 'target hold'; return $GLOBALS['targetRc']; }
 function pmssUserTransferDockerHandover($cfg, $home, $paths, $recovery) { return 0; }

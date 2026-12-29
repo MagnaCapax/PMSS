@@ -37,7 +37,6 @@ function pmssUserTransferRunPasses($label, ...$args) {
     $GLOBALS['passes'][] = [$label, $args];
     return runStep($label, '');
 }
-function pmssUserTransferRunsHandOver($cfg) { return !isset($cfg['into']); }
 function pmssUserTransferBuildEternalSourceCommand($cfg, $until) { return 'hold:'.$until; }
 function pmssUserTransferTargetEternalHold($user, $until) { return runStep('target hold', (string) $until); }
 function pmssUserTransferDockerHandover(...$args) { return runStep('docker', ''); }
@@ -50,12 +49,12 @@ PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[], ['Validating remote SSH authentication' => 255], ['Reading source ownership ranges' => 255],
     ['Holding source Eternals' => 1], ['target hold' => 1], ['docker' => 1], ['Pulling home data' => 23],
     ['Pulling volatile data' => 12], ['Keeping source Eternals off after transfer' => 255], ['record' => 1],
-    ['Probing target account user namespace' => 1], ['recovery' => 1], ['printPassword' => 1]] as $failures) {
+    ['Probing target account user namespace' => 1], ['update' => 1], ['printPassword' => 1]] as $failures) {
     $GLOBALS['failures'] = $failures;
     $GLOBALS['steps'] = $GLOBALS['writes'] = $GLOBALS['logs'] = $GLOBALS['passes'] = [];
     $cfg = ['localUser' => 'fixtur01', 'remoteUser' => 'fixtur02', 'printPassword' => false,
         'mainPasses' => 7, 'finalPasses' => 3, 'sleepMin' => 11, 'sleepMax' => 29];
-    if (isset($failures['recovery'])) $cfg['into'] = 'old-copy';
+    if (isset($failures['update'])) $cfg['update'] = true;
     $cfg['printPassword'] = isset($failures['printPassword']);
     $paths = array_combine(['expect', 'authProbe', 'identityProbe', 'namespaceProbe', 'mainScript',
         'finalScript', 'sourceHoldScript', 'sourceReleaseScript'],

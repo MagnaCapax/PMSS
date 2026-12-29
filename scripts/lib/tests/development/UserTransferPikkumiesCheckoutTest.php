@@ -66,7 +66,7 @@ function pmssBuildUserShellNoPamCommand($user, $command) { return 'account:'.$us
 PHP);
         $script .= <<<'PHP'
 $sha = str_repeat('a', 40); $other = str_repeat('b', 40);
-$cases = ['into' => [['into' => 'old'], $sha, 0, "present=$other"], 'no source folder' => [[], null, 0, "present=$other"],
+$cases = ['update' => [['update' => true], $sha, 0, "present=$other"], 'no source folder' => [[], null, 0, "present=$other"],
     'no target folder' => [[], $sha, 0, ''], 'same commit' => [[], $sha, 0, "present=$sha"],
     'other commit' => [[], $sha, 0, "present=$other"], 'unknown source commit' => [[], '', 0, "present=$sha"],
     'target not a checkout' => [[], $sha, 0, 'present='], 'preinstall finishes' => [[], $sha, 2, "present=$other"],
@@ -91,7 +91,7 @@ foreach ($cases as $name => $case) {
 }
 PHP);
         $r = $this->pmssRunInlinePhpJson($script);
-        foreach (['into' => 0, 'no source folder' => 0, 'no target folder' => 1, 'same commit' => 1, 'other commit' => 2,
+        foreach (['update' => 0, 'no source folder' => 0, 'no target folder' => 1, 'same commit' => 1, 'other commit' => 2,
             'unknown source commit' => 2, 'target not a checkout' => 2, 'preinstall finishes' => 2, 'preinstall hangs' => 0,
             'read fails' => 1, 'rename fails' => 2] as $name => $calls) {
             $this->assertSame($calls, $r[$name][0], $name);

@@ -80,17 +80,11 @@ function pmssUserTransferMain(array $argv): int
 
         // Dry runs should be fully non-interactive and avoid writing temp scripts.
         if ($cfg['dryRun']) {
-            if (isset($cfg['into'])) {
-                logMessage('[INFO] Recovery mode: destination /home/'.$cfg['localUser'].'/'.$cfg['into']
-                    .'/, rsync adds --ignore-existing --compare-dest=/home/'.$cfg['localUser'].'/, post-transfer setup skipped');
-            }
             $scratchPaths = pmssUserTransferScratchPaths('/root/pmss-userTransfer-<generated>');
             runStep('Validating remote SSH authentication', pmssBuildCommand($scratchPaths['expect'], [$scratchPaths['authProbe']]));
             pmssUserTransferRunPasses('Pulling home data', $scratchPaths['expect'], $scratchPaths['mainScript'], 1, 0, 0);
             pmssUserTransferRunPasses('Pulling volatile data', $scratchPaths['expect'], $scratchPaths['finalScript'], 1, 0, 0);
-            if (!isset($cfg['into'])) {
-                runStep('Normalising user permissions', pmssBuildCommand('php', [dirname(__DIR__).'/util/userPermissions.php', $cfg['localUser']]));
-            }
+            runStep('Normalising user permissions', pmssBuildCommand('php', [dirname(__DIR__).'/util/userPermissions.php', $cfg['localUser']]));
             logMessage('[SKIP] Dry run complete');
             return 0;
         }

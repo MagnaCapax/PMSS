@@ -1,173 +1,102 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 3).'/lib/userTransfer.php';
 
-/** Recovery mode keeps the live account's existing files and setup intact. */
-class UserTransferIntoTest extends TestCase
+/** The removed side-folder route fails before I/O; every receive stays in the home root. */
+class UserTransferIntoTest extends FunctionObservationTestCase
 {
-    public function testIntoAcceptsOnlyPlainComponentsInBothOptionForms(): void
+    public function testIntoIsRefusedInEveryFormAndCombination(): void
     {
-        $this->assertFalse(array_key_exists('into', \pmssUserTransferParseCli(['transfer', 'target', 'example.com'])));
-        foreach (['old-copy', 'backup.2026', '_old', '.recovery', '0', '-old', 'A_Z-9.'] as $dir) {
-            foreach ([['--into', $dir], ['--into='.$dir]] as $option) {
-                $cfg = \pmssUserTransferParseCli(array_merge(['transfer', 'target', 'example.com'], $option));
-                $this->assertSame($dir, $cfg['into']);
-            }
+        foreach ([['--into', 'old-copy'], ['--into=old-copy'], ['--into'], ['--into='],
+            ['--into', 'old-copy', '--update'], ['--update', '--into=old-copy'],
+            ['--into', 'old-copy', '--force'], ['--force', '--into'],
+            ['--force', '--update', '--into=old-copy']] as $flags) {
+            $this->assertRemoved(array_merge(['transfer', 'target', 'example.com'], $flags));
+        }
+        // Missing/bad positionals, help and invalid earlier options cannot hide the removal message.
+        foreach ([['--into'], ['--help', '--into=x'], ['--main-passes=bad', '--into', 'old-copy'],
+            ['bad_user', 'bad host', '--into=x'], ['--unknown', '--into=x'],
+            ['--main-passes', '--into', 'old-copy']] as $arguments) {
+            $this->assertRemoved(array_merge(['transfer'], $arguments));
         }
     }
 
     public function testIntoRejectsMissingTraversalShellAndWhitespaceValues(): void
     {
         foreach (['', '.', '..', '../old', 'old/next', '/old', 'old/', 'a b', "a\tb", "old\n", "a\0b", 'a\\b',
-            '$(id)', '`id`', 'a;b', 'a:b', 'a*b', 'é'] as $dir) {
-            $this->assertThrowsRuntime(static function () use ($dir): void {
-                \pmssUserTransferParseCli(['transfer', 'target', 'example.com', '--into='.$dir]);
-            }, '[A-Za-z0-9._-]+');
+            '$(id)', '`id`', 'a;b', 'a:b', 'a*b', 'é', 'old-copy', '0', '-old'] as $dir) {
+            $this->assertRemoved(['transfer', 'target', 'example.com', '--into='.$dir]);
         }
-        $this->assertThrowsRuntime(static function (): void {
-            \pmssUserTransferParseCli(['transfer', 'target', 'example.com', '--into']);
-        }, '[A-Za-z0-9._-]+');
     }
 
-    public function testBothRsyncPassesChangeOnlyTheRecoveryDestinationAndOption(): void
+    public function testNoAcceptedConfigCarriesAnIntoKey(): void
+    {
+        foreach ([[], ['--update'], ['--force'], ['--dry-run'], ['--bwlimit=5000'], ['--no-sleep']] as $flags) {
+            $cfg = \pmssUserTransferParseCli(array_merge(['transfer', 'target', 'example.com'], $flags));
+            $this->assertFalse(array_key_exists('into', $cfg));
+        }
+    }
+
+    public function testMainRefusesBeforeHomeOrNetworkWork(): void
+    {
+        $fixture = $this->pmssObservationFunctionsFixture('TransferRemovedIntoFixture', ['pmssUserTransferMain'],
+            'require_once '.var_export(dirname(__DIR__, 2).'/userTransfer.php', true).';'.<<<'PHP'
+class RuntimeException extends \RuntimeException {}
+// The real parser decides; its refusal reaches the copied entry point's own catch in this namespace.
+function pmssUserTransferParseCli($argv) {
+    try { return \pmssUserTransferParseCli($argv); }
+    catch (\RuntimeException $e) { throw new RuntimeException($e->getMessage(), $e->getCode()); }
+}
+function posix_geteuid() { return 0; }
+function pmssUserTransferAssertSafeLocalHome($user) { throw new \LogicException('must refuse before home access'); }
+function runStep(...$args) { throw new \LogicException('must refuse before network access'); }
+function pmssCliReturnWithStderr($message, $rc) { $GLOBALS['message'] = $message; return $rc; }
+PHP
+            , []);
+        $rows = $this->pmssRunInlinePhpJson($fixture.self::pmssObservationRowsSource(<<<'PHP'
+foreach ([['--into', 'old-copy'], ['--into=old-copy'], ['--into'], ['--update', '--into=x'], ['--force', '--into']] as $flags) {
+    $rc = pmssUserTransferMain(array_merge(['transfer', 'target', 'example.com'], $flags));
+    $rows[] = [$rc, $GLOBALS['message']];
+}
+PHP));
+        foreach ($rows as [$rc, $message]) {
+            $this->assertSame(1, $rc);
+            $this->assertStringContainsAllStrings(['--into has been removed', 'same command without --into', '--update'], $message);
+        }
+    }
+
+    public function testPassBuildersAndReceiverNeverSelectASideFolder(): void
     {
         foreach ([false, true] as $namespace) {
-            $cfg = $this->config('/home/target');
-            $cfg['namespaceRsync'] = $namespace;
-            foreach (['pmssUserTransferBuildRsyncMain', 'pmssUserTransferBuildRsyncFinal'] as $builder) {
-                $normal = $builder($cfg);
-                $recovery = $builder($cfg + ['into' => 'old-copy']);
-                $this->assertStringContainsAndOmitsStrings([], ['--ignore-existing', '/home/target/old-copy/'], $normal);
-                $this->assertStringContainsAllStrings(['/home/target/old-copy/', '--ignore-existing'], $recovery);
-                $this->assertStringNotContainsString('--compare-dest', $normal);
-                // Absolute on purpose: a relative basis path breaks delta transfers (rsync rc 23, update discarded).
-                $this->assertStringContainsAndOmitsStrings(['--compare-dest=/home/target/'], ['--compare-dest=..'], $recovery);
-                $this->assertStringContainsAllStrings(['O_NOFOLLOW', 'setpriv --reuid='], $recovery);
+            foreach ([[], ['update' => true], ['force' => true], ['resumeStarted' => '1750000000.5'],
+                ['bwlimit' => 5000], ['into' => 'old-copy'], ['into' => '0', 'update' => true]] as $options) {
+                // Even a stale internal caller cannot select the deleted destination or receiver.
+                $cfg = $options + ['localUser' => 'target', 'remoteUser' => 'target', 'hostname' => 'example.com',
+                    'namespaceRsync' => $namespace, 'receiver' => ['uid' => 1200, 'gid' => 1200, 'home' => '/home/target',
+                        'sourceUid' => 1300, 'sourceGid' => 1300, 'uidMap' => "0 1200 1\n", 'gidMap' => "0 1200 1\n"]];
+                foreach (['pmssUserTransferBuildRsyncMain', 'pmssUserTransferBuildRsyncFinal'] as $builder) {
+                    $script = $builder($cfg);
+                    $this->assertStringContainsAndOmitsStrings(['/home/target/', 'env -u PMSS_USER_TRANSFER_PASSWORD setpriv'],
+                        ['--ignore-existing', '--compare-dest', '/home/target/old-copy/', '/home/target/0/', 'O_NOFOLLOW', 'perl -'], $script);
+                }
+                $this->assertStringContainsAndOmitsStrings(['printf receiver'], ['O_NOFOLLOW', 'perl -', 'old-copy'],
+                    \pmssUserTransferBuildReceiver($cfg, 'printf receiver'));
             }
         }
     }
 
-    public function testDestinationCreatesAndReusesOnlyAccountOwnedDirectories(): void
+    /** Every refused form gives the same in-place routes and a failing exit code. */
+    private function assertRemoved(array $argv): void
     {
-        $home = $this->pmssMakeTempDir('pmss-transfer-into-');
-        foreach (['old', '.old', '0'] as $dir) {
-            $cfg = $this->config($home) + ['into' => $dir];
-            $command = \pmssBuildCommand('sh', ['-c', 'printf recovered > new-file', 'receiver', '/home/target/'.$dir.'/']);
-            for ($pass = 0; $pass < 2; ++$pass) {
-                $result = $this->pmssExecShellCommand(\pmssUserTransferBuildIntoReceiver($cfg, $command));
-                $this->assertSame(0, $result['rc'], $result['output']);
-                $this->assertSame('recovered', file_get_contents($home.'/'.$dir.'/new-file'));
-                $this->assertSame(posix_geteuid(), fileowner($home.'/'.$dir));
-            }
+        try {
+            \pmssUserTransferParseCli($argv);
+            $this->fail('the removed option must refuse');
+        } catch (\RuntimeException $e) {
+            $this->assertSame(1, $e->getCode());
+            $this->assertStringContainsAllStrings(['--into has been removed', 'rerun the same command without --into',
+                'resume an unfinished move in place', '--update', 'account already in use on this server'], $e->getMessage());
         }
-    }
-
-    public function testDestinationRefusesSymlinksDanglingLinksFilesAndForeignOwners(): void
-    {
-        $home = $this->pmssMakeTempDir('pmss-transfer-into-refuse-');
-        $outside = $this->pmssMakeTempDir('pmss-transfer-into-outside-');
-        symlink($outside, $home.'/link');
-        symlink($home.'/missing', $home.'/dangling');
-        file_put_contents($home.'/file', 'live bytes');
-        foreach (['link', 'dangling', 'file'] as $dir) {
-            $cfg = $this->config($home) + ['into' => $dir];
-            $result = $this->pmssExecShellCommand(\pmssUserTransferBuildIntoReceiver($cfg, 'touch must-not-run'));
-            $this->assertTrue($result['rc'] !== 0, $dir.' must be refused');
-            $this->assertStringContainsString('real directory owned by the account', $result['output']);
-        }
-        $this->assertSame('live bytes', file_get_contents($home.'/file'));
-        $this->assertFalse(file_exists($outside.'/must-not-run'));
-        $this->assertFalse(file_exists($home.'/missing'));
-        $cfg = $this->foreignOwnedDestination($home);
-        $result = $this->pmssExecShellCommand(\pmssUserTransferBuildIntoReceiver($cfg, 'true'));
-        $this->assertTrue($result['rc'] !== 0, 'foreign-owned directory must be refused');
-        $this->assertStringContainsString('real directory owned by the account', $result['output']);
-    }
-
-    /** A recovery destination whose owner is not the user running the receiver, for any user id the suite runs as. */
-    private function foreignOwnedDestination(string $home): array
-    {
-        if (posix_geteuid() === 0) {
-            $this->assertTrue(mkdir($home.'/foreign', 0755) && chown($home.'/foreign', 65534), 'cannot make a foreign-owned directory');
-            return $this->config($home) + ['into' => 'foreign'];
-        }
-        // An unprivileged account cannot give a directory away: use a system directory that root owns.
-        foreach (['tmp', 'etc', 'usr'] as $name) {
-            if (fileowner('/'.$name) !== posix_geteuid()) {
-                return $this->config('/') + ['into' => $name];
-            }
-        }
-        $this->fail('no foreign-owned directory found under /');
-    }
-
-    public function testDestinationRemainsPinnedAfterItsNameIsReplaced(): void
-    {
-        $home = $this->pmssMakeTempDir('pmss-transfer-into-swap-');
-        $outside = $this->pmssMakeTempDir('pmss-transfer-into-swap-outside-');
-        $script = 'mv ../old ../pinned && ln -s '.escapeshellarg($outside).' ../old && printf safe > new-file';
-        $command = \pmssBuildCommand('sh', ['-c', $script, 'receiver', '/home/target/old/']);
-        $cfg = $this->config($home) + ['into' => 'old'];
-        $result = $this->pmssExecShellCommand(\pmssUserTransferBuildIntoReceiver($cfg, $command));
-        $this->assertSame(0, $result['rc'], $result['output']);
-        $this->assertSame('safe', file_get_contents($home.'/pinned/new-file'));
-        $this->assertFalse(file_exists($outside.'/new-file'));
-    }
-
-    public function testRecoveryRsyncPreservesExistingFilesAndAddsMissingFiles(): void
-    {
-        if ($this->pmssExecShellCommand('command -v rsync')['rc'] !== 0) throw new SkipTest('requires rsync');
-        $home = $this->pmssMakeTempDir('pmss-transfer-into-rsync-');
-        $source = $this->pmssMakeTempDir('pmss-transfer-into-source-');
-        $this->pmssWriteFile($home.'/old/existing', 'live bytes');
-        $this->pmssWriteFile($home.'/existing', 'live home bytes');
-        $this->pmssWriteFile($source.'/existing', 'old bytes');
-        $this->pmssWriteFile($source.'/missing', 'recovered bytes');
-        $inode = fileinode($home.'/old/existing');
-        $command = \pmssBuildCommand('rsync', ['-a', '--ignore-existing', $source.'/', '/home/target/old/']);
-        $cfg = $this->config($home) + ['into' => 'old'];
-        $result = $this->pmssExecShellCommand(\pmssUserTransferBuildIntoReceiver($cfg, $command));
-        $this->assertSame(0, $result['rc'], $result['output']);
-        $this->assertSame('live bytes', file_get_contents($home.'/old/existing'));
-        $this->assertSame($inode, fileinode($home.'/old/existing'));
-        $this->assertSame('live home bytes', file_get_contents($home.'/existing'));
-        $this->assertSame('recovered bytes', file_get_contents($home.'/old/missing'));
-        $this->assertFalse(file_exists($home.'/missing'));
-    }
-
-    public function testRecoveryNeverHandsServicesOverOnTheLiveAccount(): void
-    {
-        $cfg = $this->config('/home/target');
-        $this->assertTrue(\pmssUserTransferRunsHandOver($cfg));
-        $this->assertFalse(\pmssUserTransferRunsHandOver($cfg + ['into' => 'old-copy']));
-        // With no hold taken, a failed or interrupted recovery leaves the live account's Eternals untouched.
-        $plan = \pmssUserTransferEternalCleanupPlan(false, false, false);
-        $this->assertFalse($plan['holdTarget']);
-        $this->assertFalse($plan['releaseTarget']);
-        $this->assertFalse($plan['releaseSource']);
-    }
-
-    public function testPostSetupRunsOnlyWithoutInto(): void
-    {
-        $home = $this->pmssMakeTempDir('pmss-transfer-into-setup-');
-        $this->pmssWriteFile($home.'/.trafficLimit', '100');
-        $this->pmssWriteFile($home.'/.config/qBittorrent/categories.json', '{"live":{"save_path":"/live"}}');
-        $cfg = $this->config($home);
-        foreach ([null, 'old', '0'] as $into) {
-            [, $output] = $this->pmssCaptureStdout(static function () use ($cfg, $into, $home): void {
-                \pmssUserTransferPostSetup($cfg + ['into' => $into], $home, \pmssUserTransferScratchPaths($home.'/scratch'));
-            }, ['PMSS_DRY_RUN' => '1', 'PMSS_LOG_DIR' => $home]);
-            if ($into === null) $this->assertStringContainsString('Normalising user permissions', $output);
-            else $this->assertSame('', $output);
-        }
-        $this->assertSame('100', file_get_contents($home.'/.trafficLimit'));
-    }
-
-    private function config(string $home): array
-    {
-        return ['localUser' => 'target', 'remoteUser' => 'target', 'hostname' => 'example.com',
-            'verifyThreshold' => 90, 'receiver' => ['uid' => posix_geteuid(), 'gid' => posix_getegid(),
-                'home' => $home, 'sourceUid' => 1300, 'sourceGid' => 1300,
-                'uidMap' => '0 '.posix_geteuid().' 1', 'gidMap' => '0 '.posix_getegid().' 1']];
     }
 }

@@ -145,10 +145,9 @@ class UserTransferPayloadCharacterizationTest extends TestCase
             [[], [], " --usermap='2200:0' --groupmap='2300:0'", '', '/home/fixtur01/'],
             [['namespaceRsync' => true], [], " --rsync-path='unshare --map-auto --map-root-user rsync'", '', '/home/fixtur01/'],
             [['bwlimit' => 50], ['-R'], " --usermap='2200:0' --groupmap='2300:0'", " '-R' '--bwlimit=50'", '/home/fixtur01/'],
-            [['into' => 'old-copy'], [], " --usermap='2200:0' --groupmap='2300:0'", " '--ignore-existing' '--compare-dest=/home/fixtur01/'", '/home/fixtur01/old-copy/'],
-            [['namespaceRsync' => true, 'into' => 'old-copy', 'bwlimit' => 0], ['--ignore-missing-args'],
+            [['namespaceRsync' => true, 'bwlimit' => 0], ['--ignore-missing-args'],
                 " --rsync-path='unshare --map-auto --map-root-user rsync'",
-                " '--ignore-missing-args' '--bwlimit=0' '--ignore-existing' '--compare-dest=/home/fixtur01/'", '/home/fixtur01/old-copy/'],
+                " '--ignore-missing-args' '--bwlimit=0'", '/home/fixtur01/'],
         ] as [$overrides, $options, $mapping, $expectedOptions, $destination]) {
             $cfg = $overrides + self::CONFIG + ['receiver' => ['sourceUid' => 2200, 'sourceGid' => 2300]];
             $expected = self::HEADER.'rsync -aHAX --numeric-ids --stats --one-file-system --sparse'.$mapping

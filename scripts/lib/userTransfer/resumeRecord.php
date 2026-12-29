@@ -18,13 +18,13 @@ function pmssUserTransferValidateStarted(array $payload): void
     throw new RuntimeException('Cannot read transfer start history; refusing transfer', 1);
 }
 
-/** Select copy semantics before generating scripts; neither force nor recovery is a resume. */
+/** Select copy semantics before generating scripts; force is never a resume. */
 function pmssUserTransferConfigureResume(array &$cfg, UserConfigStore $store): void
 {
     unset($cfg['resumeStarted']);
     $payload = pmssUserTransferCompletionPayload($cfg, $store);
     $key = pmssUserTransferSourceKey($cfg);
-    if (!isset($cfg['into']) && empty($cfg['force'])
+    if (empty($cfg['force'])
         && !array_key_exists($key, $payload['userTransferCompleted'] ?? [])
         && isset($payload['userTransferStarted'][$key])) {
         // The source is still the live account of an unfinished move, so keeping the target's state would be wrong.
@@ -44,7 +44,7 @@ function pmssUserTransferStartTime(): string
 }
 
 /**
- * After the age guard, persist before any home write; recovery invalidates only its source.
+ * After the age guard, persist before any home write; keep the first start.
  * --update records no start: a later resume would restore the live files untouched since it over newer ones.
  */
 function pmssUserTransferRecordStart(array $cfg, UserConfigStore $store): void
@@ -52,13 +52,8 @@ function pmssUserTransferRecordStart(array $cfg, UserConfigStore $store): void
     if (!empty($cfg['dryRun']) || !empty($cfg['update'])) return;
     $payload = pmssUserTransferCompletionPayload($cfg, $store);
     $key = pmssUserTransferSourceKey($cfg);
-    if (isset($cfg['into'])) {
-        if (!isset($payload['userTransferStarted'][$key])) return;
-        unset($payload['userTransferStarted'][$key]);
-    } else {
-        if (isset($payload['userTransferStarted'][$key])) return;
-        $payload['userTransferStarted'][$key] = pmssUserTransferStartTime();
-    }
+    if (isset($payload['userTransferStarted'][$key])) return;
+    $payload['userTransferStarted'][$key] = pmssUserTransferStartTime();
     if (!$store->set($cfg['localUser'], $payload)) {
         throw new RuntimeException('Cannot save transfer start history; refusing transfer', 1);
     }

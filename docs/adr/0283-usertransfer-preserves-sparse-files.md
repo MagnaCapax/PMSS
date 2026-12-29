@@ -5,6 +5,7 @@ Category: data
 
 ## Status
 Accepted.
+ADR 0414 removes `--into`; every remaining pass still preserves sparse files.
 
 ## Context
 userTransfer pulls an account home with `rsync -aHAX`. Without `--sparse`,

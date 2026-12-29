@@ -117,8 +117,8 @@ Firmware installed during an update loads at the next boot.
 For a transfer, provision the target account with the same `gpuEnabled` policy:
 the source's root-owned store is not copied through the account login, and home
 files cannot set this policy. Normal transfers reapply the target store's deny
-rules before restarting transferred services; `--into` recovery leaves setup
-untouched. Already-open GPU descriptors remain usable until their processes
+rules before restarting transferred services, including after an `--update` pull.
+Already-open GPU descriptors remain usable until their processes
 close them. ADR 0096 also documents the console-seat ACL reset limitation and
 the real-hardware acceptance checks.
 

@@ -1121,7 +1121,7 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     including the hold and listing exit codes. Listing failure does not prevent
     retries or replace the hold result. Exhausted retries abort before final
     copying; existing source-release and target-hold cleanup still applies (#1333).
-  - Before the first main pass of a migration (never with `--into`), when the source
+  - Before the first main pass of a migration (never with `--update`), when the source
     home has `~/.mcxPikkumies`, the target's own checkout, usually the clone its
     preinstall made at account creation, is renamed to `~/.mcxPikkumies.kept-<UTC>`
     as the account, unless its HEAD equals the source's (read by the identity
@@ -1155,17 +1155,16 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   - Successful normal migrations save a UTC timestamp under
     `userTransferCompleted["<lowercase-source-host>/<remote-account>"]` in the
     canonical root-owned user store, preserving earlier sources. A failed save
-    returns nonzero without reporting completion. `--into` skips both new guards
-    and never records a migration. Dry runs check stored history but perform no
+    returns nonzero without reporting completion. Dry runs check stored history but perform no
     timestamp scans or completion writes. Fresh provisioning files or clock skew
     can trigger the age guard on a first migration; review before using `--force`.
     No records are backfilled, and DNS aliases are distinct source keys (ADR 0214).
   - An unfinished move is finished by running the same command again (ADR 0411).
-    An in-place run records `userTransferStarted["<lowercase-source-host>/<remote-account>"]`
+    A move (not `--update` or a dry run) records `userTransferStarted["<lowercase-source-host>/<remote-account>"]`
     (target wall-clock seconds with microseconds, a decimal string) in the same
     root-owned store after the age guard passed and before the first write into
     the home; later runs never move it, a failed write or malformed map refuses.
-    A run without `--into`/`--force` whose source key has a start record and no
+    A run without `--force` whose source key has a start record and no
     completion record resumes: it skips the age guard, its main pass adds
     `--update` (a target file newer than the source's copy is kept), and the final
     pass is unchanged (the source's volatile state, as on a first run). Before the
@@ -1176,8 +1175,7 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     kept in the private scratch root and fed to the account rsync on standard input
     (`--from0 --files-from=- --ignore-missing-args`). A failed scan or restore
     refuses before the main passes; paths are never logged. Completion removes the
-    start record; a start record of another source key is not a resume; `--into`
-    removes its source key's record before its first pass; `--force` copies as
+    start record; a start record of another source key is not a resume; `--force` copies as
     before and records the start.
   - `--update` pulls again in place into an account in use on the target (ADR 0412):
     a completed source or a target with newer files is not refused, and the main
@@ -1185,23 +1183,14 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     target file is kept, nothing is deleted). Nothing is handed over (no Eternals
     holds, no Docker stop or start, no Pikkumies checkout set-aside); post-transfer
     setup runs. It writes no start record, records completion on success, is refused
-    with `--force` or `--into`, and is refused on an unfinished move (the same command
+    with `--force`, and is refused on an unfinished move (the same command
     without it resumes). The completed and newer-target refusals name `--update` (and
-    `--force`), not `--into`.
-  - `--into DIR` (or `--into=DIR`) recovers into `/home/LOCAL_USERNAME/DIR/`
-    with `--ignore-existing` and `--compare-dest=/home/LOCAL_USERNAME/` on every rsync pass, so a
-    file the live home already holds unchanged is not copied again. `DIR` must be one plain
-    component matching `[A-Za-z0-9._-]+`, excluding `.` and `..`; invalid values
-    are refused before network access or filesystem changes. For example:
-    `/scripts/util/userTransfer.php fixtur01 old-host.example --into old-copy`.
-    The receiver creates a missing directory as the account with mode `0700`,
-    refuses links, non-directories and foreign owners, and pins the checked
-    inode as its working directory (ADR 0092). Existing files are skipped;
-    existing directories under the recovery directory can receive rsync metadata.
-    Post-transfer setup (permissions, session rewrites, category merge, restarts
-    and completeness checks) is skipped because the live account is already set
-    up. Authentication, pass counts, logging, quota and the remaining hand-over
-    flow retain their existing behavior. Omitting `--into` retains normal transfer.
+    `--force`).
+  - `--into` is removed (ADR 0414). Bare, split-value and `=value` forms fail before
+    network access, naming the in-place routes: rerun the same command without it
+    to resume an unfinished move (ADR 0411), or add `--update` for an account already
+    in use on this server (ADR 0412). All passes receive into the home root.
+    Folders made by earlier runs remain untouched as customer data.
   - `--bwlimit KIBPS` (or `--bwlimit=KIBPS`) adds `--bwlimit=KIBPS` to every
     rsync pass, an integer 1..10000000 in KiB/s; rsync forwards it to the source
     sender. Omitted, rsync runs unlimited and the configuration shape is

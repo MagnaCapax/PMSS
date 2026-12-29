@@ -15,14 +15,6 @@ function pmssUserTransferBuildRsyncCommand(
         // rsync forwards the cap to the remote sender; on cgroup v1 nothing else bounds buffered target writes.
         $rsyncOptions[] = '--bwlimit='.(int) $cfg['bwlimit'];
     }
-    if (isset($cfg['into'])) {
-        $destination .= pmssUserTransferValidateInto($cfg['into']).'/';
-        $rsyncOptions[] = '--ignore-existing';
-        // Unchanged files the live home already holds are not copied twice. The path is absolute on purpose: with a
-        // relative '..' a delta transfer uses the differing live file as its basis and rsync discards the update
-        // ("failed verification", rc 23), while a local whole-file copy hides it.
-        $rsyncOptions[] = '--compare-dest=/home/'.$cfg['localUser'].'/';
-    }
     $options = pmssCommandArgvShellQuote(array_map(static function (string $option): string { return $option; }, $rsyncOptions));
     $arguments = array_map(static function (string $item): string {
         return '--exclude='.escapeshellarg($item);
@@ -103,8 +95,8 @@ function pmssUserTransferRsyncPass(array $cfg, bool $final = false): array
     ], $targetOwned);
     $sources = [''];
     // Newer target files are kept on a resume's main pass (ADR 0411) and on every --update pass, whose target is the live
-    // account (ADR 0412); --into and --force never take --update.
-    $keepNewer = !isset($cfg['into']) && empty($cfg['force']) && (!empty($cfg['update']) || (!$final && isset($cfg['resumeStarted'])));
+    // account (ADR 0412); --force never takes --update.
+    $keepNewer = empty($cfg['force']) && (!empty($cfg['update']) || (!$final && isset($cfg['resumeStarted'])));
     $options = $keepNewer ? ['--update'] : [];
     if ($final) {
         $sources = ['session', 'www/rutorrent/share', '.lighttpd/custom', '.lighttpd/custom.d',
@@ -114,7 +106,7 @@ function pmssUserTransferRsyncPass(array $cfg, bool $final = false): array
             '/.billingServiceId', '/.billingClientId', '/.mcxPikkumies/pikkumies/local/eternals.hold'];
         $options = array_merge(['-R', '--ignore-missing-args'], $options);
     }
-    // --bwlimit and the --into recovery options are added by pmssUserTransferBuildRsyncCommand for every caller.
+    // --bwlimit is added by pmssUserTransferBuildRsyncCommand for every caller.
     return ['sources' => $sources, 'excludes' => $excludes, 'options' => $options];
 }
 

@@ -8,6 +8,7 @@ Category: security
 Accepted for the original flows, the account-level webroot operations, and
 the userTransfer receiver below. Remaining root operations retain their
 existing behavior.
+ADR 0414 removes `userTransfer --into` and its recovery receiver; the other boundaries below remain in force.
 
 ## Context
 
