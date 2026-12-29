@@ -43,6 +43,12 @@ Read-only view reports malformed stored ports without the mutation failure audit
 These are behavior boundaries for future consolidation, alongside the shared
 transaction and reservation traversal described in [ADR 0183](adr/0183-service-port-assignment-transaction-boundary.md).
 
+Assignment path guards, context resolution and persistence remain in `state.php`;
+`assignment.php` owns the locked transaction and release. This restores their
+placement before commit `391afb747`: combining them made the account-path scan's
+file-wide dataflow confuse a reservation context's `dir` field with an account
+home. Helper bodies, runtime behavior, scan rules and baseline remain unchanged.
+
 The 2026-12-18 architectural simplification survey rechecked this subsystem
 alongside older resource/traffic processing, cgroup CLI planning, host-statistics
 parsing, storage reporting and diagnostic collection modules. The allocator
