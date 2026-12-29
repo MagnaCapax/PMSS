@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 final class RuntimeTtyProbeEvidenceSafetyTest extends TextContainerTestCase
 {
@@ -79,8 +80,7 @@ PHP));
     /** A probe cannot consume a retired handle or certify it with stale boolean evidence. */
     public function testRetirementDuringAvailabilityOrProbeUsesCallerFallback(): void
     {
-        $this->assertSame([20, []], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$failures = []; $count = 0;
+        $this->assertSame([20, []], $this->pmssRunInlinePhpJson($this->fixtureScript().\pmssTestingJsonReportSource(<<<'PHP'
 foreach ([['stream_isatty', 'posix_isatty'], ['posix_isatty']] as $available) {
     $probe = $available[0];
     $stages = $probe === 'stream_isatty' ? ['stream_isatty', 'probe']
@@ -103,7 +103,6 @@ foreach ([['stream_isatty', 'posix_isatty'], ['posix_isatty']] as $available) {
         }
     }
 }
-echo json_encode([$count, $failures]);
-PHP));
+PHP, '[$count, $failures]', '$failures = []; $count = 0;')));
     }
 }

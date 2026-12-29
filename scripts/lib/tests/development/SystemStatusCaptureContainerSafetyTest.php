@@ -31,18 +31,16 @@ PHP, ['observe', 'operationObserve', 'warningsThrow'], [], true);
     public function testMalformedContainersCannotSupplyOutputOrInvokeLookupHooks(): void
     {
         $this->assertSame([[[], 0, 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().TextContainerTestCase::pmssTextContainerSource('tool 1.0', <<<'PHP'
+            $this->fixtureScript().TextContainerTestCase::pmssTextContainerRowsSource('tool 1.0', <<<'PHP'
     $arrayLike = new class(['stdout' => 'tool 1.0']) extends \ArrayObject {
         public $calls = 0;
         public function offsetExists($key): bool { ++$this->calls; throw new \Error('unexpected capture lookup'); }
     };
-    $failures = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', 'capture'],
         array_values($containers), [$arrayLike, new \ArrayObject(['stdout' => 'tool 1.0'])]) as $index => $response) {
-        if (runObserve($response) !== ['', [['capture', 'fixture version', 15]]]) $failures[] = $index;
+        if (runObserve($response) !== ['', [['capture', 'fixture version', 15]]]) $rows[] = $index;
     }
-    return [$failures, ftell($stream), $arrayLike->calls];
-PHP)));
+PHP, [], 'conversion fault', '[$rows, ftell($stream), $arrayLike->calls]')));
     }
 
     public function testNativeArraysStillRejectMalformedOutputWithoutConversionOrConsumption(): void

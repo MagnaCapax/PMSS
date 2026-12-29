@@ -1453,6 +1453,9 @@ Test fixtures call constructors and shared helpers directly when a private
 adapter adds no policy. Single-use setup and assertions stay with their scenario,
 preserving fixture bytes, strict comparisons, stderr redirection and sandbox skips.
 Benchmark fixtures inline six value bindings and reuse the shared cleanup-row envelope.
+TTY retirement, RAID, device and space capture reports reuse `pmssTestingJsonReportSource()`;
+status capture lookup reports reuse `pmssTextContainerRowsSource()`. Seven local report
+envelopes are removed; report shapes, JSON flags, cleanup and test names are preserved.
 Panel-index source copies use private constants; mount paths, Python stub PATHs
 and preflight log captures compose the shared fixture helpers at their scenarios.
 Tar headers stay with archive assembly; traffic CLI case tables and panel-asset

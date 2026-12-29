@@ -72,7 +72,7 @@ PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
             ['timestamp' => 'fixture', 'kind' => 'fs', 'device' => '/',
                 'severity' => 'ok', 'flags' => [], 'metrics' => ['total_bytes' => 3686400,
                     'free_bytes' => 409600, 'free_percent' => 11.1, 'inode_free_percent' => 90.0]],
-        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        ], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 // Missing the inode-free capture must not produce partial free-space metrics.
 $captures = [0 => 'unused', 1 => '4096', 2 => '1000', 3 => '200', 4 => '100', 5 => '1000'];
 $calls = 0;
@@ -80,8 +80,7 @@ $capture = static function ($command, $timeout) use (&$calls) {
     $GLOBALS['override'] = ++$calls === 1;
     return ['rc' => 0, 'stdout' => '4096 1000 200 100 1000 900'];
 };
-echo json_encode(pmssStorageHealthSnapshotSpace('fixture', ['/fixture/mount', '/'], $capture), JSON_PRESERVE_ZERO_FRACTION);
-PHP));
+PHP, 'pmssStorageHealthSnapshotSpace(\'fixture\', [\'/fixture/mount\', \'/\'], $capture), JSON_PRESERVE_ZERO_FRACTION', '')));
     }
 
     public function testMatcherThrowablesRetainTheirIdentity(): void

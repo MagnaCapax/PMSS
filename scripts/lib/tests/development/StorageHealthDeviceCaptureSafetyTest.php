@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class StorageHealthDeviceCaptureSafetyTest extends InputObservationTestCase
@@ -68,7 +69,7 @@ PHP)));
     public function testNativeCapturesRetainTemperatureUnitsBoundsAndHealthPrecedence(): void
     {
         $this->assertSame([['PASSED', 2, ['pending_sectors']],
-            [0, 70, 69, 27, 343, null, null], [343, 343, 343, 343, 70]], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            [0, 70, 69, 27, 343, null, null], [343, 343, 343, 343, 70]], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $smart = parseObserve('smart');
 $rows = [];
 foreach (['temperature : 0', 'temperature : 343 K', 'temperature : 69 C',
@@ -78,8 +79,7 @@ $units = [];
 $nvme = 'temperature : 343 K';
 foreach ([[1 => '343'], [1 => '343', 2 => null], [1 => '343', 2 => ''],
     [1 => '343', 2 => 'c'], [1 => '343', 2 => 'k']] as $capture) $units[] = parseObserve('nvme')[0];
-echo json_encode([$smart, $rows, $units]);
-PHP));
+PHP, '[$smart, $rows, $units]', '')));
     }
 
     /** Guards must not wrap or replace exceptions thrown by the observation boundary. */
