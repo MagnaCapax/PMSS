@@ -10,21 +10,21 @@ generated executable tokens and all 84 test method IDs. Runtime LOC delta: 0;
 test PHP delta: -10; duplicated preparation sites: -10; behavior concepts delta: 0.
 Devbox checks changed-file PHP syntax; test execution stays on the testing VM/CI.
 
-The 2026-12-28 mode-4 survey inventoried 5,807 tracked paths and compared
-six-significant-line windows across 2,814 non-binary text candidates outside
-selected bundled, documentation and generated-asset paths. Variable-normalized
-matches spanning three files selected customer facade preflights, proxy output
-also present in expectations, and Debian package baselines. The facade preflights
-remain local under [ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md).
-Function-body comparisons across 2,577 PHP files selected fixture patterns;
-extending the observation-row builder would select at least 308 directly naming
-test files, exceeding the lane's 100-test limit. Reviewed case loops also retain
-post-loop cleanup or compound reports that the existing case-row builder cannot
-emit unchanged. These comparisons do not exclude other duplication. No safe,
-substantial consolidation was established; the uncertainty stop applies.
-Cumulative runtime LOC delta: 0; concepts delta: 0; consolidation remains unmet.
-Only this record changed; verification is diff/whitespace review, with test
-execution left to the testing VM/CI. Cooling and protected harness files stay intact.
+The 2026-12-29 mode-4 survey inventoried 5,810 tracked paths and compared
+six/eight-significant-line windows across 2,695 PHP, shell, JavaScript and shebang
+source files outside selected bundled trees, plus normalized PHP function bodies
+including embedded fixture declarations. Matches selected facade fallback loaders,
+argument quoting and fixture builders. Facade loaders retain the compatibility
+branch documented in [ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md);
+the quoting copies span customer support, operator code and the protected harness.
+The input-fixture helper has 138 directly naming test files and the observation
+assembler has 301, exceeding the lane's 100-test limit for shared-helper changes.
+Reviewed row builders also retain compound reports, JSON flags or qualified JSON
+calls that the existing row assembler cannot emit unchanged. These comparisons
+neither prove equivalence nor exclude other duplication. No safe, substantial
+consolidation was established; the uncertainty stop applies. Cumulative runtime
+LOC delta: 0; concepts delta: 0; consolidation remains unmet. Only this record
+changed; diff/whitespace review applies, with tests left to the testing VM/CI.
 
 `RuntimeLockCleanupSafetyTest` exercises acquisition and release with failed or
 malformed close results, exceptions and errors before or after stream retirement,
