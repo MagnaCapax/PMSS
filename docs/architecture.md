@@ -90,6 +90,16 @@ Keep the canonical installer/update details under `docs/install.md` and
   recorded in the resource-statistics contracts. WireGuard bootstrap preserves
   separate restore/remove recovery after a failed public-key write. No safe,
   substantial simplification was established in these inspected paths.
+  A further runtime-size inventory included older operator libraries and customer
+  entrypoints. Source review covered cgroup counter acquisition/projection,
+  statistics processors/reports, quota aggregation and systemd slice setup.
+  `resources/v1.php` already traverses scalar and key/value sources together;
+  billing retains atomic IO and hierarchical memory while telemetry keeps
+  partial IO and local memory (see the resource-statistics contracts).
+  `systemdSlicesEnsure.php` already delegates sizing, mount policy, managed
+  drop-ins, aggregate memory and live refresh to focused modules. These paths
+  established no additional safe, substantial concept reduction; the report
+  acquisition differences are recorded in the mode-3 recheck below.
   No safe, substantial net-negative arc was established within 20 files/2,000
   changed lines; the uncertainty stop applies. Runtime LOC delta: 0; concepts
   delta: 0; no behavior lock added; the simplification objective remains unmet.
