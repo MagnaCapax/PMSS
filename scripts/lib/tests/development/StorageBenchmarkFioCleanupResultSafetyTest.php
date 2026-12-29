@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 class StorageBenchmarkFioCleanupResultSafetyTest extends StorageBenchmarkFioTestCase
 {
@@ -24,8 +25,7 @@ PHP)));
 
     public function testEveryQuotingFaultReleasesOutputWithFinallyPrecedence(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$validCases = true;
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 // Name, target, mode, both optional block sizes, then output are quoted after acquisition.
 $values = ['fixture', '/fixture/data', 'read', '4k', '4k/100', '/fixture/fio.json'];
 foreach (range(1, 6) as $position) foreach (caseKinds(['quote:'.$position => 'quoting fault']) as $type) {
@@ -43,8 +43,7 @@ foreach (range(1, 6) as $position) foreach (caseKinds(['quote:'.$position => 'qu
             === [null, true, $expected] && $validCases;
     }
 }
-echo json_encode([$validCases]);
-PHP));
+PHP, 'validCases')));
     }
 
     public function testFailedOrMalformedRemovalResultsCannotPublishMeasurements(): void

@@ -1,5 +1,11 @@
 # Refactoring Guidelines
 
+Five reader, cleanup, benchmark and RAID suites share accumulator initialization
+and JSON reporting through the existing report builders at eight sites. Cases,
+assertions, test names and report-before-close ordering remain intact. Runtime LOC
+delta: 0; test PHP delta: -16; duplicate assembly sites: -8; behavior concepts: 0.
+Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
 Five logging, watchdog, Docker-stop, discovery and ruTorrent row fixtures fold
 independent setup into their existing row assembler, removing five source-string
 boundaries. Cases, assertions, cleanup and test names stay intact. Runtime LOC

@@ -15,7 +15,6 @@ $stream = fopen('php://memory', 'w+');
 $object = new class(new \Error('unexpected offset inspection')) extends \PmssTestingOffsetTrap {
     public function __toString(): string { throw new \Error('unexpected conversion'); }
 };
-$valid = true;
 foreach ([null, false, true, 0, 1, 1.5, '', 'capture', [], [0 => 'unused'], $object, $stream] as $capture) {
     foreach (['bitmap' => null, 'members' => null, 'array' => [], 'activity' => ['degraded']] as $target => $expected) {
         $valid = $valid && parseObserve($target) === $expected;
@@ -23,7 +22,7 @@ foreach ([null, false, true, 0, 1, 1.5, '', 'capture', [], [0 => 'unused'], $obj
 }
 $untouched = is_resource($stream) && ftell($stream) === 0;
 fclose($stream);
-PHP, '[$valid, $untouched]', '')));
+PHP, '[$valid, $untouched]', '$valid = true;')));
     }
 
     public function testMissingAndNonTextRequiredFieldsRetainUnavailableResults(): void

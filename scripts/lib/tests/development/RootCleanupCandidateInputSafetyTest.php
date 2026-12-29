@@ -10,13 +10,12 @@ class RootCleanupCandidateInputSafetyTest extends InputObservationTestCase
     /** Missing or non-array classes must not be iterated, converted or inspected. */
     public function testMalformedClassMapsAreEmptyWithoutConsumingResources(): void
     {
-        $this->assertSame([true, true, 0], $this->fixture(<<<'PHP'
+        $this->assertSame([true, true, 0], $this->fixture(\pmssTestingJsonReportSource(<<<'PHP'
 $stream = fopen('php://memory', 'w+');
 $object = new class extends \ArrayObject {
     public function getIterator(): \Iterator { throw new \Error('unexpected iteration'); }
     public function __toString(): string { throw new \Error('unexpected conversion'); }
 };
-$valid = true;
 foreach ([null, false, true, 0, 1, 1.5, '', 'candidates', $object, $stream] as $map) {
     foreach (['rotated_logs', 'atop_logs', 'distupgrade_tmp'] as $kind) {
         [$freed, $events] = candidateObserve($kind, $map);
@@ -24,26 +23,21 @@ foreach ([null, false, true, 0, 1, 1.5, '', 'candidates', $object, $stream] as $
     }
 }
 $valid = pmssSafeRootCleanupApply([], 200) === $emptyFreed && $valid;
-echo json_encode([$valid, is_resource($stream), ftell($stream)]);
-fclose($stream);
-PHP));
+PHP, '[$valid, is_resource($stream), ftell($stream)]', '$valid = true;').'fclose($stream);'));
     }
 
     /** Unknown or negative bytes cannot authorize deletion; later usable entries survive. */
     public function testMalformedByteCountsSkipOnlyTheAffectedCandidate(): void
     {
-        $this->assertSame([true, true, 0], $this->fixture(<<<'PHP'
+        $this->assertSame([true, true, 0], $this->fixture(\pmssTestingJsonReportSource(<<<'PHP'
 $stream = fopen('php://memory', 'w+');
 $trap = \pmssTestingStringableValue('', new \Error('unexpected conversion'));
-$valid = true;
 foreach ([null, false, true, -1, 0.0, 7.5, INF, -INF, NAN, '', '0', '7', [], [7], $trap, $stream] as $size) {
     foreach (['rotated_logs', 'atop_logs', 'distupgrade_tmp', 'security'] as $kind) {
         $valid = candidateMatches($kind, ['/fixture/rejected' => $size, '/fixture/kept' => 7], 7) && $valid;
     }
 }
-echo json_encode([$valid, is_resource($stream), ftell($stream)]);
-fclose($stream);
-PHP));
+PHP, '[$valid, is_resource($stream), ftell($stream)]', '$valid = true;').'fclose($stream);'));
     }
 
     /** Refuse integer, empty and corrupt keys before even the security age comparator. */
@@ -75,8 +69,7 @@ PHP)));
     /** Filtering retains discovery order, while security logs retain their independent age order. */
     public function testValidNeighboursKeepTheirRemovalOrder(): void
     {
-        $this->assertSame([true, true], $this->fixture(<<<'PHP'
-$valid = true;
+        $this->assertSame([true, true], $this->fixture(\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['rotated_logs', 'atop_logs', 'distupgrade_tmp'] as $kind) {
     [$freed, $events] = candidateObserve($kind, ['/fixture/second' => 0, '/fixture/first' => 7]);
     $paths = array_column(array_filter($events, static function ($event) {
@@ -87,8 +80,7 @@ foreach (['rotated_logs', 'atop_logs', 'distupgrade_tmp'] as $kind) {
 }
 $GLOBALS['mtimes'] = ['/fixture/first' => 20, '/fixture/second' => 10];
 [$removed] = candidateObserve('security', ['/fixture/first' => 7, '/fixture/second' => 0]);
-echo json_encode([$valid, $removed === ['/fixture/second' => [0, 10], '/fixture/first' => [7, 20]]]);
-PHP));
+PHP, '[$valid, $removed === [\'/fixture/second\' => [0, 10], \'/fixture/first\' => [7, 20]]]', '$valid = true;')));
     }
 
     /** Intercept scripts/lib/rootCleanup/apply.php effects; no command or host probe can run. */

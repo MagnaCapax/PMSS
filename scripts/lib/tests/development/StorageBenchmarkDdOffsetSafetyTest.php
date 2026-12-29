@@ -9,11 +9,10 @@ class StorageBenchmarkDdOffsetSafetyTest extends InputObservationTestCase
 {
     public function testMalformedSamplesCannotReachReadsPublicationOrDisplay(): void
     {
-        $this->assertSame([true, true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([true, true, true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $stream = fopen('php://memory', 'w+');
 $object = \pmssTestingStringableValue('0');
 // Child top-level loop variables already publish inputs to the namespaced shims.
-$valid = true;
 foreach ([null, false, true, 0.0, 4.0, 0.5, INF, -INF, NAN, '', '0', '4', ' 1 ',
     [], [0], new \stdClass(), $object, $stream] as $sample) {
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
@@ -23,8 +22,7 @@ foreach ([null, false, true, 0.0, 4.0, 0.5, INF, -INF, NAN, '', '0', '4', ' 1 ',
 }
 $untouched = is_resource($stream) && ftell($stream) === 0;
 fclose($stream);
-echo json_encode([$valid, $untouched, $object->calls === 0]);
-PHP));
+PHP, '[$valid, $untouched, $object->calls === 0]', '$valid = true;')));
     }
 
     public function testOutOfRangeIntegersCannotReachReadsPublicationOrDisplay(): void

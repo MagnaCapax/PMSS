@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 class LogReaderLifetimeSafetyTest extends CaseRowsTestCase
 {
@@ -30,11 +31,10 @@ PHP));
 
     public function testMalformedReadEofAndCloseResultsCannotCertifyCompletion(): void
     {
-        $this->assertSame([true, true, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([true, true, 0], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $unrelated = \pmssTestingMemoryStreamCreate('untouched');
 $trap = new class { public function __toString() { throw new \RuntimeException('Unexpected conversion'); } };
 $values = [null, 0, 1, -1, 0.0, 1.0, INF, NAN, [], [1], new \stdClass(), $unrelated, $trap];
-$valid = true;
 foreach (['read', 'eof', 'close'] as $stage) {
     foreach (array_merge($values, $stage === 'read' ? [true] : ['', '0', '1', 'true']) as $value) {
         $events = $stage === 'read' ? ['open', 'read', 'close'] : ['open', 'read', 'eof', 'close'];
@@ -42,15 +42,12 @@ foreach (['read', 'eof', 'close'] as $stage) {
             === [false, true, false, $events, []] && $valid;
     }
 }
-echo json_encode([$valid, is_resource($unrelated), ftell($unrelated)]);
-\fclose($unrelated);
-PHP));
+PHP, '[$valid, is_resource($unrelated), ftell($unrelated)]', '$valid = true;').'\\fclose($unrelated);'));
     }
 
     public function testNativeTraversalRetainsSkippingOrderAndConvenienceResults(): void
     {
-        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$valid = true;
+        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach ([['', []], ["invalid\nnull\n", []], ["{\"id\":1}\n[]\n{\"id\":2}", [['id' => 1], [], ['id' => 2]]]] as [$payload, $seen]) {
     $row = readerObserve(['payload' => $payload]);
     $valid = $row[0] === true && $row[1] === true && $row[2] === false && $row[4] === $seen && $valid;
@@ -62,8 +59,7 @@ $retained = readerObserve(['payload' => "{\"id\":1}\n{\"id\":2}\n", 'retire' => 
 $GLOBALS['case'] = ['payload' => "{\"id\":1}\n", 'retire' => 'read'];
 $retained = pmssJsonLineFileRead('/fixture/events.jsonl') === []
     && pmssJsonLineFileLast('/fixture/events.jsonl') === null && $retained;
-echo json_encode([$valid, $retained]);
-PHP));
+PHP, '[$valid, $retained]', '$valid = true;')));
     }
 
     /** A stalled read must preserve delivered rows without consuming a later record. */
