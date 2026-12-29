@@ -57,9 +57,9 @@ foreach ([[0, 2.5, 0.5], [0, 0, 0], [0, 2, 1], [0, 0.0, 0.0],
         'params' => ['bs' => '1M', 'count' => 2, 'skip_blocks' => 0], 'ok' => $rc === 0 && $mbps !== null];
     $entry += $mbps !== null ? ['metrics' => ['seqread_MBps' => $mbps, 'elapsed_s' => $secs]]
         : ['error' => 'dd parse failed'];
-    $text = '/fixture/data'."\t".($mbps === null ? 'n/a' : number_format($mbps, 2))."\n";
     $valid = $valid && $caught === null && $result === $response
-        && $events === [['run', '/fixture/data', 2, 0], ['append', '/fixture/log', $entry], ['output', $text]];
+        && $events === [['run', '/fixture/data', 2, 0], ['append', '/fixture/log', $entry],
+            ['output', '/fixture/data'."\t".($mbps === null ? 'n/a' : number_format($mbps, 2))."\n"]];
 }
 PHP)));
     }

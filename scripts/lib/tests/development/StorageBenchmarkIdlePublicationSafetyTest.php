@@ -72,11 +72,10 @@ PHP)));
     /** Lock probe arguments and the complete published row before any failure is reported. */
     private function events(array $case): array
     {
-        $entry = ['run_id' => 'fixture', 'test' => 'preflight-idle', 'ok' => $case[3],
-            'ioping_avg_ms' => $case[0]] + $case[4];
         return [['latency', '/fixture/target'], ['util', '/var/run/pmss/iostat'],
             ['root', 'PMSS_STORAGE_BENCHMARK_SYS_BLOCK_ROOT', '/sys/block'], ['scan', '/fixture/sys/block'],
-            ['append', '/fixture/evidence.jsonl', $entry]];
+            ['append', '/fixture/evidence.jsonl', ['run_id' => 'fixture', 'test' => 'preflight-idle', 'ok' => $case[3],
+                'ioping_avg_ms' => $case[0]] + $case[4]]];
     }
 
     /** Export scripts/lib/storageBenchmark.php's preflight and real publication wrapper beside intercepted I/O. */

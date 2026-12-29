@@ -46,9 +46,9 @@ PHP));
         foreach (['trim' => ['', " \t\r\n", '{', $valid], 'decode' => ['{', 'null', '[]', $valid]] as $stage => $payloads) {
             foreach ($payloads as $payload) {
                 $cases[] = [$stage, $payload];
-                $parsing = $stage === 'trim' ? ['trim'] : ['trim', ['decode', $payload]];
                 // Both throwable families must escape unchanged after exactly one output removal.
-                array_push($expected, ...array_fill(0, 2, [null, true, $this->expected('invalid fio JSON', $parsing)[1]]));
+                array_push($expected, ...array_fill(0, 2, [null, true,
+                    $this->expected('invalid fio JSON', $stage === 'trim' ? ['trim'] : ['trim', ['decode', $payload]])[1]]));
             }
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
@@ -60,15 +60,13 @@ PHP));
     public function testCleanupThrowablesPreventPendingParsingFaults(): void
     {
         $this->assertSame(array_fill(0, 2, [null, true, $this->expected('fio failed')[1]]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Arm later parsing faults too: cleanup must remain the first and only observed failure.
 foreach (caseKinds(['unlink' => 'cleanup fault', 'trim' => 'normalization fault', 'decode' => 'decoding fault']) as $kind) {
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\fioObserve', [$valid]);
     $rows[] = [$result, $caught === $GLOBALS['faults']['unlink'], $events];
 }
-echo json_encode($rows);
-PHP));
+PHP)));
     }
 
     /** Pin result, command bytes and cleanup order independently of capture validation. */

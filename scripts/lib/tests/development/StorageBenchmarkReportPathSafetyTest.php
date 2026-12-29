@@ -33,12 +33,11 @@ class StorageBenchmarkReportPathSafetyTest extends CaseRowsTestCase
 
     public function testValidExistingPathsKeepReaderOrderAndEmptyReportOutput(): void
     {
-        $paths = self::PATHS;
         $expected = [];
-        foreach ($paths as $path) {
+        foreach (self::PATHS as $path) {
             $expected[] = [0, "No runs found.\n", [['file', $path], ['read', $path]]];
         }
-        $this->assertSame($expected, $this->observe($paths, true));
+        $this->assertSame($expected, $this->observe(self::PATHS, true));
     }
 
     /** Intercept scripts/lib/storageBenchmark/report.php probes and diagnostics without host I/O. */

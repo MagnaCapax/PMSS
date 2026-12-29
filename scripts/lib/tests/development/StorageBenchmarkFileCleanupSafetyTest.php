@@ -19,8 +19,7 @@ class StorageBenchmarkFileCleanupSafetyTest extends CaseRowsTestCase
                 $trace[] = 'cleanup';
                 if ($kind !== 'replacement') $trace[] = 'unlink';
             }
-            $stillPresent = $reserved && $kind !== 'owned';
-            $expectedBefore = [$stillPresent, $trace];
+            $expectedBefore = [$reserved && $kind !== 'owned', $trace];
             if ($reserved && $stage !== 'register') {
                 $trace[] = 'cleanup';
                 if ($kind === 'unlink-false') $trace[] = 'unlink';
