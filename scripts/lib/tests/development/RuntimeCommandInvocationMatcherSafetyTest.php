@@ -33,11 +33,11 @@ PHP)));
 
     public function testNativeMatchersRetainExactCommandAndExportBytes(): void
     {
-        $bodies = ['exec apt-get update', 'A=1 B=2 exec dpkg --configure -a',
+        $expected = array_map(function ($body) { return $this->invocation($body); }, [
+            'exec apt-get update', 'A=1 B=2 exec dpkg --configure -a',
             'DEBIAN_FRONTEND=readline exec apt update', 'apt-get update | cat',
             'apt-get update; printf done', 'apt-get update && printf done',
-            'apt-get update || printf failed'];
-        $expected = array_map(function ($body) { return $this->invocation($body); }, $bodies);
+            'apt-get update || printf failed']);
         $expected[] = $this->invocation('printf ok', '');
         $expected[] = $this->invocation('exec apt-get update', "PATH='/fixture/bin' ".$this->aptEnvironment());
         $expected[] = $this->invocation('PATH=/existing exec apt-get update');

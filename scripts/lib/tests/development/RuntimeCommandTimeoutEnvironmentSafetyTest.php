@@ -28,9 +28,8 @@ PHP)));
     public function testFailedWritesCannotAuthorizeCallbackOrSuccessfulCompletion(): void
     {
         $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().TextContainerTestCase::pmssTextContainerRowsSource('1', <<<'PHP'
-    $invalid = array_merge([false, null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1', 'true'], $containers);
     foreach ([false, '', '0', '900'] as $prior) foreach (['install', 'restore'] as $phase) {
-        foreach ($invalid as $key => $value) {
+        foreach (array_merge([false, null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1', 'true'], $containers) as $key => $value) {
             [$result, $error] = run($prior, $phase === 'install' ? [$value, true] : [true, $value]);
             $expected = [['get', 'PMSS_COMMAND_TIMEOUT'], ['put', 'PMSS_COMMAND_TIMEOUT=37']];
             if ($phase === 'restore') {

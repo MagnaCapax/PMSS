@@ -14,9 +14,8 @@ final class RuntimeCommandInvocationCaptureSafetyTest extends LibraryFixtureTest
     {
         $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
             $this->fixture().TextContainerTestCase::pmssTextContainerRowsSource('A=1 ', <<<'PHP'
-    $invalid = array_merge([null, false, true, 0, 1, 0.0, INF, NAN, ''], $containers);
     $cases = [[], 'text', 'A=1 ', [1 => 'A=1 '], [2 => 'dpkg --configure -a']];
-    foreach ($invalid as $value) {
+    foreach (array_merge([null, false, true, 0, 1, 0.0, INF, NAN, ''], $containers) as $value) {
         $cases[] = $value;
         $cases[] = [1 => $value, 2 => 'dpkg --configure -a'];
         $cases[] = [1 => 'A=1 ', 2 => $value];

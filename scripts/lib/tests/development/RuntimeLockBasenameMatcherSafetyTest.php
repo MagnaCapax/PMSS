@@ -2,7 +2,6 @@
 /** Verify runtime lock basename scan failures stop before directory setup without host access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -36,9 +35,9 @@ PHP)));
     {
         $cases = ['job.lock', '/job.lock', '///job.lock', ' spaced.lock ', '.hidden',
             '0', '-job.lock', "tab\tlock", "quote'lock", 'back\\lock'];
-        $expected = [];
-        foreach ($cases as $name) $expected[] = ['/fixture/locks/'.ltrim($name, '/'), null, ['match', 'root']];
-        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
+        $this->assertSame(array_map(static function (string $name): array {
+            return ['/fixture/locks/'.ltrim($name, '/'), null, ['match', 'root']];
+        }, $cases), $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
 $rows[] = lockPathObserve($case);
 PHP));
     }

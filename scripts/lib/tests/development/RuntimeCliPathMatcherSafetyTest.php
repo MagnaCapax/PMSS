@@ -44,9 +44,8 @@ PHP));
             ["util\\target.php", false, ['match']], ["util/target\r.php", false, ['match']],
             ["util/target\n.php", false, ['match']], ["util/target\0.php", false, ['match']],
         ];
-        $expected = [];
-        foreach ($cases as [, $valid, $events]) $expected[] = [$valid, $events];
-        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), array_column($cases, 0), <<<'PHP'
+        $this->assertSame(array_map(static function (array $case): array { return [$case[1], $case[2]]; }, $cases),
+            $this->pmssRunCaseRowsFixture($this->fixture(), array_column($cases, 0), <<<'PHP'
 $rows[] = operationObserve(__NAMESPACE__.'\\pmssCliEntrypointRelativePathIsSafe', [$case]);
 PHP));
     }

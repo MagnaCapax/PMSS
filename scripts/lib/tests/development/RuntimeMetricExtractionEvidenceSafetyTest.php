@@ -15,10 +15,9 @@ final class RuntimeMetricExtractionEvidenceSafetyTest extends LibraryFixtureTest
 foreach (['partial', 'empty', 'missing'] as $captureMode) {
     foreach ([false, null, true, '1', 1.0, 0, -1, [], [1], '', INF, NAN] as $matchResult) {
         // Matching input leaves plausible captures behind even when the status refuses them.
-        $result = [pmssIopingSamplesMsFromOutput("time=125 us\ntime=2 ms"),
+        if ([pmssIopingSamplesMsFromOutput("time=125 us\ntime=2 ms"),
             pmssSystemdTimeSpanUsec('1s 500ms'),
-            pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s 500ms'])];
-        if ($result !== [[], null, null]) $rows[] = $captureMode;
+            pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s 500ms'])] !== [[], null, null]) $rows[] = $captureMode;
     }
 }
 PHP)));
