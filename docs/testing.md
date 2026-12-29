@@ -413,6 +413,12 @@ empty-read failures, invalid-JSON results, strict exit statuses and ordered metr
 remain covered without launching fio or touching storage devices. Execute these
 fixtures only on a testing machine; devbox verification checks changed-file PHP syntax.
 
+`StorageBenchmarkFioCleanupResultSafetyTest` combines malformed removal returns with
+execution/read throwables and crosses both original and cleanup throwable families.
+It checks exact fault identity and one cleanup attempt, including an execution fault
+with a pending read fault. The capture suite also arms normalization/decoding faults
+behind non-text reads to verify neither parser runs. Runtime behavior is unchanged.
+
 `StorageBenchmarkMdSyncValueSafetyTest` and `StorageBenchmarkMdStatusSafetyTest`
 intercept sysfs reads and require text before activity, rotation or md-status
 parsing. Non-text observations retain the existing null/error results without

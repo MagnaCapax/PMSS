@@ -79,13 +79,15 @@ PHP));
     {
         $expected = [];
         foreach (['execute', 'read'] as $stage) {
-            $expected = array_merge($expected, array_fill(0, 4, [null, true,
+            $expected = array_merge($expected, array_fill(0, 24, [null, true,
                 $stage === 'execute' ? ['allocate', 'execute', 'unlink'] : ['allocate', 'execute', 'read', 'unlink']]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['execute', 'read'] as $stage) {
     foreach (caseKinds([$stage => 'original']) as $type) {
-        foreach ([false, true] as $removed) {
+        // Unknown cleanup evidence must not hide an earlier throwable; execution wins over a pending read fault.
+        if ($stage === 'execute') $GLOBALS['faults']['read'] = new \Error('pending read fault');
+        foreach ([false, true, null, 0, 1, 0.0, 1.0, '1', 'true', [], [true], new \stdClass()] as $removed) {
             $rows[] = fioObserve($removed, 0, $valid, $GLOBALS['faults'][$stage]);
         }
     }
@@ -97,14 +99,17 @@ PHP)));
     {
         $expected = [];
         foreach ([null, 'execute', 'read'] as $stage) {
-            $expected = array_merge($expected, array_fill(0, 2, [null, true,
+            $expected = array_merge($expected, array_fill(0, $stage === null ? 2 : 4, [null, true,
                 $stage === 'execute' ? ['allocate', 'execute', 'unlink'] : ['allocate', 'execute', 'read', 'unlink']]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, 'execute', 'read'] as $stage) {
-    foreach (caseKinds(['unlink' => 'cleanup']) as $type) {
-        if ($stage !== null) $GLOBALS['faults'][$stage] = new \RuntimeException('original');
-        $rows[] = fioObserve(false, 0, $valid, $GLOBALS['faults']['unlink']);
+    // Cross both original throwable families with both cleanup families, including mixed pairs.
+    foreach ($stage === null ? [null] : [\RuntimeException::class, \Error::class] as $originalKind) {
+        foreach (caseKinds(['unlink' => 'cleanup']) as $type) {
+            if ($stage !== null) $GLOBALS['faults'][$stage] = new $originalKind('original');
+            $rows[] = fioObserve(false, 0, $valid, $GLOBALS['faults']['unlink']);
+        }
     }
 }
 PHP)));
