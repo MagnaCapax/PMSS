@@ -126,6 +126,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   retain the differences above. No additional safe, substantial concept reduction
   was established; the uncertainty stop still applies. Runtime LOC delta 0;
   concepts delta 0; no behavior lock added; the objective remains unmet.
+  A further 2026-12-29 review ranked tracked runtime sizes beyond recent
+  candidates and inspected older installers, MOTD, diagnostics, traffic,
+  maintenance and quota modules. Config backup/prune already share
+  `pmssConfigBackupsPrepareContext()` with distinct source-readability requirements.
+  `pmssQuotaCommandRun()` joins stdout/stderr and treats only exit zero as success;
+  `pmssQuotaReportCapture()` retains exit codes, drops expired output and rejects
+  NUL-bearing reports. Tracker cleanup retains ordered account/path guards,
+  backup-before-write and counters updated only after successful writes.
+  These inspections established no safe, substantial net-negative arc within
+  20 files/2,000 changed lines; the uncertainty stop applies. Runtime LOC delta 0;
+  concepts delta 0; no behavior lock added; simplification remains unmet.
+  Only this audit changed; documentation diff/whitespace review applies, with
+  tests left to the testing VM/CI. Cooling and protected harness files are untouched.
 - [ ] Preserve terminal snapshot failure boundaries in a future decomposition.
   The 2026-12-20 devbox size survey reached older runtime and customer commands
   beyond recent commits. `userShowLimits` catches failures per section and
