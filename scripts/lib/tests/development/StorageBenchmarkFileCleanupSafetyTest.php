@@ -74,6 +74,35 @@ foreach ([null, 'signals', 'preallocate', 'after-yield'] as $stage) {
 PHP));
     }
 
+    /** A retained shutdown callback must reacquire ownership after each failed immediate removal. */
+    public function testShutdownRetriesRecheckOwnershipAfterFailedRemoval(): void
+    {
+        $this->assertSame(array_fill(0, 36, [true, true, true, true]),
+            $this->pmssRunCaseRowsFixture($this->fixture(), [null, 'signals', 'preallocate', 'after-yield'], <<<'PHP'
+$stage = $case;
+foreach ([null, new \RuntimeException('cleanup fault'), new \Error('cleanup fault')] as $cleanupFault) {
+    foreach (['owned', 'replacement', 'missing'] as $state) {
+        $primary = $stage === null ? null : new \RuntimeException('benchmark fault');
+        $GLOBALS['faults'] = ['unlink' => $cleanupFault];
+        if ($stage !== null) $GLOBALS['faults'][$stage] = $primary;
+        $GLOBALS['replacement'] = $GLOBALS['present'] = false;
+        $GLOBALS['unlinkFails'] = true; $GLOBALS['shutdown'] = null;
+        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\storageBenchmarkRunFileTests',
+            ['/fixture', '/fixture/events.jsonl', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', 500, 30]);
+        $reserved = $GLOBALS['present'];
+        // Change the observed inode only after immediate cleanup; exercise the same callback twice.
+        $GLOBALS['faults'] = $GLOBALS['events'] = []; $GLOBALS['unlinkFails'] = false;
+        $GLOBALS['replacement'] = $state === 'replacement'; $GLOBALS['present'] = $state !== 'missing';
+        ($GLOBALS['shutdown'])(); ($GLOBALS['shutdown'])();
+        $rows[] = [$result === ($stage === null && $cleanupFault === null ? [['ready', 1, 2, 3, 4, 5, 6]] : null),
+            $caught === ($cleanupFault ?? $primary), $reserved,
+            $GLOBALS['present'] === ($state === 'replacement')
+                && $GLOBALS['events'] === ($state === 'owned' ? ['cleanup', 'unlink', 'cleanup'] : ['cleanup', 'cleanup'])];
+    }
+}
+PHP));
+    }
+
     /** Intercept scripts/lib/storageBenchmark/file.php allocation, signals, jobs and removal in memory. */
     private function fixture(): string
     {

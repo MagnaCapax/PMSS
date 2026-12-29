@@ -106,4 +106,30 @@ echo json_encode(operationFaultRows(['unlink' => 'cleanup'], __NAMESPACE__.'\\st
     ['/fixture/data', ['dev' => 7, 'ino' => 19]]));
 PHP));
     }
+
+    /** Faulted probes must stop removal; a later attempt must inspect the current inode again. */
+    public function testCleanupProbeFaultsStopAndRetriesReacquireMetadata(): void
+    {
+        $this->assertSame(array_fill(0, 30, [true, true, true]),
+            $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+$identity = ['dev' => 7, 'ino' => 19];
+foreach (['clear' => ['clear'], 'current' => ['clear', 'current'], 'unlink' => ['clear', 'current', 'unlink']] as $phase => $prefix) {
+    foreach ([new \RuntimeException('cleanup fault'), new \Error('cleanup fault')] as $failure) {
+        foreach ([$identity, ['dev' => 8, 'ino' => 19], ['dev' => 7, 'ino' => 20], false, ['dev' => '7', 'ino' => 19]] as $nextMetadata) {
+            $GLOBALS['current'] = $identity; $GLOBALS['faults'] = [$phase => $failure];
+            [$result, $caught, $firstEvents] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup',
+                ['/fixture/data', $identity]);
+            // Refreshed metadata, rather than a prior match, authorizes a second unlink.
+            $GLOBALS['faults'] = []; $GLOBALS['current'] = $nextMetadata;
+            [$retry, $retryFault, $retryEvents] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup',
+                ['/fixture/data', $identity]);
+            $owned = $nextMetadata === $identity;
+            $rows[] = [$result === null && $caught === $failure && $firstEvents === $prefix,
+                $retry === $owned && $retryFault === null,
+                $retryEvents === ($owned ? ['clear', 'current', 'unlink'] : ['clear', 'current'])];
+        }
+    }
+}
+PHP)));
+    }
 }

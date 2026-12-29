@@ -363,6 +363,15 @@ cleanup stay with the file-backed controller. Consult [ADR 0178](adr/0178-storag
 and [ADR 0189](adr/0189-storage-benchmark-probe-boundaries.md) before consolidating
 these boundaries further.
 
+`StorageBenchmarkFileCleanupSafetyTest` exercises shutdown retries after failed
+or throwing immediate removal, including inode replacement or disappearance
+between attempts and repeated callback invocation. The mutation-evidence suite
+also checks cache-clear, metadata-read and unlink fault identity, then retries
+against fresh matching, replaced, missing or malformed metadata. Both suites
+intercept host operations and preserve runtime behavior (ADR 0189). Runtime LOC
+delta: 0; runtime concepts delta: 0. Devbox checks changed-file PHP syntax;
+execution remains on the testing VM/CI.
+
 `StorageBenchmarkJobLifetimeSafetyTest` covers deferred fio execution and consumer
 failure boundaries: unstarted or empty sequences acquire nothing, repeated result
 inspection does not advance jobs, and early exit or consumer throwables leave later
