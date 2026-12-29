@@ -21,7 +21,7 @@ function pmssStorageHealthProbeCommand($kind, $name, $command) {
 }
 function pmssCommandCapture($command, $timeout) { return observe(['capture', $command, $timeout], $GLOBALS['response'], 'capture'); }
 PHP
-            ).<<<'PHP'
+            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $disk = ['path' => "/dev/fixture disk's data", 'kname' => 'sdq', 'model' => 'Fixture', 'rota' => 1];
 $stamp = '2025-01-01T00:00:00+00:00';
 $last = ['smart::'.$disk['path'] => ['metrics' => ['udma_crc' => 2, 'pending' => 0]]];
@@ -42,8 +42,6 @@ foreach (['', " \t\r\n", $passed, "SMART Health Status: FAILED\n", "Device is in
     $cases[] = [$text, ''];
     $cases[] = ['', $text];
 }
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $index => [$stdout, $stderr]) {
     foreach ([0, 1, 2, 4, 8, 16, 32, 64, 128, 124, 75] as $rc) {
         $GLOBALS['response'] = ['rc' => $rc, 'stdout' => $stdout, 'stderr' => $stderr];

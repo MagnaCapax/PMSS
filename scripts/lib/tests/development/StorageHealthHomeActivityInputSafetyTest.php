@@ -54,12 +54,10 @@ PHP, '[count($results) > 0, !in_array(false, $results, true)]', '$results = [];'
     {
         foreach (self::SOURCES as $path) {
             $this->assertSame(array_fill(0, 12, true),
-                $this->pmssRunInlinePhpJson($this->fixture($path).<<<'PHP'
+                $this->pmssRunInlinePhpJson($this->fixture($path).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $degraded = ['array' => 'md1', 'flags' => ['degraded']];
 $activity = ['array' => 'md1', 'resync' => " \trecovery = 7.5% finish=60.0min speed=2000K/sec\r\n"];
 $summary = ['operation' => 'recovery', 'progress' => '7.5%', 'eta' => '60.0min', 'speed' => '2000K/sec', 'array' => 'md1'];
-PHP
-            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[[], null], [[['array' => 'md1']], null], [[['array' => 'md1', 'resync' => null]], null],
     [[['array' => 'md0', 'resync' => 'check = 50%']], null], [[$degraded], $degraded],
     [[array_replace($degraded, ['resync' => null])], $degraded],

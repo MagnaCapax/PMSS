@@ -10,7 +10,7 @@ class StorageHealthHistoryFiniteBytesSafetyTest extends InputObservationTestCase
 {
     public function testNonfiniteBytesRetainHistoryAndAllowLaterRecovery(): void
     {
-        $this->assertSame(array_merge(...array_fill(0, 11, [[true, true], true])), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_merge(...array_fill(0, 11, [[true, true], true])), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $values = [INF, -INF, NAN, '1e400', '-1e400', str_repeat('9', 400), '-'.str_repeat('9', 400)];
 // JSON accepts exponent notation whose decoded PHP value exceeds the float range.
 foreach (['1e400', '-1e400', '9'.str_repeat('0', 399), '-9'.str_repeat('0', 399)] as $raw) {
@@ -19,8 +19,6 @@ foreach (['1e400', '-1e400', '9'.str_repeat('0', 399), '-9'.str_repeat('0', 399)
 $first = ['kind' => 'fs', 'device' => '/fixture/mount', 'metrics' => ['free_bytes' => 1000000000]];
 $other = ['kind' => 'smart', 'device' => '/dev/fixture0'];
 $last = array_replace($first, ['metrics' => ['free_bytes' => 2000000000]]);
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($values as $value) {
     $bad = array_replace($first, ['metrics' => ['free_bytes' => $value]]);
     $GLOBALS['entries'] = [$first, $bad, array_replace($bad, ['device' => '/fixture/other']), $other];

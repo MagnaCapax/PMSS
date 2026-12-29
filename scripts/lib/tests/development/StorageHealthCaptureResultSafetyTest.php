@@ -69,7 +69,7 @@ function snapshots($disk) {
         pmssStorageHealthSnapshotRaid('fixture', '/fixture/mdstat')];
 }
 PHP
-            , ['observe', 'operationObserve'], ['raid.php']).<<<'PHP'
+            , ['observe', 'operationObserve'], ['raid.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $disk = ['path' => '/dev/nvme0n1', 'kname' => 'nvme0n1'];
 $mdstat = "md1 : active raid1 sda1[0] [2/2] [UU]\nmd2 : active raid1 sdb1[0] [2/2] [UU]\n".
@@ -93,8 +93,6 @@ $stripe = $raidBase[2] + ['write_intent_bitmap' => null];
 $commands = [["smartctl -n standby -H -A -i '/dev/nvme0n1'", 25],
     ["nvme smart-log '/dev/nvme0n1' 2>/dev/null", 20],
     ["LC_ALL=C mdadm --detail '/dev/md1'", 30], ["LC_ALL=C mdadm --detail '/dev/md2'", 30]];
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $index => $response) {
     [[$smart, $nvme, $raid], $events] = operationObserve(__NAMESPACE__.'\\snapshots', [$disk]);
     $rows['malformed '.$index] = [$smart === $unavailable, $nvme === null,

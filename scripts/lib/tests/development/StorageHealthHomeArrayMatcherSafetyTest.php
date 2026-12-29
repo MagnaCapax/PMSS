@@ -28,10 +28,8 @@ PHP));
 
     public function testNonSuccessStatusesCannotAuthorizePlausibleCaptures(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $captures = [0 => '/md7', 1 => 'md7'];
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Plausible leftover captures do not override the match status.
 foreach ([0, false, null, true, '1', 1.0, 2, -1, [], [1], 'matched'] as $index => $status) {
     [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve');

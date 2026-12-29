@@ -71,7 +71,7 @@ PHP, [], 'Unexpected conversion', '[$rows, $untouched]')[0]);
 
     public function testScalarConversionsAndNullDefaultsKeepCommandsAndPayloads(): void
     {
-        $this->assertSame(array_fill(0, 24, [true, true]), $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
+        $this->assertSame(array_fill(0, 24, [true, true]), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $disks = [['path' => '/fixture/device']];
 foreach ([null, false, true, 0, 1, 1.5, NAN, INF, -INF, '', 'fixture'] as $value) {
     $disks[] = ['path' => '/fixture/device'] + array_fill_keys(['kname', 'model', 'serial', 'rota', 'size'], $value);
@@ -81,8 +81,6 @@ $disks[] = ['path' => '/fixture/device', 'extra' => new \stdClass()];
 foreach ([false, true, 0, 1, 1.5, NAN, INF, -INF, '', '/fixture/device', " /fixture/'device "] as $path) {
     $disks[] = ['path' => $path];
 }
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($disks as $disk) {
     [$entry, $observed] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthSnapshotSmart', [$disk, [], 'fixture']);
     $path = (string) $disk['path'];

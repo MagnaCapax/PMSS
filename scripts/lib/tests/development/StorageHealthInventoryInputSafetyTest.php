@@ -65,7 +65,7 @@ class StorageHealthInventoryInputSafetyTest extends InputObservationTestCase
     public function testCommandReaderRejectsMalformedCaptureFieldsWithoutConversions(): void
     {
         $this->assertSame(array_merge(array_fill(0, 31, [[], self::EVENTS]), array_fill(0, 9, [[self::DISK], self::EVENTS])),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $object = \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
 $stream = \pmssTestingMemoryStreamCreate();
@@ -77,8 +77,6 @@ foreach (['rc' => [null, false, true, 0.0, 0.5, -0.5, '0', 'success', '', [], $o
 // stderr is unused: even non-string diagnostics cannot invalidate a valid inventory.
 $cases[] = ['rc' => 0, 'stdout' => $row];
 foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => $row], ['stderr'], $badFields) as [, $capture]) $cases[] = $capture;
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $result) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthDiskInventoryRead');
 }

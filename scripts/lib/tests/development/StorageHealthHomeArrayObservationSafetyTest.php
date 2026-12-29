@@ -39,7 +39,7 @@ PHP));
 
     public function testValidTextKeepsFallbacksEscapesAndFirstHomeSelection(): void
     {
-        $this->assertSame(array_fill(0, 10, [true, true]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 10, [true, true]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $row = '/dev/md1 /home ext4 rw 0 0';
 $cases = [
     [[$row], false, 'md1', '/dev/md1'],
@@ -53,8 +53,6 @@ $cases = [
     [[$row], '', 'md1', '/dev/md1'],
     [[$row], '0', 'md1', '/dev/md1'],
 ];
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as [$mounts, $canonical, $expected, $source]) {
     [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', ['/fixture/mounts']);
     $rows[] = [$result === $expected, $events === [
