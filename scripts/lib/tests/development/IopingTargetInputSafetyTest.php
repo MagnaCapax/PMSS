@@ -67,14 +67,11 @@ PHP));
 
     public function testLockNameReplacementFaultRetainsItsIdentity(): void
     {
-        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $GLOBALS['flock'] = true;
-foreach ([new \RuntimeException('replacement fault'), new \Error('replacement fault')] as $fault) {
-    $GLOBALS['faults'] = ['replace' => $fault];
-    [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssIopingProbeOutput', ['/fixture/data']);
-    $rows[] = $caught === $fault;
-}
-PHP)));
+echo json_encode(array_column(operationFaultRows(['replace' => 'replacement fault'],
+    __NAMESPACE__.'\\pmssIopingProbeOutput', ['/fixture/data']), 1));
+PHP));
     }
 
     public function testValidTargetsKeepCommandBytesKeepFlagLockAndTimeout(): void
@@ -133,6 +130,7 @@ function pmssCommandCapture($command, $timeout) {
 }
 $GLOBALS['flock'] = false;
 PHP
-            .'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';');
+            .'require_once '.var_export(dirname(__DIR__, 2).'/runtime.php', true).';',
+            ['observe', 'operationObserve', 'operationFaultRows']);
     }
 }

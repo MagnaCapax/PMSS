@@ -71,11 +71,10 @@ PHP
 
     public function testMatcherThrowablesKeepTheirIdentityAtEveryProperty(): void
     {
-        $this->assertSame(array_fill(0, 2 * count(self::PROPERTIES), true), $this->observe($this->pmssObservationRowsSource(<<<'PHP'
-foreach ([new \RuntimeException('match fault'), new \Error('match fault')] as $fault) foreach ($properties as $target) {
-    $rows[] = \pmssTestingOperationCapture(__NAMESPACE__.'\\collect', [$target])[1] === $fault;
-}
-PHP)
+        $this->assertSame(array_fill(0, 2 * count(self::PROPERTIES), true), $this->observe(<<<'PHP'
+echo json_encode(array_column(operationFaultArgumentRows(['match' => 'match fault'], __NAMESPACE__.'\\collect',
+    array_map(static function ($target) { return [$target]; }, $properties)), 1));
+PHP
         ));
     }
 
@@ -96,7 +95,7 @@ PHP)
             .'$properties = '.var_export(self::PROPERTIES, true).';'
             .\pmssTestingMatcherNativeSource(<<<'PHP'
 if ($pattern !== '/^'.$GLOBALS['target'].'=(\S*)$/m') return $result;
-if (isset($GLOBALS['fault'])) throw $GLOBALS['fault'];
+fault('match');
 if (array_key_exists('captureOverride', $GLOBALS)) $matches = $GLOBALS['captureOverride'];
 return $GLOBALS['evidence'];
 PHP
@@ -115,6 +114,7 @@ function collect($target, $evidence = 1) {
 }
 PHP;
         return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('OpenvpnMatcherFixture',
-            ['pmssSystemStatusOpenvpnServiceCheck', 'pmssStatus', 'pmssFilesystemPathHasNulByte'], $setup, ['warningsThrow'], [], true).$script);
+            ['pmssSystemStatusOpenvpnServiceCheck', 'pmssStatus', 'pmssFilesystemPathHasNulByte'], $setup,
+            ['warningsThrow', 'fault', 'operationFaultArgumentRows'], [], true).$script);
     }
 }

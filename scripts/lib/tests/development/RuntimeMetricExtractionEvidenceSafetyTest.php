@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
-require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
-final class RuntimeMetricExtractionEvidenceSafetyTest extends LibraryFixtureTestCase
+final class RuntimeMetricExtractionEvidenceSafetyTest extends InputObservationTestCase
 {
     use TextContainerEvidenceTestTrait;
     public function testMalformedCountsCannotPublishPopulatedOrMissingCaptures(): void
@@ -65,27 +64,24 @@ PHP));
 
     public function testExtractionThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([new \RuntimeException('extraction fault'), new \Error('extraction fault')] as $fault) {
-    foreach (['pmssIopingSamplesMsFromOutput' => ['time=1 ms'], 'pmssSystemdTimeSpanUsec' => ['1s'],
-        'pmssSystemdCpuQuotaPercent' => [['CPUQuotaPerSecUSec' => '1s']]] as $function => $arguments) {
-        [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.$function, $arguments);
-        $rows[] = $caught === $fault;
-    }
-}
-PHP)));
+        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+echo json_encode(array_column(operationFaultArgumentRows(['extract' => 'extraction fault'], 'call_user_func_array', [
+    [__NAMESPACE__.'\\pmssIopingSamplesMsFromOutput', ['time=1 ms']],
+    [__NAMESPACE__.'\\pmssSystemdTimeSpanUsec', ['1s']],
+    [__NAMESPACE__.'\\pmssSystemdCpuQuotaPercent', [['CPUQuotaPerSecUSec' => '1s']]],
+]), 1));
+PHP));
     }
 
     /** Intercept only extraction; syntax matching, numeric parsing and capture generation stay native. */
     private function fixture(): string
     {
-        return $this->pmssLibraryFixture('RuntimeMetricExtractionFixture', 'scripts/lib/runtime/ioping.php',
+        return $this->pmssObservationLibraryFixture('RuntimeMetricExtractionFixture', 'scripts/lib/runtime/ioping.php',
             \pmssTestingMatcherEvidenceSource('$GLOBALS[\'captureMode\']', '$GLOBALS[\'matchResult\']',
-                '++$GLOBALS[\'calls\']; if ($GLOBALS[\'fault\'] !== null) throw $GLOBALS[\'fault\'];', true).<<<'PHP'
+                '++$GLOBALS[\'calls\']; fault(\'extract\');', true).<<<'PHP'
 $matchResult = 'native';
 $captureMode = 'partial';
-$fault = null;
 $calls = 0;
-PHP, ['systemdProperties.php']);
+PHP, ['fault', 'operationFaultArgumentRows'], ['systemdProperties.php']);
     }
 }

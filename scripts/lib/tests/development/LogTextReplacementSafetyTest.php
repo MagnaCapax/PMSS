@@ -70,15 +70,12 @@ PHP)));
 
     public function testReplacementThrowablesPropagateUnchanged(): void
     {
-        $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([new \RuntimeException('replacement fault'), new \Error('replacement fault')] as $fault) {
-    foreach (['pmssLogWhitespaceCollapse', 'pmssLogControlCharactersReplace',
-        'pmssLogLineCompact', 'pmssSnapshotWarnToken'] as $function) {
-        [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.$function, ['raw']);
-        $rows[] = $caught === $fault;
-    }
-}
-PHP)));
+        $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+echo json_encode(array_column(operationFaultArgumentRows(['replace' => 'replacement fault'], 'call_user_func', [
+    [__NAMESPACE__.'\\pmssLogWhitespaceCollapse', 'raw'], [__NAMESPACE__.'\\pmssLogControlCharactersReplace', 'raw'],
+    [__NAMESPACE__.'\\pmssLogLineCompact', 'raw'], [__NAMESPACE__.'\\pmssSnapshotWarnToken', 'raw'],
+]), 1));
+PHP));
     }
 
     public function testWarningCompositionRetainsNativeBytesAndFailureFallbacks(): void
@@ -99,12 +96,13 @@ PHP)));
         return $this->pmssLibraryFixture('LogTextReplacementFixture', ['scripts/lib/log/text.php',
             'scripts/lib/runtime/snapshot.php', 'scripts/lib/runtime/filesystemStream.php'],
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixtureCapture.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/processFixture.php'), true).';'
+            .'use function PMSS\\Testing\\ProcessFixture\\{fault, operationFaultArgumentRows};'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/streamFixture.php'), true).';'.<<<'PHP'
-$native = true; $replacement = null; $fault = null;
+$native = true; $replacement = null;
 \PMSS\Testing\ProcessFixture\warningsThrow();
 function preg_replace($pattern, $replacement, $subject) {
-    if ($GLOBALS['fault'] !== null) throw $GLOBALS['fault'];
+    fault('replace');
     return $GLOBALS['native'] ? \preg_replace($pattern, $replacement, $subject) : $GLOBALS['replacement'];
 }
 PHP);

@@ -3,10 +3,10 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
-class RuntimeMetricMatcherSafetyTest extends LibraryFixtureTestCase
+class RuntimeMetricMatcherSafetyTest extends InputObservationTestCase
 {
     public function testOnlyNativeSummaryMatchCanPublishAnAverage(): void
     {
@@ -84,33 +84,30 @@ PHP));
 
     public function testMatcherThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
-foreach ([new \RuntimeException('matcher fault'), new \Error('matcher fault')] as $fault) {
-    foreach (['pmssIopingSamplesMsFromOutput' => 'time=1 ms', 'pmssSystemdTimeSpanUsec' => '1s',
-        'pmssIopingAverageMsFromOutput' => 'min/avg/max/mdev = 0 ms / 1 ms / 2 ms / 0 ms'] as $name => $raw) {
-        [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.$name, [$raw]);
-        $rows[] = $caught === $fault;
-    }
-}
-PHP)));
+        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+echo json_encode(array_column(operationFaultArgumentRows(['match' => 'matcher fault'], 'call_user_func_array', [
+    [__NAMESPACE__.'\\pmssIopingSamplesMsFromOutput', ['time=1 ms']],
+    [__NAMESPACE__.'\\pmssSystemdTimeSpanUsec', ['1s']],
+    [__NAMESPACE__.'\\pmssIopingAverageMsFromOutput', ['min/avg/max/mdev = 0 ms / 1 ms / 2 ms / 0 ms']],
+]), 1));
+PHP));
     }
 
     /** Intercept extraction in scripts/lib/runtime/ioping.php and systemdProperties.php. */
     private function fixture(): string
     {
-        return $this->pmssLibraryFixture('RuntimeMetricMatcherFixture', 'scripts/lib/runtime/ioping.php',
+        return $this->pmssObservationLibraryFixture('RuntimeMetricMatcherFixture', 'scripts/lib/runtime/ioping.php',
             \pmssTestingMatcherEvidenceSource('$GLOBALS[\'summaryCaptures\']', '$GLOBALS[\'summaryResult\']', <<<'PHP'
 // Other metric syntax checks retain native matching and the existing extraction trace.
 if (strpos($pattern, '/min\\/avg') !== 0) return \preg_match($pattern, $subject, $matches);
 ++$GLOBALS['calls'];
-if ($GLOBALS['fault'] !== null) throw $GLOBALS['fault'];
+fault('match');
 PHP
             ).\pmssTestingMatcherEvidenceSource('$GLOBALS[\'mode\']', '$GLOBALS[\'mode\'] === \'native\' ? \'native\' : false',
-                '++$GLOBALS[\'calls\']; if ($GLOBALS[\'fault\'] !== null) throw $GLOBALS[\'fault\'];', true).<<<'PHP'
+                '++$GLOBALS[\'calls\']; fault(\'match\');', true).<<<'PHP'
 $mode = 'native';
 $calls = 0;
-$fault = null;
 $summaryResult = $summaryCaptures = 'native';
-PHP, ['systemdProperties.php']);
+PHP, ['fault', 'operationFaultArgumentRows'], ['systemdProperties.php']);
     }
 }

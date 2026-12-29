@@ -3,10 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
-require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
-final class RuntimeTextSplitSafetyTest extends LibraryFixtureTestCase
+final class RuntimeTextSplitSafetyTest extends InputObservationTestCase
 {
     use TextContainerEvidenceTestTrait;
     public function testFailedAndNonArraySplitsSupplyNoRows(): void
@@ -99,33 +98,29 @@ PHP));
 
     public function testSplitterThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([new \RuntimeException('split fault'), new \Error('split fault')] as $fault) {
-    foreach ([static function () { return pmssTextLines('first'); },
-        static function () { return pmssConfigLineColumns('first second'); },
-        static function () { return iterator_to_array(pmssConfigTextLines('first')); },
-        static function () { return iterator_to_array(pmssConfigTextRows('first 1')); }] as $operation) {
-        [, $caught] = \pmssTestingOperationCapture($operation);
-        $rows[] = $caught === $fault;
-    }
-}
-PHP)));
+        $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+echo json_encode(array_column(operationFaultArgumentRows(['split' => 'split fault'], 'call_user_func', [
+    [static function () { return pmssTextLines('first'); }],
+    [static function () { return pmssConfigLineColumns('first second'); }],
+    [static function () { return iterator_to_array(pmssConfigTextLines('first')); }],
+    [static function () { return iterator_to_array(pmssConfigTextRows('first 1')); }],
+]), 1));
+PHP));
     }
 
     /** Intercept splitting only; native splitting and generator transforms stay available. */
     private function fixture(): string
     {
-        return $this->pmssLibraryFixture('RuntimeTextSplitFixture', 'scripts/lib/runtime/config.php',
+        return $this->pmssObservationLibraryFixture('RuntimeTextSplitFixture', 'scripts/lib/runtime/config.php',
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 $splitResult = 'native';
-$fault = null;
 $calls = [];
 function preg_split($pattern, $subject, $limit = -1, $flags = 0) {
     $GLOBALS['calls'][] = [$pattern, $subject, $limit, $flags];
-    if ($GLOBALS['fault'] !== null) throw $GLOBALS['fault'];
+    fault('split');
     return $GLOBALS['splitResult'] === 'native'
         ? \preg_split($pattern, $subject, $limit, $flags) : $GLOBALS['splitResult'];
 }
-PHP);
+PHP, ['fault', 'operationFaultArgumentRows']);
     }
 }

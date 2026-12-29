@@ -1,5 +1,12 @@
 # Testing Orchestration
 
+Eight parser, logging, diagnostic and probe suites share the existing
+`ProcessFixture\operationFaultRows()` / `operationFaultArgumentRows()` helpers
+for sixty faulted invocations. Exception/error order, arguments, strict identity
+checks, warning policy and test names remain intact. Eight local fault matrices
+are removed; runtime LOC and behavior concepts deltas are zero, test PHP delta
+is -20. Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
 Use `testing/booleanFixture.php`'s `pmssTestingJsonReportSource()` for isolated
 scenarios with caller-specific initializers and JSON report expressions. Its
 initializer, scenario and report run in child top-level scope, preserving shim

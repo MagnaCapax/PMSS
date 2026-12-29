@@ -83,12 +83,10 @@ PHP, '[$rows, array_map(__NAMESPACE__.\'\\\\pmssParseSizeToMiB\',
 
     public function testMatcherThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
-foreach ([new \RuntimeException('matcher fault'), new \Error('matcher fault')] as $fault) {
-    [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssParseSizeToBytes', ['1M']);
-    $rows[] = $caught === $fault;
-}
-PHP)));
+        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+echo json_encode(array_column(operationFaultRows(['match' => 'matcher fault'],
+    __NAMESPACE__.'\\pmssParseSizeToBytes', ['1M']), 1));
+PHP));
     }
 
     /** Replace captures after native success; preserve the real parser and warning promotion. */
@@ -97,10 +95,9 @@ PHP)));
         return $this->pmssInputObservationFixture('RuntimeSizeCaptureFixture', 'scripts/lib/runtime/values.php', <<<'PHP'
 $override = false;
 $captures = null;
-$fault = null;
 PHP
             .\pmssTestingMatcherCaptureSource('$GLOBALS[\'override\']',
-                'if ($GLOBALS[\'fault\'] !== null) throw $GLOBALS[\'fault\'];')
-        , ['operationObserve']);
+                'fault(\'match\');')
+        , ['fault', 'operationFaultRows']);
     }
 }

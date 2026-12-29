@@ -3,11 +3,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
-class RuntimeForkDiagnosticsMatcherSafetyTest extends LibraryFixtureTestCase
+class RuntimeForkDiagnosticsMatcherSafetyTest extends InputObservationTestCase
 {
     private const TOKENS = ['MemAvailable' => 'avail=1.0MiB', 'MemTotal' => 'total=2.0MiB',
         'SwapFree' => 'swap_free=0.0MiB', 'SwapTotal' => 'swap_total=4.0MiB',
@@ -77,25 +77,24 @@ PHP, ['$targets'])
 
     public function testMatcherThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame(array_fill(0, 2 * count(self::TOKENS), true), $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([new \RuntimeException('match fault'), new \Error('match fault')] as $fault) foreach ($targets as $target) {
-    $rows[] = \pmssTestingOperationCapture(__NAMESPACE__.'\\collect', [$target, 1])[1] === $fault;
-}
-PHP)
+        $this->assertSame(array_fill(0, 2 * count(self::TOKENS), true), $this->observe(<<<'PHP'
+echo json_encode(array_column(operationFaultArgumentRows(['match' => 'match fault'], __NAMESPACE__.'\\collect',
+    array_map(static function ($target) { return [$target, 1]; }, $targets)), 1));
+PHP
         ));
     }
 
     /** Keep native capture generation and all untargeted matches; intercept every host observation. */
     private function observe(string $script): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ForkMatcherFixture', 'scripts/lib/runtime/commandDiagnostics.php',
+        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('ForkMatcherFixture', 'scripts/lib/runtime/commandDiagnostics.php',
             'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'
             .'$tokens = '.var_export(self::TOKENS, true).';$targets = array_keys($tokens);'
             .\pmssTestingMatcherSource(<<<'PHP'
 $result = \preg_match($pattern, $subject, $matches);
 $target = $GLOBALS['target'];
 if (strpos($pattern, '/^'.$target.':') !== 0 && strpos($pattern, '/^'.$target.'\s+') !== 0) return $result;
-if (isset($GLOBALS['fault'])) throw $GLOBALS['fault'];
+fault('match');
 if (array_key_exists('captureOverride', $GLOBALS)) { $matches = $GLOBALS['captureOverride']; return $GLOBALS['evidence']; }
 return \pmssTestingMatcherEvidence($GLOBALS['evidence'], $matches, $GLOBALS['captures']);
 PHP
@@ -117,6 +116,6 @@ function collect($target, $evidence, $captures = 'native') {
     ];
     return \pmssTestingForkDiagnosticsCapture(__NAMESPACE__.'\\pmssDumpForkDiagnostics', 'matcher-fixture');
 }
-PHP, ['values.php']).$script);
+PHP, ['fault', 'operationFaultArgumentRows'], ['values.php']).$script);
     }
 }
