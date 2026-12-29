@@ -124,17 +124,13 @@ PHP)));
             // All nine malformed containers must refuse ownership without invoking conversions.
             array_push($expected, ...array_fill(0, 9, [null, [self::OPEN, 'stat', 'close'], false]));
         }
-        $this->assertSame([[$expected, true], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixture().'$closes = '.var_export($closes, true).';$identities = '.var_export($identities, true).';'.<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('1', static function ($values, $stream) use ($identities, $closes) {
-    $rows = [];
-    foreach ($identities as $identity) foreach (array_merge($closes, array_values($values)) as $closed) {
+        $this->assertSame([[$expected, true], true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture(
+            $this->fixture().'$closes = '.var_export($closes, true).';$identities = '.var_export($identities, true).';', '1', <<<'PHP'
+    foreach ($identities as $identity) foreach (array_merge($closes, array_values($containers)) as $closed) {
         $GLOBALS['metadata'] = $identity; $GLOBALS['closeResult'] = $closed;
         [$result, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
         $rows[] = [$result, $events, is_resource($GLOBALS['handle'])];
     }
-    return [$rows, ftell($stream) === 0];
-}));
-PHP));
+PHP, ['$identities', '$closes'], 'conversion fault', '[$rows, ftell($stream) === 0]'));
     }
 }

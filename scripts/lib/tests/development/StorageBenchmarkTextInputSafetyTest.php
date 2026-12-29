@@ -37,13 +37,13 @@ PHP, '[$rows, $streamStillOpen, is_resource($closed)]')));
         foreach (\pmssTestingFieldMutations(['name' => "'fixture'", 'rw' => "'read'", 'bs' => "'4k'", 'bssplit' => "'4k/100'"],
             self::TEXT_FIELDS,
             ["'fixture'", "''", "'a'\\''b'", "' spaced \t'", "'0'", "'12'", "'1.5'", "''", "'1'", "'fixture'"]) as [, $options]) $expected[] = $this->expected($options);
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$values = '
-            .var_export(['fixture', '', "a'b", " spaced \t", 0, 12, 1.5, false, true], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-$values[] = pmssTestingStringableValue('fixture');
-foreach (\pmssTestingFieldMutations($job, $fields, $values) as [, $options]) {
+        $this->assertSame($expected, $this->pmssRunObservationCasesFixture($this->fixture(),
+            ['fixture', '', "a'b", " spaced \t", 0, 12, 1.5, false, true], <<<'PHP'
+$cases[] = pmssTestingStringableValue('fixture');
+foreach (\pmssTestingFieldMutations($job, $fields, $cases) as [, $options]) {
     $rows[] = fioObserve('/fixture/data', 4096, 1, $options);
 }
-PHP)));
+PHP));
     }
 
     public function testTextQuotingThrowablesKeepIdentityAndCleanup(): void

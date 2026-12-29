@@ -2,7 +2,6 @@
 /** Verify dd capture stream types and unchanged publication without running storage probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/booleanFixture.php';
 

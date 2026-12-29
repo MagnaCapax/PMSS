@@ -2,7 +2,6 @@
 /** Verify benchmark inode identity types before reservation or removal, without filesystem mutations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
@@ -75,12 +74,11 @@ PHP)));
     public function testMalformedMetadataContainersCannotCertifyOwnershipOrConsumeValues(): void
     {
         $this->assertSame([true, true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(\pmssTestingTextContainerCapture('7', static function ($values, $stream) {
-    $snapshots = array_merge([null, true, 0, 7, 0.0, 7.0, '', '7'], array_values($values));
+            $this->pmssRunTextContainerFixture($this->fixture(), '7', <<<'PHP'
+    $snapshots = array_merge([null, true, 0, 7, 0.0, 7.0, '', '7'], array_values($containers));
     // Cover malformed whole observations and either field of otherwise plausible metadata.
     foreach (\pmssTestingFieldMutations(['dev' => 7, 'ino' => 19], ['dev', 'ino'],
-        array_values($values)) as [, $snapshot]) $snapshots[] = $snapshot;
+        array_values($containers)) as [, $snapshot]) $snapshots[] = $snapshot;
     $valid = true;
     foreach ($snapshots as $snapshot) {
         $GLOBALS['snapshot'] = $GLOBALS['current'] = $snapshot;
@@ -94,7 +92,6 @@ echo json_encode(\pmssTestingTextContainerCapture('7', static function ($values,
     }
     // The acquired reservation closes; a stream supplied as metadata retains its position and lifetime.
     return $valid && ftell($stream) === 0;
-}));
 PHP));
     }
 

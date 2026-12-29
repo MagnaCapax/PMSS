@@ -2,7 +2,6 @@
 /** Verify storage benchmark capture types before field decoding without running commands. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 class StorageBenchmarkCaptureSafetyTest extends CaseRowsTestCase
