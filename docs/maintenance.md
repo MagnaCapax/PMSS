@@ -18,6 +18,15 @@ requires forwarding discovered accounts without inline validation. The protected
 common traffic harness also overrides `spawnWorkers()`. See
 [ADR 0188](adr/0188-statistics-dispatch-boundary.md); concrete inline use does not
 justify removing the inherited mode or its NUL-refusal checks.
+A further runtime size and token-window review inspected cgroup acquisition,
+status probes, port allocation, installers and config backups. Repeated windows
+also matched seven qBittorrent customer/operator helper pairs. These matches
+do not establish interchangeable APIs: build discovery exports
+`pmssQbittorrentFrontendBuildNumber()` in the customer tree and
+`pmssQbittorrentBuildNumber()` in the operator tree, with customer-local
+`fileReadVerified.php` versus operator `runtime/filesystem.php` dependencies.
+No safe consolidation of those loading paths was established under
+[the customer/operator boundary](adr/0016-customer-php-tree-separation-from-operator-scripts.md).
 No safe, substantial net-negative arc was established in these inspected paths;
 the safety-uncertainty stop applies. Cumulative runtime LOC delta: 0; concepts
 delta: 0; no behavior lock added; the simplification objective remains unmet.
