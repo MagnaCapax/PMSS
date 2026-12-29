@@ -10,7 +10,7 @@ class StorageBenchmarkDdCaptureShapeSafetyTest extends InputObservationTestCase
 {
     public function testMalformedCapturesCannotDecodeEitherMeasurementOrInvokeHooks(): void
     {
-        $this->assertSame([true, true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([true, true, true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $stream = fopen('php://memory', 'w+');
 $object = new class(new \Error('unexpected offset probe')) extends \PmssTestingOffsetTrap {
     public function __toString(): string { throw new \Error('unexpected conversion'); }
@@ -26,7 +26,6 @@ foreach ([1, 2] as $field) {
         if (!is_string($value)) $cases[] = array_replace([1 => '0.5', 2 => '2.1'], [$field => $value]);
     }
 }
-$valid = true;
 foreach ($cases as $captures) {
     [$result, $events] = operationObserve(__NAMESPACE__.'\measurement', [$captures]);
     $valid = $valid && $result === ['rc' => 0, 'mbps' => null, 'secs' => null]
@@ -35,8 +34,7 @@ foreach ($cases as $captures) {
 $open = is_resource($stream);
 $position = ftell($stream);
 fclose($stream);
-echo json_encode([$valid, $open, $position === 0]);
-PHP));
+PHP, '[$valid, $open, $position === 0]', '$valid = true;')));
     }
 
     public function testNativeTextCapturesKeepCommandsMeasurementValuesAndDecodeOrder(): void

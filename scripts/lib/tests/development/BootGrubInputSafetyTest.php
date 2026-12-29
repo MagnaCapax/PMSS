@@ -68,11 +68,10 @@ PHP, '[$invalid, $valid]', '$invalid = $valid = [];'))));
             $expected[] = [in_array($index, [4, 10], true) ? [$epoch] : [], $unusable, $index < 2 ? $probe : $read];
         }
         $this->assertSame([$expected, [[], 0, [['file', '/fixture/missing']]], [[$epoch], 1]],
-            $this->pmssRunInlinePhpJson($this->fixture(<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture(\pmssTestingJsonReportSource(<<<'PHP'
 date_default_timezone_set('UTC');
 $row = "2026-01-01 00:00:00 upgrade grub-pc:amd64 1 2\n";
 $limit = PMSS_BOOT_GRUB_LOG_MAX_BYTES;
-$results = [];
 // Size refusal, read refusal, exact cap and growth after stat are independent boundaries.
 foreach ([[false, $row], [$limit + 1, $row], [0, false], [0, ''],
     [$limit, str_pad($row, $limit, 'x')], [$limit, str_pad($row, $limit + 10, 'x')],
@@ -89,8 +88,7 @@ $GLOBALS['present'] = true;
 $GLOBALS['size'] = 0;
 $GLOBALS['text'] = $row;
 $mixed = [pmssBootGrubUpgradeTimes(["\0", '/fixture/log'], $unusable), $unusable];
-echo json_encode([$results, $missing, $mixed]);
-PHP)));
+PHP, '[$results, $missing, $mixed]', '$results = [];'))));
     }
 
     public function testBootObservationsRejectNulsBeforeMatchingAndKeepSkipDiagnostics(): void

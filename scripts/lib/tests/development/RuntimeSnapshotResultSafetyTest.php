@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/RuntimeSnapshotFixture.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
@@ -30,8 +31,7 @@ PHP));
     public function testIntegerStatusesKeepExistingCompletionContracts(): void
     {
         $this->assertSame([56, []], $this->pmssRunInlinePhpJson(
-            $this->fixture().<<<'PHP'
-$failures = []; $count = 0;
+            $this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach ([-1, 0, 1, 7, 255, PHP_INT_MIN, PHP_INT_MAX] as $status) {
     foreach ([false, true] as $closeEarly) foreach ([false, true] as $flushed) foreach ([false, true] as $closed) {
         $events = ['callback'];
@@ -43,8 +43,7 @@ foreach ([-1, 0, 1, 7, 255, PHP_INT_MIN, PHP_INT_MAX] as $status) {
         ++$count;
     }
 }
-echo json_encode([$count, $failures]);
-PHP));
+PHP, '[$count, $failures]', '$failures = []; $count = 0;')));
     }
 
     /** Cleanup throwables still propagate unchanged after an invalid callback result. */

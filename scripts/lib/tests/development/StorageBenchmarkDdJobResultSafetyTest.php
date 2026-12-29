@@ -9,7 +9,7 @@ class StorageBenchmarkDdJobResultSafetyTest extends InputObservationTestCase
 {
     public function testMalformedResultsStopBeforePublicationOrDisplay(): void
     {
-        $this->assertSame([true, true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([true, true, true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $stream = fopen('php://memory', 'w+');
 $object = new class(new \Error('unexpected offset probe')) extends \PmssTestingOffsetTrap {
     public $conversions = 0;
@@ -28,7 +28,6 @@ foreach (array_keys($base) as $field) {
         $cases[] = array_replace($base, [$field => $value]);
     }
 }
-$valid = true;
 foreach ($cases as $response) {
     [, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
     $valid = $valid && $caught instanceof \RuntimeException
@@ -38,8 +37,7 @@ foreach ($cases as $response) {
 $open = is_resource($stream);
 $position = ftell($stream);
 fclose($stream);
-echo json_encode([$valid && $object->conversions === 0, $open, $position === 0]);
-PHP));
+PHP, '[$valid && $object->conversions === 0, $open, $position === 0]', '$valid = true;')));
     }
 
     public function testValidResultsKeepPayloadTypesAndPublicationBeforeDisplay(): void

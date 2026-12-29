@@ -47,13 +47,12 @@ PHP));
     public function testMalformedWriteCountsNeverCertifyCompletionOrConvertValues(): void
     {
         $this->assertSame([[], 0, true, 'stream-context'], $this->pmssRunInlinePhpJson($this->writeFixture()
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.\pmssTestingJsonReportSource(<<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $values = \pmssTestingInvalidStreamValues($context, [null, false, true, -1, PHP_INT_MIN, PHP_INT_MAX,
     0.0, 1.0, 9.0, INF, NAN, '', '0', '1', '9', [9]]);
 $values[] = $text = \pmssTestingStringableValue('9', new \Error('unexpected conversion'));
 $values[] = $stream = \pmssTestingMemoryStreamCreate();
-$failures = [];
 try {
     // Neither empty nor binary payloads authorize coercion, retries or fallback to another writer.
     foreach ($values as $index => $result) {
@@ -71,8 +70,7 @@ try {
 } finally {
     \fclose($stream);
 }
-echo json_encode([$failures, $text->calls, $live, get_resource_type($context)]);
-PHP));
+PHP, '[$failures, $text->calls, $live, get_resource_type($context)]', '$failures = [];')));
     }
 
     public function testWriterThrowablesKeepTheirIdentityWithoutRetryOrFallback(): void

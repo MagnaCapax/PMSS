@@ -5,6 +5,9 @@ scenarios with caller-specific initializers and JSON report expressions. Its
 initializer, scenario and report run in child top-level scope, preserving shim
 globals and caller-selected JSON flags. Keep preceding setup outside the envelope
 and expected outcomes in the calling suite.
+Keep resource observations and cleanup in the scenario, before the final report.
+Move an initializer ahead of setup only when that setup neither observes nor
+modifies the accumulator.
 
 Five CLI, TTY, benchmark and nginx-reader suites bind top-level scenario variables
 directly to shim globals, removing nine duplicate publications. Callback-local

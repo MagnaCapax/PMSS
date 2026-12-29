@@ -9,7 +9,7 @@ class StorageBenchmarkJobResultSafetyTest extends InputObservationTestCase
 {
     public function testMalformedResultsStopBeforePublicationYieldOrTheNextJob(): void
     {
-        $this->assertSame([true, true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([true, true, true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $stream = fopen('php://memory', 'w+');
 $object = new class(new \Error('unexpected offset probe')) extends \PmssTestingOffsetTrap {
     public $conversions = 0;
@@ -30,7 +30,6 @@ foreach (['read_bw_MBps', 'write_bw_MBps', 'read_iops', 'write_iops', 'read_p95_
         $cases[] = ['ok' => true, 'result' => [$field => $value]];
     }
 }
-$valid = true;
 foreach ($cases as $response) {
     // Both an initial refusal and a refusal after one completed job must stop the sequence.
     foreach ([[], [['ok' => false, 'error' => 'earlier failure']]] as $prior) {
@@ -48,13 +47,12 @@ foreach ($cases as $response) {
 $open = is_resource($stream);
 $position = ftell($stream);
 fclose($stream);
-echo json_encode([$valid && $object->conversions === 0, $open, $position === 0]);
-PHP));
+PHP, '[$valid && $object->conversions === 0, $open, $position === 0]', '$valid = true;')));
     }
 
     public function testValidResultsKeepExactPayloadsDefaultsAndPublicationBeforeYield(): void
     {
-        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $cases = [['ok' => true, 'result' => []],
     ['ok' => true, 'result' => ['read_bw_MBps' => 12.5], 'extension' => 'kept'],
     ['ok' => false], ['ok' => false, 'error' => null], ['ok' => false, 'error' => ''],
@@ -65,7 +63,6 @@ foreach (['read_bw_MBps', 'write_bw_MBps', 'read_iops', 'write_iops', 'read_p95_
         $cases[] = ['ok' => true, 'result' => [$field => $value, 'raw' => ['jobs' => []], 'extension' => ['kept']]];
     }
 }
-$valid = true;
 foreach (['unknown', 'fio failed'] as $fallback) foreach ($cases as $response) {
     $GLOBALS['responses'] = [$response, $response];
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume', [$fallback]);
@@ -86,8 +83,7 @@ foreach ([new \RuntimeException('runner fault'), new \Error('runner fault')] as 
     [, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
     $identity = $identity && $caught === $failure && $events === [['run', 'first']];
 }
-echo json_encode([$valid, $identity]);
-PHP));
+PHP, '[$valid, $identity]', '$valid = true;')));
     }
 
     public function testPublicationFaultsStopBeforeYieldAndLaterJobs(): void

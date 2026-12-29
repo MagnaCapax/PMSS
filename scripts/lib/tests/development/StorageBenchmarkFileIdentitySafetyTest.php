@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 class StorageBenchmarkFileIdentitySafetyTest extends CaseRowsTestCase
@@ -33,13 +34,12 @@ PHP
     {
         $this->assertSame([array_fill(0, 28, [null, false,
             [['open', '/fixture/reserved.dat', 'x'], 'inspect', 'close', 'clear', 'current'], false]), true],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate();
 $closed = \pmssTestingClosedMemoryStreamCreate();
 $snapshots = [false, [], ['dev' => 7], ['ino' => 19]];
 foreach (\pmssTestingFieldMutations(['dev' => 7, 'ino' => 19], ['dev', 'ino'],
     [null, false, true, '0', '7', 0.0, 7.0, [], [7], new \stdClass(), $stream, $closed]) as [, $snapshot]) $snapshots[] = $snapshot;
-$rows = [];
 try {
     foreach ($snapshots as $snapshot) {
         $GLOBALS['current'] = $snapshot;
@@ -54,8 +54,7 @@ try {
 } finally {
     \fclose($stream);
 }
-echo json_encode([$rows, $stillOpen]);
-PHP));
+PHP, '[$rows, $stillOpen]')));
     }
 
     public function testEitherMalformedSnapshotRefusesComparisonAndRemoval(): void
