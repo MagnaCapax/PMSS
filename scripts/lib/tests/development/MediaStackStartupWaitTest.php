@@ -14,12 +14,12 @@ class MediaStackStartupWaitTest extends TestCase
                 'omitted' => '0:3', 'fatal' => '2:0', 'legacy' => '1:2',
                 'dead' => '2:0', 'ready' => '0:0', 'missing' => '1:2'] as $mode => $expected) {
                 $home = $this->pmssMakeTempDir('pmss-startup-wait-');
-                $shell = "#!/usr/bin/env bash\nset -euo pipefail\nHOME=".escapeshellarg($home)
+                // SECONDS keeps counting wall-clock seconds after an assignment; as a plain variable the sleep stub alone drives it.
+                $this->assertSame($expected, trim($this->pmssRunShellHarness(
+                    "#!/usr/bin/env bash\nset -euo pipefail\nHOME=".escapeshellarg($home)
                     ."\nMODE=".escapeshellarg($mode)."\nWAIT=".escapeshellarg($wait)."\n"
                     .$this->pmssExtractShellFunctions($source, ['servarr_seed_log_fatal',
-                        'media_stack_wait_http_ok', 'servarr_api_key_curl_config_wait'])."\n";
-                // SECONDS keeps counting wall-clock seconds after an assignment; as a plain variable the sleep stub alone drives it.
-                $shell .= <<<'BASH'
+                        'media_stack_wait_http_ok', 'servarr_api_key_curl_config_wait'])."\n".<<<'BASH'
 unset SECONDS
 SECONDS=0 TICKS=0
 log_err() { :; }
@@ -49,8 +49,8 @@ else
     media_stack_wait_http_ok http://fixture.invalid 2 seed '' "$log" "$offset" "$deadline" || rc=$?
 fi
 printf '%s:%s' "$rc" "$TICKS"
-BASH;
-                $this->assertSame($expected, trim($this->pmssRunShellHarness($shell)), $wait.':'.$mode);
+BASH
+                )), $wait.':'.$mode);
             }
         }
     }

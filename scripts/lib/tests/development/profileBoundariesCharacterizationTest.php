@@ -76,32 +76,31 @@ PHP
     {
         foreach (['RuntimeException' => 'broken', 'Error' => ''] as $type => $message) {
             foreach (['', 'soft_fail'] as $classification) {
-                $result = $this->fixture('$failure = new \\'.$type.'('.var_export($message, true).');'
-                    .'[$returned, $caught] = \\pmssTestingOperationCapture(__NAMESPACE__."\\\\pmssRunProfiledCallable", ["sample", static function () use ($failure) { throw $failure; }, [], '
-                    .var_export($classification, true).']);'
-                    .'echo json_encode([$caught === null ? null : $caught === $failure, $returned, $GLOBALS["trace"]]);');
                 $trace = [
                     ['logmsg', '[START] sample :: [callable]'],
                     ['message', '[ERR 0.125s rc=1] sample'],
                     ['json', ['event' => 'step', 'data' => array_replace(self::ROW, ['status' => 'ERR', 'rc' => 1])]],
                 ];
                 if ($classification !== '') $trace[] = ['failure', ['sample', 'soft_fail', 1, $type.($message === '' ? '' : ': '.$message)]];
-                $this->assertEquals([$classification === '' ? true : null, null, $trace], $result);
+                $this->assertEquals([$classification === '' ? true : null, null, $trace],
+                    $this->fixture('$failure = new \\'.$type.'('.var_export($message, true).');'
+                    .'[$returned, $caught] = \\pmssTestingOperationCapture(__NAMESPACE__."\\\\pmssRunProfiledCallable", ["sample", static function () use ($failure) { throw $failure; }, [], '
+                    .var_export($classification, true).']);'
+                    .'echo json_encode([$caught === null ? null : $caught === $failure, $returned, $GLOBALS["trace"]]);'));
             }
         }
     }
 
     public function testBatchKeepsArgumentsFallbacksAndInvocationOrder(): void
     {
-        $result = $this->fixture(\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame([[[], [], [], ['argument', 7], []], ['first', 'second', 'third', '4', 'last']],
+            $this->fixture(\pmssTestingJsonReportSource(<<<'PHP'
 $callable = static function (...$args) use (&$calls) { $calls[] = $args; return false; };
 pmssRunProfiledCallableBatch([
     ['first', $callable], ['second', $callable, null], ['third', $callable, 'ignored'],
     [4, $callable, ['argument', 7], 'soft_fail'], ['last', $callable, []],
 ]);
-PHP, '[$calls, array_column($GLOBALS[\'PMSS_PROFILE\'], \'description\')]', '$calls = [];')
-        );
-        $this->assertSame([[[], [], [], ['argument', 7], []], ['first', 'second', 'third', '4', 'last']], $result);
+PHP, '[$calls, array_column($GLOBALS[\'PMSS_PROFILE\'], \'description\')]', '$calls = [];')));
     }
 
     public function testSummaryKeepsRawStoreTopFiveCountsAndPublicationOrder(): void

@@ -18,8 +18,8 @@ final class UserCliHelpContractsTest extends TestCase
             ['scripts/util/safeRootCleanup.php', ['--help'], ['Usage: safeRootCleanup.php', '--apply', 'DEFAULT is dry-run']],
             ['scripts/productConfig.php', ['--help'], ['Usage: productConfig.php PRODUCT --welcome-message=<html>'], ['must run as root']],
         ] as $case) {
-            $result = $this->pmssAssertRepoPhpScriptOutputContains($case[0], $case[1], $case[2]);
-            $this->assertStringContainsAndOmitsStrings(array(), $case[3] ?? array(), $result['output']);
+            $this->assertStringContainsAndOmitsStrings(array(), $case[3] ?? array(),
+                $this->pmssAssertRepoPhpScriptOutputContains($case[0], $case[1], $case[2])['output']);
         }
     }
 

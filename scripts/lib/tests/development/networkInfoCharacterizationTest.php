@@ -9,7 +9,12 @@ class NetworkInfoCharacterizationTest extends LibraryFixtureTestCase
     public function testCommandProbesRejectMalformedOutputWithoutChangingValidCommands(): void
     {
         // Stub every shell call so malformed names can never reach a real probe.
-        $result = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('NetworkProbeFixture', ['scripts/lib/network/linkSpeed.php', 'scripts/lib/networkInfo.php'], <<<'PHP'
+        $this->pmssAssertArraySubsetSame([
+            'speeds' => [0, 0, 0, 0, 0, 0, 1000, PHP_INT_MAX, 0, 0, 0, 0, 0], 'rejectedCalls' => 0,
+            'commands' => array_fill(0, 8, "/sbin/ethtool 'fixture0' 2>/dev/null"),
+            'routes' => ['eth0', 'eth0', 'eth0', 'eth0', 'eth0', 'route9'],
+            'routeCommands' => array_fill(0, 6, "/sbin/ip route | awk '/default/ {print \$5; exit}'"),
+        ], $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('NetworkProbeFixture', ['scripts/lib/network/linkSpeed.php', 'scripts/lib/networkInfo.php'], <<<'PHP'
 function networkLoadConfig() { return $GLOBALS['config']; }
 function file_get_contents($path) { return false; }
 function shell_exec($command) { $GLOBALS['commands'][] = $command; return $GLOBALS['raw']; }
@@ -34,26 +39,19 @@ foreach (["\0route9", "route9\0", "rou\0te9", " \0route9\t", "route9\0\n", " \tr
     $routes[] = detectPrimaryInterface();
 }
 PHP, '[\'speeds\' => $results, \'commands\' => $speedCommands,
-    \'rejectedCalls\' => $rejectedCalls, \'routes\' => $routes, \'routeCommands\' => $GLOBALS[\'commands\']]', '$results = [];'), ['PMSS_NETWORK_SYS_CLASS_NET_DIR' => null]);
-        $this->pmssAssertArraySubsetSame([
-            'speeds' => [0, 0, 0, 0, 0, 0, 1000, PHP_INT_MAX, 0, 0, 0, 0, 0], 'rejectedCalls' => 0,
-            'commands' => array_fill(0, 8, "/sbin/ethtool 'fixture0' 2>/dev/null"),
-            'routes' => ['eth0', 'eth0', 'eth0', 'eth0', 'eth0', 'route9'],
-            'routeCommands' => array_fill(0, 6, "/sbin/ip route | awk '/default/ {print \$5; exit}'"),
-        ], $result);
+    \'rejectedCalls\' => $rejectedCalls, \'routes\' => $routes, \'routeCommands\' => $GLOBALS[\'commands\']]', '$results = [];'), ['PMSS_NETWORK_SYS_CLASS_NET_DIR' => null]));
     }
 
     public function testGlobalsStayAlignedWithHelperResults(): void
     {
         // With no network config the globals come from the probes: the default route's interface and that interface's link speed.
-        $result = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('NetworkGlobalsFixture', ['scripts/lib/network/linkSpeed.php', 'scripts/lib/networkInfo.php'], <<<'PHP'
+        $this->assertSame(['link' => 'route9', 'linkSpeed' => 2500, 'detect' => 'route9', 'speed' => 2500],
+            $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('NetworkGlobalsFixture', ['scripts/lib/network/linkSpeed.php', 'scripts/lib/networkInfo.php'], <<<'PHP'
 function networkLoadConfig() { return null; }
 function file_get_contents($path) { return false; }
 function shell_exec($command) { return strpos($command, 'ethtool') !== false ? "Speed: 2500Mb/s\n" : "route9\n"; }
 PHP
         ).'echo json_encode(["link" => $link, "linkSpeed" => $linkSpeed, "detect" => detectPrimaryInterface(), "speed" => getLinkSpeed(detectPrimaryInterface())]);',
-            ['PMSS_NETWORK_SYS_CLASS_NET_DIR' => null]);
-
-        $this->assertSame(['link' => 'route9', 'linkSpeed' => 2500, 'detect' => 'route9', 'speed' => 2500], $result);
+            ['PMSS_NETWORK_SYS_CLASS_NET_DIR' => null]));
     }
 }
