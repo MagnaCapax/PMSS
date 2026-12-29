@@ -102,13 +102,7 @@ class PanelLoginAppRoutesLiveTest extends WebServerTestCase
         // The stand-in app: answers from what it receives and logs every request it gets (so "never reached" is provable).
         $this->pmssWriteFile($dir.'/app.php', $this->appRouter($dir, $password));
         // Reserve both ports while both listeners are open, so the proxy can never be pointed at lighttpd itself.
-        $backend = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
-        $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
-        $this->assertTrue(is_resource($backend) && is_resource($socket), 'No loopback port: '.$error);
-        $backendPort = (int) substr(strrchr(stream_socket_get_name($backend, false), ':'), 1);
-        $port = (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
-        fclose($backend);
-        fclose($socket);
+        [$backendPort, $port] = $this->pmssWebServerFixturePorts(2);
         $this->assertTrue($backendPort !== $port);
 
         // Production renderer for the panel zone and for the app routes, exactly as the managed fragments render them.
@@ -137,14 +131,7 @@ class PanelLoginAppRoutesLiveTest extends WebServerTestCase
         $this->assertTrue(is_resource($app), 'Could not start the stand-in app');
         try {
             $this->pmssWebServerFixtureRun($command, $dir, 'Could not start fixture lighttpd', function () use ($fixture, $rows, $backendPort, $appLogin, $dir, $cookieRemoved): void {
-                for ($i = 0; $i < 60; $i++) {
-                    $a = @fsockopen('127.0.0.1', $fixture['port'], $e1, $e2, 0.1);
-                    $b = @fsockopen('127.0.0.1', $backendPort, $e1, $e2, 0.1);
-                    if (is_resource($a) && is_resource($b)) { fclose($a); fclose($b); break; }
-                    is_resource($a) && fclose($a);
-                    is_resource($b) && fclose($b);
-                    usleep(100000);
-                }
+                $this->pmssWebServerFixtureWaitForPorts([$fixture['port'], $backendPort], 0.1, 60);
                 $startup = $this->request($fixture, '/identity.txt', [])['status'];
                 $this->assertSame('200', $startup, 'startup: '.substr((string) @file_get_contents($dir.'/stderr.log').(string) @file_get_contents($dir.'/error.log').(string) @file_get_contents($dir.'/app.stderr'), -1500));
                 foreach ($rows as $row) {

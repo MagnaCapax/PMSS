@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/WebServerTestCase.php';
 require_once dirname(__DIR__, 2).'/nginxConfig/userConfigsGenerate.php';
 
 /** Per-user nginx locations: public pages get an opaque origin, account documents need the account's own login. */
-class NginxAccountDocumentOriginTest extends TestCase
+class NginxAccountDocumentOriginTest extends WebServerTestCase
 {
     private const SANDBOX = 'sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads';
     /** Web UIs inside the account area; their locations keep an exact-Origin rule of their own. */
@@ -270,10 +270,7 @@ class NginxAccountDocumentOriginTest extends TestCase
         $proxyParams = $this->pmssReadRepoFile('etc/seedbox/config/template.nginx-proxy_params');
         $webdavParams = $this->pmssReadRepoFile('etc/seedbox/config/template.nginx-webdav_proxy_params');
         $userConfig = str_replace(['include /etc/nginx/proxy_params;', 'include /etc/nginx/webdav_proxy_params;'], [$proxyParams, $webdavParams], $userConfig);
-        $temps = '';
-        foreach (['client_body', 'proxy', 'fastcgi', 'uwsgi', 'scgi'] as $temp) {
-            $temps .= "{$temp}_temp_path {$dir}/{$temp};\n";
-        }
+        $temps = $this->pmssNginxFixtureTempPaths($dir);
 
         return "daemon off;\nmaster_process off;\npid {$dir}/nginx.pid;\nerror_log {$dir}/error.log;\nevents {}\n"
             ."http {\naccess_log off;\n{$temps}limit_conn_zone \$binary_remote_addr zone=addr:1m;\n"
@@ -287,20 +284,6 @@ class NginxAccountDocumentOriginTest extends TestCase
         file_put_contents($dir.'/nginx.conf', $this->nginxConfig($dir, random_int(40000, 44999), $this->rendered('syntaxu')));
         $result = $this->pmssExecShellCommand(escapeshellarg($nginx).' -t -p '.escapeshellarg($dir.'/').' -c '.escapeshellarg($dir.'/nginx.conf').' 2>&1', [], '');
         $this->assertSame(0, $result['rc'], $result['output']);
-    }
-
-    private function waitForPort(int $port): bool
-    {
-        for ($i = 0; $i < 100; $i++) {
-            $socket = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.2);
-            if ($socket !== false) {
-                fclose($socket);
-                return true;
-            }
-            usleep(50000);
-        }
-
-        return false;
     }
 
     private function spawn(string $command): void
@@ -347,7 +330,8 @@ class NginxAccountDocumentOriginTest extends TestCase
         file_put_contents($dir.'/nginx.conf', $this->nginxConfig($dir, $listen, $this->rendered('runown', $upstream)));
         $this->spawn(escapeshellarg(PHP_BINARY).' -S 127.0.0.1:'.$upstream.' '.escapeshellarg($dir.'/upstream.php'));
         $this->spawn(escapeshellarg($nginx).' -p '.escapeshellarg($dir.'/').' -c '.escapeshellarg($dir.'/nginx.conf'));
-        if (!$this->waitForPort($upstream) || !$this->waitForPort($listen)) {
+        if (!$this->pmssWebServerFixtureWaitForPorts([$upstream], 0.2, 100, 50000)
+            || !$this->pmssWebServerFixtureWaitForPorts([$listen], 0.2, 100, 50000)) {
             throw new SkipTest('nginx or the upstream stub did not start: '.(string) @file_get_contents($dir.'/error.log'));
         }
 

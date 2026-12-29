@@ -55,10 +55,7 @@ trait WebdavPublicFixture
             $this->assertSame(1, $count, 'Expected exactly one managed PROPFIND block');
         }
         $block = str_replace(['##username', '/home/fixtur01/'], ['fixtur01', $home.'/'], $block);
-        $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
-        $this->assertTrue(is_resource($socket), 'No loopback port: '.$error);
-        try { $port = (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1); }
-        finally { fclose($socket); }
+        [$port] = $this->pmssWebServerFixturePorts();
         $this->webdavBase = 'http://127.0.0.1:'.$port.'/webdav-fixtur01/';
         $this->webdavCurl = escapeshellarg($clients[0]).' -q -K '.escapeshellarg($dir.'/curl.cfg');
         $config = 'server.modules = ( "mod_access", "mod_auth", "mod_authn_file", "mod_alias", "mod_webdav" )'."\n"
@@ -77,12 +74,7 @@ trait WebdavPublicFixture
         $this->assertSame(0, $check['rc'], 'lighttpd '.$this->webdavVersion.': '.$check['output']);
         return $this->pmssWebServerFixtureRun($command.' -D', $dir, 'Could not start fixture lighttpd',
             function () use ($dir, $port, $probe) {
-                $ready = false;
-                for ($i = 0; $i < 50; $i++) {
-                    $socket = @fsockopen('127.0.0.1', $port, $errno, $error, 0.1);
-                    if (is_resource($socket)) { fclose($socket); $ready = true; break; }
-                    usleep(100000);
-                }
+                $ready = $this->pmssWebServerFixtureWaitForPorts([$port]);
                 $this->assertTrue($ready, 'lighttpd '.$this->webdavVersion.' did not listen: '
                     .substr((string) @file_get_contents($dir.'/stderr.log'), -800)
                     .substr((string) @file_get_contents($dir.'/error.log'), -800));

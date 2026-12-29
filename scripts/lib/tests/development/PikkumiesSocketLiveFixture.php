@@ -10,25 +10,6 @@ trait PikkumiesSocketLiveFixture
         return null;
     }
 
-    private function freePort(): int
-    {
-        $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
-        $this->assertTrue(is_resource($server), 'no loopback port: '.$error);
-        $port = (int) substr(strrchr(stream_socket_get_name($server, false), ':'), 1);
-        fclose($server);
-        return $port;
-    }
-
-    private function waitForPort(int $port, string $dir): void
-    {
-        for ($i = 0; $i < 50; ++$i) {
-            $socket = @fsockopen('127.0.0.1', $port, $errno, $error, 0.1);
-            if (is_resource($socket)) { fclose($socket); return; }
-            usleep(100000);
-        }
-        $this->fail('lighttpd did not listen: '.@file_get_contents($dir.'/stderr.log').@file_get_contents($dir.'/error.log'));
-    }
-
     /** A real HTTP upgrade, with a stub backend that validates the WebSocket handshake. */
     private function upgrade(int $port, string $path, string $cookie = '', string $basic = ''): string
     {

@@ -2,10 +2,10 @@
 /** Exercise the managed WebDAV dotfile policy with authenticated lighttpd requests. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/WebServerTestCase.php';
 require_once dirname(__DIR__, 2).'/lighttpd/configRender.php';
 
-class WebdavDotfileResponseTest extends TestCase
+class WebdavDotfileResponseTest extends WebServerTestCase
 {
     /** Optional loopback fixture; all writes stay in a tracked private temporary directory. */
     public function testDotfileRequestsAndDestinationsAreDeniedByTheServer(): void
@@ -36,10 +36,10 @@ class WebdavDotfileResponseTest extends TestCase
         $www = '';
         $this->pmssWithEnv(['PMSS_HOME_DIR' => $dir], static function () use (&$www): void {
             $www = \pmssWebdavWwwPolicyBlock('fixtur01');
-        });
+            });
         $policy = str_replace(['##PMSS_WEBDAV_WWW_POLICY##', '##username', '/home/fixtur01/'],
             [$www, 'fixtur01', $dir.'/home/'], $match[1]);
-        $port = $this->freePort();
+        [$port] = $this->pmssWebServerFixturePorts();
         $config = 'server.modules = ( "mod_access", "mod_auth", "mod_authn_file", "mod_alias", "mod_webdav" )'."\n"
             .'server.bind = "127.0.0.1"'."\n".'server.port = '.$port."\n"
             .'server.document-root = "'.$dir.'/home/"'."\n".'server.errorlog = "'.$dir.'/error.log"'."\n"
@@ -47,79 +47,49 @@ class WebdavDotfileResponseTest extends TestCase
             .'auth.require = ( "/webdav-fixtur01/" => ( "method" => "basic", "realm" => "fixture", "require" => "user=fixtur01" ) )'."\n"
             .'alias.url = ( "/webdav-fixtur01/" => "'.$dir.'/home/" )'."\n".$policy;
         $this->pmssWriteFile($dir.'/lighttpd.conf', $config);
-        $process = proc_open('exec '.escapeshellarg($servers[0]).' -D -m '.escapeshellarg(dirname($modules[0]))
-            .' -f '.escapeshellarg($dir.'/lighttpd.conf'),
-            [0 => ['file', '/dev/null', 'r'], 1 => ['file', $dir.'/stdout.log', 'w'], 2 => ['file', $dir.'/stderr.log', 'w']], $pipes);
-        $this->assertTrue(is_resource($process), 'Could not start the fixture lighttpd');
-        try {
-            $this->waitForPort($port, $dir);
-            $base = 'http://127.0.0.1:'.$port.'/webdav-fixtur01/';
-            $curl = escapeshellarg($clients[0]).' -q -K '.escapeshellarg($dir.'/curl.cfg');
-            // Positive controls prove authentication and WebDAV mutations actually work.
-            $this->assertSame('401', $this->status(escapeshellarg($clients[0]).' -q', 'GET', $base.'data/control.txt'));
-            foreach ([['GET', 'data/control.txt', '200'], ['PROPFIND', 'data/control.txt', '207'],
-                ['PUT', 'data/new.txt', '201'], ['GET', 'data/new.txt', '200'], ['DELETE', 'data/new.txt', '204'],
-                ['COPY', 'data/control.txt', '201', 'data/copy.txt'], ['MOVE', 'data/copy.txt', '201', 'data/moved.txt'],
-                ['GET', 'data/moved.txt', '200']] as $case) {
-                $destination = isset($case[3]) ? $base.$case[3] : '';
-                $this->assertSame($case[2], $this->status($curl, $case[0], $base.$case[1], $destination), implode(' ', $case));
-            }
-            $paths = array_merge(array_slice($files, 0, 4), ['.lighttpd/', '%2eprobe', '%2Elighttpd/state', '.new']);
-            foreach ($paths as $path) {
-                foreach (['GET', 'PUT', 'DELETE', 'PROPFIND', 'COPY', 'MOVE'] as $method) {
-                    $this->assertSame('403', $this->status($curl, $method, $base.$path, $base.'data/target.txt'), $method.' '.$path);
+        $this->pmssWebServerFixtureRun(escapeshellarg($servers[0]).' -D -m '.escapeshellarg(dirname($modules[0]))
+            .' -f '.escapeshellarg($dir.'/lighttpd.conf'), $dir, 'Could not start the fixture lighttpd',
+            function () use ($port, $dir, $clients, $files): void {
+                if (!$this->pmssWebServerFixtureWaitForPorts([$port])) {
+                    $this->fail('Fixture lighttpd did not listen: '.substr((string) @file_get_contents($dir.'/stderr.log'), -800)
+                        .substr((string) @file_get_contents($dir.'/error.log'), -800));
                 }
-                foreach (['COPY', 'MOVE'] as $method) {
-                    $this->assertSame('403', $this->status($curl, $method, $base.'data/control.txt', $base.$path), $method.' Destination '.$path);
+                $base = 'http://127.0.0.1:'.$port.'/webdav-fixtur01/';
+                $curl = escapeshellarg($clients[0]).' -q -K '.escapeshellarg($dir.'/curl.cfg');
+                // Positive controls prove authentication and WebDAV mutations actually work.
+                $this->assertSame('401', $this->status(escapeshellarg($clients[0]).' -q', 'GET', $base.'data/control.txt'));
+                foreach ([['GET', 'data/control.txt', '200'], ['PROPFIND', 'data/control.txt', '207'],
+                    ['PUT', 'data/new.txt', '201'], ['GET', 'data/new.txt', '200'], ['DELETE', 'data/new.txt', '204'],
+                    ['COPY', 'data/control.txt', '201', 'data/copy.txt'], ['MOVE', 'data/copy.txt', '201', 'data/moved.txt'],
+                    ['GET', 'data/moved.txt', '200']] as $case) {
+                    $destination = isset($case[3]) ? $base.$case[3] : '';
+                    $this->assertSame($case[2], $this->status($curl, $case[0], $base.$case[1], $destination), implode(' ', $case));
                 }
-            }
-            // The account root refuses DELETE and MOVE; nested paths keep working (controls above).
-            foreach (['DELETE', 'MOVE'] as $method) {
-                $this->assertSame('403', $this->status($curl, $method, $base, $base.'data/root-copy/'), $method.' account root');
-            }
-            // LOCK cannot create a resource in read-only www; www/public keeps LOCK.
-            $this->assertSame('403', $this->status($curl, 'LOCK', $base.'www/lock-probe.txt'), 'LOCK in read-only www');
-            $lock = $this->status($curl, 'LOCK', $base.'www/public/lock-probe.txt');
-            $this->assertTrue(in_array($lock, ['200', '201'], true), 'LOCK in www/public, got '.$lock);
-            $this->assertFalse(file_exists($dir.'/home/www/lock-probe.txt'), 'Denied LOCK must not create a file');
-            $this->assertFalse(file_exists($dir.'/home/data/root-copy'), 'Denied MOVE must not create a target');
-            foreach ($files as $file) {
-                $this->assertSame("fixture\n", file_get_contents($dir.'/home/'.$file), 'Preserved '.$file);
-            }
-            $this->assertFalse(file_exists($dir.'/home/.new'), 'Denied PUT must not create a dotfile');
-            $this->assertFalse(file_exists($dir.'/home/data/target.txt'), 'Denied COPY/MOVE must not create a target');
-        } finally {
-            // Terminate only the child acquired above, before TestCase removes its files.
-            proc_terminate($process);
-            proc_close($process);
-        }
-    }
-
-    /** Let the kernel pick a loopback port, following AgentWebLoginTest's fixture pattern. */
-    private function freePort(): int
-    {
-        $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
-        $this->assertTrue(is_resource($socket), 'No loopback port: '.$error);
-        try {
-            return (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
-        } finally {
-            fclose($socket);
-        }
-    }
-
-    /** Bound startup waiting and surface the fixture logs if parsing or binding fails. */
-    private function waitForPort(int $port, string $dir): void
-    {
-        for ($i = 0; $i < 50; $i++) {
-            $socket = @fsockopen('127.0.0.1', $port, $errno, $error, 0.1);
-            if (is_resource($socket)) {
-                fclose($socket);
-                return;
-            }
-            usleep(100000);
-        }
-        $this->fail('Fixture lighttpd did not listen: '.substr((string) @file_get_contents($dir.'/stderr.log'), -800)
-            .substr((string) @file_get_contents($dir.'/error.log'), -800));
+                $paths = array_merge(array_slice($files, 0, 4), ['.lighttpd/', '%2eprobe', '%2Elighttpd/state', '.new']);
+                foreach ($paths as $path) {
+                    foreach (['GET', 'PUT', 'DELETE', 'PROPFIND', 'COPY', 'MOVE'] as $method) {
+                        $this->assertSame('403', $this->status($curl, $method, $base.$path, $base.'data/target.txt'), $method.' '.$path);
+                    }
+                    foreach (['COPY', 'MOVE'] as $method) {
+                        $this->assertSame('403', $this->status($curl, $method, $base.'data/control.txt', $base.$path), $method.' Destination '.$path);
+                    }
+                }
+                // The account root refuses DELETE and MOVE; nested paths keep working (controls above).
+                foreach (['DELETE', 'MOVE'] as $method) {
+                    $this->assertSame('403', $this->status($curl, $method, $base, $base.'data/root-copy/'), $method.' account root');
+                }
+                // LOCK cannot create a resource in read-only www; www/public keeps LOCK.
+                $this->assertSame('403', $this->status($curl, 'LOCK', $base.'www/lock-probe.txt'), 'LOCK in read-only www');
+                $lock = $this->status($curl, 'LOCK', $base.'www/public/lock-probe.txt');
+                $this->assertTrue(in_array($lock, ['200', '201'], true), 'LOCK in www/public, got '.$lock);
+                $this->assertFalse(file_exists($dir.'/home/www/lock-probe.txt'), 'Denied LOCK must not create a file');
+                $this->assertFalse(file_exists($dir.'/home/data/root-copy'), 'Denied MOVE must not create a target');
+                foreach ($files as $file) {
+                    $this->assertSame("fixture\n", file_get_contents($dir.'/home/'.$file), 'Preserved '.$file);
+                }
+                $this->assertFalse(file_exists($dir.'/home/.new'), 'Denied PUT must not create a dotfile');
+                $this->assertFalse(file_exists($dir.'/home/data/target.txt'), 'Denied COPY/MOVE must not create a target');
+            });
     }
 
     /** Send bounded requests without proxy inheritance, redirects or client path normalization. */

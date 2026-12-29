@@ -66,19 +66,12 @@ class PanelSessionLiveHandoffTest extends WebServerTestCase
         ];
         foreach ($variants as $variant => $content) {
             if ($variant !== 'generated') $this->assertTrue($content !== $config, 'Control must alter the generated config: '.$variant);
-            $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
-            $this->assertTrue(is_resource($socket), 'No loopback port: '.$error);
-            try { $port = (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1); }
-            finally { fclose($socket); }
+            [$port] = $this->pmssWebServerFixturePorts();
             $this->pmssWriteFile($dir.'/lighttpd.conf', $content.'server.port = '.$port."\n");
             $fixture = compact('dir', 'home', 'port', 'password') + ['curl' => $clients[0]];
             $command = $this->pmssBuildArgvCommand([$servers[0], '-D', '-m', dirname($magnet[0]), '-f', $dir.'/lighttpd.conf']);
             $this->pmssWebServerFixtureRun($command, $dir, 'Could not start fixture lighttpd', function () use ($fixture, $variant, $marker): void {
-                for ($i = 0; $i < 50; $i++) {
-                    $connection = @fsockopen('127.0.0.1', $fixture['port'], $errno, $error, 0.1);
-                    if (is_resource($connection)) { fclose($connection); break; }
-                    usleep(100000);
-                }
+                $this->pmssWebServerFixtureWaitForPorts([$fixture['port']]);
                 // A random served marker rules out another process winning the port race.
                 $this->assertSame('200', $this->request($fixture, '/identity.txt', '', '', false), $variant.' startup');
                 $this->assertSame($marker, (string) file_get_contents($fixture['dir'].'/body'));

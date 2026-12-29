@@ -2,7 +2,7 @@
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/testing/WebServerTestCase.php';
-require_once __DIR__.'/../fixtures/PikkumiesSocketLiveFixture.php';
+require_once __DIR__.'/PikkumiesSocketLiveFixture.php';
 require_once dirname(__DIR__, 2).'/lighttpd/configRender.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/pikkumiesSocket.php';
 
@@ -27,7 +27,7 @@ final class PikkumiesSocketLiveTest extends WebServerTestCase
         $this->pmssEnsureDir($dir.'/www', 0700);
         $backendDir = $this->pmssEnsureDir($dir.'/backend', 0700);
         $this->pmssEnsureDir($dir.'/.lighttpd', 0700);
-        $port = $this->freePort();
+        [$port] = $this->pmssWebServerFixturePorts(1, 'no loopback port: ');
         $gate = $this->gateWrapper($dir);
         $password = bin2hex(random_bytes(16));
         $this->pmssWriteFile($dir.'/.htpasswd', 'fixtur01:'.password_hash($password, PASSWORD_BCRYPT)."\n");
@@ -50,7 +50,9 @@ final class PikkumiesSocketLiveTest extends WebServerTestCase
                 $this->pmssNginxFixtureWaitForSocket($backendDir.'/ui.sock', $backendDir);
                 $this->pmssWebServerFixtureRun(escapeshellarg($lighttpd).' -D -f '.escapeshellarg($dir.'/lighttpd.conf'),
                     $dir, 'lighttpd did not start', function () use ($dir, $backendDir, $port, $password): void {
-                        $this->waitForPort($port, $dir);
+                        if (!$this->pmssWebServerFixtureWaitForPorts([$port])) {
+                            $this->fail('lighttpd did not listen: '.@file_get_contents($dir.'/stderr.log').@file_get_contents($dir.'/error.log'));
+                        }
                         $this->probeAdmission($dir, $backendDir, $port, $password);
                     });
             });

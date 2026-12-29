@@ -116,7 +116,7 @@ class AgentWebLoginTest extends WebServerTestCase
         $agentPassword = $this->password();
         file_put_contents($dir.'/.htpasswd', 'testuser:'.password_hash($accountPassword, PASSWORD_BCRYPT)."\n"
             .self::AGENT_LOGIN.':'.password_hash($agentPassword, PASSWORD_BCRYPT)."\n");
-        $port = $this->freePort();
+        [$port] = $this->pmssWebServerFixturePorts(1, 'no free port: ');
         file_put_contents($dir.'/lighttpd.conf', 'server.modules = ( "mod_auth", "mod_authn_file" )'."\n"
             .'server.bind = "127.0.0.1"'."\n".'server.port = '.$port."\n"
             .'server.document-root = "'.$dir.'/www"'."\n".'server.errorlog = "'.$dir.'/error.log"'."\n"
@@ -125,7 +125,10 @@ class AgentWebLoginTest extends WebServerTestCase
 
         $this->pmssWebServerFixtureRun(escapeshellarg($lighttpd).' -D -f '.escapeshellarg($dir.'/lighttpd.conf'),
             $dir, 'lighttpd did not start', function () use ($port, $dir, $curl, $accountPassword, $agentPassword): void {
-                $this->waitForPort($port, $dir);
+                if (!$this->pmssWebServerFixtureWaitForPorts([$port], 0.2)) {
+                    $this->fail('lighttpd did not listen: '.substr((string) @file_get_contents($dir.'/stderr.log'), -800)
+                        .substr((string) @file_get_contents($dir.'/error.log'), -800));
+                }
                 $panel = 'http://127.0.0.1:'.$port.'/user-testuser/index.html';
                 $webdav = 'http://127.0.0.1:'.$port.'/webdav-testuser/index.html';
                 $cases = [
@@ -163,29 +166,6 @@ class AgentWebLoginTest extends WebServerTestCase
             $out .= $alphabet[random_int(0, 35)];
         }
         return $out;
-    }
-
-    private function freePort(): int
-    {
-        $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
-        $this->assertTrue(is_resource($server), 'no free port: '.$error);
-        $port = (int) substr((string) strrchr((string) stream_socket_get_name($server, false), ':'), 1);
-        fclose($server);
-        return $port;
-    }
-
-    private function waitForPort(int $port, string $dir): void
-    {
-        for ($i = 0; $i < 50; $i++) {
-            $socket = @fsockopen('127.0.0.1', $port, $errno, $error, 0.2);
-            if (is_resource($socket)) {
-                fclose($socket);
-                return;
-            }
-            usleep(100000);
-        }
-        $this->fail('lighttpd did not listen: '.substr((string) @file_get_contents($dir.'/stderr.log'), -800)
-            .substr((string) @file_get_contents($dir.'/error.log'), -800));
     }
 
     /**
