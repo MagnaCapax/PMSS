@@ -2,11 +2,10 @@
 /** Verify version-gated Recreate files behavior and guarded, repeatable account delivery. */
 namespace PMSS\Tests;
 
-require_once dirname(__DIR__, 2).'/update/users.php';
-require_once __DIR__.'/../../testing/FileModeTestCase.php';
+require_once __DIR__.'/../../testing/RutorrentMaintenanceTestCase.php';
 require_once __DIR__.'/../fixtures/NodeBrowserTrait.php';
 
-class RutorrentRecreateDeliveryTest extends FileModeTestCase
+class RutorrentRecreateDeliveryTest extends RutorrentMaintenanceTestCase
 {
     use NodeBrowserTrait;
 
@@ -46,32 +45,20 @@ JS
 
     public function testMissingSymlinkedAndAnchorlessCopiesAreUntouched(): void
     {
-        $home = $this->pmssMakeTrackedUserHomeTree('pmss-recreate-safe-', 'fixtur01', 'www/rutorrent/js');
         $original = $this->pmssReadRepoFile('etc/skel/www/rutorrent/js/webui.js');
         // An account copy of the complete WebUI without the exact anchor remains its owner's choice.
         $custom = str_replace('this.perform("createqueued");', 'this.perform("recheck");', $original);
-        $this->pmssAssertFileMutationGuards($home.'/www/rutorrent/js/webui.js',
-            $this->pmssMakeTempDir('pmss-recreate-outside-').'/webui.js', $original, $custom, function () use ($home): void {
-                \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-            });
+        $this->pmssAssertRutorrentFileMutationGuards('pmss-recreate-', 'www/rutorrent/js/webui.js', $original, $custom);
     }
 
     /** Apply the production writer twice to the skeleton and check the complete output and metadata. */
     private function maintainedScript(): string
     {
-        $home = $this->pmssMakeTrackedUserHomeTree('pmss-recreate-home-', 'fixtur01', 'www/rutorrent/js');
         $source = $this->pmssReadRepoFile('etc/skel/www/rutorrent/js/webui.js');
-        $path = $this->pmssWriteRelativeFile($home, 'www/rutorrent/js/webui.js', $source);
-        chmod($path, 0640);
         $replacement = 'this.perform(theWebUI.systemInfo.rTorrent.iVersion >= 0x1000 ? "recheck" : "createqueued");';
         $expected = str_replace('this.perform("createqueued");', $replacement, $source);
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        $first = file_get_contents($path);
-        $this->assertSame($expected, $first);
+        $first = $this->pmssRutorrentMaintainedScript('pmss-recreate-home-', 'www/rutorrent/js/webui.js', $source, $expected);
         $this->assertSame(1, substr_count($first, $replacement));
-        $this->pmssAssertFileUnchanged($path, $expected, function () use ($home): void {
-            \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        }, 0640);
         return $first;
     }
 }

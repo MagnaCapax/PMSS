@@ -1,17 +1,15 @@
 <?php
 namespace PMSS\Tests {
 
-require_once dirname(__DIR__, 2).'/update/users.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/FileModeTestCase.php';
+require_once __DIR__.'/../../testing/RutorrentMaintenanceTestCase.php';
 
-class UserRutorrentCompatPatchTest extends FileModeTestCase
+class UserRutorrentCompatPatchTest extends RutorrentMaintenanceTestCase
 {
     public function testCompatibilityPatchesLegacyTargets(): void
     {
         foreach ($this->compatPatchCases() as $case) {
-            $home = $this->pmssMakeTrackedUserHomeTree('pmss-rutorrent-root-', 'dummy', $case['dir']);
-            $path = $this->pmssWriteRelativeFile($home, $case['path'], $case['legacy']);
+            [$home, $path] = $this->pmssRutorrentFileFixture('pmss-rutorrent-root-', $case['path'], $case['legacy']);
 
             \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
             $content = $this->pmssAssertFileContainsAllStrings($path, [$case['expected']]);
@@ -21,8 +19,7 @@ class UserRutorrentCompatPatchTest extends FileModeTestCase
 
     public function testCompatibilityAddsIntervalGuardToPreviouslyPatchedSettings(): void
     {
-        $home = $this->pmssMakeTrackedUserHomeTree('pmss-rutorrent-root-', 'dummy', 'www/rutorrent/php');
-        $path = $this->pmssWriteRelativeFile($home, 'www/rutorrent/php/settings.php', "prefix\n\t\t\$tm = getdate();\n\t\t\$startAt = mktime(\$tm[\"hours\"],\n\t\t\t((integer)(\$tm[\"minutes\"]/((int)\$interval)))*((int)\$interval)+((int)\$interval),\nsuffix\n");
+        [$home, $path] = $this->pmssRutorrentFileFixture('pmss-rutorrent-root-', 'www/rutorrent/php/settings.php', "prefix\n\t\t\$tm = getdate();\n\t\t\$startAt = mktime(\$tm[\"hours\"],\n\t\t\t((integer)(\$tm[\"minutes\"]/((int)\$interval)))*((int)\$interval)+((int)\$interval),\nsuffix\n");
 
         \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
         $content = $this->pmssAssertFileContainsAllStrings($path, ["\$interval = (int)\$interval;\n\t\tif(\$interval<1)\n\t\t\t\$interval = 30;"]);
@@ -126,14 +123,11 @@ class UserRutorrentCompatPatchTest extends FileModeTestCase
                     $source = str_replace($anchor, 'new rXMLRPCCommand( "set_'.$direction.'_rate", '.$rate.' )', $source);
                     $expected = str_replace($anchor, 'new rXMLRPCCommand( "set_'.$direction.'_rate", 327625*1024 )', $expected);
                 }
-                $home = $this->pmssMakeTrackedUserHomeTree('pmss-rutorrent-pin-', 'fixtur01', dirname($relative));
-                $target = $this->pmssWriteRelativeFile($home, $relative, $source);
+                [$home, $target] = $this->pmssRutorrentFileFixture('pmss-rutorrent-pin-', $relative, $source);
                 \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
                 // Full-file equality preserves zero-rate guards, named channels and unrelated bytes.
                 $this->assertSame($expected, file_get_contents($target));
-                $this->pmssAssertFileUnchanged($target, $expected, function () use ($home): void {
-                    \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-                });
+                $this->pmssAssertRutorrentFileUnchanged($home, $target, $expected);
             }
         }
     }
@@ -143,8 +137,7 @@ class UserRutorrentCompatPatchTest extends FileModeTestCase
         $relative = 'www/rutorrent/plugins/create/conf.php';
         // The stock per-user copy is the skeleton file; the ask is "use mktorrent", not "use the internal hasher".
         $stock = $this->pmssReadRepoFile('etc/skel/'.$relative);
-        $home = $this->pmssMakeTrackedUserHomeTree('pmss-rutorrent-create-', 'fixtur01', dirname($relative));
-        $target = $this->pmssWriteRelativeFile($home, $relative, $stock);
+        [$home, $target] = $this->pmssRutorrentFileFixture('pmss-rutorrent-create-', $relative, $stock);
 
         \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
         $patched = (string) file_get_contents($target);
@@ -160,9 +153,7 @@ class UserRutorrentCompatPatchTest extends FileModeTestCase
         // Unrelated plugin settings survive the rewrite.
         $this->assertStringContainsString('$recentTrackersMaxCount = 15;', $patched);
 
-        $this->pmssAssertFileUnchanged($target, $patched, function () use ($home): void {
-            \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        });
+        $this->pmssAssertRutorrentFileUnchanged($home, $target, $patched);
     }
 
     public function testCreatePluginKeepsAnAccountThatChoseAnotherCreator(): void
@@ -170,8 +161,7 @@ class UserRutorrentCompatPatchTest extends FileModeTestCase
         $relative = 'www/rutorrent/plugins/create/conf.php';
         $chosen = str_replace('$useExternal = false;', '$useExternal = "transmissioncreate";', $this->pmssReadRepoFile('etc/skel/'.$relative));
         $this->assertStringContainsString('"transmissioncreate"', $chosen);
-        $home = $this->pmssMakeTrackedUserHomeTree('pmss-rutorrent-create-', 'fixtur01', dirname($relative));
-        $target = $this->pmssWriteRelativeFile($home, $relative, $chosen);
+        [$home, $target] = $this->pmssRutorrentFileFixture('pmss-rutorrent-create-', $relative, $chosen);
 
         \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
         $this->assertSame($chosen, file_get_contents($target));
@@ -184,15 +174,12 @@ class UserRutorrentCompatPatchTest extends FileModeTestCase
         $anchor = '$useWebsite = "yougetsignal";';
         $this->assertSame(1, substr_count($stock, $anchor));
         $expected = str_replace($anchor, '$useWebsite = false;', $stock);
-        $home = $this->pmssMakeTrackedUserHomeTree('pmss-rutorrent-check-port-', 'fixtur01', dirname($relative));
-        $target = $this->pmssWriteRelativeFile($home, $relative, $stock);
+        [$home, $target] = $this->pmssRutorrentFileFixture('pmss-rutorrent-check-port-', $relative, $stock);
 
         \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
         $this->assertSame($expected, file_get_contents($target));
         // A second maintenance pass must leave the already-disabled copy untouched.
-        $this->pmssAssertFileUnchanged($target, $expected, function () use ($home): void {
-            \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        });
+        $this->pmssAssertRutorrentFileUnchanged($home, $target, $expected);
     }
 
     public function testSkeletonHddquotaTooltipLabelsTheBurstCeilingAsTemporary(): void
@@ -246,13 +233,11 @@ class UserRutorrentCompatPatchTest extends FileModeTestCase
                 $this->assertSame(1, substr_count($legacy, $patched), $relative);
                 $legacy = str_replace($patched, $original, $legacy);
             }
-            $home = $this->pmssMakeTrackedUserHomeTree('pmss-rutorrent-root-', 'dummy', dirname($path));
-            $target = $this->pmssWriteRelativeFile($home, $path, $legacy);
+            [$home, $target] = $this->pmssRutorrentFileFixture('pmss-rutorrent-root-', $path, $legacy);
             \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
             $this->assertSame($expected, file_get_contents($target), $relative);
-            $this->pmssAssertFileUnchanged($target, $expected, function () use ($home): void {
-                \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-            }, null, $relative.' second pass must not rewrite the file');
+            $this->pmssAssertRutorrentFileUnchanged($home, $target, $expected,
+                null, $relative.' second pass must not rewrite the file');
         }
     }
 
@@ -319,13 +304,10 @@ PHP);
                 $roundOne = str_replace($patched, end($alternatives), $roundOne);
             }
             $this->assertTrue($roundOne !== $expected, $relative.' needs round-2 changes');
-            $home = $this->pmssMakeTrackedUserHomeTree('pmss-rutorrent-root-', 'dummy', 'www/rutorrent/'.dirname($relative));
-            $target = $this->pmssWriteRelativeFile($home, 'www/rutorrent/'.$relative, $roundOne);
+            [$home, $target] = $this->pmssRutorrentFileFixture('pmss-rutorrent-root-', 'www/rutorrent/'.$relative, $roundOne);
             \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
             $this->assertSame($expected, file_get_contents($target), $relative);
-            $this->pmssAssertFileUnchanged($target, $expected, function () use ($home): void {
-                \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-            }, null, $relative.' second pass');
+            $this->pmssAssertRutorrentFileUnchanged($home, $target, $expected, null, $relative.' second pass');
         }
     }
 
@@ -484,8 +466,7 @@ PHP
 
     private function assertCompatibilityContentUntouched(array $case, string $content): void
     {
-        $home = $this->pmssMakeTrackedUserHomeTree('pmss-rutorrent-root-', 'dummy', $case['dir']);
-        $path = $this->pmssWriteRelativeFile($home, $case['path'], $content);
+        [$home, $path] = $this->pmssRutorrentFileFixture('pmss-rutorrent-root-', $case['path'], $content);
 
         \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
         $this->assertEquals($content, (string) file_get_contents($path));

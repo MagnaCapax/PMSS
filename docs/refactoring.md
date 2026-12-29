@@ -1,5 +1,14 @@
 # Refactoring Guidelines
 
+Six ruTorrent delivery suites share `testing/RutorrentMaintenanceTestCase.php`
+for temporary account files, maintained browser scripts, missing/link/custom
+guards and repeat-write callbacks. Expected bytes and browser/RPC assertions
+remain in each suite; the existing file-mode helper still checks bytes, inode
+and optional permissions around the second pass. All test names are retained.
+Runtime LOC and behavior concepts deltas are zero; fourteen local maintenance
+callbacks become two shared callbacks. Devbox checks PHP syntax only; execution
+stays on the testing VM/CI. Cooling-period and protected harness files are untouched.
+
 The 2026-12-29 mode-3 devbox survey ranked tracked runtime PHP sizes across
 operator and customer trees, then reviewed older reporting, statistics,
 configuration and lifecycle modules beyond the supplied recent-file list.

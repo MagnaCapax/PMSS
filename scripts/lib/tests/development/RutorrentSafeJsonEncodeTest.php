@@ -2,11 +2,10 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/FileModeTestCase.php';
-require_once dirname(__DIR__, 2).'/update/users.php';
+require_once __DIR__.'/../../testing/RutorrentMaintenanceTestCase.php';
 
 /** A torrent name that no encoder pass can repair must not turn ruTorrent's JSON reply into an empty body. */
-class RutorrentSafeJsonEncodeTest extends FileModeTestCase
+class RutorrentSafeJsonEncodeTest extends RutorrentMaintenanceTestCase
 {
     // U+1F600 written as a UTF-16 surrogate pair of two 3-byte sequences (CESU-8), between plain letters.
     private const CESU8_NAME = "x\xed\xa0\xbd\xed\xb8\x80y";
@@ -63,9 +62,7 @@ class RutorrentSafeJsonEncodeTest extends FileModeTestCase
         $target = $this->accountUtil(str_replace($patched, $legacy, $expected), 'repeat');
         $home = dirname($target, 4);
         \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        $this->pmssAssertFileUnchanged($target, $expected, function () use ($home): void {
-            \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        });
+        $this->pmssAssertRutorrentFileUnchanged($home, $target, $expected);
     }
 
     public function testAnAccountWhoseUtilDiffersIsLeftUntouched(): void

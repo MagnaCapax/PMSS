@@ -2,11 +2,10 @@
 /** Exercise maintained Pushbullet menus and stubs, including repeatable guarded account delivery. */
 namespace PMSS\Tests;
 
-require_once dirname(__DIR__, 2).'/update/users.php';
-require_once __DIR__.'/../../testing/FileModeTestCase.php';
+require_once __DIR__.'/../../testing/RutorrentMaintenanceTestCase.php';
 require_once __DIR__.'/../fixtures/NodeBrowserTrait.php';
 
-class RutorrentHistoryNotifyDeliveryTest extends FileModeTestCase
+class RutorrentHistoryNotifyDeliveryTest extends RutorrentMaintenanceTestCase
 {
     use NodeBrowserTrait;
 
@@ -29,27 +28,14 @@ class RutorrentHistoryNotifyDeliveryTest extends FileModeTestCase
 
     public function testHandEditedMissingAndSymlinkedStubsAreUntouched(): void
     {
-        $home = $this->pmssMakeTrackedUserHomeTree('pmss-history-safe-', 'fixtur01', 'www/rutorrent/plugins/history');
         $custom = "rTorrentStub.prototype.setpushbullet = function() { /* account customization */ };\n";
-        $this->pmssAssertFileMutationGuards($home.'/www/rutorrent/plugins/history/init.js',
-            $this->pmssMakeTempDir('pmss-history-outside-').'/init.js', $custom, $custom, function () use ($home): void {
-                \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-            });
+        $this->pmssAssertRutorrentFileMutationGuards('pmss-history-', 'www/rutorrent/plugins/history/init.js', $custom, $custom);
     }
 
     /** The production writer preserves metadata and leaves the second run's inode unchanged. */
     private function maintainedScript(): string
     {
-        $home = $this->pmssMakeTrackedUserHomeTree('pmss-history-home-', 'fixtur01', 'www/rutorrent/plugins/history');
-        $path = $this->pmssWriteRelativeFile($home, 'www/rutorrent/plugins/history/init.js',
-            $this->pmssReadRepoFile('etc/skel/www/rutorrent/plugins/history/init.js'));
-        chmod($path, 0640);
-        \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        $first = file_get_contents($path);
-        $this->pmssAssertFileUnchanged($path, $first, function () use ($home): void {
-            \pmssUserMaintainRutorrentPhpCompatibility(['home' => $home]);
-        }, 0640);
-        return $first;
+        return $this->pmssRutorrentMaintainedScript('pmss-history-home-', 'www/rutorrent/plugins/history/init.js');
     }
 
     /** Run the shipped RPC constructor and complete plugin, then invoke the actual menu actions. */
