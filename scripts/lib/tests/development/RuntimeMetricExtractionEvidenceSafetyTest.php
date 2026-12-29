@@ -27,8 +27,7 @@ PHP)));
     {
         $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
             $this->fixture().TextContainerTestCase::pmssTextContainerSource('1', <<<'PHP'
-    foreach ($containers as $value) {
-        $GLOBALS['matchResult'] = $value;
+    foreach ($containers as $GLOBALS['matchResult']) {
         if (pmssIopingSamplesMsFromOutput('time=1 ms') !== []
             || pmssSystemdTimeSpanUsec('1s') !== null
             || pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s']) !== null) return false;

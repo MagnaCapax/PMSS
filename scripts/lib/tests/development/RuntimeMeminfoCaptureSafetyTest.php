@@ -36,8 +36,7 @@ PHP)));
             $this->fixture().'$override = true; $lines = [\'MemTotal: 2048 kB\'];', '2048', <<<'PHP'
     $containers[] = new \PmssTestingOffsetTrap(new \Error('unexpected offset probe'));
     foreach ($containers as $value) {
-        foreach ([$value, [1 => $value, 2 => '2048'], [1 => 'MemTotal', 2 => $value]] as $capture) {
-            $GLOBALS['captures'] = $capture;
+        foreach ([$value, [1 => $value, 2 => '2048'], [1 => 'MemTotal', 2 => $value]] as $GLOBALS['captures']) {
             if (pmssProcMeminfoFieldsRead('/fixture/meminfo') !== []
                 || pmssProcMeminfoTotalMiBRead('/fixture/meminfo') !== 0) return false;
         }

@@ -49,8 +49,7 @@ PHP
 set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
 // Even successful extraction must supply a text counter; preserve independent valid fields.
 foreach ([null, false, 0, 1, 1.0, '', '12', [], [0 => 'match'], [1 => null],
-    [1 => false], [1 => 12], [1 => 1.0], [1 => []], [1 => ['12']]] as $captures) {
-    $GLOBALS['captureOverride'] = $captures;
+    [1 => false], [1 => 12], [1 => 1.0], [1 => []], [1 => ['12']]] as $GLOBALS['captureOverride']) {
     foreach ($targets as $target) $rows[] = [$target, collect($target, 1)];
 }
 PHP)
@@ -68,8 +67,7 @@ PHP)
         foreach (collect($target, $evidence) as $line) if (strpos($line, ' '.$GLOBALS['tokens'][$target]) !== false) return false;
     }
     // Neither the capture row nor its counter may convert containers or consume borrowed streams.
-    foreach ($containers as $value) foreach ([$value, [1 => $value]] as $captures) foreach ($targets as $target) {
-        $GLOBALS['captureOverride'] = $captures;
+    foreach ($containers as $value) foreach ([$value, [1 => $value]] as $GLOBALS['captureOverride']) foreach ($targets as $target) {
         foreach (collect($target, 1) as $line) if (strpos($line, ' '.$GLOBALS['tokens'][$target]) !== false) return false;
     }
     return ftell($stream) === 0;

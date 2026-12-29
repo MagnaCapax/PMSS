@@ -74,12 +74,10 @@ PHP)));
             $this->fixture().'$override = true;', '12', <<<'PHP'
     $containers[] = new \PmssTestingOffsetTrap(new \Error('unexpected offset probe'));
     foreach ($containers as $value) {
-        foreach ([$value, [1 => $value]] as $capture) {
-            $GLOBALS['captures'] = $capture;
+        foreach ([$value, [1 => $value]] as $GLOBALS['captures']) {
             if (pmssSystemdPropertyTrailingInt('12') !== null) return false;
         }
-        foreach ([$value, [$value], [[1 => $value, 2 => 's']], [[1 => '1', 2 => $value]]] as $capture) {
-            $GLOBALS['captures'] = $capture;
+        foreach ([$value, [$value], [[1 => $value, 2 => 's']], [[1 => '1', 2 => $value]]] as $GLOBALS['captures']) {
             if (pmssSystemdTimeSpanUsec('1s') !== null) return false;
         }
     }

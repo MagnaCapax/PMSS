@@ -43,8 +43,7 @@ PHP.TextContainerTestCase::pmssTextContainerRowsSource('Ignored=99', <<<'PHP'
     foreach (['0', false, null, 0.0, [], new \stdClass(), $stream, 1, 124, 255] as $index => $status) {
         $cases['status '.$index] = [$valid[0], $valid[1], $status];
     }
-    foreach ($cases as $name => $capture) {
-        $GLOBALS['capture'] = $capture;
+    foreach ($cases as $name => $GLOBALS['capture']) {
         $rows[$name] = [pmssReadSystemdProperties('user-1001.slice', $names) === $empty,
             pmssReadSystemdIntProperties('user-1001.slice', ['MemoryCurrent' => 'memory', 'TasksCurrent' => 'tasks']) === null];
     }

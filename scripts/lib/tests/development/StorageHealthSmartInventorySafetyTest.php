@@ -19,8 +19,7 @@ class StorageHealthSmartInventorySafetyTest extends TextContainerTestCase
         ['device_unreadable'], 'device unreadable');
     $events = [['readable', '/fixture/device']];
     foreach (array_merge([false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'],
-        $containers) as $index => $value) {
-        $GLOBALS['readable'] = $value;
+        $containers) as $index => $GLOBALS['readable']) {
         if (operationObserve($probe, $arguments) !== [$expected, $events]) $rows[] = $index;
     }
     // Faults retain their original identity and stop acquisition at the same boundary.
