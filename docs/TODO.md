@@ -118,6 +118,14 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   no behavior lock added; simplification remains unmet. Only this audit changed;
   documentation diff/whitespace review applies, with tests left to the testing
   VM/CI. Cooling-period and protected harness files remain untouched.
+  The 2026-12-29 recheck ranked tracked operator/customer runtime sizes and
+  inspected option parsing, configuration, client catalogs, SCGI, reporting and
+  IOPS allocation. `pmssUserConfigCliResourceSpecs()` already owns resource option
+  metadata, and `pmssStatusProbeViews()` already shares binary/path report
+  projection. The traffic/resource daily gates and explicit-cap floor charging
+  retain the differences above. No additional safe, substantial concept reduction
+  was established; the uncertainty stop still applies. Runtime LOC delta 0;
+  concepts delta 0; no behavior lock added; the objective remains unmet.
 - [ ] Preserve terminal snapshot failure boundaries in a future decomposition.
   The 2026-12-20 devbox size survey reached older runtime and customer commands
   beyond recent commits. `userShowLimits` catches failures per section and
