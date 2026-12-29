@@ -12,10 +12,8 @@ final class RuntimeHostnameMatcherSafetyTest extends InputObservationTestCase
     {
         // Even IPv4 must not bypass an unavailable whitespace check.
         $this->assertSame(array_fill(0, 12, [false, ['space']]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['results']['space'] = false;
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['node', 'node.example.test', 'Node-01.Example.Test', '192.0.2.1', "node\n", 'node..test'] as $hostname) {
     foreach ([true, false] as $allow) $rows[] = hostnameObserve($hostname, $allow);
 }

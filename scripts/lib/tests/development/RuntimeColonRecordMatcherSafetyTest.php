@@ -12,10 +12,8 @@ final class RuntimeColonRecordMatcherSafetyTest extends InputObservationTestCase
     {
         // Matching fixture records cannot hide a failed selector check behind a missing-row result.
         $this->assertSame(array_fill(0, 20, [null, ['match']]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['matching'] = false;
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['fixtur01', 'fixtur02', 'missing', 'name.with.dot', 'name-with-dash'] as $name) {
     foreach ([1, 7] as $minimum) {
         foreach ([false, true] as $skip) $rows[] = lookupObserve($name, $minimum, $skip);

@@ -45,10 +45,8 @@ PHP
 
     public function testNativeSuccessCannotAuthorizeMalformedCaptureShapes(): void
     {
-        foreach ($this->observe(<<<'PHP'
+        foreach ($this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \ErrorException($message, 0, $severity); });
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Even successful extraction must supply a text counter; preserve independent valid fields.
 foreach ([null, false, 0, 1, 1.0, '', '12', [], [0 => 'match'], [1 => null],
     [1 => false], [1 => 12], [1 => 1.0], [1 => []], [1 => ['12']]] as $captures) {

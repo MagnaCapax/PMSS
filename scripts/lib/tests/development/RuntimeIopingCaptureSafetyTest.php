@@ -11,10 +11,8 @@ class RuntimeIopingCaptureSafetyTest extends TextContainerTestCase
 {
     public function testMalformedSummaryContainersStayUnavailable(): void
     {
-        $this->assertSame(array_fill(0, 9, null), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 9, null), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $override = true;
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, false, true, 1, 1.5, '125', [], [1 => '1'], [2 => 'ms']] as $captures) {
     $rows[] = pmssIopingAverageMsFromOutput('min/avg/max/mdev = 0 ms / 1 ms / 2 ms / 0 ms');
 }
@@ -23,10 +21,8 @@ PHP)));
 
     public function testMalformedSummaryFieldsCannotBecomeZeroLatency(): void
     {
-        $this->assertSame(array_fill(0, 14, null), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 14, null), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $override = true;
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (\pmssTestingFieldMutations([1 => '1', 2 => 'ms'], [1, 2],
     [null, false, true, 0, 1.5, [], ['1']]) as [, $captures]) {
     $rows[] = pmssIopingAverageMsFromOutput('min/avg/max/mdev = 0 ms / 1 ms / 2 ms / 0 ms');
@@ -56,7 +52,7 @@ PHP, '[$containers, $rows], JSON_PRESERVE_ZERO_FRACTION', '$override = true;')))
     public function testUnusableTextCapturesCannotPublishLatency(): void
     {
         $this->assertSame(array_fill(0, 18, [null, true]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $override = true;
 $invalid = [];
 foreach (['', 'bad', '1ms', '1.2.3', '-1', 'INF', 'NaN', "1\0", str_repeat('9', 400)] as $value) {
@@ -65,8 +61,6 @@ foreach (['', 'bad', '1ms', '1.2.3', '-1', 'INF', 'NaN', "1\0", str_repeat('9', 
 foreach (['', 'ns', 'm', 'seconds', 'MS ', "ms\0", "\0ms", '1', 'milliseconds'] as $unit) {
     $invalid[] = [1 => '1', 2 => $unit];
 }
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($invalid as $capture) {
     $captures = $capture;
     $average = pmssIopingAverageMsFromOutput('min/avg/max/mdev = 0 ms / 1 ms / 2 ms / 0 ms');
