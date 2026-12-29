@@ -3710,6 +3710,9 @@ applying the [fixture compression guidance](refactoring.md).
 Top-level failure lists also use `FunctionObservationTestCase::pmssObservationRowsSource()`:
 only the accumulator uses the shared `$rows` name. Scenario inputs, failure details,
 assertions and shim publication from callbacks or functions remain caller-owned.
+Keyed process-failure fixtures share `testing/processFailureFixture.php` for the
+case/phase and `caseFailures()` traversal; repair/probe nesting stays caller-owned.
+Case exports reuse `CaseRowsTestCase::pmssObservationCasesSource()` before row initialization.
 Rollback, quota recovery, account-transfer, Docker configuration and service-dispatch
 fixtures also use this assembler for list and keyed reports. Child setup remains
 before row initialization, including declarations, case catalogs and dry-run setup;

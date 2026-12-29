@@ -2,7 +2,7 @@
 namespace PMSS\Tests;
 
 /** Verify rejected regular-file acquisition clears metadata before cleanup in both filesystem copies. */
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../runtime/filesystemStream.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
 
@@ -62,7 +62,7 @@ function __PREFIX__LockFileHandleMatchesPath($handle, $path, $entry, &$metadata)
 }
 PHP
                     ), ['observe', 'operationCaptureObserve'])
-                .'$cases = '.var_export($cases, true).';'.str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', $this->pmssObservationRowsSource(<<<'PHP'
+                .CaseRowsTestCase::pmssObservationCasesSource($cases, str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
 $GLOBALS['snapshot'] = ['mode' => 0100644, 'dev' => 1, 'ino' => 2];
 foreach ($cases as [$match, $cleanup, $supplied, $retired]) {
     $GLOBALS['stream'] = null;

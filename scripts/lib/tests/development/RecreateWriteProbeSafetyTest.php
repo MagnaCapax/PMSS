@@ -1,7 +1,8 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/processFailureFixture.php';
 require_once __DIR__.'/../../user/recreateRestoreSafety.php';
 
 /** Fault coverage for scripts/lib/user/recreateRestoreSafety.php without real probe files. */
@@ -61,9 +62,7 @@ function unlink($path) {
     return $removed;
 }
 PHP, ['observe', 'caseFailures', 'releaseThenObserve'], ['Throwable' => '\\Throwable', 'RuntimeException' => '\\RuntimeException'])
-            .'$inputs = '.var_export($inputs, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($inputs as $case => $phase) {
-    foreach (caseFailures($case, $phase) as $failure) {
+            .CaseRowsTestCase::pmssObservationCasesSource($inputs, \pmssTestingProcessFailuresSource('$cases', <<<'PHP'
         $GLOBALS['opens'] = []; $GLOBALS['payloads'] = []; $GLOBALS['unlinks'] = [];
         $GLOBALS['exists'] = false;
         $oldUmask = umask(0022);
@@ -75,8 +74,6 @@ foreach ($inputs as $case => $phase) {
                 (bool) $live, $GLOBALS['exists'], umask(), $GLOBALS['events'], $GLOBALS['opens'],
                 $GLOBALS['payloads'], $GLOBALS['unlinks']];
         } finally { umask($oldUmask); }
-    }
-}
-PHP)));
+PHP))));
     }
 }

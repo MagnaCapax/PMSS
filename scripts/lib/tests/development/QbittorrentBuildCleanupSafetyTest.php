@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/QbittorrentBuildProbeTestCase.php';
+require_once __DIR__.'/../../testing/processFailureFixture.php';
 
 /** Cleanup fault injection never starts a process, sends a signal or creates a profile. */
 class QbittorrentBuildCleanupSafetyTest extends QbittorrentBuildProbeTestCase
@@ -96,9 +97,7 @@ function profileClean($profile) {
 }
 PHP
             )
-            .$this->buildProbeRowsSource($cases, <<<'PHP'
-    foreach ($cases as $case => $stage) {
-        foreach (caseFailures($case, $stage) as $failure) {
+            .$this->buildProbeRowsSource($cases, \pmssTestingProcessFailuresSource('$cases', <<<'PHP'
             $GLOBALS['signals'] = []; $GLOBALS['cleaned'] = null;
             $GLOBALS['process'] = $GLOBALS['blocking'] = null;
             $GLOBALS['statusCalls'] = 0;
@@ -114,8 +113,6 @@ PHP
                 is_resource($GLOBALS['handles'][1] ?? null), is_resource($GLOBALS['process'])];
             // A throwing close stub leaves only its own memory resource for the fixture to release.
             resourcesClose();
-        }
-    }
-PHP)));
+PHP))));
     }
 }

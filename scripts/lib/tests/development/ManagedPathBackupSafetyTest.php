@@ -1,8 +1,9 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/processFailureFixture.php';
 
 /** Backup fault injection uses memory streams, without touching managed files. */
 class ManagedPathBackupSafetyTest extends InputObservationTestCase
@@ -116,10 +117,8 @@ function unlink($path) {
 PHP
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
             ['caseFailures', 'observe', 'releaseThenObserve'], ['managedPathWrite.php', 'managedPathBackup.php'])
-            .'$metadataCases = '.var_export($metadataCases, true).';$inputs = '.var_export($inputs, true).';'
-            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($inputs as $case => $phase) {
-    foreach (caseFailures($case, $phase) as $failure) {
+            .'$metadataCases = '.var_export($metadataCases, true).';'
+            .CaseRowsTestCase::pmssObservationCasesSource($inputs, \pmssTestingProcessFailuresSource('$cases', <<<'PHP'
         $GLOBALS['opens'] = []; $GLOBALS['mode'] = null;
         $GLOBALS['unlinks'] = [];
         // Failed best-effort removal must also preserve the original throwable.
@@ -129,8 +128,6 @@ foreach ($inputs as $case => $phase) {
             $GLOBALS['handles'], ['/fixture/managed.conf', 'fixture config', static function ($line) use (&$logs) { $logs[] = $line; }, 'stamp']);
         $rows[] = [$case, $result, $caught === $failure, $live, $GLOBALS['events'], $logs,
             $GLOBALS['opens'], $GLOBALS['mode'], $GLOBALS['unlinks']];
-    }
-}
-PHP)));
+PHP))));
     }
 }

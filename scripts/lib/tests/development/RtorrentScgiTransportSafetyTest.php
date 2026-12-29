@@ -2,8 +2,8 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/processFailureFixture.php';
 
 /** Socket fault injection uses memory streams and never opens a real connection. */
 class RtorrentScgiTransportSafetyTest extends CaseRowsTestCase
@@ -100,10 +100,8 @@ function stream_get_meta_data($handle) { return observe('meta', ['timed_out' => 
 PHP
             .\pmssTestingMemoryStreamCloseSource('null', 'true', '"close"')
             , ['observe', 'caseFailures'])
-            .'$inputs = '.var_export($inputs, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($inputs as $case => $phase) {
-    // Exercise both Throwable families at every operation after socket acquisition.
-    foreach (caseFailures($case, $phase) as $failure) {
+            .CaseRowsTestCase::pmssObservationCasesSource($inputs, \pmssTestingProcessFailuresSource('$cases', <<<'PHP'
+        // Exercise both Throwable families at every operation after socket acquisition.
         $GLOBALS['args'] = [];
         $GLOBALS['reads'] = 0;
         $GLOBALS['chunks'] = $case === 'read-failure' ? [false]
@@ -114,9 +112,7 @@ foreach ($inputs as $case => $phase) {
             $GLOBALS['handles'], [$case === 'empty-path' ? '' : '/fixture/scgi.socket',
                 $case === 'empty-request' ? '' : "request\0bytes", $case === 'invalid-timeout' ? 0 : 7]);
         $rows[] = [$result, $caught === $failure, !$live, $GLOBALS['events'], $GLOBALS['args']];
-    }
-}
-PHP)
+PHP))
         ));
     }
 }
