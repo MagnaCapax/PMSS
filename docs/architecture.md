@@ -81,6 +81,15 @@ Keep the canonical installer/update details under `docs/install.md` and
   traffic and resources. Their callers retain different missing-data notices
   and chart thresholds. The statistics dispatch and customer delivery contracts
   in `docs/contracts.md` still preclude simply deleting their compatibility paths.
+  The 2026-12-29 follow-up ranked operator-library and customer/entrypoint sizes
+  beyond recent commits, then inspected CLI/resource configuration, network
+  discovery, reporting, resource acquisition/aggregation and WireGuard guides.
+  Traffic's raw reader retains unchecked shell stdout and an unbounded line
+  count above its minimum; the resource reader checks capture status and caps
+  both lines and duration. Their daily aggregation policies also differ, as
+  recorded in the resource-statistics contracts. WireGuard bootstrap preserves
+  separate restore/remove recovery after a failed public-key write. No safe,
+  substantial simplification was established in these inspected paths.
   No safe, substantial net-negative arc was established within 20 files/2,000
   changed lines; the uncertainty stop applies. Runtime LOC delta: 0; concepts
   delta: 0; no behavior lock added; the simplification objective remains unmet.
