@@ -15,8 +15,7 @@ class StorageBenchmarkFileBoundsSafetyTest extends FunctionObservationTestCase
         $expected = [];
         foreach ($targets as $target) $expected[] = [null, "Error: unsafe target directory: {$target}\n", []];
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($targets, <<<'PHP'
-    $target = $case;
-    $rows[] = fileObserve(500, 30, $target);
+    $rows[] = fileObserve(500, 30, $case);
 PHP)));
     }
 
@@ -34,8 +33,7 @@ PHP)));
 $GLOBALS['faults'] = ['free' => new \RuntimeException('fixture free stop')];
 PHP
             .\pmssTestingCaseRowsSource($targets, <<<'PHP'
-    $target = $case;
-    $rows[] = fileObserve(500, 30, $target);
+    $rows[] = fileObserve(500, 30, $case);
 PHP)));
     }
 

@@ -30,9 +30,8 @@ class StorageBenchmarkFileCleanupSafetyTest extends CaseRowsTestCase
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(),
             $stages, <<<'PHP'
-    $stage = $case;
     foreach (['owned', 'replacement', 'unlink-false'] as $kind) {
-        foreach (caseKinds($stage === null ? [] : [$stage => 'benchmark fault']) as $type) {
+        foreach (caseKinds($case === null ? [] : [$case => 'benchmark fault']) as $type) {
             $GLOBALS['replacement'] = $kind === 'replacement'; $GLOBALS['unlinkFails'] = $kind === 'unlink-false';
             $GLOBALS['present'] = false; $GLOBALS['shutdown'] = null;
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\storageBenchmarkRunFileTests',
@@ -41,7 +40,7 @@ class StorageBenchmarkFileCleanupSafetyTest extends CaseRowsTestCase
             // A failed immediate unlink must remain retryable by the original callback.
             $GLOBALS['unlinkFails'] = false;
             if ($GLOBALS['shutdown'] !== null) ($GLOBALS['shutdown'])();
-            $rows[] = [$result, $caught === ($GLOBALS['faults'][$stage] ?? null),
+            $rows[] = [$result, $caught === ($GLOBALS['faults'][$case] ?? null),
                 $beforeShutdown, $GLOBALS['present'], $GLOBALS['events']];
         }
     }
@@ -53,10 +52,9 @@ PHP));
     {
         $this->assertSame(array_fill(0, 16, [true, true, true, true]),
             $this->pmssRunCaseRowsFixture($this->fixture(), ['cleanup', 'unlink'], <<<'PHP'
-$phase = $case;
 foreach ([null, 'signals', 'preallocate', 'after-yield'] as $stage) {
-    foreach (caseKinds([$phase => 'cleanup fault']) as $type) {
-        $cleanupFault = $GLOBALS['faults'][$phase];
+    foreach (caseKinds([$case => 'cleanup fault']) as $type) {
+        $cleanupFault = $GLOBALS['faults'][$case];
         if ($stage !== null) $GLOBALS['faults'][$stage] = new \RuntimeException('original fault');
         $GLOBALS['replacement'] = $GLOBALS['unlinkFails'] = $GLOBALS['present'] = false;
         $GLOBALS['shutdown'] = null;
@@ -68,7 +66,7 @@ foreach ([null, 'signals', 'preallocate', 'after-yield'] as $stage) {
         $GLOBALS['faults'] = []; $GLOBALS['events'] = [];
         ($GLOBALS['shutdown'])();
         $rows[] = [$result === null && $caught === $cleanupFault, $before,
-            $lastEvent === $phase, !$GLOBALS['present'] && $GLOBALS['events'] === ['cleanup', 'unlink']];
+            $lastEvent === $case, !$GLOBALS['present'] && $GLOBALS['events'] === ['cleanup', 'unlink']];
     }
 }
 PHP));
@@ -79,12 +77,11 @@ PHP));
     {
         $this->assertSame(array_fill(0, 36, [true, true, true, true]),
             $this->pmssRunCaseRowsFixture($this->fixture(), [null, 'signals', 'preallocate', 'after-yield'], <<<'PHP'
-$stage = $case;
 foreach ([null, new \RuntimeException('cleanup fault'), new \Error('cleanup fault')] as $cleanupFault) {
     foreach (['owned', 'replacement', 'missing'] as $state) {
-        $primary = $stage === null ? null : new \RuntimeException('benchmark fault');
+        $primary = $case === null ? null : new \RuntimeException('benchmark fault');
         $GLOBALS['faults'] = ['unlink' => $cleanupFault];
-        if ($stage !== null) $GLOBALS['faults'][$stage] = $primary;
+        if ($case !== null) $GLOBALS['faults'][$case] = $primary;
         $GLOBALS['replacement'] = $GLOBALS['present'] = false;
         $GLOBALS['unlinkFails'] = true; $GLOBALS['shutdown'] = null;
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\storageBenchmarkRunFileTests',
@@ -94,7 +91,7 @@ foreach ([null, new \RuntimeException('cleanup fault'), new \Error('cleanup faul
         $GLOBALS['faults'] = $GLOBALS['events'] = []; $GLOBALS['unlinkFails'] = false;
         $GLOBALS['replacement'] = $state === 'replacement'; $GLOBALS['present'] = $state !== 'missing';
         ($GLOBALS['shutdown'])(); ($GLOBALS['shutdown'])();
-        $rows[] = [$result === ($stage === null && $cleanupFault === null ? [['ready', 1, 2, 3, 4, 5, 6]] : null),
+        $rows[] = [$result === ($case === null && $cleanupFault === null ? [['ready', 1, 2, 3, 4, 5, 6]] : null),
             $caught === ($cleanupFault ?? $primary), $reserved,
             $GLOBALS['present'] === ($state === 'replacement')
                 && $GLOBALS['events'] === ($state === 'owned' ? ['cleanup', 'unlink', 'cleanup'] : ['cleanup', 'cleanup'])];

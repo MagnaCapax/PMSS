@@ -34,8 +34,7 @@ PHP)));
                     .' | awk '.escapeshellarg('NR==2 {print $4}')]]], [true, null, ['segments']]];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$evidence = 0;'.\pmssTestingCaseRowsSource($paths, <<<'PHP'
-    $path = $case;
-    $rows[] = paths($path);
+    $rows[] = paths($case);
 PHP)));
     }
 
@@ -45,9 +44,8 @@ PHP)));
         $expected = [];
         foreach ($paths as $path) $expected[] = $this->refusals($path);
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($paths, <<<'PHP'
-    $path = $case;
-    $evidence = $path === '/fixture' ? 1 : 'native';
-    $rows[] = paths($path, '/dev'.$path);
+    $evidence = $case === '/fixture' ? 1 : 'native';
+    $rows[] = paths($case, '/dev'.$case);
 PHP)));
     }
 

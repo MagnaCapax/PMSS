@@ -63,8 +63,7 @@ PHP)));
             array_push($expected, ...array_fill(0, 10, $this->expected(null, null, $rc)));
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), [0, 1, 124], <<<'PHP'
-    $rc = $case;
-    foreach (\pmssTestingFieldMutations(['rc' => $rc, 'stdout' => $summary, 'stderr' => $summary],
+    foreach (\pmssTestingFieldMutations(['rc' => $case, 'stdout' => $summary, 'stderr' => $summary],
         ['stdout', 'stderr'], ["\0", "\0".$summary, $summary."\0", "diagnostic\0suffix",
             " \0".$summary."\0\n"]) as [, $capture]) {
         $rows[] = observeCapture($capture);

@@ -18,7 +18,7 @@ class UserWritablePatchBoundarySafetyTest extends FunctionObservationTestCase
             [null, ['guard', 'read', ['patch', ' '], ['write', 'patched']], 'patched'],
         ], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach ([[false, 'legacy'], [true, null], [true, ''], [true, '0'], [true, ' ']] as [$allowed, $content]) {
-    $GLOBALS['allowed'] = $allowed; $GLOBALS['content'] = $content; $GLOBALS['stored'] = 'legacy';
+    $GLOBALS['stored'] = 'legacy';
     [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssUserPatchWritableFile', [$path, $patcher]);
     $rows[] = [$result, $events, $GLOBALS['stored']];
 }
@@ -33,7 +33,6 @@ $stringable = \pmssTestingStringableValue('patched');
 $stream = \pmssTestingMemoryStreamCreate('unconsumed');
 try {
     foreach ([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, [], ['patched'], new \stdClass(), $stringable, $stream] as $index => $output) {
-        $GLOBALS['output'] = $output;
         [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssUserPatchWritableFile', [$path, $patcher]);
         if ($result !== null || $events !== ['guard', 'read', ['patch', 'legacy']]
             || $GLOBALS['stored'] !== 'legacy' || $stringable->calls !== 0
@@ -55,7 +54,7 @@ PHP)));
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach ([['legacy', true], ['patched', true], ['patched', false], ['', true], ['', false],
     ['0', true], ['0', false], [' ', true], [' ', false], ["binary\0text", true], ["binary\0text", false]] as [$output, $published]) {
-    $GLOBALS['output'] = $output; $GLOBALS['published'] = $published; $GLOBALS['stored'] = 'legacy';
+    $GLOBALS['stored'] = 'legacy';
     [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssUserPatchWritableFile', [$path, $patcher]);
     $rows[] = [$result, $events, $GLOBALS['stored']];
 }
