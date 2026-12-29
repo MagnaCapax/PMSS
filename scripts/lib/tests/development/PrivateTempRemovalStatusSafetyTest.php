@@ -83,6 +83,19 @@ PHP)
         ));
     }
 
+    /** A diagnostic fault cannot authorize a fallback command when runStep is unavailable. */
+    public function testUnavailableExecutorLoggerFaultsPropagateWithoutRemoval(): void
+    {
+        $events = [$this->events('custom')[0],
+            ['log', '[WARN] Unable to remove private temporary directory; runStep unavailable']];
+        $this->assertSame(array_fill(0, 2, [null, true, $events]),
+            $this->fixture($this->pmssObservationRowsSource(<<<'PHP'
+$GLOBALS['available'] = false;
+$rows = operationFaultRows(['log' => 'fixture logger fault'],
+    __NAMESPACE__.'\\removalObserve', [0, 'default']);
+PHP)));
+    }
+
     /** Expected validation and exactly one executor call, including shell quoting. */
     private function events(string $mode): array
     {

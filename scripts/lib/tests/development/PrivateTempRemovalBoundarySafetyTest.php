@@ -24,6 +24,32 @@ $rows = operationFaultArgumentRows($cases, __NAMESPACE__.'\\remove', [
 PHP));
     }
 
+    /** Later failures stay unreachable, preserving the exact validation throwable. */
+    public function testValidationFaultsWinOverArmedLoggerAndExecutorFaults(): void
+    {
+        $phases = ['base-path', 'base-real', 'base-directory', 'base-writable',
+            'link', 'target-real', 'target-directory'];
+        $expected = [];
+        foreach ($phases as $index => $phase) {
+            array_push($expected, ...array_fill(0, 4,
+                [null, true, array_slice($phases, 0, $index + 1)]));
+        }
+        $this->assertSame($expected, $this->pmssRunObservationCasesFixture($this->fixture(), $phases, <<<'PHP'
+foreach ($cases as $phase) {
+    foreach (['RuntimeException', 'Error'] as $kind) {
+        foreach ([true, false] as $custom) {
+            $primary = new $kind('validation fault');
+            $GLOBALS['faults'] = [$phase => $primary, 'log' => new \Error('logger fault'),
+                'available' => new \Error('availability fault'), 'execute' => new \Error('executor fault')];
+            [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\remove',
+                ['/fixture/pmss-temp-token', 'pmss-temp-', $custom]);
+            $rows[] = [$result, $caught === $primary, $events];
+        }
+    }
+}
+PHP));
+    }
+
     /** A throwing refusal logger cannot turn rejected input into a removal attempt. */
     public function testRefusalLoggerThrowablesPreserveIdentityAndPreventExecution(): void
     {
@@ -109,6 +135,6 @@ function remove($path, $prefix, $custom, $canonical = null) {
             return observe(['custom', $description, $command], 23, 'execute');
         } : null);
 }
-PHP, ['observe', 'operationObserve', 'operationFaultArgumentRows']);
+PHP, ['observe', 'operationObserve', 'operationFaultArgumentRows', 'operationCaptureObserve']);
     }
 }
