@@ -56,9 +56,8 @@ PHP, ['$names', '$empty', '$valid']));
 
     public function testNativeCapturesKeepProjectionDefaultsOrderAndDuplicatePrecedence(): void
     {
-        $this->assertSame(array_fill(0, 6, [true, true]), $this->pmssRunInlinePhpJson($this->captureScript().<<<'PHP'
+        $this->assertSame(array_fill(0, 6, [true, true]), $this->pmssRunInlinePhpJson($this->captureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $commands = [];
-PHP.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([
     ['TasksCurrent=3', ['MemoryCurrent=99', 'Ignored=yes', 'MemoryCurrent= 12 ', 'TasksCurrent=3'],
         ['TasksCurrent' => '3', 'MemoryCurrent' => '12'], ['tasks' => 3, 'memory' => 12]],

@@ -40,7 +40,7 @@ PHP, '[$rows, $stillOpen, is_resource($closed), $text->calls]')));
     {
         $this->assertSame(array_merge(array_fill(0, 6, $this->expected(2.1, 0.5)),
             array_fill(0, 3, $this->expected()), [$this->expected(null, null, 1), $this->expected(null, null, 124)],
-            array_fill(0, 2, $this->expected())), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            array_fill(0, 2, $this->expected())), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $captures = [
     // Missing and explicit-null streams keep the established empty-stream fallback.
     ['stdout' => $summary], ['stderr' => $summary],
@@ -53,8 +53,6 @@ $captures = [
     ['rc' => 1, 'stdout' => $summary], ['rc' => 124, 'stderr' => $summary],
     ['stdout' => "\0".$summary], ['stderr' => $summary."\0"],
 ];
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($captures as $capture) $rows[] = observeCapture($capture + ['rc' => 0]);
 PHP)));
     }

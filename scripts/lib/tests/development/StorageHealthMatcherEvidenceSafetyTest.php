@@ -22,10 +22,8 @@ PHP)));
     public function testNativeNoMatchIgnoresCapturesAndAloneCertifiesBitmapAbsence(): void
     {
         // Even plausible leftover captures cannot replace the native no-match result.
-        $this->assertSame(array_fill(0, 3, [null, [], false]), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 3, [null, [], false]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $status = 0;
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['native', 'empty', 'missing'] as $captures) {
     $rows[] = [parseObserve('temperature'), parseObserve('array'), parseObserve('bitmap')];
 }

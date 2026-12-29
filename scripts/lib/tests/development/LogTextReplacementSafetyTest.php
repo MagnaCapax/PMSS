@@ -60,9 +60,8 @@ PHP)));
     public function testNativeFailuresAndEmptyTextKeepCustomFallbackTruncation(): void
     {
         $this->assertSame(array_fill(0, 3, ['', '', '', str_repeat('f', 64)]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $native = false;
-PHP.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, false, ''] as $replacement) {
     $rows[] = [pmssLogWhitespaceCollapse('raw'), pmssLogControlCharactersReplace('raw'),
         pmssLogLineCompact('raw'), pmssSnapshotWarnToken('raw', str_repeat('f', 65))];

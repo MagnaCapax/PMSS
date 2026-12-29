@@ -67,9 +67,8 @@ PHP));
 
     public function testLockNameReplacementFaultRetainsItsIdentity(): void
     {
-        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['flock'] = true;
-PHP."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([new \RuntimeException('replacement fault'), new \Error('replacement fault')] as $fault) {
     $GLOBALS['faults'] = ['replace' => $fault];
     [, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssIopingProbeOutput', ['/fixture/data']);

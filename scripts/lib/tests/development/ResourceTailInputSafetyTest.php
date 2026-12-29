@@ -10,12 +10,11 @@ class ResourceTailInputSafetyTest extends CaseRowsTestCase
     public function testMalformedCountsUseMinimumWithoutConversionOrHandleChanges(): void
     {
         $this->assertSame(array_merge(array_fill(0, 8, $this->expectedRow(1)), [[0, true, 0]]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $stringable = pmssTestingStringableValue('42');
 $throwing = pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
 $stream = pmssTestingMemoryStreamCreate();
 $closed = pmssTestingClosedMemoryStreamCreate();
-PHP."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 try {
     foreach ([[], [42], new \stdClass(), $stringable, $throwing, $stream, $closed,
         stream_context_create()] as $count) {

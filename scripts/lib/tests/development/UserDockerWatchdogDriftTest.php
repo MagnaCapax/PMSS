@@ -19,7 +19,7 @@ function pmssUserWatchdogCommandRun($command, $seconds, $user, $service) {
     if ($GLOBALS['replies'] === []) throw new \RuntimeException('Unexpected probe');
     return array_shift($GLOBALS['replies']);
 }
-PHP).<<<'PHP'
+PHP).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $ok = static function ($out) { return ['rc' => 0, 'stdout' => $out]; };
 $failed = ['rc' => 1, 'stdout' => ''];
 $timeout = ['rc' => 124, 'stdout' => ''];
@@ -44,8 +44,6 @@ $cases = [
     'backoff' => [[], null, 0],
     'missing-socket' => [[], 'start', 0],
 ];
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $name => [$replies, $expected, $count]) {
     $GLOBALS['account'] = $name === 'missing-account' ? null : ['uid' => 1057];
     $GLOBALS['backoff'] = $name === 'backoff';

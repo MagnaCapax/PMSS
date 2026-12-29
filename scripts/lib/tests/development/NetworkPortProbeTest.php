@@ -60,10 +60,8 @@ PHP);
 
     public function testMalformedOrRetiredBindResultsStopBeforeCloseOrNextAddress(): void
     {
-        $this->assertSame(array_fill(0, 22, true), $this->pmssRunInlinePhpJson($this->safetyFixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 22, true), $this->pmssRunInlinePhpJson($this->safetyFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $retired = \fopen('php://memory', 'w+'); \fclose($retired);
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, true, 0, 1, 1.0, '', 'fixture-stream', [], new \stdClass(), $retired] as $invalid) {
     foreach ([0, 1] as $position) {
         $memory = \fopen('php://memory', 'w+');

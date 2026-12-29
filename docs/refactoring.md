@@ -1,5 +1,11 @@
 # Refactoring Guidelines
 
+Eight probe, parser and watchdog suites fold fixture setup into their existing
+row scenarios, removing eight source-concatenation boundaries. Cases, assertions,
+cleanup and test names stay intact; empty rows initialize before independent setup.
+Runtime LOC delta: 0; test PHP delta: -12; behavior concepts delta: 0.
+Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
 Nine capture/reader suites fold nineteen fixture preambles into their existing
 row/boolean scenario assemblers, removing newline-only source boundaries. Empty
 accumulators initialize before independent input construction; setup still precedes
