@@ -54,8 +54,8 @@ PHP)));
         $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach ([['0', 0], ['0012', 12], [12, 12], [true, 1], [false, 97], ['', 97], ['bad', 97],
     [' 12 ', 97], [(string) PHP_INT_MAX, PHP_INT_MAX], [PHP_INT_MAX.'0', null], ["12\0", null]] as [$raw, $value]) {
-    $result = pmssMapSystemdIntProperties(['Count' => $raw], ['Count' => 'count'], ['Count' => 97]);
-    if ($result !== ($value === null ? null : ['count' => $value])) $rows[] = 'counter';
+    if (pmssMapSystemdIntProperties(['Count' => $raw], ['Count' => 'count'], ['Count' => 97])
+        !== ($value === null ? null : ['count' => $value])) $rows[] = 'counter';
 }
 foreach ([['0', 0.0], ['0012', 12.0], [" \t12\r\n", 12.0], ['1us', 1.0], ['1.5ms', 1500.0],
     ['1min 2s', 62000000.0], ['1h', 3600000000.0], ['', null], ['infinity', null], ['[not set]', null],

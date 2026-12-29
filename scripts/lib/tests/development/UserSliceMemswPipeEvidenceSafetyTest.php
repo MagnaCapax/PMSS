@@ -43,9 +43,9 @@ PHP)));
 
     public function testOnlyNativeCloseSuccessCanCertifyAWrite(): void
     {
-        $expected = array_fill(0, 24, [true, true, ['open', ['write', "4096\n"], 'close', 'reap'], false, 0]);
         // Text conversion hooks and caller-owned streams must stay untouched.
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), '1', <<<'PHP'
+        $this->assertSame([array_fill(0, 24, [true, true, ['open', ['write', "4096\n"], 'close', 'reap'], false, 0]),
+            true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), '1', <<<'PHP'
     foreach (array_merge([true, false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'true'], $containers) as $value) {
         caseStart([], null);
         $GLOBALS['stage'] = 'close'; $GLOBALS['value'] = $value;

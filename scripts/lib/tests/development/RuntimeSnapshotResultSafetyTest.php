@@ -18,8 +18,8 @@ class RuntimeSnapshotResultSafetyTest extends TextContainerTestCase
     $failures = []; $count = 0;
     foreach (array_merge([null, false, true, 0.0, -0.0, 1.5, INF, -INF, NAN, '', '0', '7', 'failure', "\0"],
         $containers) as $status) foreach ([false, true] as $closeEarly) foreach ([false, true] as $closed) {
-        $row = snapshotObserve($status, $closeEarly, true, $closed);
-        if ($row !== [1, true, 0, 0027, ['callback', 'close'], "snapshot\n"]) $failures[] = $count;
+        if (snapshotObserve($status, $closeEarly, true, $closed)
+            !== [1, true, 0, 0027, ['callback', 'close'], "snapshot\n"]) $failures[] = $count;
         ++$count;
     }
     return [$count, $failures, ftell($stream)];
@@ -53,8 +53,7 @@ PHP));
         $this->assertSame(array_fill(0, 2, [null, true, 0, 0027, ['callback', 'close'], "snapshot\n"]), $this->pmssRunInlinePhpJson(
             $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $type) {
-    $failure = new $type('close fault');
-    $rows[] = snapshotObserve(null, false, true, true, $failure);
+    $rows[] = snapshotObserve(null, false, true, true, new $type('close fault'));
 }
 PHP)));
     }

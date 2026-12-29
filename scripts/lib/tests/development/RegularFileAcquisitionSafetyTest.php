@@ -8,10 +8,9 @@ class RegularFileAcquisitionSafetyTest extends CaseRowsTestCase
 {
     public function testInvalidPathsSkipAcquisitionAndValidPathsKeepTheirBytes(): void
     {
-        $invalid = ['', "\0", "\0/fixture/file", "/fixture/fi\0le", "/fixture/file\0", "/fixture/file\0suffix"];
         // Relative paths, literal zero and whitespace remain caller-owned policy.
         $valid = ['/fixture/file', 'relative-file', '0', '/fixture/file with spaces', " \t/fixture/file \r\n"];
-        $paths = array_merge($invalid, $valid);
+        $paths = array_merge(['', "\0", "\0/fixture/file", "/fixture/fi\0le", "/fixture/file\0", "/fixture/file\0suffix"], $valid);
         // Only the first two snapshots describe native regular-file modes.
         $snapshots = [['mode' => 0100644], ['mode' => 0100600], [], ['mode' => null],
             ['mode' => false], ['mode' => true], ['mode' => (float) 0100644], ['mode' => '33188'],

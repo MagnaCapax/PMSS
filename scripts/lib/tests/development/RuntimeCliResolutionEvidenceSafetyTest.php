@@ -72,9 +72,8 @@ PHP);
 foreach (['/fixture/canonical', '/fixture/canonical space', '/fixture/canonical/'] as $base) {
     foreach (['util/target.php', 'util/target space.php'] as $relative) {
         $script = rtrim($base, '/').'/'.$relative;
-        $expected = [$script, [['realpath', '/fixture/base'], ['directory', $base],
-            ['realpath', $script], ['file', $script]]];
-        if (resolveObserve('/fixture/base', $relative) !== $expected) $rows[] = [$base, $relative];
+        if (resolveObserve('/fixture/base', $relative) !== [$script, [['realpath', '/fixture/base'], ['directory', $base],
+            ['realpath', $script], ['file', $script]]]) $rows[] = [$base, $relative];
     }
 }
 $base = '/fixture/canonical';

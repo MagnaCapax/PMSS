@@ -53,12 +53,11 @@ PHP)));
         $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $raw = '0012';
 foreach (['pmssUnsignedDecimalIntParse', 'pmssEnvReadDigits'] as $reader) {
-    $arguments = [$reader === 'pmssEnvReadDigits' ? 'PMSS_TEST_DECIMAL' : $raw];
     // Only the environment reader acquires text before validation.
     $expected = $reader === 'pmssEnvReadDigits' ? [['get', 'PMSS_TEST_DECIMAL']] : [];
     $expected[] = ['digits', $raw];
     foreach (operationFaultRows(['digits' => 'digit validation fault'], __NAMESPACE__.'\\'.$reader,
-        $arguments) as [, $identity, $events]) {
+        [$reader === 'pmssEnvReadDigits' ? 'PMSS_TEST_DECIMAL' : $raw]) as [, $identity, $events]) {
         if (!$identity || $events !== $expected) $rows[] = ['fault', $reader];
     }
 }
