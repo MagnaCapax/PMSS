@@ -2,10 +2,9 @@
 /** Verify home-array observation types in scripts/lib/storageHealth/raidHome.php without host reads. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class StorageHealthHomeArrayObservationSafetyTest extends TextContainerTestCase
+class StorageHealthHomeArrayObservationSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedRowsInvalidateTheWholeTableWithoutConversionsOrLookups(): void
     {
@@ -37,27 +36,25 @@ PHP));
 
     public function testValidTextKeepsFallbacksEscapesAndFirstHomeSelection(): void
     {
-        $this->assertSame(array_fill(0, 10, [true, true]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-$row = '/dev/md1 /home ext4 rw 0 0';
-$cases = [
-    [[$row], false, 'md1', '/dev/md1'],
-    [[$row], '/dev/md7', 'md7', '/dev/md1'],
-    [[" \t/dev/md1\t/home ext4 rw 0 0\r"], false, 'md1', '/dev/md1'],
-    [['/fixture/device\040with\040space /home ext4 rw 0 0'], '/dev/md9', 'md9', '/fixture/device with space'],
-    [['/dev/vda1 / ext4 rw 0 0', $row, '/dev/md2 /home ext4 rw 0 0'], false, 'md1', '/dev/md1'],
-    [['/dev/vda1 /home ext4 rw 0 0', $row], false, null, '/dev/vda1'],
-    [[$row], '/dev/vda1', null, '/dev/md1'],
-    [[$row], '/dev/md/home', null, '/dev/md1'],
-    [[$row], '', 'md1', '/dev/md1'],
-    [[$row], '0', 'md1', '/dev/md1'],
-];
-foreach ($cases as [$mounts, $canonical, $expected, $source]) {
+        $row = '/dev/md1 /home ext4 rw 0 0';
+        $this->assertSame(array_fill(0, 10, [true, true]), $this->pmssRunCaseRowsFixture($this->fixture(), [
+            [[$row], false, 'md1', '/dev/md1'],
+            [[$row], '/dev/md7', 'md7', '/dev/md1'],
+            [[" \t/dev/md1\t/home ext4 rw 0 0\r"], false, 'md1', '/dev/md1'],
+            [['/fixture/device\040with\040space /home ext4 rw 0 0'], '/dev/md9', 'md9', '/fixture/device with space'],
+            [['/dev/vda1 / ext4 rw 0 0', $row, '/dev/md2 /home ext4 rw 0 0'], false, 'md1', '/dev/md1'],
+            [['/dev/vda1 /home ext4 rw 0 0', $row], false, null, '/dev/vda1'],
+            [[$row], '/dev/vda1', null, '/dev/md1'],
+            [[$row], '/dev/md/home', null, '/dev/md1'],
+            [[$row], '', 'md1', '/dev/md1'],
+            [[$row], '0', 'md1', '/dev/md1'],
+        ], <<<'PHP'
+    [$mounts, $canonical, $expected, $source] = $case;
     [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', ['/fixture/mounts']);
     $rows[] = [$result === $expected, $events === [
         ['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES], ['canonical', $source],
     ]];
-}
-PHP)));
+PHP));
     }
 
     public function testUnavailableTablesAndDefaultPathsKeepTheirReadContracts(): void

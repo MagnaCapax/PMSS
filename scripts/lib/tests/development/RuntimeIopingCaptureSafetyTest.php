@@ -2,21 +2,20 @@
 /** Verify capture shapes in scripts/lib/runtime/ioping.php without running probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once dirname(__DIR__, 2).'/testing/TextContainerTestCase.php';
+require_once dirname(__DIR__, 2).'/testing/CaseRowsTestCase.php';
 require_once dirname(__DIR__, 2).'/testing/matcherFixture.php';
 
-class RuntimeIopingCaptureSafetyTest extends TextContainerTestCase
+class RuntimeIopingCaptureSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedSummaryContainersStayUnavailable(): void
     {
-        $this->assertSame(array_fill(0, 9, null), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-$override = true;
-foreach ([null, false, true, 1, 1.5, '125', [], [1 => '1'], [2 => 'ms']] as $captures) {
+        $this->assertSame(array_fill(0, 9, null), $this->pmssRunCaseRowsFixture($this->fixture(),
+            [null, false, true, 1, 1.5, '125', [], [1 => '1'], [2 => 'ms']], <<<'PHP'
+    $override = true;
+    $captures = $case;
     $rows[] = pmssIopingAverageMsFromOutput('min/avg/max/mdev = 0 ms / 1 ms / 2 ms / 0 ms');
-}
-PHP)));
+PHP));
     }
 
     public function testMalformedSummaryFieldsCannotBecomeZeroLatency(): void

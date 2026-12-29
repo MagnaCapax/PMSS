@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+Five availability, ioping, lock-name, device and home-array suites reuse the
+case-row runner for four more catalogs and fold a lock-case preamble into its
+scenario. Child tuple assignments still publish shim globals at top level;
+cases, expected results, warning policy, cleanup and test names remain intact.
+Runtime LOC delta: 0; test PHP delta: -9; behavior concepts delta: 0;
+duplicated loop envelopes: -4; source assembly boundaries: -1.
+Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
 Five reader, cleanup, benchmark and RAID suites share accumulator initialization
 and JSON reporting through the existing report builders at eight sites. Cases,
 assertions, test names and report-before-close ordering remain intact. Runtime LOC

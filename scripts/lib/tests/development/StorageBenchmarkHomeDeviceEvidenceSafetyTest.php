@@ -2,10 +2,9 @@
 /** Verify native boolean evidence at the mounted-device inspection boundary without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class StorageBenchmarkHomeDeviceEvidenceSafetyTest extends TextContainerTestCase
+class StorageBenchmarkHomeDeviceEvidenceSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedBooleanObservationsCannotCertifyDeviceOrMdStatus(): void
     {
@@ -37,17 +36,16 @@ PHP, ['$resolve']));
             $this->expected('exists', null, 'unable to read md array status'),
             $this->expected('status', array_replace($md, ['degraded' => 2])),
             $this->expected('status', array_replace($md, ['level' => 'raid10'])),
-        ], $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-// Missing counters are tolerated only for nonredundant arrays; present counters skip the existence probe.
-foreach ([['device' => false], ['directory' => false], [], ['exists' => true],
-    ['level' => 'linear'], ['level' => 'raid10'], ['exists' => true, 'degraded' => '0002'],
-    ['level' => 'raid10', 'degraded' => '0']] as $case) {
+        ], $this->pmssRunCaseRowsFixture($this->fixtureScript(),
+            // Missing counters are tolerated only for nonredundant arrays; present counters skip the existence probe.
+            [['device' => false], ['directory' => false], [], ['exists' => true],
+                ['level' => 'linear'], ['level' => 'raid10'], ['exists' => true, 'degraded' => '0002'],
+                ['level' => 'raid10', 'degraded' => '0']], <<<'PHP'
     $GLOBALS['probes'] = array_replace(['device' => true, 'directory' => true, 'exists' => false], $case);
     $GLOBALS['metadata'] = array_replace(['rotational' => "0\n", 'array_state' => " clean\n",
         'level' => 'raid0', 'degraded' => false], $case);
     $rows[] = operationObserve($resolve);
-}
-PHP)));
+PHP));
     }
 
     /** Pin the result fields and the last permitted observation independently of the inspector. */

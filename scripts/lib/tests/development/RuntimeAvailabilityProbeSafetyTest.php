@@ -2,10 +2,9 @@
 /** Verify runtime availability evidence without executable or systemd host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-final class RuntimeAvailabilityProbeSafetyTest extends TextContainerTestCase
+final class RuntimeAvailabilityProbeSafetyTest extends CaseRowsTestCase
 {
     /** Load the real gates beside intercepted probes; retain global runtime dependencies. */
     private function fixtureScript(): string
@@ -44,14 +43,13 @@ PHP));
 
     public function testInvalidRuntimePathsNeverReachTheDirectoryProbe(): void
     {
-        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 6, true), $this->pmssRunCaseRowsFixture($this->fixtureScript().<<<'PHP'
 // Even a successful probe must not certify invalid bytes; faults detect any accidental probe.
 $GLOBALS['evidence'] = true;
 $GLOBALS['faults']['directory'] = new \RuntimeException('unexpected directory probe');
-foreach (['', "\0", "\0/fixture/systemd", "/fixture/\0systemd", "/fixture/systemd\0", "/fixture/systemd\0/other"] as $path) {
-    $rows[] = operationObserve(__NAMESPACE__.'\\pmssSystemdRuntimeAvailable', [$path]) === [false, []];
-}
-PHP)));
+PHP, ['', "\0", "\0/fixture/systemd", "/fixture/\0systemd", "/fixture/systemd\0", "/fixture/systemd\0/other"], <<<'PHP'
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssSystemdRuntimeAvailable', [$case]) === [false, []];
+PHP));
     }
 
     public function testValidRuntimePathsRetainExactBytesAndNativeEvidencePolicy(): void

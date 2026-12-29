@@ -10,10 +10,9 @@ final class RuntimeLockBasenameMatcherSafetyTest extends CaseRowsTestCase
     public function testMatcherFailureRefusesBeforeLockRootDiscovery(): void
     {
         $this->assertSame(array_fill(0, 6, [null, 'Unsafe runtime lock basename', ['match']]),
-            $this->pmssRunCaseRowsFixture($this->fixture().<<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->fixture(),
+                ['job.lock', '/job.lock', ' spaced.lock ', "bad\nlock", "bad\rlock", "bad\0lock"], <<<'PHP'
 $GLOBALS['matchResult'] = false;
-PHP
-            ."\n", ['job.lock', '/job.lock', ' spaced.lock ', "bad\nlock", "bad\rlock", "bad\0lock"], <<<'PHP'
 $rows[] = lockPathObserve($case);
 PHP));
     }
