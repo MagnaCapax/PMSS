@@ -644,6 +644,16 @@ Keep the canonical installer/update details under `docs/install.md` and
   Runtime LOC delta and concepts delta are both 0; no new behavior lock was
   added, so the simplification objective remains unmet. Runtime and tests stay
   unchanged; test execution remains on the testing machine/CI.
+  A follow-up survey also inspected host-pressure publication, per-user metrics,
+  quota report aggregation, media-stack boot planning and pinned installers.
+  Host and per-user PSI already share `pmssSystemStatsPsiMetricFromRaw()`:
+  the host log requires some/avg10 and preserves eight ordered fields with `na`
+  placeholders, while per-user telemetry independently omits unavailable
+  some/full avg300 and total fields. The public host-pressure payload projects
+  full/avg300 from that established host-log order. Consolidating these output
+  shapes would need to preserve their separate absence policies. No additional
+  safe, substantial arc was established; the uncertainty stop and zero deltas
+  above apply to this follow-up too, with no new behavior lock.
 - **scripts/lib/userTransfer/** keeps metadata interpretation behind the existing
   transfer includes. `sessionBencode.php` owns pure session decoding,
   `qbittorrentCategoryPreservation.php` owns category probes and preservation
