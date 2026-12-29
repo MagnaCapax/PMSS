@@ -69,6 +69,35 @@ foreach (caseKinds(['unlink' => 'cleanup fault', 'trim' => 'normalization fault'
 PHP)));
     }
 
+    public function testIncompleteCleanupPreventsPendingParsingFaults(): void
+    {
+        $this->assertSame(array_fill(0, 54, $this->expected('fio failed')),
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach ([false, null, 0, 1, '1', 'true', [], [true], new \stdClass()] as $removed) {
+    foreach ([$valid, '{', false] as $payload) {
+        // Failed or unknown removal evidence must win even when later parsers would throw.
+        foreach (caseKinds(['trim' => 'normalization fault', 'decode' => 'decoding fault']) as $kind) {
+            $GLOBALS['removed'] = $removed;
+            $rows[] = fioObserve($payload);
+        }
+    }
+}
+PHP)));
+    }
+
+    public function testFailedStatusesPreventPendingParsingFaultsAfterCleanup(): void
+    {
+        $this->assertSame(array_fill(0, 16, $this->expected('fio failed')),
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach ([1, 124, 137, false, true, null, 0.0, '0'] as $rc) {
+    // Successful cleanup alone cannot authorize parsing without a native zero process status.
+    foreach (caseKinds(['trim' => 'normalization fault', 'decode' => 'decoding fault']) as $kind) {
+        $rows[] = fioObserve($valid, $rc);
+    }
+}
+PHP)));
+    }
+
     /** Pin result, command bytes and cleanup order independently of capture validation. */
     private function expected(?string $error, array $parsing = []): array
     {
@@ -86,7 +115,9 @@ PHP)));
 function pmssCreatePrivateTempFile($prefix) { return observe(['allocate', $prefix], '/fixture/fio.json', 'allocate'); }
 function runCommand($command, $verbose) { return observe(['execute', $command, $verbose], $GLOBALS['rc'], 'execute'); }
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['payload'], 'read'); }
-function unlink($path) { return observe(['unlink', $path], true, 'unlink'); }
+function unlink($path) {
+    return observe(['unlink', $path], array_key_exists('removed', $GLOBALS) ? $GLOBALS['removed'] : true, 'unlink');
+}
 function trim($value) { observe('trim'); return \trim($value); }
 function pmssJsonDecodeAssoc($payload) { observe(['decode', $payload], null, 'decode'); return \pmssJsonDecodeAssoc($payload); }
 function fioObserve($payload, $rc = 0) {
