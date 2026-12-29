@@ -15,8 +15,7 @@ class RuntimeDigitReaderEvidenceSafetyTest extends FunctionObservationTestCase
     {
         $this->pmssAssertTextContainerEvidence($this->fixture(), '1', <<<'PHP'
     $GLOBALS['override'] = true;
-    foreach (array_merge([null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $key => $evidence) {
-        $GLOBALS['evidence'] = $evidence;
+    foreach (array_merge([null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $key => $GLOBALS['evidence']) {
         foreach ([['pmssReadRegularFileDigits', ['/fixture/counter'], null, ['read', ['digits', '0012']]],
             ['pmssReadRegularFileInt', ['/fixture/counter', 97], 97, ['read', ['digits', '0012'], ['digits', '']]],
             ['pmssMapSystemdIntProperties', [['Count' => '0012'], ['Count' => 'count'], ['Count' => 97]], null,

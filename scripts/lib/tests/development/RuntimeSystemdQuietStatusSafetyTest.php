@@ -29,8 +29,7 @@ PHP
     {
         $this->pmssAssertTextContainerEvidence($this->fixtureScript(), '', <<<'PHP'
     foreach (['is-active', 'is-enabled'] as $action) foreach (array_merge(
-        [null, false, true, 0, 1, -1, 0.0, INF, -INF, NAN], array_values($containers)) as $index => $result) {
-        $GLOBALS['result'] = $result;
+        [null, false, true, 0, 1, -1, 0.0, INF, -INF, NAN], array_values($containers)) as $index => $GLOBALS['result']) {
         if (operationObserve(__NAMESPACE__.'\\pmssSystemdUnitQuietStatus', [$action, 'fixture.service']) !== [false, [
             ['runtime', '/run/systemd/system'], ['execute', 'systemctl '.$action." --quiet 'fixture.service'"],
         ]]) $rows[] = [$action, $index];

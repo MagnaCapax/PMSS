@@ -14,8 +14,7 @@ class RuntimeDecimalValidationEvidenceSafetyTest extends TextContainerTestCase
         $this->pmssAssertTextContainerEvidence($this->fixture(), '1', <<<'PHP'
     $raw = '0012';
     $GLOBALS['override'] = true; $GLOBALS['raw'] = $raw;
-    foreach (array_merge([null, false, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $key => $evidence) {
-        $GLOBALS['evidence'] = $evidence;
+    foreach (array_merge([null, false, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $key => $GLOBALS['evidence']) {
         // The raw and normalization-enabled parser must require identical validator evidence.
         foreach ([false, true] as $normalize) {
             if (operationObserve(__NAMESPACE__.'\\pmssUnsignedDecimalIntParse', [$raw, $normalize])

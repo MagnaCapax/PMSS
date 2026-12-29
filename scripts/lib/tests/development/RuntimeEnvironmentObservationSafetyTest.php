@@ -24,8 +24,7 @@ PHP
     {
         $this->pmssAssertTextContainerEvidence($this->fixtureScript(), '123', <<<'PHP'
     // Include integer character codes as well as ordinary numeric and container observations.
-    foreach (array_merge([null, true, 0, 1, 48, 57, -1, 0.0, 1.5, INF, -INF, NAN], $containers) as $key => $value) {
-        $GLOBALS['value'] = $value;
+    foreach (array_merge([null, true, 0, 1, 48, 57, -1, 0.0, 1.5, INF, -INF, NAN], $containers) as $key => $GLOBALS['value']) {
         foreach (['', ' default ', '0'] as $default) {
             if (operationObserve(__NAMESPACE__.'\\pmssEnvTrimmed', ['PMSS_TEST_OBSERVATION', $default])
                 !== [$default, [['get', 'PMSS_TEST_OBSERVATION']]]) $rows[] = ['trimmed', $key, $default];

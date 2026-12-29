@@ -13,8 +13,7 @@ class RuntimeNumericValidationEvidenceSafetyTest extends TextContainerTestCase
     {
         $this->pmssAssertTextContainerEvidence($this->fixture(), '12', <<<'PHP'
     $GLOBALS['probe'] = 'numeric';
-    foreach (array_merge([null, false, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $key => $evidence) {
-        $GLOBALS['evidence'] = $evidence;
+    foreach (array_merge([null, false, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $key => $GLOBALS['evidence']) {
         foreach (['pmssNumericInt', 'pmssFiniteFloat', 'pmssFiniteNonNegativeFloat', 'pmssParseSizeToMiB'] as $reader) {
             if (operationObserve(__NAMESPACE__.'\\'.$reader, ['12e0']) !== [null, ['numeric']]) {
                 $rows[] = [$key, $reader];
@@ -29,8 +28,7 @@ PHP);
     {
         $this->pmssAssertTextContainerEvidence($this->fixture(), '12', <<<'PHP'
     $GLOBALS['probe'] = 'finite';
-    foreach (array_merge([null, false, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $key => $evidence) {
-        $GLOBALS['evidence'] = $evidence;
+    foreach (array_merge([null, false, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $key => $GLOBALS['evidence']) {
         foreach ([['pmssFiniteFloat', '12', ['numeric', 'finite']],
             ['pmssFiniteNonNegativeFloat', '12', ['numeric', 'finite']],
             ['pmssParseSizeToBytes', '1MiB', ['finite']],
