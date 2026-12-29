@@ -46,7 +46,6 @@ $logLine = file_get_contents($logPath);
 foreach (['stat', 'path-stat', 'state', 'seek', 'read', 'parse', 'tell', 'open-false', 'stat-false', 'seek-false', 'read-false', 'tell-false', 'rewind-false'] as $stage) {
     file_put_contents($logPath, $stage === 'rewind-false' ? rtrim($logLine, "\n") : $logLine);
     foreach (['exception', 'error'] as $kind) {
-        $GLOBALS['stage'] = $stage;
         $GLOBALS['failure'] = substr($stage, -6) === '-false' ? null
             : ($kind === 'exception' ? new \RuntimeException('read failed') : new \Error('read failed'));
         $GLOBALS['faults'] = [$stage => $GLOBALS['failure']];

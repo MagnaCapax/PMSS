@@ -55,7 +55,7 @@ PHP));
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().self::pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['nodes'][] = array_replace($GLOBALS['nodes'][0], ['path' => '/dev/fixture1']);
 foreach ([false, true] as $readable) {
-    $GLOBALS['readable'] = $readable; $GLOBALS['size'] = null;
+    $GLOBALS['size'] = null;
     $rows[] = operationObserve(__NAMESPACE__.'\\dispatch');
 }
 PHP)));
@@ -72,7 +72,7 @@ PHP)));
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().self::pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['nodes'][] = array_replace($GLOBALS['nodes'][0], ['path' => '/dev/fixture1']);
 foreach ([false, true] as $readable) {
-    $GLOBALS['readable'] = $readable; $GLOBALS['size'] = null;
+    $GLOBALS['size'] = null;
     array_push($rows, ...operationFaultRows(['append' => 'publication fault', 'print:1' => 'display fault'], __NAMESPACE__.'\\dispatch'));
 }
 PHP)));

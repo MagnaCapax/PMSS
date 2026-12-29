@@ -78,9 +78,7 @@ PHP));
 $peer = ['/dev/fixture0' => ['dd_mb' => 1.0, 'iop_ms' => 200.0, 'fio4k_mb' => 1.0],
     '/dev/fixture1' => ['dd_mb' => 100.0, 'iop_ms' => 10.0, 'fio4k_mb' => 100.0],
     '/dev/fixture2' => ['dd_mb' => 100.0, 'iop_ms' => 10.0, 'fio4k_mb' => 100.0]];
-foreach ([[false, 'unchanged'], [false, 'sorted'], [false, 'truncated'], [true, 'sorted']] as [$status, $mode]) {
-    $GLOBALS['sortStatus'] = $status;
-    $GLOBALS['sortMode'] = $mode;
+foreach ([[false, 'unchanged'], [false, 'sorted'], [false, 'truncated'], [true, 'sorted']] as [$sortStatus, $sortMode]) {
     $rows[] = operationObserve('pmssTestingStdoutCapture',
         [__NAMESPACE__.'\\storageBenchmarkPrintPeerWarnings', [$peer]]);
 }

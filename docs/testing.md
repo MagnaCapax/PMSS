@@ -1,5 +1,9 @@
 # Testing Orchestration
 
+Five CLI, TTY, benchmark and nginx-reader suites bind top-level scenario variables
+directly to shim globals, removing nine duplicate publications. Callback-local
+publications remain explicit. Devbox checks PHP syntax; tests stay on the testing VM/CI.
+
 Five boot, locale and account I/O suites share the stderr/exit/JSON envelope in
 `testing/InlinePhpJsonTestTrait.php`. Loader, quota and memory fixtures reuse
 `pmssRunInlinePhpRequireJson()`; raw-output warning checks remain local.

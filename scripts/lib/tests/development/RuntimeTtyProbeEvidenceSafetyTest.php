@@ -61,11 +61,10 @@ try {
         $events = [['available', 'stream_isatty']];
         if ($available !== ['stream_isatty', 'posix_isatty']) $events[] = ['available', 'posix_isatty'];
         if ($available !== []) $events[] = ['probe', $available[0]];
-        foreach ([false, true] as $fallback) foreach ([false, true] as $value) {
-            $GLOBALS['evidence'] = $value;
-            $expected = $available === [] ? $fallback : $value;
+        foreach ([false, true] as $fallback) foreach ([false, true] as $evidence) {
+            $expected = $available === [] ? $fallback : $evidence;
             if ([operationObserve(__NAMESPACE__.'\\pmssStreamIsTty', [$stream, $fallback]), ftell($stream)] !== [[$expected, $events], 8]) {
-                $failures[] = [$available, $fallback, $value];
+                $failures[] = [$available, $fallback, $evidence];
             }
         }
     }
@@ -86,18 +85,17 @@ foreach ([['stream_isatty', 'posix_isatty'], ['posix_isatty']] as $available) {
     $probe = $available[0];
     $stages = $probe === 'stream_isatty' ? ['stream_isatty', 'probe']
         : ['stream_isatty', 'posix_isatty', 'probe'];
-    foreach ($stages as $stage) foreach ([false, true] as $fallback) foreach ([false, true] as $value) {
+    foreach ($stages as $retireAt) foreach ([false, true] as $fallback) foreach ([false, true] as $evidence) {
         $stream = \pmssTestingMemoryStreamCreate();
-        $GLOBALS['retireAt'] = $stage; $GLOBALS['evidence'] = $value;
         $events = [['available', 'stream_isatty']];
         if ($probe === 'posix_isatty') $events[] = ['available', 'posix_isatty'];
-        if ($stage === 'probe') $events[] = ['probe', $probe];
+        if ($retireAt === 'probe') $events[] = ['probe', $probe];
         try {
             if (operationObserve(__NAMESPACE__.'\\pmssStreamIsTty', [$stream, $fallback]) !== [$fallback, $events]
-                || is_resource($stream)) $failures[] = [$probe, $stage, $fallback, $value];
+                || is_resource($stream)) $failures[] = [$probe, $retireAt, $fallback, $evidence];
             // An already-retired handle must return before even querying API availability.
             if (operationObserve(__NAMESPACE__.'\\pmssStreamIsTty', [$stream, $fallback]) !== [$fallback, []]) {
-                $failures[] = ['closed', $probe, $stage, $fallback, $value];
+                $failures[] = ['closed', $probe, $retireAt, $fallback, $evidence];
             }
             ++$count;
         } finally {
