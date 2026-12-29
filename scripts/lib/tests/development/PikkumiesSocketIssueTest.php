@@ -1,12 +1,12 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/pikkumiesSocket.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pikkumiesHermesRuntime.php';
 
 /** Run issuance against private files, intercepting only the cookie response boundary. */
-final class PikkumiesSocketIssueTest extends TestCase
+final class PikkumiesSocketIssueTest extends FunctionObservationTestCase
 {
     private function home(): string
     {
@@ -48,15 +48,13 @@ final class PikkumiesSocketIssueTest extends TestCase
 
     private function issue(string $home, bool $writeFails = false, string $user = 'fixtur01'): array
     {
-        $script = 'namespace SocketIssueFixture; $GLOBALS["cookies"] = [];'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('SocketIssueFixture', ['pmssPikkumiesSocketMint', 'pmssPikkumiesSocketIssue'], ' $GLOBALS["cookies"] = [];'
             .'function time() { return 1000000; }'
             .'function setcookie($name, $value, $options) { $GLOBALS["cookies"][] = [$name, $value, $options]; return true; }'
             .'function fwrite($file, $content) { return '.($writeFails ? 'false' : '\\fwrite($file, $content)').'; }'
-            .'const PMSS_PIKKUMIES_SOCKET_LIFETIME = 28800;'
-            .\pmssTestingFunctionExports(['pmssPikkumiesSocketMint', 'pmssPikkumiesSocketIssue'], 'SocketIssueFixture', ['Throwable' => '\\Throwable'])
+            .'const PMSS_PIKKUMIES_SOCKET_LIFETIME = 28800;', [], ['Throwable' => '\\Throwable'])
             .'$ok = pmssPikkumiesSocketIssue('.var_export($home, true).', '.var_export($user, true).');'
-            .'echo json_encode([$ok, $GLOBALS["cookies"], "page continued"]);';
-        return $this->pmssRunInlinePhpJson($script);
+            .'echo json_encode([$ok, $GLOBALS["cookies"], "page continued"]);');
     }
 
     public function testCookieAttributesMatchTheExactSocketAndNeverCarryAPassword(): void

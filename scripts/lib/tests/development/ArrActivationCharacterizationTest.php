@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/apps/arr.php';
 
-class ArrActivationCharacterizationTest extends TestCase
+class ArrActivationCharacterizationTest extends FunctionObservationTestCase
 {
     /** Lock every activation boundary against in-memory dependency traces. */
     public function testActivationPreservesCommandsDiagnosticsAndCleanup(): void
@@ -37,9 +37,10 @@ class ArrActivationCharacterizationTest extends TestCase
                 $trace[] = ['command', 'fixture-cleanup'];
             }
             // Read the real implementation so the fixture never carries a second activation flow.
-            $this->assertSame(['result' => $message === null, 'trace' => $trace], $this->pmssRunInlinePhpJson('namespace ArrActivationCharacterization; require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/arrActivationCharacterization.php'), true).';'
+            $this->assertSame(['result' => $message === null, 'trace' => $trace], $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('ArrActivationCharacterization', ['pmssArrReleaseActivate'],
+                ' require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/arrActivationCharacterization.php'), true).';', [],
                 // Legacy string callbacks bypass namespace resolution; bind only those predicates to the same stubs.
-                .\pmssTestingFunctionExport('pmssArrReleaseActivate', 'ArrActivationCharacterization', [
+                [
                     "'is_file'" => var_export('ArrActivationCharacterization\\is_file', true), "'is_dir'" => var_export('ArrActivationCharacterization\\is_dir', true),
                 ])
                 .'$GLOBALS["scenario"] = '.var_export($scenario, true).';'

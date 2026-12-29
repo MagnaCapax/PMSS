@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/services/bootstrap.php';
 
-class ServiceBootstrapCharacterizationTest extends TestCase
+class ServiceBootstrapCharacterizationTest extends FunctionObservationTestCase
 {
     /** Freeze the complete legacy lists independently of the implementation. */
     public function testLegacyNormalizationPreservesBytesDuplicatesAndWarnings(): void
@@ -85,9 +85,8 @@ class ServiceBootstrapCharacterizationTest extends TestCase
     /** Copy real function definitions into the existing child-PHP fault-injection mechanism. */
     private function trace(array $functions, array $state, string $call): array
     {
-        $namespace = 'ServiceBootstrapCharacterization';
-        $script = 'namespace '.$namespace.'; require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/serviceBootstrapCharacterization.php'), true).';';
-        $script .= \pmssTestingFunctionExports($functions, $namespace);
+        $script = $this->pmssObservationFunctionsFixture('ServiceBootstrapCharacterization', $functions,
+            ' require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/serviceBootstrapCharacterization.php'), true).';', []);
         $state += ['trace' => [], 'dryRun' => false];
         foreach ($state as $key => $value) $script .= '$GLOBALS['.var_export($key, true).'] = '.var_export($value, true).';';
         return $this->pmssRunInlinePhpJson($script.'$result = '.$call.'; echo json_encode(["result" => $result, "trace" => $GLOBALS["trace"]]);');

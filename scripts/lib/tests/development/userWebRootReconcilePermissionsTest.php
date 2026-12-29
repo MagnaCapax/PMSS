@@ -1,12 +1,12 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../fixtures/MiniMachineCaseTrait.php';
 require_once dirname(__DIR__, 2).'/update/users.php';
 
 /** Ownership convergence for scripts/lib/update/users/webRootReconcile.php. */
-class UserWebRootReconcilePermissionsTest extends TestCase
+class UserWebRootReconcilePermissionsTest extends FunctionObservationTestCase
 {
     use MiniMachineCaseTrait;
 
@@ -153,14 +153,13 @@ class UserWebRootReconcilePermissionsTest extends TestCase
     /** The code that runs the web-root reconciler for one fixture, with the library at $lib; it prints $resultPrefix and the result as JSON. */
     private function webRootProgram(string $lib, string $home, array $account, string $mode, int $rc, string $resultPrefix): string
     {
-        return ('namespace WebRootPermissionsFixture; require '.var_export($lib.'/update/users.php', true).';'
+        return ($this->pmssObservationFunctionsFixture('WebRootPermissionsFixture', ['pmssUserReconcileWebRoot'], ' require '.var_export($lib.'/update/users.php', true).';'
             .'require_once '.var_export($lib.'/testing/outputFixture.php', true).';'
             .'require '.var_export($lib.'/user/permissionsApply.php', true).';'
             .'require '.var_export($lib.'/user/permissionsPolicy.php', true).';'
             .'require_once '.var_export($lib.'/shell.php', true).';'
             .'$home='.var_export($home, true).';$account='.var_export($account, true).';'
-            .'$mode='.var_export($mode, true).';$rc='.$rc.';$resultPrefix='.var_export($resultPrefix, true).';'
-            .\pmssTestingFunctionExport('pmssUserReconcileWebRoot', 'WebRootPermissionsFixture').<<<'PHP'
+            .'$mode='.var_export($mode, true).';$rc='.$rc.';$resultPrefix='.var_export($resultPrefix, true).';', []).<<<'PHP'
 function runUserStep($user, $description, $command) {
     global $home, $account, $rc, $steps;
     $steps[] = ['command' => $command, 'deadline' => getenv('PMSS_COMMAND_TIMEOUT'), 'config' => file_get_contents($home.'/www/rutorrent/conf/config.php')];

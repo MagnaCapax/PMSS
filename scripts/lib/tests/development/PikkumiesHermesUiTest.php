@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pikkumiesHermesUi.php';
 require_once dirname(__DIR__, 2).'/nginxUserHosts.php';
 require_once dirname(__DIR__, 2).'/nginxConfig/userConfigsGenerate.php';
@@ -9,7 +9,7 @@ require_once dirname(__DIR__, 2).'/lighttpd/pikkumiesUi.php';
 if (!defined('PMSS_TEST_MODE')) define('PMSS_TEST_MODE', true);
 require_once dirname(__DIR__, 2).'/update/apps/pikkumiesAgentboard.php';
 
-final class PikkumiesHermesUiTest extends TestCase
+final class PikkumiesHermesUiTest extends FunctionObservationTestCase
 {
     public function testPrivateCredentialsAndRotation(): void
     {
@@ -56,15 +56,13 @@ final class PikkumiesHermesUiTest extends TestCase
 
     public function testDashboardStartAcceptsOnlyThisAccountsExactPanelUrl(): void
     {
-        $script = <<<'FIXTURE'
-namespace PikkumiesPanelUrlFixture;
+        $script = $this->pmssObservationFunctionsFixture('PikkumiesPanelUrlFixture', ['pmssPikkumiesHermesStart'], <<<'FIXTURE'
 function shell_exec($command) { return "node.example.com\n"; }
 function is_file($path) { return true; }
 function is_link($path) { return false; }
 function is_executable($path) { return true; }
 function pmssAgentReservedPort($path) { $GLOBALS['portReads']++; return null; }
-FIXTURE;
-        $script .= \pmssTestingFunctionExport('pmssPikkumiesHermesStart', 'PikkumiesPanelUrlFixture');
+FIXTURE, []);
         $observe = <<<'FIXTURE'
 $answers = [];
 foreach ($urls as $url) {

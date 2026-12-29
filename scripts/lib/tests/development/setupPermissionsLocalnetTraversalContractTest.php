@@ -1,13 +1,13 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/update/systemPermissionsTrees.php';
 require_once dirname(__DIR__, 2).'/update/systemPermissionsSecrets.php';
 require_once dirname(__DIR__, 2).'/systemStatus.php';
 require_once __DIR__.'/../fixtures/UpdateStep2FlowTrait.php';
 
-class SetupPermissionsLocalnetTraversalContractTest extends TestCase
+class SetupPermissionsLocalnetTraversalContractTest extends FunctionObservationTestCase
 {
     use UpdateStep2FlowTrait;
 
@@ -216,7 +216,9 @@ class SetupPermissionsLocalnetTraversalContractTest extends TestCase
     {
         $log = $root.'/chown.log';
         $bin = $this->pmssMakeInvocationLogStub('chown', $log, 'pmss-chown-stub-');
-        $script = 'namespace PolicyFixture;$GLOBALS["root"] = '.var_export($root, true).';'.<<<'PHP'
+        $script = $this->pmssObservationFunctionsFixture('PolicyFixture',
+            ['pmssSkipSymlink', 'pmssPermissionTargetExists', 'pmssEnsureRootOwnership', 'pmssPermissionStepsRun',
+                'pmssSystemPermissionsTreesApply', 'pmssSystemPermissionsSecretsApply'], '$GLOBALS["root"] = '.var_export($root, true).';'.<<<'PHP'
 function m($path) { return strpos($path, '/etc/') === 0 ? $GLOBALS['root'].$path : $path; }
 function is_link($path) { return \is_link(m($path)); }
 function is_dir($path) { return \is_dir(m($path)); }
@@ -230,9 +232,7 @@ function runStep($message, $command) {
     \exec(str_replace('/etc/', $GLOBALS['root'].'/etc/', $command).' 2>&1', $output, $rc);
     return $rc;
 }
-PHP
-            .\pmssTestingFunctionExports(['pmssSkipSymlink', 'pmssPermissionTargetExists', 'pmssEnsureRootOwnership', 'pmssPermissionStepsRun',
-                'pmssSystemPermissionsTreesApply', 'pmssSystemPermissionsSecretsApply'], 'PolicyFixture')
+PHP, [])
             .'$codes = []; pmssSystemPermissionsTreesApply($codes); pmssSystemPermissionsSecretsApply($codes);';
         $result = $this->pmssExecInlinePhp($script, ['PATH' => $bin.':'.getenv('PATH')]);
         $this->assertSame(0, $result['rc'], $result['output']);

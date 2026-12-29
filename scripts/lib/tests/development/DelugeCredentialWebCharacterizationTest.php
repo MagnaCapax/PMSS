@@ -6,11 +6,11 @@ require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/delugePasswords.php';
 require_once dirname(__DIR__, 2).'/testing/filesystem.php';
 
-final class DelugeCredentialWebCharacterizationTest extends TestCase
+final class DelugeCredentialWebCharacterizationTest extends FunctionObservationTestCase
 {
     private function fixtureScript(bool $transaction): string
     {
-        $script = 'namespace DelugeWebFixture;'.<<<'PHP'
+        $shims = <<<'PHP'
 function pmssDelugeAuthPath($user) { return '/fixture/auth'; }
 function pmssDelugeWebConfPath($user) { return '/fixture/web.conf'; }
 function pmssUserFilePathIsSafe($path) { $GLOBALS['events'][] = ['safe', $path]; return $path !== $GLOBALS['unsafe']; }
@@ -26,13 +26,13 @@ function pmssDelugeAuthWriteLocalclientPassword($path, $password, $owner) {
     $GLOBALS['events'][] = ['auth', $path, $password, $owner]; return $GLOBALS['auth'];
 }
 PHP;
-        if ($transaction) $script .= <<<'PHP'
+        if ($transaction) $shims .= <<<'PHP'
 function pmssDelugeWebPasswordWrite($path, $password, $owner) {
     $GLOBALS['events'][] = ['web', $path, $password, $owner]; return $GLOBALS['web'];
 }
 PHP;
-        return $script.\pmssTestingFunctionExport($transaction ? 'pmssDelugeServicePasswordApply'
-            : 'pmssDelugeWebPasswordWrite', 'DelugeWebFixture');
+        return $this->pmssObservationFunctionsFixture('DelugeWebFixture',
+            [$transaction ? 'pmssDelugeServicePasswordApply' : 'pmssDelugeWebPasswordWrite'], $shims, []);
     }
 
     public function testTransactionRetainsWriteOrderAndRestoresOriginalConfigOnlyAfterAuthFailure(): void

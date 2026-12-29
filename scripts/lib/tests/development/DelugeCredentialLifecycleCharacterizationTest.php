@@ -6,11 +6,14 @@ require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/delugePasswords.php';
 require_once dirname(__DIR__, 2).'/testing/filesystem.php';
 
-final class DelugeCredentialLifecycleCharacterizationTest extends TestCase
+final class DelugeCredentialLifecycleCharacterizationTest extends FunctionObservationTestCase
 {
     private function fixtureScript(): string
     {
-        $script = 'namespace DelugeLifecycleFixture;'.<<<'PHP'
+        $functions = ['pmssEnsureDelugeServicePassword', 'pmssDelugeServicePasswordRotate'];
+        // Export by reflection so the same characterization can run against the unsplit include.
+        if (\function_exists('pmssDelugeServicePasswordCreate')) $functions[] = 'pmssDelugeServicePasswordCreate';
+        return $this->pmssObservationFunctionsFixture('DelugeLifecycleFixture', $functions, <<<'PHP'
 function pmssDelugeAuthPath($user) { return '/fixture/auth'; }
 function pmssDelugeWebConfPath($user) { return '/fixture/web.conf'; }
 function pmssDelugeAuthLocalclientPasswordRead($path) { return $GLOBALS['current']; }
@@ -27,11 +30,7 @@ function pmssDelugeWebPasswordWrite($path, $password, $owner) {
 }
 function function_exists($name) { return $GLOBALS['loggerAvailable']; }
 function pmssLogStatus($level, $message, $code) { $GLOBALS['events'][] = ['log', $level, $message, $code]; }
-PHP;
-        $functions = ['pmssEnsureDelugeServicePassword', 'pmssDelugeServicePasswordRotate'];
-        // Export by reflection so the same characterization can run against the unsplit include.
-        if (\function_exists('pmssDelugeServicePasswordCreate')) $functions[] = 'pmssDelugeServicePasswordCreate';
-        return $script.\pmssTestingFunctionExports($functions, 'DelugeLifecycleFixture');
+PHP, []);
     }
 
     public function testEnsureAndRotateKeepResultsAndDiagnosticsAcrossSuccessAndFailure(): void
@@ -80,14 +79,13 @@ PHP);
 
     public function testStartGateEnsuresThenRotatesOnceAndLogsOnlyFinalRefusal(): void
     {
-        $script = 'namespace DelugeStartFixture;'.<<<'PHP'
+        $script = $this->pmssObservationFunctionsFixture('DelugeStartFixture', ['pmssDelugeCredentialReadyForStart'], <<<'PHP'
 function pmssEnsureDelugeServicePassword($user, $logging) { $GLOBALS['events'][] = ['ensure', $user, $logging]; }
 function pmssDelugeServicePasswordRotate($user, $logging) { $GLOBALS['events'][] = ['rotate', $user, $logging]; }
 function pmssDelugeLegacyCredentialPresent($user) { $GLOBALS['events'][] = ['legacy', $user]; return array_shift($GLOBALS['legacy']); }
 function pmssLogStatus($level, $message, $code) { $GLOBALS['events'][] = ['log', $level, $message, $code]; }
 function pmssLogJson($record) { $GLOBALS['events'][] = ['json', $record]; }
-PHP;
-        $script .= \pmssTestingFunctionExport('pmssDelugeCredentialReadyForStart', 'DelugeStartFixture', [
+PHP, [], [
             "'pmssEnsureDelugeServicePassword'" => var_export('DelugeStartFixture\\pmssEnsureDelugeServicePassword', true),
             "'pmssDelugeServicePasswordRotate'" => var_export('DelugeStartFixture\\pmssDelugeServicePasswordRotate', true),
         ]).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'

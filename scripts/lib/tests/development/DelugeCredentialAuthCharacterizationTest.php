@@ -6,11 +6,12 @@ require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/user/delugePasswords.php';
 require_once dirname(__DIR__, 2).'/testing/filesystem.php';
 
-final class DelugeCredentialAuthCharacterizationTest extends TestCase
+final class DelugeCredentialAuthCharacterizationTest extends FunctionObservationTestCase
 {
     private function fixtureScript(): string
     {
-        $script = 'namespace DelugeAuthFixture;'.<<<'PHP'
+        return $this->pmssObservationFunctionsFixture('DelugeAuthFixture', ['pmssDelugeAuthLocalclientPasswordRead',
+            'pmssDelugeAuthWriteLocalclientPassword'], <<<'PHP'
 function pmssUserFilePathIsSafe($path) { $GLOBALS['events'][] = ['safe']; return $GLOBALS['safe']; }
 function lstat($path) { $GLOBALS['events'][] = ['stat']; return $GLOBALS['existing']; }
 function pmssUserFileStatIsSingleRegular($stat) { $GLOBALS['events'][] = ['regular']; return $GLOBALS['regular']; }
@@ -24,9 +25,7 @@ function pmssWriteUserFile($path, $content, $owner, $mode) {
 function pmssAtomicWriteFile($path, $content, $mode) {
     $GLOBALS['events'][] = ['write', $content, null, $mode]; return $GLOBALS['written'];
 }
-PHP;
-        return $script.\pmssTestingFunctionExports(['pmssDelugeAuthLocalclientPasswordRead',
-            'pmssDelugeAuthWriteLocalclientPassword'], 'DelugeAuthFixture');
+PHP, []);
     }
 
     public function testFirstMatchingLineAndAppendShareExactLegacyBytesAndModes(): void

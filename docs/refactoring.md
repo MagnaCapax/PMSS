@@ -1679,6 +1679,14 @@ callers retain file guards, schema checks, and missing/malformed-data fallbacks.
 
 ## Helper Extraction Rules
 
+The whole-tree DRY scan covered 5,810 tracked paths and 3,976 source files.
+Eleven reflected-function builders across ten suites reuse the existing
+`FunctionObservationTestCase::pmssObservationFunctionsFixture()` assembler.
+Static comparison preserves embedded source, literal inventories, ordered exports,
+substitutions, test method names and assertion calls. Runtime LOC delta: 0;
+test PHP delta: -10; behavior concepts delta: 0; duplicate assembly sites: -11.
+Changed-file PHP syntax passes; execution stays on the testing VM/CI.
+
 Twelve case-table builders share `CaseRowsTestCase` assembly; six also share its JSON runner. Loops and cleanup remain local.
 Runtime LOC delta: 0; test/support PHP delta: -4; assembly concepts delta: -11. PHP syntax passes; execution stays on CI/the VM.
 
