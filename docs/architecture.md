@@ -46,6 +46,9 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- Five library chains across filesystem, watchdog and media-update fixture suites
+  reuse the existing ordered library/module assemblers. Setup, load order and
+  assertions remain local; runtime LOC delta: 0; assembly sites delta: -5.
 - A whole-tree DRY scan of 5,807 tracked paths selected 2,690 first-party source
   candidates outside known bundled trees. Thirteen input/path-observation suites
   now execute fifteen case tables through the existing `CaseRowsTestCase` runner.

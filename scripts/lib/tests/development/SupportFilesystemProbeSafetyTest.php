@@ -104,7 +104,6 @@ function check($suffix, array $probes, $expected, array $phases, $path = '/fixtu
     }
 }
 PHP
-            , ['caseKinds', 'observe', 'operationObserve'])
-            .$this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/localFilesystem.php', 'SupportFilesystemProbeFixture');
+            , ['caseKinds', 'observe', 'operationObserve'], ['../../../etc/skel/bin/pmssSupport/localFilesystem.php']);
     }
 }

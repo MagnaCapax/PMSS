@@ -39,8 +39,7 @@ function pmssLighttpdWatchdogNginxEventParse($line) { fault('parse'); return \pm
 function ftell($handle) { fault('tell'); return $GLOBALS['stage'] === 'tell-false' ? false : \ftell($handle); }
 function fclose($handle) { $GLOBALS['closes']++; return \fclose($handle); }
 PHP
-        , ['fault'])
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/lighttpd/watchdogNginxLogReader.php', 'NginxReadFixture')
+        , ['fault'], ['../lighttpd/watchdogNginxLogReader.php'])
             .'[$logPath, $statePath] = '.var_export([$logPath, $statePath], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $original = file_get_contents($statePath);
 $logLine = file_get_contents($logPath);

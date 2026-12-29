@@ -26,7 +26,8 @@ class WatchdogProcessSnapshotTest extends EntrypointFixtureTestCase
     /** Run one expression against the real module with account fixtur01 as uid 1001. */
     private function observe(string $expression, array $values)
     {
-        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('WatchdogSnapshotFixture', 'scripts/lib/rtorrent/processInspection.php',
+        return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('WatchdogSnapshotFixture',
+            ['scripts/lib/user/watchdogSnapshot.php', 'scripts/lib/rtorrent/processInspection.php', 'scripts/lib/rtorrent/processRows.php'],
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
 function pmssValidateUsername($name) { return $name === 'fixtur01' || $name === 'missing1'; }
 function pmssUserAccountLookup($name) { return $name === 'fixtur01' ? ['uid' => 1001] : null; }
@@ -36,8 +37,7 @@ function file_get_contents(...$args) {
     return $data;
 }
 function exec(...$args) { throw new \RuntimeException('snapshot helpers must not start a process'); }
-PHP
-            .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/watchdogSnapshot.php', 'WatchdogSnapshotFixture'), ['processRows.php'])
+PHP)
             .'extract('.var_export($values, true).');echo json_encode(['.$expression.']);')[0];
     }
 

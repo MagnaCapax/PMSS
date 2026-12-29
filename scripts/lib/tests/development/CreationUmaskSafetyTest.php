@@ -97,8 +97,8 @@ function fflush($handle) { observe('flush'); return true; }
 function fclose($handle) { observe('close'); return \fclose($handle); }
 function pmssSupportLocalRegularFilePathIsReadable($path) { return true; }
 PHP
-            .\pmssTestingFunctionExport('pmssSupportLocalFileOpenWithUmask', 'CreationUmaskFixture'), ['caseStart'], ['directoryManaged.php'])
-            .$this->pmssInlinePhpLibraryInNamespace('etc/skel/bin/pmssSupport/diagnostics.php', 'CreationUmaskFixture')
+            .\pmssTestingFunctionExport('pmssSupportLocalFileOpenWithUmask', 'CreationUmaskFixture'), ['caseStart'],
+            ['directoryManaged.php', '../../../etc/skel/bin/pmssSupport/diagnostics.php'])
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$kind, $initial, $boundary, $fault] = $case;
     $GLOBALS['boundary'] = $boundary; $GLOBALS['fault'] = $fault;

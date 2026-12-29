@@ -1,11 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/update/users/mediaStackPaths.php';
 
 /** Per-user update moves media-stack app pages to the account path, as the account. */
-class UpdateMediaStackPathsTest extends TestCase
+class UpdateMediaStackPathsTest extends LibraryFixtureTestCase
 {
     public function testAccountWithoutMediaStackRoutesIsANoOp(): void
     {
@@ -113,8 +113,7 @@ class UpdateMediaStackPathsTest extends TestCase
     public function testFailedMoveLeavesTheAccountDueForTheNextUpdate(): void
     {
         $root = $this->pmssMakeTempDir('pmss-update-media-retry-');
-        $script = <<<'PHP'
-namespace MediaStackRetryFixture;
+        $script = $this->pmssLibraryFixture('MediaStackRetryFixture', 'scripts/lib/update/userMaintenance.php', <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 class UserConfigStore {}
 class users { public static function listHomeUsers() { return ['fixtur01', 'fixtur02']; } }
@@ -130,13 +129,11 @@ function file_get_contents($path) { return $path === '/etc/seedbox/config/versio
 function runUserStep($user, $label, $command, $skip = []) { return 0; }
 function pmssUpdateUserEnvironment($user, $sha, &$reason) { return true; }
 function pmssUserMediaStackPathsConverge($user) { $GLOBALS['moved'][] = $user; return $GLOBALS['media'][$user]; }
-PHP;
-        $script .= '$GLOBALS["root"] = '.var_export($root, true).';';
-        $script .= '\putenv("PMSS_TEST_MODE=1"); \putenv("PMSS_DRY_RUN=0"); \putenv("PMSS_DOCKER_PACKAGES_CHANGED=0");';
-        $script .= '\putenv("PMSS_LOG_DIR=".$GLOBALS["root"]); \putenv("PMSS_USER_REFRESH_STATE_DIR=".$GLOBALS["root"]."/state");';
-        foreach (['userMaintenance.php', 'users/refreshState.php', 'users/legacyCpuQuota.php', 'users/maintenanceAccount.php'] as $module) {
-            $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/update/'.$module, 'MediaStackRetryFixture');
-        }
+PHP
+            .'$GLOBALS["root"] = '.var_export($root, true).';'
+            .'\putenv("PMSS_TEST_MODE=1"); \putenv("PMSS_DRY_RUN=0"); \putenv("PMSS_DOCKER_PACKAGES_CHANGED=0");'
+            .'\putenv("PMSS_LOG_DIR=".$GLOBALS["root"]); \putenv("PMSS_USER_REFRESH_STATE_DIR=".$GLOBALS["root"]."/state");',
+            ['users/refreshState.php', 'users/legacyCpuQuota.php', 'users/maintenanceAccount.php']);
         $script .= <<<'PHP'
 $runs = [];
 foreach (['failed', 'ok', 'ok'] as $fixtur01) {
