@@ -17,8 +17,7 @@ final class StorageHealthHomeArrayMatcherSafetyTest extends TextContainerTestCas
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) {
         array_push($cases, $value, [0 => '/md7'], [1 => $value]);
     }
-    foreach ($cases as $index => $captures) {
-        $GLOBALS['captures'] = $captures;
+    foreach ($cases as $index => $GLOBALS['captures']) {
         [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve');
         if ($result !== null || $events !== $GLOBALS['expectedEvents']) $rows[] = $index;
     }

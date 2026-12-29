@@ -36,8 +36,7 @@ PHP)));
         $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
             $this->fixture().'$override = true;', '1', <<<'PHP'
     foreach ($containers as $value) {
-        foreach ([$value, [1 => $value, 2 => 'M'], [1 => '1', 2 => $value]] as $captures) {
-            $GLOBALS['captures'] = $captures;
+        foreach ([$value, [1 => $value, 2 => 'M'], [1 => '1', 2 => $value]] as $GLOBALS['captures']) {
             if (pmssParseSizeToBytes('1M') !== null) return false;
         }
     }

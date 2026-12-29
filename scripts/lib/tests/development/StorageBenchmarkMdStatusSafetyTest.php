@@ -43,8 +43,7 @@ PHP
     foreach (['raid10', 'raid0', 'linear'] as $level) {
         $baseline = ['rotational' => "0\n", 'array_state' => "clean\n", 'level' => $level, 'degraded' => '0'];
         foreach (\pmssTestingFieldMutations($baseline, array_keys($baseline),
-            array_merge([null, true, 0, 1, -1, 1.5, INF, NAN], $containers)) as [$field, $metadata]) {
-            $GLOBALS['metadata'] = $metadata;
+            array_merge([null, true, 0, 1, -1, 1.5, INF, NAN], $containers)) as [$field, $GLOBALS['metadata']]) {
             $rows[] = operationObserve($resolve);
         }
     }

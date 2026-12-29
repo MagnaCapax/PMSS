@@ -24,8 +24,7 @@ PHP
         $this->assertSame([[true, 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixtureScript(), '0::/fixture.slice', <<<'PHP'
     $checks = [];
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], $containers) as $row) {
-        foreach ([[$row], ['2:cpu:/before', $row], [$row, '0::/after'], ['0::/early', $row]] as $lines) {
-            $GLOBALS['lines'] = $lines;
+        foreach ([[$row], ['2:cpu:/before', $row], [$row, '0::/after'], ['0::/early', $row]] as $GLOBALS['lines']) {
             $checks[] = [pmssCgroupSelfEntries(), pmssCgroupSelfPath()] === [[], ''];
         }
     }
