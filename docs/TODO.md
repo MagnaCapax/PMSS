@@ -154,6 +154,18 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   concepts delta 0; no behavior lock added; simplification remains unmet.
   Only this audit changed; documentation diff/whitespace review applies, with
   tests left to the testing VM/CI. Cooling and protected harness files are untouched.
+  The next 2026-12-29 mode-3 review inspected older RAID-check, host-statistics,
+  status, CLI, quota and transfer helpers after ranking operator runtime sizes.
+  RAID selection distinguishes an empty host from unreadable mdstat or recognizable
+  array rows the parser cannot enumerate: only the latter cases use `checkarray --all`.
+  Quota recovery separately requires exit zero and every declared type reported
+  off before recounting after failed quotaoff. Existing status projections and
+  transfer option metadata already share their respective traversals. No safe,
+  substantial net-negative arc was established within 20 files/2,000 changed
+  lines; the uncertainty stop applies. Runtime LOC delta 0; concepts delta 0;
+  no behavior lock added; simplification remains unmet. This documentation-only
+  record leaves cooling and harness files unchanged; diff/whitespace review
+  applies, with execution left to the testing VM/CI.
 - [ ] Preserve terminal snapshot failure boundaries in a future decomposition.
   The 2026-12-20 devbox size survey reached older runtime and customer commands
   beyond recent commits. `userShowLimits` catches failures per section and
