@@ -1180,6 +1180,10 @@ syntax is checked on the devbox; execution remains on the testing VM/CI.
 inode-read and unlink exceptions/errors in two retained runs with each run's job
 fault. It checks per-run cleanup-fault precedence, both retained reservations and
 exact inode-checked retry traces in either callback order, including repeated
-invocations. All filesystem operations and callback registration are intercepted.
+invocations. The matrix also injects each exception/error into the first retained
+callback in either order, checking exact throwable identity, the stopped operation
+trace and both untouched reservations before clearing the fault and retrying.
+The no-fault callback path remains covered. All filesystem operations and callback
+registration are intercepted.
 Runtime behavior, runtime LOC and runtime concepts are unchanged; devbox checks
 changed-file PHP syntax, with execution left to the testing VM/CI (ADR 0189).

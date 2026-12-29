@@ -11,8 +11,8 @@ class StorageBenchmarkCleanupIsolationSafetyTest extends FunctionObservationTest
     /** Failed or throwing immediate cleanup leaves independent reservations for either retry order. */
     public function testSuccessiveRunsKeepTheirOwnReservationsAndFaults(): void
     {
-        // Seven cleanup outcomes and three job outcomes per run, in both retry orders.
-        $this->assertSame(array_fill(0, 882, [true, true, true]),
+        // Seven immediate/retry cleanup outcomes and three job outcomes per run, in both orders.
+        $this->assertSame(array_fill(0, 6174, [true, true, true, true]),
             $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 $cleanups = [[null, null]];
 foreach (['clear', 'stat', 'unlink'] as $phase) {
@@ -22,6 +22,7 @@ foreach (['clear', 'stat', 'unlink'] as $phase) {
 }
 foreach ($cleanups as [$firstPhase, $firstCleanup])
 foreach ($cleanups as [$secondPhase, $secondCleanup])
+foreach ($cleanups as [$retryPhase, $retryFault])
 foreach ([[0, 1], [1, 0]] as $order) {
     foreach ([null, new \RuntimeException('first fault'), new \Error('first fault')] as $first) {
         foreach ([null, new \RuntimeException('second fault'), new \Error('second fault')] as $second) {
@@ -37,9 +38,18 @@ foreach ([[0, 1], [1, 0]] as $order) {
             }
             $paths = array_keys($GLOBALS['files']);
             $retained = count($paths) === 2 && count($GLOBALS['callbacks']) === 2;
+            $retrySafe = true;
+            if ($retryFault !== null) {
+                // A failed retained callback owns neither removal nor the other run's reservation.
+                $reserved = $GLOBALS['files']; $GLOBALS['removed'] = true; $GLOBALS['faults'] = [$retryPhase => $retryFault];
+                [$retryResult, $retryCaught, $retryEvents] = operationCaptureObserve($GLOBALS['callbacks'][$order[0]]);
+                $retrySafe = $retryResult === null && $retryCaught === $retryFault && $GLOBALS['files'] === $reserved
+                    && $retryEvents === array_slice(cleanupEvents($paths[$order[0]], true), 0,
+                        ['clear' => 1, 'stat' => 2, 'unlink' => 3][$retryPhase]);
+            }
             $GLOBALS['removed'] = true; $GLOBALS['faults'] = $GLOBALS['events'] = [];
             foreach (array_merge($order, $order) as $index) ($GLOBALS['callbacks'][$index])();
-            $rows[] = [$outcomes === [true, true], $retained,
+            $rows[] = [$outcomes === [true, true], $retained, $retrySafe,
                 $GLOBALS['files'] === [] && $GLOBALS['events'] === array_merge(
                     cleanupEvents($paths[$order[0]], true), cleanupEvents($paths[$order[1]], true),
                     cleanupEvents($paths[$order[0]], false), cleanupEvents($paths[$order[1]], false))];
