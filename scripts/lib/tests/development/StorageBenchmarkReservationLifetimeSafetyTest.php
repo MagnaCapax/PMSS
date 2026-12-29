@@ -8,6 +8,7 @@ require_once __DIR__.'/../../testing/booleanFixture.php';
 class StorageBenchmarkReservationLifetimeSafetyTest extends CaseRowsTestCase
 {
     private const OPEN = ['open', '/fixture/reserved.dat', 'x'];
+    private const CLOSES = [true, false, null, 0, 1, 0.0, 1.0, '', '1', 'true', [], [true]];
 
     /** Intercept scripts/lib/storageBenchmark/file.php acquisition and metadata with memory streams. */
     private function fixture(): string
@@ -55,13 +56,14 @@ PHP, '[$rows, is_resource($context), $text->calls]')));
     /** Retirement refuses even valid metadata and never replaces an observation fault with a stale close. */
     public function testMetadataRetirementRetainsFailureAndOriginalThrowables(): void
     {
-        $this->assertSame(array_fill(0, 9, [null, true, [self::OPEN, 'stat'], false]),
+        $this->assertSame(array_fill(0, 27, [null, true, [self::OPEN, 'stat'], false]),
             $this->pmssRunCaseRowsFixture($this->fixture().'$GLOBALS["retire"] = true;',
                 [false, [], ['dev' => 7, 'ino' => 19]], <<<'PHP'
     $metadata = $case;
-    foreach ([null, 'RuntimeException', 'Error'] as $type) {
+    foreach ([null, 'RuntimeException', 'Error'] as $type)
+    foreach ([null, new \RuntimeException('pending close fault'), new \Error('pending close fault')] as $closeFault) {
         $failure = $type === null ? null : new $type('metadata fault');
-        $GLOBALS['faults'] = ['stat' => $failure];
+        $GLOBALS['faults'] = ['stat' => $failure, 'close' => $closeFault];
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
         $rows[] = [$result, $caught === $failure, $events, is_resource($GLOBALS['handle'])];
     }
@@ -95,22 +97,25 @@ PHP)));
     /** Cleanup faults take finally precedence; unsuccessful closure cannot hide an earlier metadata fault. */
     public function testCompetingMetadataAndCloseFaultsPreservePrecedenceAndRelease(): void
     {
-        $this->assertSame(array_fill(0, 54, [true, true, [self::OPEN, 'stat', 'close'], false]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        // Seven snapshots, twenty-one close results and both fault families at either observation.
+        $this->assertSame([[array_fill(0, 1323, [true, true, [self::OPEN, 'stat', 'close'], false]), true], true, false, 0, 0, 0],
+            $this->pmssRunTextContainerRowsFixture($this->fixture().'$closes = '.var_export(self::CLOSES, true).';', '1', <<<'PHP'
 $identity = ['dev' => 7, 'ino' => 19];
-foreach ([false, [], $identity] as $metadata) foreach ([false, true] as $closed) {
+$snapshots = [false, [], ['dev' => 7], ['ino' => 19], ['dev' => '7', 'ino' => 19], ['dev' => 7, 'ino' => 19.0], $identity];
+foreach ($snapshots as $metadata) foreach (array_merge($closes, array_values($containers)) as $closed) {
     foreach ([null, new \RuntimeException('metadata fault'), new \Error('metadata fault')] as $statFault) {
         foreach ([null, new \RuntimeException('close fault'), new \Error('close fault')] as $closeFault) {
+            $GLOBALS['metadata'] = $metadata;
             $GLOBALS['closeResult'] = $closed;
             $GLOBALS['faults'] = ['stat' => $statFault, 'close' => $closeFault];
             [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
             $expectedFault = $closeFault ?? $statFault;
-            $expected = $expectedFault === null && $closed && $metadata === $identity ? $identity : null;
+            $expected = $expectedFault === null && $closed === true && $metadata === $identity ? $identity : null;
             $rows[] = [$result === $expected, $caught === $expectedFault, $events, is_resource($GLOBALS['handle'])];
         }
     }
 }
-PHP)));
+PHP, ['$closes'], 'conversion fault', '[$rows, ftell($stream) === 0]'));
     }
 
     /** Zero, signed and extreme identities require native true closure without consuming return containers. */
@@ -118,7 +123,7 @@ PHP)));
     {
         $identities = [['dev' => 0, 'ino' => 0], ['dev' => 7, 'ino' => 19],
             ['dev' => PHP_INT_MIN, 'ino' => PHP_INT_MAX]];
-        $closes = [true, false, null, 0, 1, 0.0, 1.0, '', '1', 'true', [], [true]];
+        $closes = self::CLOSES;
         $expected = [];
         foreach ($identities as $identity) {
             foreach ($closes as $closed) {
