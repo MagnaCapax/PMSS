@@ -101,24 +101,24 @@ function fclose($handle) {
     return releaseThenObserve('close', $handle, $GLOBALS['closeResult']);
 }
 PHP
-            , ['observe', 'releaseThenObserve'], $prefix === 'pmss' ? ['filesystemStream.php'] : [])
+            , ['observe', 'releaseThenObserve', 'operationCaptureObserve'], $prefix === 'pmss' ? ['filesystemStream.php'] : [])
             .'$opener = '.var_export('RegularFileOpenCleanupFixture\\'.$prefix.'RegularFileOpenVerified', true).';',
             $cases, <<<'PHP'
     $case += [3 => null, 4 => null, 5 => null, 6 => false];
     [$supplied, $scenario, $closeResult, $phase, $kind, $closeKind, $before] = $case;
     $GLOBALS['stat'] = ['mode' => 0100600, 'dev' => 7, 'ino' => 19];
     $GLOBALS['handle'] = null;
-    $GLOBALS['events'] = $GLOBALS['faults'] = [];
+    $GLOBALS['faults'] = [];
     $expectedFault = null;
     if ($phase !== null) $GLOBALS['faults'][$phase] = $expectedFault = new $kind('probe fault');
     if ($closeKind !== null) $GLOBALS['faults']['close'] = $expectedFault = new $closeKind('cleanup fault');
     $metadata = ['stale' => true];
     try {
-        [$result, $caught] = pmssTestingOperationCapture($opener,
+        [$result, $caught, $events] = operationCaptureObserve($opener,
             ['/fixture/state', $supplied ? $GLOBALS['stat'] : null, &$metadata]);
         $live = is_resource($GLOBALS['handle']);
         $rows[] = [$result === false, $live && $result === $GLOBALS['handle'], $metadata,
-            $caught === $expectedFault, $GLOBALS['events'], $live];
+            $caught === $expectedFault, $events, $live];
     } finally {
         // Successful transfers and failed closes remain observable before fixture-owned release.
         \pmssTestingStreamLeaksClose([$GLOBALS['handle']]);

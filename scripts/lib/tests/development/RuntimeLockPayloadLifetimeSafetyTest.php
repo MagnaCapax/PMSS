@@ -49,18 +49,18 @@ function ftruncate($handle, $length) { return retire('truncate', $handle, \ftrun
 function fwrite($handle, $payload) { return retire('write', $handle, \fwrite($handle, $payload)); }
 function fflush($handle) { return retire('flush', $handle, \fflush($handle)); }
 PHP
-            , ['warningsThrow'], ['filesystemStream.php']).'[$payloads, $types] = '.var_export([$payloads, $types], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            , ['warningsThrow', 'operationCaptureObserve'], ['filesystemStream.php']).'[$payloads, $types] = '.var_export([$payloads, $types], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($payloads as $payload) foreach ($types as $type) {
     foreach (['rewind', 'truncate', 'write', 'flush', 'none'] as $phase) {
         $handle = \pmssTestingMemoryStreamCreate('previous state');
         \fseek($handle, 5);
-        $GLOBALS['events'] = []; $GLOBALS['bytes'] = null;
+        $GLOBALS['bytes'] = null;
         $GLOBALS['failure'] = $type === null || $phase === 'none' ? null : new $type($phase);
         try {
-            [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLockHandleWritePayload', [$handle, $payload]);
+            [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssLockHandleWritePayload', [$handle, $payload]);
             $open = is_resource($handle);
             if ($open) { \rewind($handle); $GLOBALS['bytes'] = \stream_get_contents($handle); }
-            $rows[] = [$result, $caught === $GLOBALS['failure'], $open, $GLOBALS['events'], $GLOBALS['bytes']];
+            $rows[] = [$result, $caught === $GLOBALS['failure'], $open, $events, $GLOBALS['bytes']];
         } finally {
             // Only the fixture retires borrowed handles; native success leaves cleanup to the caller.
             \pmssTestingStreamLeaksClose([$handle]);

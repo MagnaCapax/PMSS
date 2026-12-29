@@ -25,8 +25,7 @@ PHP)));
         $this->assertSame([null, 'Unsafe CLI entrypoint relative path', ['match']],
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $GLOBALS['matchResult'] = false;
-[[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-    [__NAMESPACE__.'\\pmssCliEntrypointScriptResolve', ['/fixture/base', 'util/target.php']]);
+[$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssCliEntrypointScriptResolve', ['/fixture/base', 'util/target.php']);
 echo json_encode([$result, $caught === null ? null : $caught->getMessage(), $events]);
 PHP));
     }
@@ -93,6 +92,6 @@ function realpath($path) { observe(['realpath', $path]); return $path; }
 function is_dir($path) { observe(['directory', $path]); return true; }
 function is_file($path) { observe(['file', $path]); return true; }
 PHP
-            , ['observe', 'operationObserve', 'operationFaultRows']);
+            , ['observe', 'operationObserve', 'operationCaptureObserve', 'operationFaultRows']);
     }
 }

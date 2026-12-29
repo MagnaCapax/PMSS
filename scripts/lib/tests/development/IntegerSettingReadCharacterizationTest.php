@@ -49,7 +49,7 @@ function lstat($path) { return observe(['stat', $path], $GLOBALS['present'] ? []
 function pmssReadRegularFileContentsVerified($path, $owner, $max) {
     return observe(['read', $path, $owner, $max], $GLOBALS['contents'], 'read');
 }
-PHP, ['observe', 'fault', 'operationObserve'])
+PHP, ['observe', 'fault', 'operationCaptureObserve'])
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$nullable, $present, $contents, $parsed, $default, $stage, $errorType] = $case;
     $GLOBALS['faults'] = [$stage => $errorType ? new \Error('fixture fault') : new \RuntimeException('fixture fault')];
@@ -59,8 +59,8 @@ PHP, ['observe', 'fault', 'operationObserve'])
         fault('parse');
         return $parsed;
     };
-    [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\\'.($nullable
-        ? 'pmssIntegerSettingFileReadOrNull' : 'pmssIntegerSettingFileRead'), ['/fixture/limit', $parser, $default]]);
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\'.($nullable
+        ? 'pmssIntegerSettingFileReadOrNull' : 'pmssIntegerSettingFileRead'), ['/fixture/limit', $parser, $default]);
     $rows[] = [$result, $caught === $GLOBALS['faults'][$stage], $events];
 PHP)));
     }

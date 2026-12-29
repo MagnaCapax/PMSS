@@ -113,7 +113,7 @@ function pmssReadRegularFileContentsVerified($path, $uid, $limit) {
 }
 function pmssValidateUsername($user) { return $user === 'fixtur01'; }
 PHP
-            )
+            , ['observe', 'operationCaptureObserve'])
             .'$suffix = '.var_export($suffix, true).';'.<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 PHP
@@ -124,8 +124,7 @@ PHP
     $GLOBALS['faults'] = isset($case[2]) ? [$case[2] => $fault] : [];
     $GLOBALS['values'] = array_replace(['directory' => true, 'link' => false, 'file' => false,
         'target' => true, 'aliases' => null], $values);
-    [[$value, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-        [__NAMESPACE__.'\\pmssMediaStackWatchdog'.$suffix, $arguments]);
+    [$value, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssMediaStackWatchdog'.$suffix, $arguments);
     $rows[] = [$value, $events, $caught === $fault];
 PHP);
     }

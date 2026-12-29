@@ -98,7 +98,7 @@ function pmssValidateUsername($user) { return $user === 'fixtur01'; }
 function pmssBuildUserShellCommand($user, $query) { return observe(['shell', $user, $query], 'fixture-command', 'shell'); }
 function pmssCommandCapture($command, $timeout) { return observe(['capture', $command, $timeout], $GLOBALS['capture'], 'capture'); }
 PHP
-            )
+            , ['observe', 'operationCaptureObserve'])
             .'$function = '.var_export($function, true).';'.<<<'PHP'
 set_error_handler(static function ($severity, $message) { throw new \RuntimeException($message); });
 PHP, $cases, <<<'PHP'
@@ -106,7 +106,7 @@ PHP, $cases, <<<'PHP'
     $kind = $case[2] ?? null;
     $fault = $kind === null ? null : new $kind('capture failure');
     $GLOBALS['faults'] = ['capture' => $fault];
-    [[$value, $caught], $events] = operationObserve('pmssTestingOperationCapture', [__NAMESPACE__.'\\'.$function, $arguments]);
+    [$value, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\'.$function, $arguments);
     $rows[] = [$value, $events, $caught === $fault];
 PHP);
     }
