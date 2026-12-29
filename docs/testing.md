@@ -1175,3 +1175,11 @@ It checks exception/error identity, cleanup-fault precedence, stopped setup befo
 preallocation, and the retained shutdown retry through intercepted operations.
 Runtime behavior, runtime LOC and runtime concepts are unchanged. Changed-file PHP
 syntax is checked on the devbox; execution remains on the testing VM/CI.
+
+`StorageBenchmarkCleanupIsolationSafetyTest` crosses independent cache-clear,
+inode-read and unlink exceptions/errors in two retained runs with each run's job
+fault. It checks per-run cleanup-fault precedence, both retained reservations and
+exact inode-checked retry traces in either callback order, including repeated
+invocations. All filesystem operations and callback registration are intercepted.
+Runtime behavior, runtime LOC and runtime concepts are unchanged; devbox checks
+changed-file PHP syntax, with execution left to the testing VM/CI (ADR 0189).

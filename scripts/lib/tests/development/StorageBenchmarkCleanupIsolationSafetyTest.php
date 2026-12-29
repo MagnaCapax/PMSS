@@ -8,23 +8,36 @@ require_once dirname(__DIR__, 2).'/storageBenchmark/file.php';
 
 class StorageBenchmarkCleanupIsolationSafetyTest extends FunctionObservationTestCase
 {
-    /** Failed immediate removals leave two independent reservations for shutdown, in either order. */
+    /** Failed or throwing immediate cleanup leaves independent reservations for either retry order. */
     public function testSuccessiveRunsKeepTheirOwnReservationsAndFaults(): void
     {
-        $this->assertSame(array_fill(0, 18, [true, true, true]),
+        // Seven cleanup outcomes and three job outcomes per run, in both retry orders.
+        $this->assertSame(array_fill(0, 882, [true, true, true]),
             $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+$cleanups = [[null, null]];
+foreach (['clear', 'stat', 'unlink'] as $phase) {
+    foreach ([new \RuntimeException('cleanup fault'), new \Error('cleanup fault')] as $failure) {
+        $cleanups[] = [$phase, $failure];
+    }
+}
+foreach ($cleanups as [$firstPhase, $firstCleanup])
+foreach ($cleanups as [$secondPhase, $secondCleanup])
 foreach ([[0, 1], [1, 0]] as $order) {
     foreach ([null, new \RuntimeException('first fault'), new \Error('first fault')] as $first) {
         foreach ([null, new \RuntimeException('second fault'), new \Error('second fault')] as $second) {
             resetFixture(); $outcomes = [];
-            foreach (['a' => $first, 'b' => $second] as $entropy => $failure) {
+            foreach (['a' => [$first, $firstPhase, $firstCleanup], 'b' => [$second, $secondPhase, $secondCleanup]]
+                as $entropy => [$failure, $phase, $cleanupFault]) {
                 $GLOBALS['entropy'] = $entropy; $GLOBALS['jobFault'] = $failure;
+                $GLOBALS['faults'] = $cleanupFault === null ? [] : [$phase => $cleanupFault];
                 [$result, $caught] = runObserve();
-                $outcomes[] = $result === ($failure === null ? [] : null) && $caught === $failure;
+                // Each run keeps its own finally precedence before either retained callback is retried.
+                $expectedFault = $cleanupFault ?? $failure;
+                $outcomes[] = $result === ($expectedFault === null ? [] : null) && $caught === $expectedFault;
             }
             $paths = array_keys($GLOBALS['files']);
             $retained = count($paths) === 2 && count($GLOBALS['callbacks']) === 2;
-            $GLOBALS['removed'] = true; $GLOBALS['events'] = [];
+            $GLOBALS['removed'] = true; $GLOBALS['faults'] = $GLOBALS['events'] = [];
             foreach (array_merge($order, $order) as $index) ($GLOBALS['callbacks'][$index])();
             $rows[] = [$outcomes === [true, true], $retained,
                 $GLOBALS['files'] === [] && $GLOBALS['events'] === array_merge(
