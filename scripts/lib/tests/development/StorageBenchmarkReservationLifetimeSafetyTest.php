@@ -12,10 +12,8 @@ class StorageBenchmarkReservationLifetimeSafetyTest extends CaseRowsTestCase
     /** Intercept scripts/lib/storageBenchmark/file.php acquisition and metadata with memory streams. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('BenchmarkReservationLifetimeFixture', 'scripts/lib/storageBenchmark/file.php',
-            'require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('BenchmarkReservationLifetimeFixture', 'scripts/lib/storageBenchmark/file.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
 function fopen($path, $mode) {
     observe(['open', $path, $mode], null, 'open');
     return $GLOBALS['handle'] = $GLOBALS['openResult'] === 'stream'

@@ -74,9 +74,8 @@ PHP)), $path);
     /** Only the mount reader and canonical lookup are intercepted; parsing uses the shipped helper. */
     private function fixture(string $path): string
     {
-        return $this->pmssObservationFixture('StorageHomeActivityInputFixture', $path,
+        return $this->pmssInputObservationFixture('StorageHomeActivityInputFixture', $path,
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth/common.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('etc/skel/www/storageHealthRaidDisplay.php'), true).';'.<<<'PHP'
 function file($path, $flags) {
     if ($path !== '/fixture/mounts' || $flags !== FILE_IGNORE_NEW_LINES) throw new \RuntimeException('Unexpected mount read');

@@ -51,9 +51,8 @@ PHP)));
     /** Intercept scripts/lib/storageHealth/deviceProbe.php acquisition; keep both real parsers. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('StorageHealthDeviceHistoryFixture', 'scripts/lib/storageHealth/deviceProbe.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('StorageHealthDeviceHistoryFixture', 'scripts/lib/storageHealth/deviceProbe.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';'.<<<'PHP'
 $GLOBALS['disk'] = ['path' => '/dev/nvme0n1', 'kname' => 'nvme0n1'];
 $GLOBALS['output'] = "SMART Health Status: PASSED\n199 UDMA_CRC_Error_Count 4\n197 Current_Pending_Sector 1\n"
     ."critical_warning : 0\ntemperature : 42 C\nmedia_errors : 4\nnum_err_log_entries : 5\npercentage_used : 1\n";

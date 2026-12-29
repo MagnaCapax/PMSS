@@ -72,9 +72,8 @@ PHP)));
     /** Intercept scripts/lib/network/fireqosReconcile.php I/O; use the real fireqosRender.php decoder. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('FireqosAppliedEvidenceFixture', 'scripts/lib/network/fireqosReconcile.php',
+        return $this->pmssInputObservationFixture('FireqosAppliedEvidenceFixture', 'scripts/lib/network/fireqosReconcile.php',
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/network/fireqos.php'), true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
 function pmssCommandPath($binary) { return '/fixture/fireqos'; }
 function networkFireqosUserCaps($config, $users) { return ['fixtur01' => ['uid' => 1001, 'cap' => 25]]; }

@@ -10,9 +10,8 @@ final class RuntimeAvailabilityProbeSafetyTest extends TextContainerTestCase
     /** Load the real gates beside intercepted probes; retain global runtime dependencies. */
     private function fixtureScript(): string
     {
-        return $this->pmssObservationFixture('RuntimeAvailabilityFixture', 'scripts/lib/runtime/system.php', 'require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';require_once '
-            .var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+        return $this->pmssInputObservationFixture('RuntimeAvailabilityFixture', 'scripts/lib/runtime/system.php', 'require_once '
+            .var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
 function shell_exec($command) { return observe(['lookup', $command], $GLOBALS['resolved'], 'lookup'); }
 function is_executable($path) { return observe(['executable', $path], $GLOBALS['evidence'], 'executable'); }
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['evidence'], 'directory'); }
