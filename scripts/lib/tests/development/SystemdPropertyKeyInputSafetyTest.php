@@ -10,7 +10,7 @@ final class SystemdPropertyKeyInputSafetyTest extends TestCase
 {
     public function testMalformedRequestedKeysRejectTheWholeCaptureWithoutConversion(): void
     {
-        $result = \pmssTestingTextContainerCapture('TasksCurrent', function ($containers, $stream) {
+        $this->assertSame([true, true, false, 0, 0, 0], \pmssTestingTextContainerCapture('TasksCurrent', function ($containers, $stream) {
             foreach ($containers as $key) {
                 foreach ([[$key], [$key, 'TasksCurrent'], ['TasksCurrent', $key],
                     ['MemoryCurrent', $key, 'TasksCurrent']] as $names) {
@@ -20,13 +20,12 @@ final class SystemdPropertyKeyInputSafetyTest extends TestCase
                 }
             }
             return is_resource($stream) && ftell($stream) === 0;
-        });
-        $this->assertSame([true, true, false, 0, 0, 0], $result);
+        }));
     }
 
     public function testMalformedProjectionKeysDiscardEarlierFieldsAndIgnoreDefaults(): void
     {
-        $result = \pmssTestingTextContainerCapture('tasks', function ($containers, $stream) {
+        $this->assertSame([true, true, false, 0, 0, 0], \pmssTestingTextContainerCapture('tasks', function ($containers, $stream) {
             foreach ($containers as $key) {
                 foreach ([['TasksCurrent' => $key], ['MemoryCurrent' => 'memory', 'TasksCurrent' => $key],
                     ['TasksCurrent' => $key, 'MemoryCurrent' => 'memory']] as $map) {
@@ -40,8 +39,7 @@ final class SystemdPropertyKeyInputSafetyTest extends TestCase
                 }
             }
             return is_resource($stream) && ftell($stream) === 0;
-        });
-        $this->assertSame([true, true, false, 0, 0, 0], $result);
+        }));
     }
 
     public function testRequestedScalarKeysKeepLegacyCoercionAndDuplicatePrecedence(): void

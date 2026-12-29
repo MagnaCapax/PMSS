@@ -24,7 +24,9 @@ PHP
 
     public function testInvalidPathsReturnUnavailableWithoutFilesystemCalls(): void
     {
-        $actual = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $zero = ['qbittorrent' => 0, 'rtorrent' => 0, 'deluge' => 0, 'transmission' => 0];
+        $this->assertSame(array_fill(0, 9, [null, false, [], $zero, []]),
+            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', null, false, 123, [], new \stdClass(), "\0/catalog", "/cat\0alog", "/catalog\0"] as $path) {
     [$values, $events] = operationObserve(static function () use ($path) {
         return [pmssConfigureTorrentClientProjectionRead($path), pmssConfigureTorrentClientVersionsAvailable($path),
@@ -32,15 +34,14 @@ foreach (['', null, false, 123, [], new \stdClass(), "\0/catalog", "/cat\0alog",
     });
     $rows[] = array_merge($values, [$events]);
 }
-PHP)
-        );
-        $zero = ['qbittorrent' => 0, 'rtorrent' => 0, 'deluge' => 0, 'transmission' => 0];
-        $this->assertSame(array_fill(0, 9, [null, false, [], $zero, []]), $actual);
+PHP)));
     }
 
     public function testReadCapSurvivesUnavailableOrStaleSizeObservations(): void
     {
-        $actual = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $entry = ['client' => 'qbittorrent', 'version' => 'system', 'kind' => 'system'];
+        $zero = ['qbittorrent' => 0, 'rtorrent' => 0, 'deluge' => 0, 'transmission' => 0];
+        foreach ($this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $entry = ['client' => 'qbittorrent', 'version' => 'system', 'kind' => 'system'];
 $base = json_encode(['versions' => [$entry], 'notInstalled' => ['qbittorrent' => 2]]);
 foreach ([false, 0, 65536, 65537] as $size) {
@@ -55,11 +56,7 @@ foreach ([false, 0, 65536, 65537] as $size) {
         }
     }
 }
-PHP)
-        );
-        $entry = ['client' => 'qbittorrent', 'version' => 'system', 'kind' => 'system'];
-        $zero = ['qbittorrent' => 0, 'rtorrent' => 0, 'deluge' => 0, 'transmission' => 0];
-        foreach ($actual as [$size, $bytes, $reader, $result, $events]) {
+PHP)) as [$size, $bytes, $reader, $result, $events]) {
             $ok = $size !== 65537 && $bytes <= 65536;
             $expected = [
                 'pmssConfigureTorrentClientProjectionRead' => $ok
@@ -77,20 +74,21 @@ PHP)
 
     public function testFailedReadsAndMalformedSchemasKeepEmptyVersionResults(): void
     {
-        $actual = $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 12, []), $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, '', '{', 'null', 'false', '1', '"text"', '{}', '{"versions":null}',
     '{"versions":false}', '{"versions":"invalid"}', '{"versions":[]}'] as $raw) {
     $GLOBALS['raw'] = $raw;
     $rows[] = pmssConfigureTorrentClientVersionsRead('/fixture/catalog');
 }
-PHP)
-        );
-        $this->assertSame(array_fill(0, 12, []), $actual);
+PHP)));
     }
 
     public function testAcceptedVersionsRetainFilteringOrderAndDuplicatePrecedence(): void
     {
-        $actual = $this->fixture(<<<'PHP'
+        $first = ['client' => 'qbittorrent', 'version' => 'first', 'kind' => 'system', 'note' => 'new'];
+        $second = array_replace($first, ['version' => 'second', 'kind' => 'static', 'note' => 'old']);
+        $this->assertSame([['first' => $first, 'second' => $second],
+            ['2.1.1' => ['client' => 'deluge', 'version' => '2.1.1', 'kind' => 'venv']]], $this->fixture(<<<'PHP'
 $first = ['client' => 'qbittorrent', 'version' => 'first', 'kind' => 'system', 'note' => 'old'];
 $last = array_replace($first, ['note' => 'new']);
 $second = array_replace($first, ['version' => 'second', 'kind' => 'static']);
@@ -100,11 +98,6 @@ $GLOBALS['raw'] = json_encode(['versions' => [$first, null, 'invalid', $deluge,
     array_replace($first, ['version' => 1]), $second, $last]]);
 echo json_encode([pmssConfigureTorrentClientVersionsRead('/fixture/catalog'),
     pmssConfigureTorrentClientVersionsRead('/fixture/catalog', 'deluge')]);
-PHP
-        );
-        $first = ['client' => 'qbittorrent', 'version' => 'first', 'kind' => 'system', 'note' => 'new'];
-        $second = array_replace($first, ['version' => 'second', 'kind' => 'static', 'note' => 'old']);
-        $this->assertSame([['first' => $first, 'second' => $second],
-            ['2.1.1' => ['client' => 'deluge', 'version' => '2.1.1', 'kind' => 'venv']]], $actual);
+PHP));
     }
 }

@@ -9,40 +9,6 @@ class ManagedPathRefreshCharacterizationTest extends InputObservationTestCase
 {
     public function testRefreshAndInstallOutcomeMatrix(): void
     {
-        $rows = $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('ManagedRefreshFixture', 'scripts/lib/update/managedPath.php', <<<'PHP'
-function record($event, $result) { return observe($event, $result, $event[0]); }
-function pmssReadRegularFileContents($path) { return record(['read', $path], $GLOBALS['existing']); }
-function pmssDirEnsureExists($path, $mode) { return record(['ensure', $path, $mode], $GLOBALS['case'] !== 'mkdir-failed'); }
-function is_dir($path) { return record(['directory', $path], $GLOBALS['case'] !== 'unsafe-directory'); }
-function is_link($path) { return record(['link', $path], $GLOBALS['case'] === 'symlink-parent'); }
-function pmssUserFilePathIsSafe($path) { return record(['safe', $path], !in_array($GLOBALS['case'], ['unsafe-target', 'identical-unsafe'], true)); }
-function pmssAtomicWriteFile($path, $bytes, $mode) { return record(['atomic', $path, $bytes, $mode], $GLOBALS['case'] !== 'write-failed'); }
-function pmssWriteManagedFile($path, $bytes, $owner, $group, $mode) { return record(['owned', $path, $bytes, $owner, $group, $mode], true); }
-PHP, ['observe', 'operationCaptureObserve'], ['managedPathWrite.php', 'managedPathRefresh.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-$bytes = "value\0\n";
-$options = ['skipMessage' => 'same', 'successMessage' => 'changed'];
-foreach (['missing', 'changed', 'identical', 'empty', 'mkdir-failed', 'unsafe-directory', 'symlink-parent',
-    'unsafe-target', 'write-failed', 'owned', 'null-options', 'quiet', 'install', 'install-identical',
-    'install-override', 'identical-unsafe', 'identical-log-error', 'read-error', 'ensure-error', 'atomic-error', 'log-error'] as $case) {
-    $GLOBALS['existing'] = in_array($case, ['identical', 'install-identical', 'identical-unsafe', 'identical-log-error'], true) ? $bytes : ($case === 'missing' ? null : 'old');
-    $GLOBALS['fault'] = $case === 'identical-log-error' ? 'log' : (substr($case, -6) === '-error' ? substr($case, 0, -6) : '');
-    $GLOBALS['error'] = new \RuntimeException('fixture');
-    $GLOBALS['faults'] = [$GLOBALS['fault'] => $GLOBALS['error']];
-    $current = $options;
-    if ($case === 'owned') $current += ['owner' => 123, 'group' => 456, 'mode' => '384', 'directoryMode' => '448'];
-    if ($case === 'null-options') $current += ['owner' => null, 'group' => null, 'mode' => null, 'directoryMode' => null];
-    if ($case === 'quiet') $current = ['successMessage' => ''];
-    if ($case === 'empty') $GLOBALS['existing'] = $bytes = '';
-    $logger = static function ($line) { record(['log', $line], null); };
-    $ready = true;
-    $install = strpos($case, 'install') === 0;
-    if ($install) $current = $case === 'install-override' ? ['successMessage' => 'custom', 'mode' => 0600] : [];
-    [$value, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\'.($install ? 'pmssInstallManagedPathFile' : 'pmssRefreshManagedPathFile'),
-            ['/fixture/config', $bytes, 'fixture', $logger, $current, &$ready]);
-    $rows[$case] = [$value, $ready, $caught === null ? null : $caught === $GLOBALS['error'], $events];
-    $bytes = "value\0\n";
-}
-PHP));
         $bytes = "value\0\n";
         $read = [['read', '/fixture/config']];
         $ensure = ['ensure', '/fixture', 0755];
@@ -75,6 +41,39 @@ PHP));
             'atomic-error' => [null, false, true, $write],
             'log-error' => [null, false, true, $changed],
         ];
-        $this->assertSame($expected, $rows);
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('ManagedRefreshFixture', 'scripts/lib/update/managedPath.php', <<<'PHP'
+function record($event, $result) { return observe($event, $result, $event[0]); }
+function pmssReadRegularFileContents($path) { return record(['read', $path], $GLOBALS['existing']); }
+function pmssDirEnsureExists($path, $mode) { return record(['ensure', $path, $mode], $GLOBALS['case'] !== 'mkdir-failed'); }
+function is_dir($path) { return record(['directory', $path], $GLOBALS['case'] !== 'unsafe-directory'); }
+function is_link($path) { return record(['link', $path], $GLOBALS['case'] === 'symlink-parent'); }
+function pmssUserFilePathIsSafe($path) { return record(['safe', $path], !in_array($GLOBALS['case'], ['unsafe-target', 'identical-unsafe'], true)); }
+function pmssAtomicWriteFile($path, $bytes, $mode) { return record(['atomic', $path, $bytes, $mode], $GLOBALS['case'] !== 'write-failed'); }
+function pmssWriteManagedFile($path, $bytes, $owner, $group, $mode) { return record(['owned', $path, $bytes, $owner, $group, $mode], true); }
+PHP, ['observe', 'operationCaptureObserve'], ['managedPathWrite.php', 'managedPathRefresh.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+$bytes = "value\0\n";
+$options = ['skipMessage' => 'same', 'successMessage' => 'changed'];
+foreach (['missing', 'changed', 'identical', 'empty', 'mkdir-failed', 'unsafe-directory', 'symlink-parent',
+    'unsafe-target', 'write-failed', 'owned', 'null-options', 'quiet', 'install', 'install-identical',
+    'install-override', 'identical-unsafe', 'identical-log-error', 'read-error', 'ensure-error', 'atomic-error', 'log-error'] as $case) {
+    $GLOBALS['existing'] = in_array($case, ['identical', 'install-identical', 'identical-unsafe', 'identical-log-error'], true) ? $bytes : ($case === 'missing' ? null : 'old');
+    $GLOBALS['fault'] = $case === 'identical-log-error' ? 'log' : (substr($case, -6) === '-error' ? substr($case, 0, -6) : '');
+    $GLOBALS['error'] = new \RuntimeException('fixture');
+    $GLOBALS['faults'] = [$GLOBALS['fault'] => $GLOBALS['error']];
+    $current = $options;
+    if ($case === 'owned') $current += ['owner' => 123, 'group' => 456, 'mode' => '384', 'directoryMode' => '448'];
+    if ($case === 'null-options') $current += ['owner' => null, 'group' => null, 'mode' => null, 'directoryMode' => null];
+    if ($case === 'quiet') $current = ['successMessage' => ''];
+    if ($case === 'empty') $GLOBALS['existing'] = $bytes = '';
+    $logger = static function ($line) { record(['log', $line], null); };
+    $ready = true;
+    $install = strpos($case, 'install') === 0;
+    if ($install) $current = $case === 'install-override' ? ['successMessage' => 'custom', 'mode' => 0600] : [];
+    [$value, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\'.($install ? 'pmssInstallManagedPathFile' : 'pmssRefreshManagedPathFile'),
+            ['/fixture/config', $bytes, 'fixture', $logger, $current, &$ready]);
+    $rows[$case] = [$value, $ready, $caught === null ? null : $caught === $GLOBALS['error'], $events];
+    $bytes = "value\0\n";
+}
+PHP)));
     }
 }

@@ -23,9 +23,8 @@ class LighttpdWatchdogNginxEventSafetyTest extends TestCase
         // Check both restart/reconfigure thresholds and the already-exhausted stage.
         foreach ([0, 1, 2] as $stage) {
             $users = ['fixtur01' => ['failureCycles' => 2, 'recoveryStage' => $stage]];
-            $result = \pmssLighttpdWatchdogNginxStateAdvance(['users' => $users],
-                $event === null ? [] : [$event], [25000 => 'fixtur01']);
-            $this->assertSame(['users' => $users, 'actions' => []], $result);
+            $this->assertSame(['users' => $users, 'actions' => []], \pmssLighttpdWatchdogNginxStateAdvance(['users' => $users],
+                $event === null ? [] : [$event], [25000 => 'fixtur01']));
         }
     }
 
