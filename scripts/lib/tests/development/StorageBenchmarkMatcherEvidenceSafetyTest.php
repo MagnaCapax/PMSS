@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 require_once __DIR__.'/../../storageBenchmark.php';
@@ -54,8 +55,7 @@ PHP)));
     {
         $this->assertSame([array_fill(0, 39, ['rc' => 0, 'mbps' => null, 'secs' => null]),
             [['rc' => 0, 'mbps' => 2.1, 'secs' => 0.5], ['rc' => 0, 'mbps' => 2.1, 'secs' => 0.5]]],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = $valid = [];
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['populated', 'empty', 'missing'] as $captureMode) {
     foreach ([false, null, true, '1', 1.0, 0, -1, 2, [], [1], '', INF, NAN] as $evidence) {
         $rows[] = storageBenchmarkDdSeqread('/dev/fixture', 2, 3);
@@ -63,8 +63,7 @@ foreach (['populated', 'empty', 'missing'] as $captureMode) {
 }
 $captureMode = 'populated';
 foreach ([1, 'native'] as $evidence) $valid[] = storageBenchmarkDdSeqread('/dev/fixture', 2, 3);
-echo json_encode([$rows, $valid], JSON_PRESERVE_ZERO_FRACTION);
-PHP));
+PHP, '[$rows, $valid], JSON_PRESERVE_ZERO_FRACTION', '$rows = $valid = [];')));
     }
 
     public function testMatcherThrowablesRetainTheirIdentityAcrossEveryBoundary(): void

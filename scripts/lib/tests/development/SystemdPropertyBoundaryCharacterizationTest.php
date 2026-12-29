@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 final class SystemdPropertyBoundaryCharacterizationTest extends TestCase
 {
@@ -51,14 +52,12 @@ PHP
 
     public function testQuotaPrecedenceAndLegacyTrailingIntegersRemainDistinct(): void
     {
-        $actual = $this->properties(<<<'PHP'
-$quotas = [];
+        $actual = $this->properties(\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['250% trailing', '', 'infinity', '0%', "250%\0", []] as $quota) {
     $quotas[] = pmssSystemdCpuQuotaPercent(['CPUQuota' => $quota, 'CPUQuotaPerSecUSec' => '1s', 'CPUQuotaPeriodUSec' => '5s']);
 }
 $trailing = array_map('pmssSystemdPropertyTrailingInt', ['8:0 1024', '0', '-12', 'infinity 12', '1000000000000000', "12\0"]);
-echo json_encode([$quotas, $trailing, pmssSystemdTimeSpanUsec('1s 500ms'), gettype(pmssSystemdTimeSpanUsec('1s'))]);
-PHP
+PHP, '[$quotas, $trailing, pmssSystemdTimeSpanUsec(\'1s 500ms\'), gettype(pmssSystemdTimeSpanUsec(\'1s\'))]', '$quotas = [];')
         );
         $this->assertSame([[250, 100, 100, null, null, null], [1024, null, 12, null, null, null], 1500000, 'double'], $actual);
     }

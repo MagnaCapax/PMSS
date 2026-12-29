@@ -2,6 +2,14 @@
 
 This short checklist makes it easy to rehearse and diagnose an update.
 
+Seven latency, link-speed, quota, pipe, benchmark, delivery and systemd suites
+reuse `pmssTestingJsonReportSource()` for nine report builders. Compound payloads,
+JSON flags, scenarios, cleanup and test names remain intact; three empty
+initializers move ahead of independent assignments. Static expansion preserves
+fixture tokens and comments after that normalization. Runtime LOC delta: 0;
+test PHP delta: -11; duplicated report builders: -9; behavior concepts delta: 0.
+Changed-file PHP syntax passes; execution stays on the testing VM/CI.
+
 The 2026-12-29 mode-3 review ranked tracked runtime PHP and customer-command
 sizes across the tree, then inspected older provisioning, network, quota,
 transfer, torrent-catalog and statistics modules beyond the supplied candidates.

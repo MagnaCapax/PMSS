@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 /** Lock probe precedence and bytes without reading sysfs or launching ethtool. */
 class NetworkLinkSpeedCharacterizationTest extends LibraryFixtureTestCase
@@ -16,9 +17,8 @@ function networkLoadConfig() { return $GLOBALS['config']; }
 function getDetectedLinkSpeed($iface) { $GLOBALS['calls'][] = $iface; return $GLOBALS['physical']; }
 $GLOBALS['config'] = ['interface' => 'probe0', 'speed' => 42];
 PHP
-        ).<<<'PHP'
+        ).\pmssTestingJsonReportSource(<<<'PHP'
 $included = [$link, $linkSpeed];
-$results = [];
 foreach ([[['speed' => 0], 10000], [['speed' => -1], 10000],
     [['speed' => false], 10000], [['speed' => '1234'], 10000],
     [['speed' => 'unknown'], 10000], [['speed' => null], 2500], [[], 2500], [[], 0]] as [$config, $physical]) {
@@ -26,8 +26,7 @@ foreach ([[['speed' => 0], 10000], [['speed' => -1], 10000],
     $GLOBALS['calls'] = [];
     $results[] = [getLinkSpeed('probe0'), $GLOBALS['calls']];
 }
-echo json_encode(['included' => $included, 'results' => $results]);
-PHP));
+PHP, '[\'included\' => $included, \'results\' => $results]', '$results = [];')));
     }
 
     public function testPhysicalObservationHasOneOrderedFallbackAndNoIncludeTimeProbes(): void
@@ -56,9 +55,8 @@ function shell_exec($command) {
 }
 $GLOBALS['calls'] = [];
 PHP
-        ).<<<'PHP'
+        ).\pmssTestingJsonReportSource(<<<'PHP'
 $included = $GLOBALS['calls'];
-$results = [];
 foreach ([
     [false, '10000', ' eth0 '], [false, '-1', 'eth0'], [false, '0', 'eth0'],
     [false, false, 'eth0'], [false, (string) PHP_INT_MAX.'0', 'eth0'],
@@ -70,7 +68,6 @@ foreach ([
     $GLOBALS['calls'] = [];
     $results[] = [getDetectedLinkSpeed($iface), $GLOBALS['calls']];
 }
-echo json_encode(['included' => $included, 'results' => $results]);
-PHP));
+PHP, '[\'included\' => $included, \'results\' => $results]', '$results = [];')));
     }
 }

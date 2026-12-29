@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../update.php';
 require_once __DIR__.'/../../update/users.php';
 
@@ -106,8 +107,7 @@ PHP
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
             .'require '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).';'
             .'require '.var_export($this->pmssRepoPath('scripts/lib/update/users.php'), true).';', []);
-        $result = $this->pmssRunInlinePhpJson($script.'$GLOBALS["ctx"] = '.var_export($this->ctx, true).';'.<<<'PHP'
-$results = [];
+        $result = $this->pmssRunInlinePhpJson($script.'$GLOBALS["ctx"] = '.var_export($this->ctx, true).';'.\pmssTestingJsonReportSource(<<<'PHP'
 foreach ([false, true] as $write) {
     $GLOBALS['write'] = $write;
     $reason = null;
@@ -115,8 +115,7 @@ foreach ([false, true] as $write) {
     $body = file_get_contents($GLOBALS['ctx']['home'].'/www/rutorrent/conf/config.php');
     $results[] = [$ok, $reason, strpos($body, 'zlib.output_compression') !== false];
 }
-echo json_encode($results);
-PHP
+PHP, '$results', '$results = [];')
         );
         $this->assertSame([[false, 'rutorrent-compression-delivery-failed', false], [true, null, true]], $result);
     }

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 
@@ -127,15 +128,13 @@ PHP
             $command = \pmssCommandArgvShellQuote([PHP_BINARY, '-c', '60', '-i', '0.1', '-w', '12', '-D', "/fixture/space 'path"]);
             if ($flock) $command = escapeshellarg(PHP_BINARY).' -xn -E 75 '.escapeshellarg('/fixture/ioping.lock').' '.$command;
             $this->assertSame([$expected, array_fill(0, count($cases) * 3, [$command, 60])],
-                $this->pmssRunInlinePhpJson($script.'[$GLOBALS["flock"], $cases] = '.var_export([$flock, $cases], true).';'.<<<'PHP'
+                $this->pmssRunInlinePhpJson($script.'[$GLOBALS["flock"], $cases] = '.var_export([$flock, $cases], true).';'.\pmssTestingJsonReportSource(<<<'PHP'
 $GLOBALS['calls'] = [];
-$results = [];
 foreach ($cases as $capture) {
     $results[] = [pmssIopingProbeOutput("/fixture/space 'path"),
         pmssIopingAverageMs("/fixture/space 'path"), pmssIopingMedianMs("/fixture/space 'path")];
 }
-echo json_encode([$results, $GLOBALS['calls']], JSON_PRESERVE_ZERO_FRACTION);
-PHP));
+PHP, '[$results, $GLOBALS[\'calls\']], JSON_PRESERVE_ZERO_FRACTION', '$results = [];')));
         }
     }
 

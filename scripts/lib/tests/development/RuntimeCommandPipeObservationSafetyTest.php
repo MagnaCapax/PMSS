@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 class RuntimeCommandPipeObservationSafetyTest extends RuntimeCommandPipeTestCase
 {
@@ -76,8 +77,7 @@ function fread($stream, $length) {
     return $GLOBALS['chunk'];
 }
 PHP
-        ).<<<'PHP'
-$failures = []; $count = 0;
+        ).\pmssTestingJsonReportSource(<<<'PHP'
 foreach ([0, 1, 8191, 8192] as $size) foreach ([1, 2] as $slot)
 foreach ([0, 3] as $limit) foreach ([false, true] as $mirror) {
     $chunk = substr(str_repeat("x\0", 4096), 0, $size);
@@ -92,7 +92,6 @@ foreach ([0, 3] as $limit) foreach ([false, true] as $mirror) {
         ++$count;
     } finally { \pmssTestingStreamLeaksClose($pipes); }
 }
-echo json_encode([$count, $failures]);
-PHP));
+PHP, '[$count, $failures]', '$failures = []; $count = 0;')));
     }
 }

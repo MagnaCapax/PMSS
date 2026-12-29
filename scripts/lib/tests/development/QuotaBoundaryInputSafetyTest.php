@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 class QuotaBoundaryInputSafetyTest extends InputObservationTestCase
 {
@@ -24,10 +25,9 @@ class QuotaBoundaryInputSafetyTest extends InputObservationTestCase
 function pmssQuotaReportCapture($command) { return observe($command, $GLOBALS['report']); }
 PHP
             , ['observe'])
-            .'$filesystems = '.var_export($filesystems, true).';'.<<<'PHP'
+            .'$filesystems = '.var_export($filesystems, true).';'.\pmssTestingJsonReportSource(<<<'PHP'
 $GLOBALS['events'] = [];
 $GLOBALS['report'] = ['rc' => 0, 'lines' => ['fixture report'], 'timed_out' => false];
-$invalid = [];
 foreach (['', '-', '--help', '-a', "\0", "\0/dev/fixture0", "/dev/fi\0xture0",
     "/dev/fixture0\0", "/dev/fixture0\0suffix"] as $path) {
     $invalid[] = pmssQuotaSnapshotFilesystemReport($path);
@@ -45,8 +45,7 @@ foreach ($filesystems as $index => $filesystem) {
         $valid[] = [$first, pmssQuotaSnapshotFilesystemReport($path), $GLOBALS['events']];
     }
 }
-echo json_encode([$refusals, $valid]);
-PHP));
+PHP, '[$refusals, $valid]', '$invalid = [];')));
     }
 
     public function testHeaderPathsAreCheckedBeforeFileOperationsAndKeepStreamOwnership(): void
@@ -74,8 +73,7 @@ function fread($handle, $length) {
 function fclose($handle) { observe(['close'], null, 'close'); return \fclose($handle); }
 PHP
             , ['observe', 'operationObserve'])
-            .'$paths = '.var_export($paths, true).';'.<<<'PHP'
-$invalid = $valid = [];
+            .'$paths = '.var_export($paths, true).';'.\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['user', 'group'] as $type) {
     foreach (['', "\0", "\0/fixture/aquota", "/fixture/aquota\0",
         "/fixture/aq\0uota", "/fixture/aquota\0suffix"] as $path) {
@@ -86,7 +84,6 @@ foreach (['user', 'group'] as $type) {
         $valid[] = [$result, $events, (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']])];
     }
 }
-echo json_encode([$invalid, $valid]);
-PHP));
+PHP, '[$invalid, $valid]', '$invalid = $valid = [];')));
     }
 }
