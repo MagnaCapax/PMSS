@@ -11,10 +11,7 @@ class StorageBenchmarkDdOffsetSafetyTest extends InputObservationTestCase
     {
         $this->assertSame([true, true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $stream = fopen('php://memory', 'w+');
-$object = new class {
-    public $calls = 0;
-    public function __toString(): string { ++$this->calls; return '0'; }
-};
+$object = \pmssTestingStringableValue('0');
 // Child top-level loop variables already publish inputs to the namespaced shims.
 $valid = true;
 foreach ([null, false, true, 0.0, 4.0, 0.5, INF, -INF, NAN, '', '0', '4', ' 1 ',
@@ -85,7 +82,7 @@ PHP)));
     /** Intercept scripts/lib/storageBenchmark/jobs.php without block-device reads or filesystem writes. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('BenchmarkDdOffsetFixture', 'scripts/lib/storageBenchmark/jobs.php',
+        return $this->pmssInputObservationFixture('BenchmarkDdOffsetFixture', 'scripts/lib/storageBenchmark/jobs.php',
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
 function random_int($minimum, $maximum) { return observe(['random', $minimum, $maximum], $GLOBALS['sample'], 'random'); }
 function storageBenchmarkAppendJsonLine($path, $entry) { observe(['append', $path, $entry], null, 'append'); }

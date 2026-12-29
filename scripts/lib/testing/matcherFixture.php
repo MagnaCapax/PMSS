@@ -1,12 +1,28 @@
 <?php
-/** Shared matcher capture/status projection for hermetic fixtures, including errors after partial progress. @license GPL-3.0-only */
+/** Shared matcher capture traps and status projection for hermetic fixtures. @license GPL-3.0-only */
 
 require_once __DIR__.'/inputFixture.php';
 
-/** Declare a namespace-local matcher; callers retain its signature, native-call timing and fault scope. */
+/** Preserve array-like contents while throwing the caller's original fault on offset inspection. */
+class PmssTestingOffsetTrap extends \ArrayObject
+{
+    private $failure;
+
+    /** Subclasses retain their own conversion hooks; ordinary traps remain non-stringable. */
+    public function __construct(\Throwable $failure, array $values = [])
+    {
+        parent::__construct($values);
+        $this->failure = $failure;
+    }
+
+    /** Any attempted lookup must remain observable, regardless of key or stored contents. */
+    public function offsetExists($key): bool { throw $this->failure; }
+}
+
+/** Load shared capture probes and declare a local matcher with caller-owned signature, timing and fault scope. */
 function pmssTestingMatcherSource(string $body, string $parameters = '', bool $all = false): string
 {
-    return 'function '.($all ? 'preg_match_all' : 'preg_match').'($pattern, $subject'.$parameters.") {\n".$body."\n}\n";
+    return 'require_once '.var_export(__FILE__, true).';function '.($all ? 'preg_match_all' : 'preg_match').'($pattern, $subject'.$parameters.") {\n".$body."\n}\n";
 }
 
 /** Override a two-argument matcher only when selected, preserving lazy native matching and prior observations. */
@@ -18,8 +34,7 @@ function pmssTestingMatcherResultSource(string $condition, string $result, strin
 /** Load the projection helper and generate native captures before caller-selected status and capture overrides. */
 function pmssTestingMatcherEvidenceSource(string $captures, string $status, string $before = '', bool $all = false): string
 {
-    return 'require_once '.var_export(__FILE__, true).';'
-        .pmssTestingMatcherNativeSource('return \\pmssTestingMatcherEvidence($result, $matches, '.$captures.', '.$status.');', $before, $all);
+    return pmssTestingMatcherNativeSource('return \\pmssTestingMatcherEvidence($result, $matches, '.$captures.', '.$status.');', $before, $all);
 }
 
 /** Build a namespace-local matcher shim; caller code retains fault timing and capture selection. */

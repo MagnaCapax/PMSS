@@ -11,9 +11,8 @@ class StorageBenchmarkJobResultSafetyTest extends InputObservationTestCase
     {
         $this->assertSame([true, true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $stream = fopen('php://memory', 'w+');
-$object = new class extends \ArrayObject {
+$object = new class(new \Error('unexpected offset probe')) extends \PmssTestingOffsetTrap {
     public $conversions = 0;
-    public function offsetExists($key): bool { throw new \Error('unexpected offset probe'); }
     public function __toString(): string { ++$this->conversions; return 'result'; }
 };
 $bad = [null, false, true, 0, 1, 0.5, '', 'result', [], $object, $stream];
@@ -122,7 +121,8 @@ PHP)));
     private function fixture(): string
     {
         return $this->pmssObservationFixture('BenchmarkJobResultFixture', 'scripts/lib/storageBenchmark/jobs.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
+            'require_once '.var_export(__DIR__.'/../../testing/matcherFixture.php', true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
 function storageBenchmarkAppendJsonLine($path, $entry) { observe(['append', $path, $entry], null, 'append:'.$entry['test']); }
 function consume($fallback = 'unknown'): void {
     foreach (storageBenchmarkFioJobsRun('/fixture/log', '/fixture/data', 4096, 3,

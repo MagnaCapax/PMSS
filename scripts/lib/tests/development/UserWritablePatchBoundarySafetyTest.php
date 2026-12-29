@@ -29,17 +29,14 @@ PHP)));
     public function testInvalidResultsNeverReachPublication(): void
     {
         $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
-$GLOBALS['casts'] = 0;
-$stringable = new class {
-    public function __toString() { ++$GLOBALS['casts']; return 'patched'; }
-};
+$stringable = \pmssTestingStringableValue('patched');
 $stream = \pmssTestingMemoryStreamCreate('unconsumed');
 try {
     foreach ([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, [], ['patched'], new \stdClass(), $stringable, $stream] as $index => $output) {
         $GLOBALS['output'] = $output;
         [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssUserPatchWritableFile', [$path, $patcher]);
         if ($result !== null || $events !== ['guard', 'read', ['patch', 'legacy']]
-            || $GLOBALS['stored'] !== 'legacy' || $GLOBALS['casts'] !== 0
+            || $GLOBALS['stored'] !== 'legacy' || $stringable->calls !== 0
             || !is_resource($stream) || ftell($stream) !== 0) $rows[] = $index;
     }
 } finally { \fclose($stream); }
@@ -86,7 +83,8 @@ PHP)));
     /** Export scripts/lib/update/users/filesystemPatch.php's real gate with in-memory dependencies. */
     private function fixture(): string
     {
-        return $this->pmssObservationFunctionsFixture('UserWritablePatchBoundaryFixture', ['pmssUserPatchWritableFile'], <<<'PHP'
+        return $this->pmssObservationFunctionsFixture('UserWritablePatchBoundaryFixture', ['pmssUserPatchWritableFile'],
+            'require_once '.var_export(__DIR__.'/../../testing/inputFixture.php', true).';'.<<<'PHP'
 $GLOBALS['allowed'] = $GLOBALS['published'] = true;
 $GLOBALS['content'] = $GLOBALS['stored'] = 'legacy';
 $GLOBALS['output'] = 'patched';

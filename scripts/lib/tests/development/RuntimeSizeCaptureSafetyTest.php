@@ -14,9 +14,7 @@ class RuntimeSizeCaptureSafetyTest extends TextContainerTestCase
 $override = true;
 PHP
             ."\n".\pmssTestingJsonReportSource(<<<'PHP'
-$offsets = new class extends \ArrayObject {
-    public function offsetExists($key): bool { throw new \RuntimeException('Unexpected offset inspection'); }
-};
+$offsets = new \PmssTestingOffsetTrap(new \RuntimeException('Unexpected offset inspection'));
 foreach ([null, false, true, 1, 1.5, '1M', [], [1 => '1'], [2 => 'M'],
     new \ArrayObject([1 => '1', 2 => 'M']), $offsets, new \stdClass()] as $captures) {
     $rows[] = pmssParseSizeToBytes('1M');

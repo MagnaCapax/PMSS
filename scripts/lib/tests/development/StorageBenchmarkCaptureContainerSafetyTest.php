@@ -14,9 +14,7 @@ class StorageBenchmarkCaptureContainerSafetyTest extends TextContainerTestCase
             array_push($expected, ...array_fill(0, 22, $this->expected($rc)));
         }
         $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), '1048576', <<<'PHP'
-    $offsets = new class extends \ArrayObject {
-        public function offsetExists($key): bool { throw new \RuntimeException('Unexpected offset inspection'); }
-    };
+    $offsets = new \PmssTestingOffsetTrap(new \RuntimeException('Unexpected offset inspection'));
     $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN, '', 'capture',
         new \ArrayObject(['rc' => 0, 'stdout' => '1048576']), $offsets], $containers);
     foreach ([0, 1, 124] as $rc) {
@@ -65,7 +63,8 @@ PHP)));
     private function fixture(): string
     {
         return $this->pmssInputObservationFixture('BenchmarkCaptureContainerFixture',
-            'scripts/lib/storageBenchmark.php', <<<'PHP'
+            'scripts/lib/storageBenchmark.php',
+            'require_once '.var_export(__DIR__.'/../../testing/matcherFixture.php', true).';'.<<<'PHP'
 function pmssCommandCapture($command, $timeout) {
     return observe([$command, $timeout], $GLOBALS['capture'], 'capture');
 }

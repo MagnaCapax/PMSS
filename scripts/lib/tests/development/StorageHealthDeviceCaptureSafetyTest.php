@@ -13,9 +13,7 @@ class StorageHealthDeviceCaptureSafetyTest extends InputObservationTestCase
     {
         $this->assertSame([array_fill(0, 11, ['UNKNOWN', 2, ['health_unknown', 'pending_sectors']]),
             array_fill(0, 11, [null, 1, ['nvme_critical_warning']])], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$offsets = new class extends \ArrayObject {
-    public function offsetExists($key): bool { throw new \RuntimeException('Unexpected offset inspection'); }
-};
+$offsets = new \PmssTestingOffsetTrap(new \RuntimeException('Unexpected offset inspection'));
 PHP
             ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['smart', 'nvme'] as $kind) {

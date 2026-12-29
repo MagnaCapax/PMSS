@@ -94,7 +94,6 @@ PHP)
     {
         return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ForkMatcherFixture', 'scripts/lib/runtime/commandDiagnostics.php',
             'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/matcherFixture.php'), true).';'
             .'$tokens = '.var_export(self::TOKENS, true).';$targets = array_keys($tokens);'
             .\pmssTestingMatcherSource(<<<'PHP'
 $result = \preg_match($pattern, $subject, $matches);

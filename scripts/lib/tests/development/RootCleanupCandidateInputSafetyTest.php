@@ -34,7 +34,7 @@ PHP));
     {
         $this->assertSame([true, true, 0], $this->fixture(<<<'PHP'
 $stream = fopen('php://memory', 'w+');
-$trap = new class { public function __toString() { throw new \Error('unexpected conversion'); } };
+$trap = \pmssTestingStringableValue('', new \Error('unexpected conversion'));
 $valid = true;
 foreach ([null, false, true, -1, 0.0, 7.5, INF, -INF, NAN, '', '0', '7', [], [7], $trap, $stream] as $size) {
     foreach (['rotated_logs', 'atop_logs', 'distupgrade_tmp', 'security'] as $kind) {
@@ -94,7 +94,7 @@ PHP));
     /** Intercept scripts/lib/rootCleanup/apply.php effects; no command or host probe can run. */
     private function fixture(string $body): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationFixture('RootCleanupCandidateFixture',
+        return $this->pmssRunInlinePhpJson($this->pmssInputObservationFixture('RootCleanupCandidateFixture',
             'scripts/lib/rootCleanup/apply.php', <<<'PHP'
 function pmssSafeRootCleanupPathBytes($path) { return observe(['bytes', $path], 100, 'bytes'); }
 function shell_exec($command) { return observe(['command', $command], null, 'command'); }

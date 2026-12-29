@@ -36,9 +36,7 @@ PHP)));
     {
         $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
             $this->fixture().'$override = true; $lines = [\'MemTotal: 2048 kB\'];', '2048', <<<'PHP'
-    $containers[] = new class extends \ArrayObject {
-        public function offsetExists($key): bool { throw new \Error('unexpected offset probe'); }
-    };
+    $containers[] = new \PmssTestingOffsetTrap(new \Error('unexpected offset probe'));
     foreach ($containers as $value) {
         foreach ([$value, [1 => $value, 2 => '2048'], [1 => 'MemTotal', 2 => $value]] as $capture) {
             $GLOBALS['captures'] = $capture;

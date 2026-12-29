@@ -12,8 +12,7 @@ class StorageBenchmarkDdCaptureShapeSafetyTest extends InputObservationTestCase
     {
         $this->assertSame([true, true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $stream = fopen('php://memory', 'w+');
-$object = new class extends \ArrayObject {
-    public function offsetExists($key): bool { throw new \Error('unexpected offset probe'); }
+$object = new class(new \Error('unexpected offset probe')) extends \PmssTestingOffsetTrap {
     public function __toString(): string { throw new \Error('unexpected conversion'); }
 };
 $bad = [null, false, true, 0, 1, 0.5, INF, NAN, '', '0.5', [], $object, $stream];

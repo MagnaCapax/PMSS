@@ -12,8 +12,7 @@ class StorageHealthRaidCaptureSafetyTest extends InputObservationTestCase
     {
         $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $stream = fopen('php://memory', 'w+');
-$object = new class extends \ArrayObject {
-    public function offsetExists($key): bool { throw new \Error('unexpected offset inspection'); }
+$object = new class(new \Error('unexpected offset inspection')) extends \PmssTestingOffsetTrap {
     public function __toString(): string { throw new \Error('unexpected conversion'); }
 };
 $valid = true;

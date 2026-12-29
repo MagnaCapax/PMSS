@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/matcherFixture.php';
 require_once dirname(__DIR__, 2).'/systemdControlChannel.php';
 
 /** Hermetic control-channel probe and recovery sequencing tests. */
@@ -58,12 +59,12 @@ class SystemdControlChannelTest extends TestCase
 
     public function testVersionProbeRejectsMalformedEvidenceWithoutConversion(): void
     {
-        $text = new class {
-            public function __toString(): string { throw new \Error('unexpected conversion'); }
-        };
-        $arrayLike = new class(['rc' => 0, 'stdout' => 'Version=252']) extends \ArrayObject {
-            public function offsetExists($key): bool { throw new \Error('unexpected lookup'); }
-        };
+        $text = \pmssTestingStringableValue('', new \Error('unexpected conversion'));
+        $offsetFailure = new \Error('unexpected lookup');
+        $arrayLike = new \PmssTestingOffsetTrap($offsetFailure, ['rc' => 0, 'stdout' => 'Version=252']);
+        foreach (['rc', 'stdout', 'missing', 0, null] as $key)
+            $this->assertSame([null, $offsetFailure], \pmssTestingOperationCapture([$arrayLike, 'offsetExists'], [$key]));
+        $this->assertSame(['rc' => 0, 'stdout' => 'Version=252'], $arrayLike->getArrayCopy());
         $cases = [null, false, true, 0, 1, '', 'capture', new \stdClass(), $arrayLike, []];
         foreach ([null, false, 252, [], $text, "Version=252\0", "\0\nVersion=252"] as $output) {
             $cases[] = ['rc' => 0, 'stdout' => $output];
