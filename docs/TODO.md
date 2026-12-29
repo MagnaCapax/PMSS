@@ -16,6 +16,21 @@ Active work items are tracked in GitHub issues to avoid duplication between this
 
 ## Code Quality Audits
 
+- [ ] Preserve fixture-local observation policies before sharing stream-close shims.
+  The 2026-12-29 mode-4 survey inventoried 5,822 tracked paths and selected 4,079
+  source candidates; four-significant-line comparisons covered 2,629 files outside
+  selected bundled and protected harness trees. PHP token comparisons also checked
+  variable-normalized windows and literal-normalized named function bodies.
+  These fingerprints neither establish equivalence nor exclude other duplication.
+  `IoCeilingHistorySafetyTest` suppresses observations for the live-log fallback;
+  `HermesRelayCleanupSafetyTest` maps local observations to operation/close faults;
+  `RestartUserFinalCleanupSafetyTest` distinguishes faults before and after release.
+  Replacing these local observers with `ProcessFixture\releaseThenObserve()` would
+  lose those policies. No safe, substantial consolidation was established, so the
+  uncertainty stop applies. Runtime LOC delta 0; concepts delta 0; consolidation
+  remains unmet. Only this audit changed; whitespace review applies, and tests
+  remain on the testing VM/CI. Cooling and protected harness files are untouched.
+
 - [ ] Establish a concrete concept reduction before consolidating presentation data.
   The 2026-12-20 mode-3 devbox review surveyed tracked runtime sizes beyond recent
   commits and inspected statistics, rTorrent configuration, MOTD, diagnostics,
