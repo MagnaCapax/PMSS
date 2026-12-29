@@ -18,7 +18,7 @@ class StorageBenchmarkFileMutationEvidenceSafetyTest extends FunctionObservation
             'pmssFilesystemPathHasNulByte', 'pmssFilesystemStatSameInode', 'storageBenchmarkFileCleanup',
             'storageBenchmarkSignalExitInstall', 'storageBenchmarkRunFileTests',
         ],
-            <<<'PHP'
+            'require_once '.var_export(__DIR__.'/../../testing/inputFixture.php', true).';'.<<<'PHP'
 function clearstatcache($clear, $path) { observe('clear'); }
 function lstat($path) { return observe('current', $GLOBALS['current']); }
 function unlink($path) { return observe('unlink', $GLOBALS['removed']); }
@@ -110,13 +110,17 @@ PHP));
     /** Faulted probes must stop removal; a later attempt must inspect the current inode again. */
     public function testCleanupProbeFaultsStopAndRetriesReacquireMetadata(): void
     {
-        $this->assertSame(array_fill(0, 90, [true, true, true]),
+        $this->assertSame(array_fill(0, 468, [true, true, true, true]),
             $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 $identity = ['dev' => 7, 'ino' => 19];
+$metadata = [$identity, ['dev' => 8, 'ino' => 19], ['dev' => 7, 'ino' => 20], false];
+$conversion = new class { public function __toString() { throw new \Error('Unexpected metadata conversion'); } };
+foreach (\pmssTestingFieldMutations($identity, ['dev', 'ino'],
+    [null, false, true, '7', '19', 7.0, 19.0, [], [7], new \stdClass(), $conversion]) as [, $snapshot]) $metadata[] = $snapshot;
 foreach (['clear' => ['clear'], 'current' => ['clear', 'current'], 'unlink' => ['clear', 'current', 'unlink']] as $phase => $prefix) {
     foreach ([new \RuntimeException('cleanup fault'), new \Error('cleanup fault')] as $failure) {
         foreach ([null, new \RuntimeException('pending cleanup'), new \Error('pending cleanup')] as $pending)
-        foreach ([$identity, ['dev' => 8, 'ino' => 19], ['dev' => 7, 'ino' => 20], false, ['dev' => '7', 'ino' => 19]] as $nextMetadata) {
+        foreach ($metadata as $nextMetadata) {
             // Every later I/O boundary is armed; only the earliest fault may propagate.
             $later = array_slice(['clear', 'current', 'unlink'], count($prefix));
             $GLOBALS['current'] = $identity;
@@ -128,9 +132,14 @@ foreach (['clear' => ['clear'], 'current' => ['clear', 'current'], 'unlink' => [
             $GLOBALS['faults'] = $owned ? [] : ['unlink' => $pending]; $GLOBALS['current'] = $nextMetadata;
             [$retry, $retryFault, $retryEvents] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup',
                 ['/fixture/data', $identity]);
+            // Refusal must not poison later cleanup when fresh native metadata confirms ownership.
+            $GLOBALS['faults'] = []; $GLOBALS['current'] = $identity;
+            [$recovered, $recoveryFault, $recoveryEvents] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup',
+                ['/fixture/data', $identity]);
             $rows[] = [$result === null && $caught === $failure && $firstEvents === $prefix,
                 $retry === $owned && $retryFault === null,
-                $retryEvents === ($owned ? ['clear', 'current', 'unlink'] : ['clear', 'current'])];
+                $retryEvents === ($owned ? ['clear', 'current', 'unlink'] : ['clear', 'current']),
+                $recovered === true && $recoveryFault === null && $recoveryEvents === ['clear', 'current', 'unlink']];
         }
     }
 }

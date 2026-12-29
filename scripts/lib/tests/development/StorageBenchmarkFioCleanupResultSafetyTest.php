@@ -30,9 +30,12 @@ PHP)));
 $values = ['fixture', '/fixture/data', 'read', '4k', '4k/100', '/fixture/fio.json'];
 foreach (range(1, 6) as $position) foreach (caseKinds(['quote:'.$position => 'quoting fault']) as $type) {
     $original = $GLOBALS['faults']['quote:'.$position];
-    foreach ([false, true, new \RuntimeException('cleanup fault'), new \Error('cleanup fault')] as $removed) {
+    foreach ([null, new \RuntimeException('pending work'), new \Error('pending work')] as $pending)
+    foreach ([false, true, null, 0, 1, -1, 0.0, 1.0, '1', 'true', [], [true], new \stdClass(),
+        new \RuntimeException('cleanup fault'), new \Error('cleanup fault')] as $removed) {
         $GLOBALS['quoteCount'] = 0;
-        $GLOBALS['faults'] = ['quote:'.$position => $original];
+        // Quoting failure releases output before either pending execution or read can run.
+        $GLOBALS['faults'] = ['quote:'.$position => $original, 'execute' => $pending, 'read' => $pending];
         $cleanupThrows = $removed instanceof \Throwable;
         if ($cleanupThrows) $GLOBALS['faults']['unlink'] = $removed;
         $expected = ['allocate'];

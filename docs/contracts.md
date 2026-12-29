@@ -2439,6 +2439,12 @@ Automation often invokes these utilities; below are expected inputs and effects.
     unchanged (ADR 0189). `StorageBenchmarkFileMutationEvidenceSafetyTest` intercepts
     filesystem and signal operations; execution belongs on the testing machine,
     with changed-file PHP syntax checks on the devbox.
+  - Cleanup fault coverage crosses refreshed malformed device/inode fields with
+    pending removal faults and a later valid-metadata recovery. Fio quoting faults
+    are crossed with malformed removal results and pending execution/read faults,
+    checking exact throwable precedence and one output-release attempt. These
+    hermetic cases extend the existing suites without changing runtime behavior;
+    execution stays on the testing machine/CI.
   - `StorageBenchmarkFileCleanupSafetyTest` also injects random-name and signal-setup
     faults: failures before reservation leave nothing to remove; failures after
     reservation clean up before propagation and retain the shutdown retry. Cleanup
