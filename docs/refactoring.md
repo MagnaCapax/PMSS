@@ -1,5 +1,24 @@
 # Refactoring Guidelines
 
+The 2026-12-29 mode-3 devbox survey ranked tracked runtime PHP sizes across
+operator and customer trees, then reviewed older reporting, statistics,
+configuration and lifecycle modules beyond the supplied recent-file list.
+Traffic reporting derives summaries before sorting to preserve floating-point
+addition order and counts distinct accounts separately from per-row limit
+counts. Resource accumulation already shares rolling-window and daily-bucket
+projection. Cgroup input, profiles and application already consume one plan;
+repeated IO flags retain their property-group order. rTorrent configuration
+already separates acquisition, rendering, reservation and guarded writes, with
+shared migration IO but different exact-line/newline repair contracts. Customer
+backup publication already shares its archive lifecycle while retaining
+exclusive scheduled creation and the pre-restore snapshot policy. These reviews
+did not establish a safe, substantial net-negative restructuring within
+20 files/2,000 changed lines, so the safety-uncertainty stop applies. Cumulative
+runtime LOC delta: 0; concepts delta: 0; no behavior lock added; the requested
+simplification remains unmet. This record changes documentation only; cooling
+files and the protected harness remain unchanged. Verification is diff/whitespace
+review; no PHP/shell files or symbols changed. Tests remain on the testing VM/CI.
+
 The next 2026-12-28 mode-3 audit surveyed tracked runtime sizes and compared
 six significant lines at a time across PHP and customer commands, normalizing
 variable names while excluding selected bundled and testing trees. Source review
