@@ -46,8 +46,7 @@ PHP, '[$rows, is_resource($stream), \\ftell($stream), $text->calls]').'\\fclose(
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
-    [$raw] = $case;
-    $GLOBALS['capture']['stdout'] = $raw;
+    [$GLOBALS['capture']['stdout']] = $case;
     foreach ([false, true] as $required) foreach ([false, true] as $positive) {
         $rows[] = fieldObserve($positive, $required);
     }

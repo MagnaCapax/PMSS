@@ -74,10 +74,9 @@ PHP)));
     {
         $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture().'$override = true;', '1', <<<'PHP'
     foreach ($containers as $value) {
-        foreach ([$value, [1 => $value, 2 => 'ms'], [1 => '1', 2 => $value]] as $captures) {
-            $GLOBALS['captures'] = $captures;
+        foreach ([$value, [1 => $value, 2 => 'ms'], [1 => '1', 2 => $value]] as $GLOBALS['captures']) {
             if (pmssIopingAverageMsFromOutput('min/avg/max/mdev = 0 ms / 1 ms / 2 ms / 0 ms') !== null) return false;
-            $GLOBALS['captures'] = [$captures];
+            $GLOBALS['captures'] = [$GLOBALS['captures']];
             if (pmssIopingSamplesMsFromOutput('time=1 ms') !== []) return false;
         }
     }

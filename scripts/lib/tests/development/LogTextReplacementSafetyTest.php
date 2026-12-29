@@ -28,8 +28,7 @@ PHP)));
         $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $native = false;
 PHP.TextContainerTestCase::pmssTextContainerSource('plausible', <<<'PHP'
-    foreach ($containers as $value) {
-        $GLOBALS['replacement'] = $value;
+    foreach ($containers as $GLOBALS['replacement']) {
         if ([pmssLogWhitespaceCollapse('raw'), pmssLogControlCharactersReplace('raw'),
             pmssLogLineCompact('raw'), pmssSnapshotWarnToken('raw', 'fallback')]
             !== ['', '', '', 'fallback']) return false;

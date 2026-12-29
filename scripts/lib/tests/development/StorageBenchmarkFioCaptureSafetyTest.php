@@ -77,7 +77,6 @@ foreach ([false, null, 0, 1, '1', 'true', [], [true], new \stdClass()] as $remov
     foreach ([$valid, '{', false] as $payload) {
         // Failed or unknown removal evidence must win even when later parsers would throw.
         foreach (caseKinds(['trim' => 'normalization fault', 'decode' => 'decoding fault']) as $kind) {
-            $GLOBALS['removed'] = $removed;
             $rows[] = fioObserve($payload);
         }
     }

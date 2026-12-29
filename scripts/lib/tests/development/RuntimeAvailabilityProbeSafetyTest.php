@@ -79,8 +79,7 @@ PHP)));
         $checks[] = operationObserve(__NAMESPACE__.'\\pmssCommandPath', [$binary]) === ['', []];
     }
     foreach (array_merge([null, false, true, 0, 1, '', 'relative/php', "/fixture/php\0",
-        "/fixture/php\nwarning", "/fixture/php\rwarning"], $containers) as $resolved) {
-        $GLOBALS['resolved'] = $resolved;
+        "/fixture/php\nwarning", "/fixture/php\rwarning"], $containers) as $GLOBALS['resolved']) {
         $checks[] = operationObserve(__NAMESPACE__.'\\pmssCommandPath', ['php']) === ['', [['lookup', "command -v 'php' 2>/dev/null"]]];
     }
     return [$checks, ftell($stream)];
