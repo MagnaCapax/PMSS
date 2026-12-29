@@ -8,6 +8,22 @@
 require_once __DIR__.'/../user/directories.php';
 require_once __DIR__.'/userFileWrite.php';
 
+// Slow synchronous writes can take seconds each; schema preparation needs more than the default 120 seconds.
+const PMSS_WEBDAV_LOCK_DATABASE_TIMEOUT_SEC = 300;
+
+// lighttpd 1.4.69 src/mod_webdav.c: MOD_WEBDAV_SQLITE_CREATE_TABLE_PROPERTIES and MOD_WEBDAV_SQLITE_CREATE_TABLE_LOCKS, word for word
+// except one default: ownerinfo gets DEFAULT of an empty string, because the lock INSERT of lighttpd 1.4.53 (Debian 10) names no ownerinfo and
+// would fail on a NOT NULL column without one; 1.4.59 and later name it, and their own migration adds the same default to older databases.
+const PMSS_WEBDAV_LOCK_DATABASE_SCHEMA_SQL = "BEGIN;\n"
+    .'CREATE TABLE IF NOT EXISTS properties ('
+    .'  resource TEXT NOT NULL,  prop TEXT NOT NULL,  ns TEXT NOT NULL,  value TEXT NOT NULL,'
+    ."  PRIMARY KEY(resource, prop, ns));\n"
+    .'CREATE TABLE IF NOT EXISTS locks ('
+    .'  locktoken TEXT NOT NULL,  resource TEXT NOT NULL,  lockscope TEXT NOT NULL,'
+    ."  locktype TEXT NOT NULL,  owner TEXT NOT NULL,  ownerinfo TEXT NOT NULL DEFAULT '',"
+    ."  depth INT NOT NULL,  timeout TIMESTAMP NOT NULL,  PRIMARY KEY(locktoken));\n"
+    ."COMMIT;\n";
+
 function pmssShouldConfigureLighttpdForHome(string $homeDir): bool
 {
     return is_dir($homeDir)
@@ -154,4 +170,21 @@ function pmssEnsureWebdavLockDatabase(string $user, string $homeDir): void
 
     pmssAccountFileApplyMetadata($user, $homeDir, $lockFile, 0600);
     clearstatcache(true, $lockFile);
+
+    // Prepare both tables before the bounded start, with one commit and no root database access (ADR 0121).
+    try {
+        $account = pmssAccountPathIdentity($user, $homeDir);
+        $target = escapeshellarg($lockFile);
+        $command = 'test ! -L '.$target.' && test -f '.$target
+            .' && test "$(stat -c %h -- '.$target.')" = 1'
+            .' && exec sqlite3 -batch -bail -init /dev/null -cmd '.escapeshellarg('.timeout 10000').' '.$target;
+        if (is_array($account) && @fileowner($lockFile) === $account['uid']
+            && pmssAccountPathRun($user, $homeDir, [$lockFile], $command,
+                PMSS_WEBDAV_LOCK_DATABASE_SCHEMA_SQL, PMSS_WEBDAV_LOCK_DATABASE_TIMEOUT_SEC)) {
+            return;
+        }
+    } catch (\Throwable $error) {
+        // A failed bootstrap must not abort the remaining account configuration.
+    }
+    error_log("Unable to initialize WebDAV lock database for {$user}: {$lockFile}");
 }
