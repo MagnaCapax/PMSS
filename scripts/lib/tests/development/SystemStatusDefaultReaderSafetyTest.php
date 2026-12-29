@@ -21,8 +21,7 @@ function file_get_contents($path) { return observe(['readFile', $path], $GLOBALS
 function readlink($path) { return observe(['readLink', $path], $GLOBALS['response'], 'read'); }
 function runObserve($kind, $response, $path = '/fixture/value', $dependencies = []) {
     $GLOBALS['response'] = $response;
-    $read = pmssStatusContextResolve($dependencies)[$kind];
-    return operationObserve($read, [$path]);
+    return operationObserve(pmssStatusContextResolve($dependencies)[$kind], [$path]);
 }
 warningsThrow();
 PHP, ['observe', 'operationObserve', 'warningsThrow'], [], true);
@@ -55,8 +54,7 @@ PHP)));
     {
         $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().$this->pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['faults']['read'] = new \Error('unexpected read');
-$paths = array_merge([''], iterator_to_array(\pmssTestingNulInsertions('/fixture/value')));
-foreach ($paths as $path) {
+foreach (array_merge([''], iterator_to_array(\pmssTestingNulInsertions('/fixture/value'))) as $path) {
     foreach (['readFile', 'readLink'] as $kind) {
         if (runObserve($kind, 'bookworm', $path) !== ['', []]) $rows[] = [$kind, $path];
     }

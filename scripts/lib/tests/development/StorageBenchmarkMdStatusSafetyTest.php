@@ -54,11 +54,11 @@ PHP, ['$resolve']
 
     public function testEmptyOrFailedMdStatusReadsCannotCertifyInspection(): void
     {
-        $result = ['device' => '/dev/md0', 'rota' => 0, 'size' => 1048576,
-            'mode' => 'home-device', 'ok' => false, 'error' => 'unable to read md array status'];
-        $reads = ['/fixture/sys/md0/queue/rotational', '/fixture/sys/md0/md/array_state',
-            '/fixture/sys/md0/md/level', '/fixture/sys/md0/md/degraded'];
-        $this->assertSame(array_fill(0, 108, [$result, $reads]),
+        $this->assertSame(array_fill(0, 108, [
+            ['device' => '/dev/md0', 'rota' => 0, 'size' => 1048576,
+                'mode' => 'home-device', 'ok' => false, 'error' => 'unable to read md array status'],
+            ['/fixture/sys/md0/queue/rotational', '/fixture/sys/md0/md/array_state',
+                '/fixture/sys/md0/md/level', '/fixture/sys/md0/md/degraded']]),
             $this->pmssRunCaseRowsFixture($this->fixtureScript(), ['raid10', 'raid0', 'linear'], <<<'PHP'
     // Exercise both present counters and the nonredundant missing-counter fallback.
     foreach (['0', '1', false] as $degraded) {

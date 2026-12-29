@@ -13,9 +13,8 @@ final class SystemStatsJbd2EntrySafetyTest extends TextContainerTestCase
     public function testMalformedEntriesCannotConvertConsumeOrCertifyASibling(): void
     {
         $this->assertSame([0, true, false, 0, 0, 0], \pmssTestingTextContainerCapture('md1-8', function ($containers, $stream) {
-            $values = array_merge([null, false, true, 0, 1, -1, 0.0, 1.5, INF, NAN], $containers);
-            $this->pmssAssertNoPhpWarnings(function () use ($values): void {
-                foreach ($values as $entry) {
+            $this->pmssAssertNoPhpWarnings(function () use ($containers): void {
+                foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.5, INF, NAN], $containers) as $entry) {
                     // A valid match cannot hide malformed evidence anywhere in discovery.
                     foreach ([[$entry], [$entry, 'md1-8'], ['md1-8', $entry], ['md1-8', $entry, 'md1-9']] as $entries) {
                         $this->assertSame(null, \pmssSystemStatsJbd2DirectoryFor('md1', $entries));

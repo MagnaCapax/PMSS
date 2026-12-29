@@ -17,9 +17,9 @@ foreach (['latency', 'blocked', 'raid'] as $phase) {
     if ($phase !== 'raid') $values[] = 0;
     foreach ($values as $status) {
         $statuses = [$phase => $status];
-        $expected = array_replace($baseline, [$phase === 'raid' ? 'mdSyncActive' : 'procsBlocked' => null]);
-        $result = $phase === 'latency' ? pmssDiskIostatReadIopingHomeMs() : pmssDiskIostatReadContention('/fixture/proc');
-        $ok = ($result === ($phase === 'latency' ? null : $expected)) && $ok;
+        $ok = (($phase === 'latency' ? pmssDiskIostatReadIopingHomeMs() : pmssDiskIostatReadContention('/fixture/proc'))
+            === ($phase === 'latency' ? null
+                : array_replace($baseline, [$phase === 'raid' ? 'mdSyncActive' : 'procsBlocked' => null]))) && $ok;
     }
 }
 PHP, 'ok')));
@@ -37,9 +37,8 @@ PHP, 'ok')));
     $ok = true;
     foreach (['latency', 'blocked'] as $phase) foreach ($cases as $capture) {
         $GLOBALS['captures'] = [$phase => $capture];
-        $result = $phase === 'latency' ? pmssDiskIostatReadIopingHomeMs() : pmssDiskIostatReadContention('/fixture/proc');
-        $expected = $phase === 'latency' ? null : array_replace($GLOBALS['baseline'], ['procsBlocked' => null]);
-        $ok = ($result === $expected) && $ok;
+        $ok = (($phase === 'latency' ? pmssDiskIostatReadIopingHomeMs() : pmssDiskIostatReadContention('/fixture/proc'))
+            === ($phase === 'latency' ? null : array_replace($GLOBALS['baseline'], ['procsBlocked' => null]))) && $ok;
     }
     return $ok && ftell($stream) === 0;
 PHP));
