@@ -38,8 +38,7 @@ foreach (['bitmap' => [1 => 'Internal'], 'members' => [1 => '2', 2 => '2', 3 => 
     'array' => [1 => 'md1', 2 => 'active', 3 => 'raid1', 4 => '[2/1] [U_]'],
     'activity' => [1 => 'recovery']] as $target => $base) {
     $expected = $target === 'array' ? [] : ($target === 'activity' ? ['degraded'] : null);
-    $fields = $target === 'members' ? [3] : array_keys($base);
-    foreach ($fields as $field) {
+    foreach ($target === 'members' ? [3] : array_keys($base) as $field) {
         $capture = $base;
         unset($capture[$field]);
         $valid = $valid && parseObserve($target) === $expected;

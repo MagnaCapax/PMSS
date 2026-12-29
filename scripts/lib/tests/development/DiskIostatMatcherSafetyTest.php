@@ -59,8 +59,8 @@ foreach (['resync', 'recovery', 'check', 'reshape', 'idle'] as $kind) {
     foreach ([["procs_blocked 0\n", 0], ["procs_blocked\t0007\r\n", 7],
         ["procs_blocked 2\nprocs_blocked 9\n", 2], ['procs_blocked bad', null], [null, null],
         ['procs_blocked '.PHP_INT_MAX.'0', null]] as [$records['stat'], $blocked]) {
-        $expected = array_replace($baseline, ['procsBlocked' => $blocked, 'mdSyncActive' => $kind !== 'idle']);
-        $ok = (pmssDiskIostatReadContention('/fixture/proc') === $expected) && $ok;
+        $ok = (pmssDiskIostatReadContention('/fixture/proc')
+            === array_replace($baseline, ['procsBlocked' => $blocked, 'mdSyncActive' => $kind !== 'idle'])) && $ok;
     }
 }
 $records['stat'] = "procs_blocked 7\n";
@@ -85,11 +85,11 @@ PHP, 'ok')));
     public function testValidProbeAndProjectionOrderStayStable(): void
     {
         $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$latencyResult = operationObserve(__NAMESPACE__.'\\pmssDiskIostatReadIopingHomeMs');
-$contention = operationObserve(__NAMESPACE__.'\\pmssDiskIostatReadContention', ['/fixture/proc']);
 echo json_encode([
-    $latencyResult === [0.25, [['latency', '/home'], ['match', 'latency', '0.25ms']]],
-    $contention === [$baseline, [['read', '/fixture/proc/pressure/io'], ['read', '/fixture/proc/stat'],
+    operationObserve(__NAMESPACE__.'\\pmssDiskIostatReadIopingHomeMs')
+        === [0.25, [['latency', '/home'], ['match', 'latency', '0.25ms']]],
+    operationObserve(__NAMESPACE__.'\\pmssDiskIostatReadContention', ['/fixture/proc'])
+        === [$baseline, [['read', '/fixture/proc/pressure/io'], ['read', '/fixture/proc/stat'],
         ['read', '/fixture/proc/mdstat'], ['memory', '/fixture/proc/meminfo'],
         ['match', 'blocked', "procs_blocked 7\n"], ['psi', 'some', 'avg300'], ['match', 'raid', "resync = 2.5%\n"]]],
 ]);

@@ -33,17 +33,16 @@ PHP));
         $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 foreach ([false, true] as $first) foreach ([false, true] as $created) foreach ([false, true] as $last) {
     foreach ([0700, 0750, 0755, 0777] as $mode) {
-        $phases = $first ? ['dir1'] : ($created ? ['dir1', 'mkdir'] : ['dir1', 'mkdir', 'dir2']);
         check('DirEnsureExists', ['dir1' => $first, 'mkdir' => $created, 'dir2' => $last],
-            $first || $created || $last, $phases, ' relative directory/ ', $mode);
+            $first || $created || $last, $first ? ['dir1'] : ($created ? ['dir1', 'mkdir'] : ['dir1', 'mkdir', 'dir2']),
+            ' relative directory/ ', $mode);
     }
 }
 foreach ([false, true] as $file) foreach ([false, true] as $link) foreach ([false, true] as $exists) {
     check('RegularFilePathIsReadable', compact('file', 'link', 'exists'), $file && !$link,
         $file ? ['file', 'link'] : ['file'], ' relative target/ ');
-    $phases = $link ? ['link'] : ($exists ? ['link', 'exists', 'file'] : ['link', 'exists']);
     check('LockFilePathIsSafe', compact('file', 'link', 'exists'), !$link && (!$exists || $file),
-        $phases, ' relative target/ ');
+        $link ? ['link'] : ($exists ? ['link', 'exists', 'file'] : ['link', 'exists']), ' relative target/ ');
 }
 echo json_encode($GLOBALS['failures']);
 PHP));
@@ -72,8 +71,7 @@ foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
         foreach ($phases as $index => $phase) foreach (caseKinds([$phase]) as $type) {
             $GLOBALS['probes'] = ['dir1' => false, 'mkdir' => false, 'dir2' => true, 'file' => true, 'link' => false, 'exists' => true];
             $GLOBALS['dirs'] = 0;
-            [[$result, $caught], $events] = operationObserve('pmssTestingOperationCapture',
-                [__NAMESPACE__.'\\'.$prefix.$suffix, ['/fixture/target']]);
+            [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\'.$prefix.$suffix, ['/fixture/target']);
             if ($result !== null || $caught !== $GLOBALS['faults'][$phase] || count($events) !== $index + 1) $rows[] = [$prefix, $suffix, $phase];
         }
     }
@@ -104,6 +102,6 @@ function check($suffix, array $probes, $expected, array $phases, $path = '/fixtu
     }
 }
 PHP
-            , ['caseKinds', 'observe', 'operationObserve'], ['../../../etc/skel/bin/pmssSupport/localFilesystem.php']);
+            , ['caseKinds', 'observe', 'operationObserve', 'operationCaptureObserve'], ['../../../etc/skel/bin/pmssSupport/localFilesystem.php']);
     }
 }

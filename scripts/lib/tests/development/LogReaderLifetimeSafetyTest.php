@@ -36,8 +36,7 @@ $trap = new class { public function __toString() { throw new \RuntimeException('
 $values = [null, 0, 1, -1, 0.0, 1.0, INF, NAN, [], [1], new \stdClass(), $unrelated, $trap];
 $valid = true;
 foreach (['read', 'eof', 'close'] as $stage) {
-    $malformed = array_merge($values, $stage === 'read' ? [true] : ['', '0', '1', 'true']);
-    foreach ($malformed as $value) {
+    foreach (array_merge($values, $stage === 'read' ? [true] : ['', '0', '1', 'true']) as $value) {
         $events = $stage === 'read' ? ['open', 'read', 'close'] : ['open', 'read', 'eof', 'close'];
         $valid = readerObserve(['payload' => '', 'override' => $stage, 'value' => $value])
             === [false, true, false, $events, []] && $valid;
@@ -58,8 +57,7 @@ foreach ([['', []], ["invalid\nnull\n", []], ["{\"id\":1}\n[]\n{\"id\":2}", [['i
     $valid = pmssJsonLineFileRead('/fixture/events.jsonl') === $seen
         && pmssJsonLineFileLast('/fixture/events.jsonl') === ($seen === [] ? null : end($seen)) && $valid;
 }
-$row = readerObserve(['payload' => "{\"id\":1}\n{\"id\":2}\n", 'retire' => 'handler']);
-$retained = $row[4] === [['id' => 1]];
+$retained = readerObserve(['payload' => "{\"id\":1}\n{\"id\":2}\n", 'retire' => 'handler'])[4] === [['id' => 1]];
 // Collecting wrappers retain their empty fallbacks when a read retires the stream before delivery.
 $GLOBALS['case'] = ['payload' => "{\"id\":1}\n", 'retire' => 'read'];
 $retained = pmssJsonLineFileRead('/fixture/events.jsonl') === []

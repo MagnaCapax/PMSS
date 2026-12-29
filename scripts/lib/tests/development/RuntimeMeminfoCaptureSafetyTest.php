@@ -12,8 +12,7 @@ class RuntimeMeminfoCaptureSafetyTest extends TextContainerTestCase
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $override = true;
-$bad = [null, false, true, 0, 1, 0.5, '2048', [], [1 => 'MemTotal'], [2 => '2048']];
-$cases = $bad;
+$cases = [null, false, true, 0, 1, 0.5, '2048', [], [1 => 'MemTotal'], [2 => '2048']];
 foreach (\pmssTestingFieldMutations([1 => 'MemTotal', 2 => '2048'], [1, 2],
     [null, false, true, 0, 1, 0.5, [], ['2048']]) as [, $capture]) $cases[] = $capture;
 PHP
