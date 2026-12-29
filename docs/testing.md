@@ -1141,3 +1141,11 @@ dispatch and fail argument validation. No safe, substantial consolidation was
 established; the uncertainty stop applies. Runtime LOC delta: 0; concepts delta:
 0; the consolidation objective remains unmet. Only this record changes;
 verification is whitespace review, with test execution left to the testing VM/CI.
+
+`StorageBenchmarkDeviceDispatchSafetyTest` executes the member-device controller
+and preflight-skip reporter with intercepted probes, job generators and output.
+It covers exception/error identity at each boundary, publication before skip
+reporting, inventory continuation, empty inventory, unavailable latency and failed
+jobs without fabricated peer measurements. Runtime behavior, runtime LOC and
+runtime concepts are unchanged. Changed-file PHP syntax is checked on the devbox;
+execution remains on the testing VM/CI (ADRs 0178 and 0189).
