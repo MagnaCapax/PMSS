@@ -2124,8 +2124,8 @@ Tests run on the testing VM/CI; devbox verification checks changed-file PHP synt
 - pmssSkeletonBase(): string → `PMSS_SKEL_DIR` or `/etc/skel`; defined in
   `scripts/lib/pathSafety.php` so standalone skeleton consumers inherit it with
   the shared path-resolution helpers.
-- updateUserFile(string $file, string $user): void → copies a skeleton file into `PMSS_HOME_DIR` (default `/home`) under `/<user>/<file>` when missing or checksum differs; ensures parent directories exist, writes via temp-file + rename, sets mode 755 and `chown user:user`.
-- copyToUserSpace(string $sourceFile, string $targetFile, string $user): void → atomic copy via temp + rename, chmod 755, chown/chgrp user.
+- updateUserFile(string $file, string $user): void → copies a skeleton file into `PMSS_HOME_DIR` (default `/home`) under `/<user>/<file>` when missing or checksum differs; ensures parent directories exist and delegates publication to `copyToUserSpace()`. Successful creation and replacement retain their distinct `Added skeleton file` and `Updated skeleton file` logs.
+- copyToUserSpace($sourceFile, $targetFile, $user, array $ops = []): bool → reads the source through the regular-file reader and attempts an account-owned atomic replacement with mode 0755. After an account write fails, `pmssUpdateUserRootStageFallback()` may deliver the bytes as `root:<primary group> 0755`; the final permissions pass returns ownership to the account. Returns true only for successful account or root-stage delivery, and false for refused or failed copies. The optional operations replace account writing, fallback eligibility/delivery and logging for hermetic tests; they do not bypass home containment, target-symlink or parent-directory checks.
 - updateRutorrentConfig(string $username, int $scgiPort): void → renders ruTorrent templates with user paths and writes `conf/{config.php,access.ini}`.
 - getOsReleaseData(): array → cached `parse_ini_file` of `PMSS_OS_RELEASE_PATH` or `/etc/os-release`.
 - getDistroName(): string, getDistroVersion(): string, getDistroCodename(): string → wrappers around `getOsReleaseData()`.
