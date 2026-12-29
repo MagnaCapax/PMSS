@@ -44,9 +44,9 @@ try {
     foreach ($snapshots as $snapshot) {
         $GLOBALS['current'] = $snapshot;
         [[$reserved, $removed], $events] = operationObserve(static function () use ($snapshot) {
-            $reserved = storageBenchmarkFileReserve('/fixture/reserved.dat');
             // Even identical malformed fields in both snapshots cannot certify ownership.
-            return [$reserved, storageBenchmarkFileCleanup('/fixture/reserved.dat', is_array($snapshot) ? $snapshot : [])];
+            return [storageBenchmarkFileReserve('/fixture/reserved.dat'),
+                storageBenchmarkFileCleanup('/fixture/reserved.dat', is_array($snapshot) ? $snapshot : [])];
         });
         $rows[] = [$reserved, $removed, $events, is_resource($GLOBALS['handle'])];
     }

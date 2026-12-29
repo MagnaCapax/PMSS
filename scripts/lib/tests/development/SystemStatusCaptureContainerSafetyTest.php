@@ -22,8 +22,7 @@ function pmssCommandCapture($command, $timeout) {
 }
 function runObserve($response, $dependencies = []) {
     $GLOBALS['response'] = $response;
-    $run = pmssStatusContextResolve($dependencies)['runCommand'];
-    return operationObserve($run, ['fixture version']);
+    return operationObserve(pmssStatusContextResolve($dependencies)['runCommand'], ['fixture version']);
 }
 warningsThrow();
 PHP, ['observe', 'operationObserve', 'warningsThrow'], [], true);

@@ -87,8 +87,7 @@ PHP)));
     /** Observation failures propagate unchanged before skip callbacks or payload mutation. */
     public function testObservationThrowablesKeepIdentity(): void
     {
-        $this->assertSame([[null, true, [['path', 'pmss-fixture.lock'], ['acquire', '/fixture/lock', true]]],
-            [null, true, [['path', 'pmss-fixture.lock'], ['acquire', '/fixture/lock', true]]]],
+        $this->assertSame(array_fill(0, 2, [null, true, [['path', 'pmss-fixture.lock'], ['acquire', '/fixture/lock', true]]]),
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $GLOBALS['lockResult'] = false;
 echo json_encode(operationFaultRows(['acquire' => 'acquisition fault'],

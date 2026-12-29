@@ -57,8 +57,7 @@ function closeObserve($result, $status, $failure = null) {
     caseStart([], null);
     $GLOBALS['closeResult'] = $result;
     if ($failure !== null) $GLOBALS['faults']['close'] = $failure;
-    $process = processOpen($pipes, []);
-    [$code, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssProcessCloseExitCode', [$process, $status]);
+    [$code, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssProcessCloseExitCode', [processOpen($pipes, []), $status]);
     return [$code, $caught === $failure, $live, $GLOBALS['events']];
 }
 PHP

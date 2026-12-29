@@ -123,8 +123,8 @@ function pmssJsonDecodeAssoc($payload) { observe(['decode', $payload], null, 'de
 function fioObserve($payload, $rc = 0) {
     $GLOBALS['payload'] = $payload;
     $GLOBALS['rc'] = $rc;
-    $job = ['name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
-    return operationObserve(__NAMESPACE__.'\\fioRun', ['/fixture/data', 4096, 1, $job]);
+    return operationObserve(__NAMESPACE__.'\\fioRun', ['/fixture/data', 4096, 1,
+        ['name' => 'fixture', 'rw' => 'read', 'iodepth' => 1, 'numjobs' => 1, 'direct' => 1]]);
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $valid = '{"jobs":[{"read":{"iops":2}}]}';
