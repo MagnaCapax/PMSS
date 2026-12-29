@@ -59,7 +59,6 @@ PHP));
             $this->pmssRunCaseRowsFixture($this->fixture().'$GLOBALS["retire"] = true;',
                 [false, [], ['dev' => 7, 'ino' => 19]], <<<'PHP'
     $metadata = $case;
-    $GLOBALS['metadata'] = $metadata;
     foreach ([null, 'RuntimeException', 'Error'] as $type) {
         $failure = $type === null ? null : new $type('metadata fault');
         $GLOBALS['faults'] = ['stat' => $failure];
@@ -102,7 +101,7 @@ $identity = ['dev' => 7, 'ino' => 19];
 foreach ([false, [], $identity] as $metadata) foreach ([false, true] as $closed) {
     foreach ([null, new \RuntimeException('metadata fault'), new \Error('metadata fault')] as $statFault) {
         foreach ([null, new \RuntimeException('close fault'), new \Error('close fault')] as $closeFault) {
-            $GLOBALS['metadata'] = $metadata; $GLOBALS['closeResult'] = $closed;
+            $GLOBALS['closeResult'] = $closed;
             $GLOBALS['faults'] = ['stat' => $statFault, 'close' => $closeFault];
             [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
             $expectedFault = $closeFault ?? $statFault;

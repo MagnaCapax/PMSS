@@ -15,10 +15,10 @@ $object = new class {
     public $calls = 0;
     public function __toString(): string { ++$this->calls; return '0'; }
 };
+// Child top-level loop variables already publish inputs to the namespaced shims.
 $valid = true;
 foreach ([null, false, true, 0.0, 4.0, 0.5, INF, -INF, NAN, '', '0', '4', ' 1 ',
     [], [0], new \stdClass(), $object, $stream] as $sample) {
-    $GLOBALS['sample'] = $sample;
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
     $valid = $valid && $result === null && $caught instanceof \RuntimeException
         && $caught->getMessage() === 'Invalid dd read offset'
@@ -35,7 +35,6 @@ PHP));
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach ([[6291457, 4], [7340032, 5], [10485761, 8]] as [$size, $maximum]) {
     foreach ([PHP_INT_MIN, -1, $maximum + 1, PHP_INT_MAX] as $sample) {
-        $GLOBALS['sample'] = $sample;
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume', [$size]);
         $valid = $valid && $result === null && $caught instanceof \RuntimeException
             && $caught->getMessage() === 'Invalid dd read offset'
@@ -50,7 +49,6 @@ PHP)));
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach ([[6291457, 4], [7340032, 5], [10485761, 8]] as [$size, $maximum]) {
     foreach ([0, 1, $maximum] as $sample) {
-        $GLOBALS['sample'] = $sample;
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume', [$size]);
         $valid = $valid && $caught === null && $result === ['rc' => 0, 'mbps' => 2.5, 'secs' => 0.5]
             && $events === array_merge([['random', 0, $maximum]], expectedCompletion($sample));

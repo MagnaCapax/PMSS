@@ -61,10 +61,9 @@ PHP, ['$resolve']
         $this->assertSame(array_fill(0, 108, [$result, $reads]),
             $this->pmssRunCaseRowsFixture($this->fixtureScript(), ['raid10', 'raid0', 'linear'], <<<'PHP'
     // Exercise both present counters and the nonredundant missing-counter fallback.
-    $level = $case;
     foreach (['0', '1', false] as $degraded) {
         foreach (\pmssTestingFieldMutations(['rotational' => "0\n",
-            'array_state' => "clean\n", 'level' => $level."\n", 'degraded' => $degraded],
+            'array_state' => "clean\n", 'level' => $case."\n", 'degraded' => $degraded],
             ['array_state', 'level'], [false, '', ' ', "\n", "\t\r\n", " \t\n \r"]) as [, $metadata]) {
             $rows[] = operationObserve($resolve);
         }
@@ -86,9 +85,8 @@ PHP));
                 : ['md' => ['array_state' => $state, 'degraded' => $count, 'level' => $level], 'ok' => true]);
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixtureScript(), $cases, <<<'PHP'
-    $row = $case;
-    $GLOBALS['metadata'] = ['rotational' => "0\n", 'array_state' => " \t".$row[0]."\r\n",
-        'level' => " \t".$row[1]."\r\n", 'degraded' => $row[2]];
+    $GLOBALS['metadata'] = ['rotational' => "0\n", 'array_state' => " \t".$case[0]."\r\n",
+        'level' => " \t".$case[1]."\r\n", 'degraded' => $case[2]];
     $rows[] = $resolve();
 PHP));
     }

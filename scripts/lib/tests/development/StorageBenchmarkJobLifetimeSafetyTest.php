@@ -24,7 +24,6 @@ PHP));
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (responses() as $response) {
-    $GLOBALS['response'] = $response;
     $GLOBALS['events'] = [];
     $sequence = sequence();
     foreach (['first', 'second', 'third'] as $index => $name) {
@@ -47,7 +46,6 @@ PHP)));
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (responses() as $response) foreach (['first', 'second'] as $stop) {
-    $GLOBALS['response'] = $response;
     $GLOBALS['events'] = [];
     $sequence = sequence();
     $seen = [];
@@ -66,7 +64,6 @@ PHP)));
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (responses() as $response) foreach (['first', 'second'] as $stop) {
-    $GLOBALS['response'] = $response;
     foreach ([new \RuntimeException('consumer fault'), new \Error('consumer fault')] as $failure) {
         [$result, $caught, $events] = operationCaptureObserve(static function () use ($stop, $failure) {
             foreach (sequence() as $name => $result) {
@@ -84,7 +81,6 @@ PHP)));
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (responses() as $response) foreach ([false, true] as $advance) {
-    $GLOBALS['response'] = $response;
     foreach ([new \RuntimeException('suspended fault'), new \Error('suspended fault')] as $failure) {
         $GLOBALS['events'] = [];
         $sequence = sequence();

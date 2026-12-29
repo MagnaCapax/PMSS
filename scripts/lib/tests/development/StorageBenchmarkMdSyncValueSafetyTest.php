@@ -21,9 +21,8 @@ PHP, ['$scan']));
     {
         $this->assertSame(array_fill(0, 25, [null, $this->scanEvents(['md0'])]),
             $this->pmssRunCaseRowsFixture($this->fixture(), self::ACTIONS, <<<'PHP'
-    $action = $case;
-    foreach (["\0".$action, $action."\0", " \0".$action."\0\n", $action."\0suffix",
-        substr($action, 0, 2)."\0".substr($action, 2)] as $raw) {
+    foreach (["\0".$case, $case."\0", " \0".$case."\0\n", $case."\0suffix",
+        substr($case, 0, 2)."\0".substr($case, 2)] as $raw) {
         $GLOBALS['values'] = [$first => $raw];
         $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkMdSyncBusy', ['/fixture/sys/block']);
     }
@@ -37,8 +36,7 @@ PHP));
             $expected = array_merge($expected, array_fill(0, 3, ['md0 '.$action, $this->scanEvents(['md0'])]));
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), self::ACTIONS, <<<'PHP'
-    $action = $case;
-    foreach ([$action, $action."\n", " \t".$action."\r\n"] as $raw) {
+    foreach ([$case, $case."\n", " \t".$case."\r\n"] as $raw) {
         $GLOBALS['values'] = [$first => $raw];
         $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkMdSyncBusy', ['/fixture/sys/block///']);
     }
