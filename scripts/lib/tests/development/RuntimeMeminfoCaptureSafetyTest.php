@@ -10,13 +10,11 @@ class RuntimeMeminfoCaptureSafetyTest extends TextContainerTestCase
 {
     public function testMalformedCapturesCannotSupplyOrOverwriteMemoryCounters(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 $override = true;
 $cases = [null, false, true, 0, 1, 0.5, '2048', [], [1 => 'MemTotal'], [2 => '2048']];
 foreach (\pmssTestingFieldMutations([1 => 'MemTotal', 2 => '2048'], [1, 2],
     [null, false, true, 0, 1, 0.5, [], ['2048']]) as [, $capture]) $cases[] = $capture;
-PHP
-            ."\n".\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach ($cases as $captures) {
     foreach ([
         [['MemTotal: 2048 kB'], [], 0],
@@ -69,10 +67,8 @@ PHP)));
 
     public function testObservationThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 $lines = ['MemTotal: 2048 kB'];
-PHP
-            ."\n".\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (['read', 'match'] as $phase) {
     $expected = [['read', '/fixture/meminfo']];
     if ($phase === 'match') $expected[] = ['match', 'MemTotal: 2048 kB'];

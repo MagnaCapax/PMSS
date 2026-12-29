@@ -18,7 +18,7 @@ class IopingCaptureSafetyTest extends InputObservationTestCase
         foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => '', 'stderr' => $output], ['stdout', 'stderr'],
             [null, false, true, 0, 1.5, [], ['time=1 ms']]) as [, $capture]) $captures[] = $capture;
         $this->assertSame(array_fill(0, count($captures) + 12, [[null, null, null], array_fill(0, 3, self::CALL)]),
-            $this->pmssRunInlinePhpJson($this->fixture().'$captures = '.var_export($captures, true).';'.<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().'$captures = '.var_export($captures, true).';'.\pmssTestingJsonReportSource(<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate();
 $text = \pmssTestingStringableValue('', new \RuntimeException('unexpected text conversion'));
 foreach ([$stream, new \stdClass(), $text] as $value) {
@@ -27,8 +27,6 @@ foreach ([$stream, new \stdClass(), $text] as $value) {
     $captures[] = ['rc' => 0, 'stdout' => $value, 'stderr' => 'time=1 ms'];
     $captures[] = ['rc' => 0, 'stdout' => '', 'stderr' => $value];
 }
-PHP
-            ."\n".\pmssTestingJsonReportSource(<<<'PHP'
 foreach ($captures as $capture) $rows[] = captureObserve($capture);
 \fclose($stream);
 PHP)));
@@ -68,11 +66,9 @@ PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
     {
         $this->assertSame(array_merge(array_merge(...array_fill(0, 3, ['censored time=60000 ms',
             'censored time=60000 ms', null, 'time=2 ms'])), [0]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate('time=1 ms');
 $text = \pmssTestingStringableValue('', new \RuntimeException('unexpected text conversion'));
-PHP
-            ."\n".\pmssTestingJsonReportSource(<<<'PHP'
 foreach ([$stream, new \stdClass(), $text] as $value) {
     foreach ([124, 137, 75] as $status) {
         $GLOBALS['capture'] = ['rc' => $status, 'stdout' => $value, 'stderr' => $value];

@@ -12,10 +12,8 @@ class StorageHealthDeviceCaptureSafetyTest extends InputObservationTestCase
     public function testMalformedContainersCannotInspectOffsetsOrCertifyHealthOrTemperature(): void
     {
         $this->assertSame([array_fill(0, 11, ['UNKNOWN', 2, ['health_unknown', 'pending_sectors']]),
-            array_fill(0, 11, [null, 1, ['nvme_critical_warning']])], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            array_fill(0, 11, [null, 1, ['nvme_critical_warning']])], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $offsets = new \PmssTestingOffsetTrap(new \RuntimeException('Unexpected offset inspection'));
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['smart', 'nvme'] as $kind) {
     $results = [];
     foreach ([null, false, true, 0, 1, 1.5, '', 'capture', new \stdClass,
@@ -29,10 +27,8 @@ PHP)));
     public function testMalformedRequiredCapturesCannotInvokeConversionHooks(): void
     {
         $this->assertSame([array_fill(0, 12, ['UNKNOWN', 2, ['health_unknown', 'pending_sectors']]),
-            array_fill(0, 12, [null, 1, ['nvme_critical_warning']])], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            array_fill(0, 12, [null, 1, ['nvme_critical_warning']])], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $conversion = \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['smart', 'nvme'] as $kind) {
     $results = [];
     foreach ([null, false, true, 0, 1, 1.5, INF, NAN, [], new \stdClass, $conversion] as $value) {
@@ -62,10 +58,8 @@ PHP)));
     public function testAlternateHealthLineRecoversAfterMissingOrMalformedPrimaryCapture(): void
     {
         $this->assertSame(array_fill(0, 5, ['OK', 2, ['pending_sectors']]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $firstOnly = true;
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, [], [1 => null], [1 => false], [1 => new \stdClass]] as $capture) $rows[] = parseObserve('smart');
 PHP)));
     }

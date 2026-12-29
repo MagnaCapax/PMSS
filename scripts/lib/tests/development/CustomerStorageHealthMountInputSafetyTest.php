@@ -45,7 +45,7 @@ PHP, [], 'conversion fault', '[count($rows) > 0, !in_array(false, $rows, true), 
 
     public function testValidObservationsRetainFallbacksPathsAndFirstHomeSelection(): void
     {
-        $this->assertSame(array_fill(0, 20, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 20, true), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $row = '/dev/md1 /home ext4 rw 0 0';
 $cases = [
     [[$row], false, 'md1', '/dev/md1'],
@@ -58,8 +58,6 @@ $cases = [
     [[$row], '', 'md1', '/dev/md1'],
     [[$row], '0', 'md1', '/dev/md1'],
 ];
-PHP
-            ."\n".\pmssTestingJsonReportSource(<<<'PHP'
 foreach ($cases as [$mounts, $canonical, $expected, $source]) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', ['/fixture/mounts'])
         === [$expected, [['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES], ['canonical', $source]]];

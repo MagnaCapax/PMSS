@@ -10,10 +10,8 @@ class RuntimeSizeCaptureSafetyTest extends TextContainerTestCase
 {
     public function testMalformedCaptureContainersAndMissingFieldsRemainUnavailable(): void
     {
-        $this->assertSame(array_fill(0, 12, null), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 12, null), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $override = true;
-PHP
-            ."\n".\pmssTestingJsonReportSource(<<<'PHP'
 $offsets = new \PmssTestingOffsetTrap(new \RuntimeException('Unexpected offset inspection'));
 foreach ([null, false, true, 1, 1.5, '1M', [], [1 => '1'], [2 => 'M'],
     new \ArrayObject([1 => '1', 2 => 'M']), $offsets, new \stdClass()] as $captures) {
@@ -24,10 +22,8 @@ PHP)));
 
     public function testMalformedMagnitudeAndUnitFieldsCannotBecomeSizes(): void
     {
-        $this->assertSame(array_fill(0, 18, null), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 18, null), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $override = true;
-PHP
-            ."\n".\pmssTestingJsonReportSource(<<<'PHP'
 foreach (\pmssTestingFieldMutations([1 => '1', 2 => 'M'], [1, 2],
     [null, false, true, 0, 1, 1.5, [], ['1'], ['unit' => 'M']]) as [, $captures]) {
     $rows[] = pmssParseSizeToBytes('1M');
@@ -51,10 +47,8 @@ PHP));
 
     public function testUnknownTextUnitsCannotAuthorizeUnscaledSizes(): void
     {
-        $this->assertSame(array_fill(0, 15, null), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 15, null), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $override = true;
-PHP
-            ."\n".\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['B', 'KB', 'MiB', 'Z', 'mib', ' K', 'K ', ' ', '0', '1', "\0", "M\0", "\0M", "M\n", 'M/G'] as $unit) {
     $captures = [1 => '2', 2 => $unit];
     $rows[] = pmssParseSizeToBytes('2M');

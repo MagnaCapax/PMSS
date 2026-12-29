@@ -11,10 +11,8 @@ final class SystemdPropertyDecodedCaptureSafetyTest extends TextContainerTestCas
 {
     public function testMalformedTrailingCapturesKeepTheUnavailableResult(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 $override = true;
-PHP
-            ."\n".\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach ([null, false, true, 0, 1, 0.5, '12', [], [0 => '12'],
     [1 => null], [1 => false], [1 => 12], [1 => 1.5], [1 => []]] as $captures) {
     $valid = $valid && pmssSystemdPropertyTrailingInt('8:0 12') === null;
@@ -24,10 +22,8 @@ PHP)));
 
     public function testMalformedDurationCapturesCannotPublishPartialSumsOrQuotas(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 $override = true;
-PHP
-            ."\n".\pmssTestingBooleanChecksSource(<<<'PHP'
 $bad = [null, false, true, 0, 1, 0.5, '500ms', [], [1 => '500'], [2 => 'ms'],
     [1 => null, 2 => 'ms'], [1 => 500, 2 => 'ms'], [1 => [], 2 => 'ms'],
     [1 => '500', 2 => false], [1 => '500', 2 => []], [1 => '500', 2 => 'unknown']];
@@ -46,12 +42,10 @@ PHP)));
 
     public function testIncompleteDurationExtractionCannotPublishSumsOrQuotas(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $override = true;
 $first = [1 => '1', 2 => 's'];
 $last = [1 => '500', 2 => 'ms'];
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Native extraction reports two components; fewer or extra rows cannot certify that duration.
 foreach ([[], [$first], [$last], [$first, $last, $first], [$last, $first, $last],
     [$first, $first, $last, $last]] as $index => $captures) {
@@ -63,10 +57,8 @@ PHP)));
 
     public function testMalformedDurationMagnitudesCannotPublishSumsOrQuotas(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $override = true;
-PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Neither numeric prefixes nor negative components may reduce or fabricate a usable quota.
 foreach (['', 'not-a-number', '500suffix', '-1', '-0.5', '1e9999'] as $index => $number) {
     $captures = [[1 => '1', 2 => 's'], [1 => $number, 2 => 'ms']];

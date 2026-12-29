@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+Nine capture/reader suites fold nineteen fixture preambles into their existing
+row/boolean scenario assemblers, removing newline-only source boundaries. Empty
+accumulators initialize before independent input construction; setup still precedes
+every observation. Cases, assertions, cleanup and test names remain unchanged.
+Runtime LOC delta: 0; test PHP delta: -38; behavior concepts delta: 0; source
+assembly boundaries delta: -19. Devbox checks changed-file PHP syntax; execution
+stays on the testing VM/CI. Shared helpers, cooling files and the harness are unchanged.
+
 Six ruTorrent delivery suites share `testing/RutorrentMaintenanceTestCase.php`
 for temporary account files, maintained browser scripts, missing/link/custom
 guards and repeat-write callbacks. Expected bytes and browser/RPC assertions

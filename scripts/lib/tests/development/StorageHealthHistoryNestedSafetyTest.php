@@ -36,10 +36,8 @@ PHP));
 
     public function testNonnumericFilesystemBytesCannotReplaceUsableHistory(): void
     {
-        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $first = ['kind' => 'fs', 'device' => '/fixture/mount'];
-PHP
-            ."\n".\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['', 'not-a-number', '1GB', '12suffix', '0x10', '1 2'] as $value) {
     $GLOBALS['entries'] = [$first, $first + ['metrics' => ['free_bytes' => $value]]];
     $rows[] = pmssStorageHealthReadLastEntries('/fixture/history.jsonl') === ['fs::/fixture/mount' => $first];

@@ -29,10 +29,8 @@ PHP));
 
     public function testMissingAndNonTextRequiredFieldsRetainUnavailableResults(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 $object = \pmssTestingStringableValue('', new \Error('unexpected conversion'));
-PHP
-            ."\n".\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (['bitmap' => [1 => 'Internal'], 'members' => [1 => '2', 2 => '2', 3 => 'UU'],
     'array' => [1 => 'md1', 2 => 'active', 3 => 'raid1', 4 => '[2/1] [U_]'],
     'activity' => [1 => 'recovery']] as $target => $base) {

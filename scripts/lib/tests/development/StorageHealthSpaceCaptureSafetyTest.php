@@ -10,10 +10,8 @@ class StorageHealthSpaceCaptureSafetyTest extends TextContainerTestCase
 {
     public function testMalformedCaptureContainersRetainUnavailableResult(): void
     {
-        $this->assertSame(array_fill(0, 9, null), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame(array_fill(0, 9, null), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $override = true;
-PHP
-            ."\n".\pmssTestingJsonReportSource(<<<'PHP'
 foreach ([null, false, true, 0, 1.5, '4096', [], [0 => 'unused'], new \stdClass()] as $captures) {
     $rows[] = pmssStorageHealthSpaceParse('4096 1000 200 100 1000 900');
 }
@@ -22,11 +20,9 @@ PHP)));
 
     public function testEveryRequiredCounterRejectsMissingOrNonTextCaptures(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $override = true;
 $base = [0 => 'unused', 1 => '4096', 2 => '1000', 3 => '200', 4 => '100', 5 => '1000', 6 => '900'];
-PHP
-            ."\n".\pmssTestingJsonReportSource(<<<'PHP'
 foreach (range(1, 6) as $field) {
     $captures = $base;
     unset($captures[$field]);
