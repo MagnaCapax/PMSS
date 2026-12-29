@@ -1064,6 +1064,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   cumulative runtime LOC delta 0; concepts delta 0. Only this record changed;
   documentation whitespace review applies, with tests left to the testing VM/CI.
 
+  The 2026-12-29 mode-4 devbox recheck at `3b25a89a2` compared significant-line
+  windows across 2,655 tracked source files, including extensionless PHP/shebang
+  commands, outside selected bundled and protected harness trees. A ten-line
+  variable-normalized pass over 2,645 PHP/shell/JavaScript files found three overlapping three-file groups in
+  these facades; shorter windows and advisory function fingerprints also found
+  test scaffolding. Fixture review found existing shared assemblers and distinct
+  namespace-encoding and report-before-cleanup requirements. These comparisons
+  do not prove equivalence or exclude other duplication. ADR 0322 and
+  `PanelFacadeLoaderCompatibilityTest` retain the delivery prerequisite and
+  absent-batch-API contract, triggering the architectural stop. Consolidation
+  remains unmet: cumulative runtime LOC delta 0; concepts delta 0. Only this
+  record changed; whitespace review applies, and tests stay on the testing VM/CI.
+
 ## Recently Completed
 
 - Single-run locking for updates is implemented (lock + JSON events) in `ab31f8b`.
