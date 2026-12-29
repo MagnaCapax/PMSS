@@ -40,8 +40,7 @@ PHP);
 
     public function testOnlyIntegerZeroStatusAuthorizesNativeTextResults(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixtureScript(), <<<'PHP'
 foreach (['', '0', 'ignored output', " \t\r\n", "ignored\0output"] as $result) {
     foreach ([null, false, true, 0, 1, 3, 127, -1, '0', 0.0, [], new \stdClass()] as $status) {
         foreach (['is-active', 'is-enabled'] as $action) {
@@ -53,13 +52,12 @@ foreach (['', '0', 'ignored output', " \t\r\n", "ignored\0output"] as $result) {
 $GLOBALS['assignStatus'] = false;
 if (pmssSystemdUnitQuietStatus('is-active', 'fixture.service') !== false) $rows[] = 'missing status';
 restore_error_handler();
-PHP)));
+PHP);
     }
 
     public function testWrappersPreserveActionsUnitBytesAndProbeOrder(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixtureScript(), <<<'PHP'
 foreach (['pmssSystemdUnitIsActive' => 'is-active', 'pmssSystemdUnitIsEnabled' => 'is-enabled'] as $name => $action) {
     foreach (['fixture.service', ' fixture@unit.timer ', 'fixture'] as $unit) foreach ([0, 3] as $status) {
         if (operationObserve(__NAMESPACE__.'\\'.$name, [$unit]) !== [$status === 0, [
@@ -67,13 +65,12 @@ foreach (['pmssSystemdUnitIsActive' => 'is-active', 'pmssSystemdUnitIsEnabled' =
         ]]) $rows[] = [$name, $unit, $status];
     }
 }
-PHP)));
+PHP);
     }
 
     public function testRejectedGatesKeepNullWithoutExecution(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixtureScript(), <<<'PHP'
 foreach ([
     ['restart', 'fixture.service', true, []], ['is-active ', 'fixture.service', true, []],
     ['is-active', 'fixture.service', false, [['runtime', '/run/systemd/system']]],
@@ -84,17 +81,16 @@ foreach ([
 ] as $index => [$action, $unit, $available, $events]) {
     if (operationObserve(__NAMESPACE__.'\\pmssSystemdUnitQuietStatus', [$action, $unit]) !== [null, $events]) $rows[] = $index;
 }
-PHP)));
+PHP);
     }
 
     public function testObservationFaultsKeepTheirOriginalIdentity(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixtureScript(), <<<'PHP'
 foreach (operationFaultRows(array_fill_keys(['runtime', 'execute'], 'observation fault'),
     __NAMESPACE__.'\\pmssSystemdUnitQuietStatus', ['is-active', 'fixture.service']) as [$result, $identity]) {
     if ($result !== null || !$identity) $rows[] = 'observation fault';
 }
-PHP)));
+PHP);
     }
 }

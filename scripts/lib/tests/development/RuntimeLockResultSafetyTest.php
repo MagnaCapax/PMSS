@@ -35,7 +35,7 @@ PHP);
     /** Valid acquired streams transfer unchanged, without invoking skip handling or closing. */
     public function testLiveStreamsRetainIdentityContentsAndOwnership(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 $GLOBALS['lockResult'] = \pmssTestingMemoryStreamCreate('previous pid');
 try {
     foreach ([null, static function ($path) { return observe(['callback', $path], $GLOBALS['lockResult'], 'callback'); }] as $acquire) {
@@ -47,7 +47,7 @@ try {
         \rewind($handle);
     }
 } finally { \fclose($GLOBALS['lockResult']); }
-PHP)));
+PHP);
     }
 
     /** Failed or malformed PID lookup must preserve both bytes and the caller's current offset. */
@@ -70,7 +70,7 @@ PHP);
     /** Positive native PIDs keep decimal bytes without a newline and preserve caller ownership. */
     public function testNativePidsRetainPayloadReplacement(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach ([1, 123, 123456, PHP_INT_MAX] as $pid) {
     $handle = \pmssTestingMemoryStreamCreate('previous longer pid');
     try {
@@ -81,7 +81,7 @@ foreach ([1, 123, 123456, PHP_INT_MAX] as $pid) {
         if (stream_get_contents($handle) !== (string) $pid) $rows[] = 'bytes';
     } finally { \fclose($handle); }
 }
-PHP)));
+PHP);
     }
 
     /** Observation failures propagate unchanged before skip callbacks or payload mutation. */

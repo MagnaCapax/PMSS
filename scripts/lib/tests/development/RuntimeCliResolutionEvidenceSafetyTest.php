@@ -68,7 +68,7 @@ PHP);
 
     public function testValidCanonicalPathsKeepExactBytesAndContainment(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach (['/fixture/canonical', '/fixture/canonical space', '/fixture/canonical/'] as $base) {
     foreach (['util/target.php', 'util/target space.php'] as $relative) {
         $script = rtrim($base, '/').'/'.$relative;
@@ -86,6 +86,6 @@ foreach (['', "\0/fixture/base"] as $invalid) {
     if (resolveObserve($invalid) !== ['Unsafe CLI entrypoint base directory', []]) $rows[] = 'base input';
     if (resolveObserve($invalid, '../target.php') !== ['Unsafe CLI entrypoint relative path', []]) $rows[] = 'relative precedence';
 }
-PHP)));
+PHP);
     }
 }

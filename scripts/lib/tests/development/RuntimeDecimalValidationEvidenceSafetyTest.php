@@ -30,7 +30,7 @@ PHP);
     /** Preserve each reader's existing grammar instead of making their conversion policies identical. */
     public function testNativeBooleansKeepDistinctWhitespaceAndOverflowPolicies(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach ([['0', 0, 0, 0], ['000', 0, 0, 0], ['0012', 12, 12, 12],
     [(string) PHP_INT_MAX, PHP_INT_MAX, PHP_INT_MAX, PHP_INT_MAX],
     ['000'.PHP_INT_MAX, PHP_INT_MAX, PHP_INT_MAX, PHP_INT_MAX],
@@ -44,13 +44,13 @@ foreach ([['0', 0, 0, 0], ['000', 0, 0, 0], ['0012', 12, 12, 12],
     if ([pmssUnsignedDecimalIntParse($raw), pmssUnsignedDecimalIntParse($raw, true),
         pmssEnvReadDigits('PMSS_TEST_DECIMAL')] !== [$exact, $normalized, $environment]) $rows[] = $raw;
 }
-PHP)));
+PHP);
     }
 
     /** Refusal must not catch validation faults or replace their original objects. */
     public function testValidatorFaultsRetainIdentityAndObservationOrder(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 $raw = '0012';
 foreach (['pmssUnsignedDecimalIntParse', 'pmssEnvReadDigits'] as $reader) {
     // Only the environment reader acquires text before validation.
@@ -61,7 +61,7 @@ foreach (['pmssUnsignedDecimalIntParse', 'pmssEnvReadDigits'] as $reader) {
         if (!$identity || $events !== $expected) $rows[] = ['fault', $reader];
     }
 }
-PHP)));
+PHP);
     }
 
     /** Intercept scripts/lib/runtime/environment.php and values.php without process-environment changes. */

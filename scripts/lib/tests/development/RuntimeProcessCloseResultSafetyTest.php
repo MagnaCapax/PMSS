@@ -22,8 +22,7 @@ PHP);
     /** Native close codes retain precedence; only native -1 permits an already observed integer fallback. */
     public function testNativeCodesAndStatusFallbackKeepTheirPrecedence(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson(
-            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach ([-1, 0, 7, 255, PHP_INT_MAX] as $code) foreach ([null, false, 'status', [], ['exitcode' => null], ['exitcode' => false],
     ['exitcode' => true], ['exitcode' => '0'], ['exitcode' => 7.0], ['exitcode' => -1],
     ['exitcode' => 0], ['exitcode' => 7], ['exitcode' => PHP_INT_MAX]] as $index => $status) {
@@ -31,7 +30,7 @@ foreach ([-1, 0, 7, 255, PHP_INT_MAX] as $code) foreach ([null, false, 'status',
     $expected = $code === -1 && is_int($fallback) && $fallback >= 0 ? $fallback : $code;
     if (closeObserve($code, $status) !== [$expected, true, false, ['close']]) $rows[] = [$code, $index];
 }
-PHP)));
+PHP);
     }
 
     /** A close throwable still propagates unchanged after the shim releases its fake process stream. */

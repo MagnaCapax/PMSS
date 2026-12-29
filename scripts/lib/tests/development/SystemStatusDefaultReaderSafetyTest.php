@@ -41,41 +41,41 @@ PHP);
     public function testTextKeepsExactBytesIncludingCallerValidatedCorruption(): void
     {
         // Report assembly owns NUL rejection; the reader must not trim or normalize its evidence.
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixtureScript(), <<<'PHP'
 foreach (['', '0', 'bookworm', " \tbookworm\r\n", 'relative/target', "/fixture/quote'target", "\0bookworm\0"] as $response) {
     foreach (['readFile', 'readLink'] as $kind) {
         if (runObserve($kind, $response) !== [$response, [[$kind, '/fixture/value']]]) $rows[] = [$kind, $response];
     }
 }
-PHP)));
+PHP);
     }
 
     public function testUnusablePathsSkipBothNativeReaders(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixtureScript(), <<<'PHP'
 $GLOBALS['faults']['read'] = new \Error('unexpected read');
 foreach (array_merge([''], iterator_to_array(\pmssTestingNulInsertions('/fixture/value'))) as $path) {
     foreach (['readFile', 'readLink'] as $kind) {
         if (runObserve($kind, 'bookworm', $path) !== ['', []]) $rows[] = [$kind, $path];
     }
 }
-PHP)));
+PHP);
     }
 
     public function testUsableSelectorsKeepExactBytesAndSingleRead(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixtureScript(), <<<'PHP'
 foreach (['/fixture/value', 'relative/value', '/', '0', ' ', " /fixture/value\n", "/fixture/quote'value"] as $path) {
     foreach (['readFile', 'readLink'] as $kind) {
         if (runObserve($kind, 'bookworm', $path) !== ['bookworm', [[$kind, $path]]]) $rows[] = [$kind, $path];
     }
 }
-PHP)));
+PHP);
     }
 
     public function testReadFaultsKeepTheirOriginalIdentity(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixtureScript(), <<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $class) {
     foreach (['readFile', 'readLink'] as $kind) {
         $fault = $GLOBALS['faults']['read'] = new $class('read fault');
@@ -85,13 +85,13 @@ foreach ([\RuntimeException::class, \Error::class] as $class) {
         }
     }
 }
-PHP)));
+PHP);
     }
 
     public function testInjectedReadersRetainTheirOwnInputAndOutputPolicy(): void
     {
         // Overrides bypass native reads and remain responsible for their selectors and result types.
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixtureScript(), <<<'PHP'
 $GLOBALS['faults']['read'] = new \Error('unexpected native read');
 foreach (['readFile', 'readLink'] as $kind) {
     $value = new \stdClass();
@@ -101,6 +101,6 @@ foreach (['readFile', 'readLink'] as $kind) {
     }
     if (pmssStatusContextResolve([$kind => $read])[$kind] !== $read) $rows[] = $kind;
 }
-PHP)));
+PHP);
     }
 }

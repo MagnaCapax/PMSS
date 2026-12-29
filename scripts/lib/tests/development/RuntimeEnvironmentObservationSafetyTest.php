@@ -39,7 +39,7 @@ PHP);
     /** Defaults remain verbatim; native text retains the existing trim policy, including NUL handling. */
     public function testTrimmedTextAndUnsetObservationsKeepDefaultAndWhitespaceRules(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixtureScript(), <<<'PHP'
 foreach ([[false, ' default '], ['', ' default '], [" \t\r\n", ' default '],
     ['0', '0'], [' 0012 ', '0012'], [' /fixture/path/ ', '/fixture/path/'],
     ["a\nb", "a\nb"], ["\0value\0", 'value'], ["a\0b", "a\0b"]] as [$value, $expected]) {
@@ -48,13 +48,13 @@ foreach ([[false, ' default '], ['', ' default '], [" \t\r\n", ' default '],
     if (operationObserve(__NAMESPACE__.'\\pmssEnvTrimmed', ['PMSS_TEST_OBSERVATION', ' default '])
         !== [$expected, $events]) $rows[] = $value;
 }
-PHP)));
+PHP);
     }
 
     /** The raw-digit reader deliberately differs from the range-checked decimal parser. */
     public function testDigitTextKeepsRawGrammarZeroLeadingZeroesAndSaturation(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixtureScript(), <<<'PHP'
 foreach ([[false, null], ['', null], ['0', 0], ['000', 0], ['0012', 12],
     [(string) PHP_INT_MAX, PHP_INT_MAX], [str_repeat('9', 40), PHP_INT_MAX],
     [' 12', null], ['12 ', null], ['-1', null], ['+1', null], ['1.5', null],
@@ -64,13 +64,13 @@ foreach ([[false, null], ['', null], ['0', 0], ['000', 0], ['0012', 12],
     if (operationObserve(__NAMESPACE__.'\\pmssEnvReadDigits', ['PMSS_TEST_OBSERVATION'])
         !== [$expected, $events]) $rows[] = $value;
 }
-PHP)));
+PHP);
     }
 
     /** The type guard must not catch acquisition faults or replace a decoder's original throwable. */
     public function testAcquisitionAndDecoderThrowablesRetainIdentityAndStopTheTrace(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixtureScript(), <<<'PHP'
 $value = '123';
 foreach (['pmssEnvTrimmed' => 'trim', 'pmssEnvReadDigits' => 'digits'] as $reader => $decoder) {
     foreach (['get', $decoder] as $stage) {
@@ -82,6 +82,6 @@ foreach (['pmssEnvTrimmed' => 'trim', 'pmssEnvReadDigits' => 'digits'] as $reade
         }
     }
 }
-PHP)));
+PHP);
     }
 }

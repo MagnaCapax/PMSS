@@ -35,7 +35,7 @@ PHP);
     /** Keep whitespace normalization, leading zeroes, raw corruption checks and exact integer bounds. */
     public function testNativeFileResultsKeepStringAndIntegerPoliciesDistinct(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach ([[null, null, 97], ['', null, 97], [' ', null, 97], ['0', '0', 0], ['000', '000', 0],
     ['0012', '0012', 12], [" \t0012\r\n", '0012', 12],
     [(string) PHP_INT_MAX, (string) PHP_INT_MAX, PHP_INT_MAX],
@@ -45,13 +45,13 @@ foreach ([[null, null, 97], ['', null, 97], [' ', null, 97], ['0', '0', 0], ['00
     if ([pmssReadRegularFileDigits('/fixture/counter'), pmssReadRegularFileInt('/fixture/counter', 97)]
         !== [$digits, $integer]) $rows[] = $index;
 }
-PHP)));
+PHP);
     }
 
     /** Defaults require native false, while overflow remains unavailable even with a default. */
     public function testNativeSystemdResultsKeepDefaultsAndUnitGrammar(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach ([['0', 0], ['0012', 12], [12, 12], [true, 1], [false, 97], ['', 97], ['bad', 97],
     [' 12 ', 97], [(string) PHP_INT_MAX, PHP_INT_MAX], [PHP_INT_MAX.'0', null], ["12\0", null]] as [$raw, $value]) {
     if (pmssMapSystemdIntProperties(['Count' => $raw], ['Count' => 'count'], ['Count' => 97])
@@ -62,25 +62,25 @@ foreach ([['0', 0.0], ['0012', 12.0], [" \t12\r\n", 12.0], ['1us', 1.0], ['1.5ms
     ['-1', null], ['1.5', null], ['bad', null], ["12\0", null], [str_repeat('9', 400), null]] as [$raw, $value]) {
     if (pmssSystemdTimeSpanUsec($raw) !== $value) $rows[] = 'duration';
 }
-PHP)));
+PHP);
     }
 
     /** Raw corruption and missing reads must short-circuit before the validator. */
     public function testUnavailableFileBytesDoNotReachValidation(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach ([null, "\0".'12', "12\0", "1\0".'2'] as $raw) {
     if (operationObserve(__NAMESPACE__.'\\pmssReadRegularFileDigits', ['/fixture/counter']) !== [null, ['read']]) {
         $rows[] = 'unexpected validation';
     }
 }
-PHP)));
+PHP);
     }
 
     /** Both throwable families retain identity; no fallback may swallow a validator fault. */
     public function testValidatorFaultsPropagateUnchanged(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach ([['pmssReadRegularFileDigits', ['/fixture/counter'], ['read', ['digits', '0012']]],
     ['pmssReadRegularFileInt', ['/fixture/counter', 97], ['read', ['digits', '0012']]],
     ['pmssMapSystemdIntProperties', [['Count' => '0012'], ['Count' => 'count'], ['Count' => 97]], [['digits', '0012']]],
@@ -90,7 +90,7 @@ foreach ([['pmssReadRegularFileDigits', ['/fixture/counter'], ['read', ['digits'
         if (!$identity || $events !== $expected) $rows[] = ['fault', $reader];
     }
 }
-PHP)));
+PHP);
     }
 
     /** Export the real readers from filesystemRead.php and systemdProperties.php beside memory-only shims. */

@@ -51,7 +51,7 @@ PHP);
 
     public function testNativeDiscoveryRetainsInfoReadOrderAndMissingFallback(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach ([[], ['.', '..'], ['md2-8'], ['md1-8', 'md1-9'], ['md1-8', 'md1-8'],
     ['md1-8'], [9 => 'md1-8', 2 => 'md11-8']] as $index => $entries) {
     $events = discoveryEvents();
@@ -62,7 +62,7 @@ foreach ([[], ['.', '..'], ['md2-8'], ['md1-8', 'md1-9'], ['md1-8', 'md1-8'],
     }
     if (readObserve($entries) !== [$expected, $events]) $rows[] = $index;
 }
-PHP)));
+PHP);
     }
 
     /** Load scripts/lib/systemStats/observe.php beside synthetic discovery reads and the real selector. */
