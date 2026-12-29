@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 final class MediaStackBootInputSafetyTest extends InputObservationTestCase
 {
@@ -14,13 +15,11 @@ final class MediaStackBootInputSafetyTest extends InputObservationTestCase
 function file_get_contents($path) { return observe($path, $GLOBALS['raw'], 'read'); }
 PHP
             )
-            .'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$results = [];
+            .'$cases = '.var_export($cases, true).';'.\pmssTestingJsonReportSource(<<<'PHP'
 foreach ($cases as [$reader, $path, $raw]) {
     $results[] = operationObserve(__NAMESPACE__.'\\'.$reader, $path === null ? [] : [$path]);
 }
-echo json_encode($results, JSON_PRESERVE_ZERO_FRACTION);
-PHP);
+PHP, '$results, JSON_PRESERVE_ZERO_FRACTION', '$results = [];'));
     }
 
     public function testMalformedPathsNeverReachFileIo(): void

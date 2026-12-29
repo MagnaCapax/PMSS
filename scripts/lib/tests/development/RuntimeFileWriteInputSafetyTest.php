@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 class RuntimeFileWriteInputSafetyTest extends CaseRowsTestCase
@@ -82,17 +83,15 @@ PHP));
             $expected[] = [null, true, [['callback', '/fixture/output', $bytes, 2]]];
         }
         // The shared fault matrix runs both RuntimeException and Error with exact object identity.
-        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($this->writeFixture().<<<'PHP'
-$argumentSets = [];
+        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($this->writeFixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['', 'payload', "raw\0bytes"] as $bytes) {
     foreach ([null, $writer] as $callback) {
         $argumentSets[] = ['/fixture/output', $bytes, FILE_APPEND | LOCK_EX, $callback];
     }
 }
 $result = 0;
-echo json_encode(\PMSS\Testing\ProcessFixture\operationFaultArgumentRows(['write' => 'write fault'],
-    __NAMESPACE__.'\\pmssFileWriteComplete', $argumentSets));
-PHP));
+PHP, '\\PMSS\\Testing\\ProcessFixture\\operationFaultArgumentRows([\'write\' => \'write fault\'],
+    __NAMESPACE__.\'\\\\pmssFileWriteComplete\', $argumentSets)', '$argumentSets = [];')));
     }
 
     /** Intercept the native writer and callback so no target path is ever written. */

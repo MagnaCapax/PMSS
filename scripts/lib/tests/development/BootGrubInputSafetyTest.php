@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 class BootGrubInputSafetyTest extends LibraryFixtureTestCase
 {
@@ -38,8 +39,7 @@ PHP
             $valid[] = [[[], 0, [['file', $path], ['size', $path],
                 ['read', [$path, false, null, 0, 16777217]]]], 42, [['file', $path], ['read', [$path]]]];
         }
-        $this->assertSame([$invalid, $valid], $this->pmssRunInlinePhpJson($this->fixture(<<<'PHP'
-$invalid = $valid = [];
+        $this->assertSame([$invalid, $valid], $this->pmssRunInlinePhpJson($this->fixture(\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['', "\0", "\0/fixture/log", "/fixture/lo\0g", "/fixture/log\0",
     null, false, true, 0, 1.5, [], new \stdClass()] as $path) {
     $GLOBALS['calls'] = [];
@@ -55,8 +55,7 @@ foreach (['/fixture/log', 'relative/log', '0', '/fixture/log space', "/fixture/l
     $GLOBALS['text'] = "btime 42\n";
     $valid[] = [$log, pmssBootGrubBootEpoch($path), $GLOBALS['calls']];
 }
-echo json_encode([$invalid, $valid]);
-PHP)));
+PHP, '[$invalid, $valid]', '$invalid = $valid = [];'))));
     }
 
     public function testLogReadLimitsAndCorruptObservationsUseUnusableResults(): void
@@ -101,8 +100,7 @@ PHP)));
             $expected[] = [$epoch, [['file', '/fixture/stat'], ['read', ['/fixture/stat']]]];
         }
         $this->assertSame([$expected, 'skip', ['[SKIP] GRUB boot-safety check: boot time unreadable']],
-            $this->pmssRunInlinePhpJson($this->fixture(<<<'PHP'
-$results = [];
+            $this->pmssRunInlinePhpJson($this->fixture(\pmssTestingJsonReportSource(<<<'PHP'
 foreach ([false, '', "cpu 1\n", "\0btime 42\n", "cpu\0 1\nbtime 42\n", "btime 42\n\0",
     "btime 42\n", "cpu 1\nbtime\t42\nprocesses 9\n"] as $text) {
     $GLOBALS['calls'] = [];
@@ -113,7 +111,6 @@ $messages = [];
 $status = pmssBootGrubStaleCoreImgCheck(static function ($message) use (&$messages) {
     $messages[] = $message;
 }, ['/fixture/log'], '/fixture/stat');
-echo json_encode([$results, $status, $messages]);
-PHP)));
+PHP, '[$results, $status, $messages]', '$results = [];'))));
     }
 }

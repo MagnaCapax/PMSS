@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/arrRootGuard.php';
 
@@ -48,8 +49,7 @@ PHP));
         $this->assertSame([0, [['scan', ['/proc', '/opt', '/proc/net']]], 1, [
             ['scan', ['/proc', '/opt', '/proc/net']], ['pgid', 201], ['kill', -201, 9],
             ['log', '###PMSS_ROOT_GUARD_ALERT action=killed pid=201 uid=0 app=Radarr exe=/opt/Radarr/app predicate=uid0'],
-        ]], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$processes = [];
+        ]], $this->pmssRunInlinePhpJson($this->fixtureScript().\pmssTestingJsonReportSource(<<<'PHP'
 $log = static function ($message) { $GLOBALS['events'][] = ['log', $message]; };
 $empty = pmssRootGuardAuditAndKill($log);
 $emptyEvents = $events;
@@ -57,8 +57,7 @@ $events = [];
 $processes = [201 => ['app' => 'Radarr', 'uid' => 0, 'exe' => '/opt/Radarr/app', 'action' => 'kill', 'predicate' => 'uid0']];
 $hasPgid = true; $pgid = 201; $result = true;
 $count = pmssRootGuardAuditAndKill($log);
-echo json_encode([$empty, $emptyEvents, $count, $events]);
-PHP));
+PHP, '[$empty, $emptyEvents, $count, $events]', '$processes = [];')));
     }
 
     /** Strict identity authorizes the negative PID; all other observations retain direct-PID signaling. */

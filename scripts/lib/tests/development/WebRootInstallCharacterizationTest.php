@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 /** Characterize streamed web-root installation commands, bytes and accounting. */
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once dirname(__DIR__, 2).'/update/users/webRootReconcile.php';
 
 class WebRootInstallCharacterizationTest extends FunctionObservationTestCase
@@ -42,8 +43,7 @@ function pmssUserWebRootMigrationRun($user, $home, $paths, $command, $content) {
     if ($GLOBALS['mode'] === 'run-throw') throw $GLOBALS['fault'];
     return $GLOBALS['mode'] !== 'refused';
 }
-PHP, []).<<<'PHP'
-$results = [];
+PHP, []).\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['success', 'refused', 'missing', 'no-account', 'read-throw', 'run-throw'] as $mode) {
     foreach (['', "panel\0\xff\n"] as $body) foreach ([false, true] as $noReplace) {
         foreach ([\RuntimeException::class, \Error::class] as $kind) {
@@ -68,8 +68,7 @@ $GLOBALS['mode'] = 'success'; $GLOBALS['body'] = ''; $GLOBALS['events'] = [];
 $stats = null;
 $ok = pmssUserWebRootReconcileInstallFile('/fixture/skel/panel.php', '/fixture/home/www/panel.php',
     0755, false, $stats, 'fixtur01', '/fixture/home');
-echo json_encode([$results, [$ok, $stats]]);
-PHP);
+PHP, '[$results, [$ok, $stats]]', '$results = [];'));
         $this->assertSame([[true, null], 48], [$withoutStats, count($rows)]);
         foreach ($rows as [$mode, $body, $noReplace, $result, $stats, $events, $caught]) {
             $throws = in_array($mode, ['read-throw', 'run-throw'], true);

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../network/portHolder.php';
 
 final class NetworkPortHolderTest extends LibraryFixtureTestCase
@@ -65,10 +66,8 @@ final class NetworkPortHolderTest extends LibraryFixtureTestCase
 function file_get_contents($path) { $GLOBALS['reads'][] = $path; return substr($path, -1) === '6' ? false : 'fixture'; }
 $reads = [];
 PHP
-        ).<<<'PHP'
-$results = [];
+        ).\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['tcp', 'tcp', 'tcp6', 'tcp6', '../tcp', 'udp'] as $family) $results[] = pmssNetworkPortSocketTableRead($family);
-echo json_encode([$results, $reads]);
-PHP));
+PHP, '[$results, $reads]', '$results = [];')));
     }
 }

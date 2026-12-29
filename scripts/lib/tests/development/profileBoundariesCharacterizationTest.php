@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 
 /** Lock profiling bytes and event order without running commands or publishing reports. */
@@ -92,15 +93,13 @@ PHP
 
     public function testBatchKeepsArgumentsFallbacksAndInvocationOrder(): void
     {
-        $result = $this->fixture(<<<'PHP'
-$calls = [];
+        $result = $this->fixture(\pmssTestingJsonReportSource(<<<'PHP'
 $callable = static function (...$args) use (&$calls) { $calls[] = $args; return false; };
 pmssRunProfiledCallableBatch([
     ['first', $callable], ['second', $callable, null], ['third', $callable, 'ignored'],
     [4, $callable, ['argument', 7], 'soft_fail'], ['last', $callable, []],
 ]);
-echo json_encode([$calls, array_column($GLOBALS['PMSS_PROFILE'], 'description')]);
-PHP
+PHP, '[$calls, array_column($GLOBALS[\'PMSS_PROFILE\'], \'description\')]', '$calls = [];')
         );
         $this->assertSame([[[], [], [], ['argument', 7], []], ['first', 'second', 'third', '4', 'last']], $result);
     }

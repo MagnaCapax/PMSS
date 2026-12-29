@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once dirname(__DIR__, 2).'/diskIostat.php';
 
 class DiskIostatSampleInputSafetyTest extends LibraryFixtureTestCase
@@ -61,13 +62,11 @@ function pmssProcMeminfoFieldsRead($path) { throw new \RuntimeException('unexpec
 function pmssPathTargetIsSafe($path, $directory, $missing) { throw new \RuntimeException('unexpected publication'); }
 function pmssFileWriteComplete($path, $content, $flags = 0) { throw new \RuntimeException('unexpected write'); }
 function copy($source, $target) { throw new \RuntimeException('unexpected copy'); }
-PHP, ['diskIostat/sample.php', 'diskIostat/observe.php', 'testing/outputFixture.php']).<<<'PHP'
-$calls = [];
+PHP, ['diskIostat/sample.php', 'diskIostat/observe.php', 'testing/outputFixture.php']).\pmssTestingJsonReportSource(<<<'PHP'
 $runner = static function ($command) use (&$calls) {
     $calls[] = $command;
     return "Device r/s\ngrp1 1\n\0";
 };
-echo json_encode([pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssDiskIostatMain', [$runner]), $calls]);
-PHP));
+PHP, '[pmssTestingStdoutCapture(__NAMESPACE__.\'\\\\pmssDiskIostatMain\', [$runner]), $calls]', '$calls = [];')));
     }
 }

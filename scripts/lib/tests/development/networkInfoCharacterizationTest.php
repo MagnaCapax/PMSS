@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 class NetworkInfoCharacterizationTest extends LibraryFixtureTestCase
 {
@@ -15,8 +16,7 @@ function shell_exec($command) { $GLOBALS['commands'][] = $command; return $GLOBA
 $GLOBALS['commands'] = [];
 $GLOBALS['config'] = ['interface' => 'fixture0', 'speed' => 1000];
 PHP
-        ).<<<'PHP'
-$results = [];
+        ).\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['', 'Speed: Unknown!', 'Speed: -1Mb/s', 'Speed: 0Mb/s',
     'Speed: '.PHP_INT_MAX.'0Mb/s', 'Speed: 000'.PHP_INT_MAX.'0Mb/s',
     'Speed: 001000Mb/s', 'Speed: '.PHP_INT_MAX.'Mb/s'] as $raw) {
@@ -33,9 +33,8 @@ $routes = [];
 foreach (["\0route9", "route9\0", "rou\0te9", " \0route9\t", "route9\0\n", " \troute9\n"] as $raw) {
     $routes[] = detectPrimaryInterface();
 }
-echo json_encode(['speeds' => $results, 'commands' => $speedCommands,
-    'rejectedCalls' => $rejectedCalls, 'routes' => $routes, 'routeCommands' => $GLOBALS['commands']]);
-PHP, ['PMSS_NETWORK_SYS_CLASS_NET_DIR' => null]);
+PHP, '[\'speeds\' => $results, \'commands\' => $speedCommands,
+    \'rejectedCalls\' => $rejectedCalls, \'routes\' => $routes, \'routeCommands\' => $GLOBALS[\'commands\']]', '$results = [];'), ['PMSS_NETWORK_SYS_CLASS_NET_DIR' => null]);
         $this->pmssAssertArraySubsetSame([
             'speeds' => [0, 0, 0, 0, 0, 0, 1000, PHP_INT_MAX, 0, 0, 0, 0, 0], 'rejectedCalls' => 0,
             'commands' => array_fill(0, 8, "/sbin/ethtool 'fixture0' 2>/dev/null"),

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once dirname(__DIR__, 2).'/arrRootGuard.php';
 
 final class RootGuardSelectionCharacterizationTest extends FunctionObservationTestCase
@@ -38,8 +39,7 @@ PHP, []);
             'link /fixture/proc/106/exe', 'read /fixture/proc/106/status', 'link /fixture/proc/107/exe',
             'link /fixture/proc/108/exe', 'read /fixture/proc/108/status',
             'link /fixture/proc/109/exe', 'read /fixture/proc/109/status',
-        ]], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$events = [];
+        ]], $this->pmssRunInlinePhpJson($this->fixtureScript().\pmssTestingJsonReportSource(<<<'PHP'
 $paths = ['/fixture/proc/[0-9]*' => []];
 $links = $status = [];
 foreach ([101 => ['/opt/Radarr/app', 0, '301'], 102 => ['/opt/Radarr/app', 1046, '401'],
@@ -62,18 +62,15 @@ $tables = ['/fixture/net/tcp' => [
     '2: 0100007F:ZZZZ 0:0 0A 0 0 0 0 0 303',
     '3: 0100007F:1EC6 0:0 0A 0 0 0 0 0 not-an-inode', 'short row',
 ], '/fixture/net/tcp6' => ['0: 00000000000000000000000000000000:1EC6 0:0 0A 0 0 0 0 0 401']];
-echo json_encode([pmssRootGuardScan('/fixture/proc', '/opt', '/fixture/net'), $events]);
-PHP));
+PHP, '[pmssRootGuardScan(\'/fixture/proc\', \'/opt\', \'/fixture/net\'), $events]', '$events = [];')));
     }
 
     public function testMissingTablesSkipDescriptorReadsAndMissingProcListIsEmpty(): void
     {
         $this->assertSame([[], false, ['table /fixture/net/tcp', 'table /fixture/net/tcp6',
-            'glob /fixture/proc/[0-9]*']], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$events = $paths = $links = $status = $tables = [];
+            'glob /fixture/proc/[0-9]*']], $this->pmssRunInlinePhpJson($this->fixtureScript().\pmssTestingJsonReportSource(<<<'PHP'
 $empty = pmssRootGuardScan('/fixture/proc', '/opt', '/fixture/net');
 $noPort = pmssRootGuardProcessHasListeningPort('/fixture/proc/101', 7878, []);
-echo json_encode([$empty, $noPort, $events]);
-PHP));
+PHP, '[$empty, $noPort, $events]', '$events = $paths = $links = $status = $tables = [];')));
     }
 }

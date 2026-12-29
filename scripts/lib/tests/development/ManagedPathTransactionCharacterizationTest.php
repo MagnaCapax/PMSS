@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once dirname(__DIR__, 2).'/update/managedPath.php';
 
 class ManagedPathTransactionCharacterizationTest extends LibraryFixtureTestCase
@@ -19,12 +20,10 @@ class ManagedPathTransactionCharacterizationTest extends LibraryFixtureTestCase
         [$result, $messages] = $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('ManagedPathFullBackupFixture', 'scripts/lib/update/managedPathBackup.php',
             ' function date($format) { return '.var_export($timestamp, true).'; }'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/managedPath.php'), true).';')
-            .'$path = '.var_export($path, true).';'.<<<'PHP'
-$messages = [];
+            .'$path = '.var_export($path, true).';'.\pmssTestingJsonReportSource(<<<'PHP'
 $logger = static function ($line) use (&$messages) { $messages[] = $line; };
 $result = pmssWriteManagedPathFileWithBackup($path, ['after'], 'test target', $logger);
-echo json_encode([$result, $messages]);
-PHP);
+PHP, '[$result, $messages]', '$messages = [];'));
 
         $this->assertFalse($result);
         $this->assertEquals("before\n", file_get_contents($path));

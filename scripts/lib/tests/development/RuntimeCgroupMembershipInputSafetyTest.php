@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 final class RuntimeCgroupMembershipInputSafetyTest extends TextContainerTestCase
 {
@@ -35,21 +36,18 @@ PHP));
     public function testNulAnywhereInAnyRowPreventsPartialMembershipSelection(): void
     {
         // A corrupt late row also invalidates a previously parsed hierarchy-zero entry.
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$checks = [];
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixtureScript().\pmssTestingJsonReportSource(<<<'PHP'
 foreach (\pmssTestingNulInsertions('2:cpu,cpuacct:/fixture.slice') as $row) {
     foreach ([[$row], ['2:cpu:/before', $row], [$row, '0::/after'], ['0::/early', $row]] as $lines) {
         $checks[] = [pmssCgroupSelfEntries(), pmssCgroupSelfPath()] === [[], ''];
     }
 }
-echo json_encode([!in_array(false, $checks, true)]);
-PHP));
+PHP, '[!in_array(false, $checks, true)]', '$checks = [];')));
     }
 
     public function testUnavailableCapturesAndUnusablePathsKeepTheirEmptyFallbacks(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$checks = [];
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixtureScript().\pmssTestingJsonReportSource(<<<'PHP'
 foreach ([null, false, true, 0, 1, '0::/fixture.slice', [], new \stdClass()] as $lines) {
     $events = [];
     $checks[] = [pmssCgroupSelfEntries(), pmssCgroupSelfPath(), $events] === [[], '',
@@ -59,15 +57,13 @@ foreach (['', "\0", "\0/fixture/cgroup", "/fixture/cgroup\0", "/fixture/cg\0roup
     $events = [];
     $checks[] = [pmssCgroupSelfEntries($path), pmssCgroupSelfPath($path), $events] === [[], '', []];
 }
-echo json_encode([!in_array(false, $checks, true)]);
-PHP));
+PHP, '[!in_array(false, $checks, true)]', '$checks = [];')));
     }
 
     public function testValidTextPreservesNormalizationOrderingAndSelection(): void
     {
         // Probe flags, byte normalization and legacy malformed-text skipping remain unchanged.
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
-$checks = [];
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixtureScript().\pmssTestingJsonReportSource(<<<'PHP'
 $cpu = ['hierarchy' => '2', 'controllers' => ['cpu', 'cpuacct'], 'path' => '/fixture.slice'];
 $zero = ['hierarchy' => '0', 'controllers' => [], 'path' => '/session.scope'];
 foreach ([
@@ -86,7 +82,6 @@ foreach ([
     $checks[] = [pmssCgroupSelfEntries('/fixture/cgroup'), pmssCgroupSelfPath('/fixture/cgroup'), $events]
         === [$expected, $path, array_fill(0, 2, ['/fixture/cgroup', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES])];
 }
-echo json_encode([!in_array(false, $checks, true)]);
-PHP));
+PHP, '[!in_array(false, $checks, true)]', '$checks = [];')));
     }
 }

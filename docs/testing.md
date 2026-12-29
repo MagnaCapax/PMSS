@@ -1,5 +1,11 @@
 # Testing Orchestration
 
+Use `testing/booleanFixture.php`'s `pmssTestingJsonReportSource()` for isolated
+scenarios with caller-specific initializers and JSON report expressions. Its
+initializer, scenario and report run in child top-level scope, preserving shim
+globals and caller-selected JSON flags. Keep preceding setup outside the envelope
+and expected outcomes in the calling suite.
+
 Five CLI, TTY, benchmark and nginx-reader suites bind top-level scenario variables
 directly to shim globals, removing nine duplicate publications. Callback-local
 publications remain explicit. Devbox checks PHP syntax; tests stay on the testing VM/CI.

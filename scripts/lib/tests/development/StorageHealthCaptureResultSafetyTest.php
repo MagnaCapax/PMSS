@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../storageHealth.php';
 
@@ -37,13 +38,11 @@ PHP
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $raw) {
         $rows[] = snapshotObserve($raw);
     }
-PHP).';'.<<<'PHP'
-$texts = [];
+PHP).';'.\pmssTestingJsonReportSource(<<<'PHP'
 foreach ($inputs as $raw) {
     $texts[] = snapshotObserve($raw);
 }
-echo json_encode([$malformed, $texts]);
-PHP));
+PHP, '[$malformed, $texts]', '$texts = [];')));
     }
 
     public function testMalformedResultsStayUnavailableAndValidResultsKeepTheirContracts(): void
