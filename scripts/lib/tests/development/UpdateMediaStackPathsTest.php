@@ -130,6 +130,7 @@ function runUserStep($user, $label, $command, $skip = []) { return 0; }
 function pmssUpdateUserEnvironment($user, $sha, &$reason) { return true; }
 function pmssUserMediaStackPathsConverge($user) { $GLOBALS['moved'][] = $user; return $GLOBALS['media'][$user]; }
 PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
             .'$GLOBALS["root"] = '.var_export($root, true).';'
             .'\putenv("PMSS_TEST_MODE=1"); \putenv("PMSS_DRY_RUN=0"); \putenv("PMSS_DOCKER_PACKAGES_CHANGED=0");'
             .'\putenv("PMSS_LOG_DIR=".$GLOBALS["root"]); \putenv("PMSS_USER_REFRESH_STATE_DIR=".$GLOBALS["root"]."/state");',
@@ -139,9 +140,7 @@ $runs = [];
 foreach (['failed', 'ok', 'ok'] as $fixtur01) {
     $GLOBALS['media'] = ['fixtur01' => $fixtur01, 'fixtur02' => 'none'];
     $GLOBALS['moved'] = $GLOBALS['logs'] = [];
-    \ob_start();
-    pmssUpdateAllUsers('index-sha');
-    \ob_end_clean();
+    \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUpdateAllUsers', ['index-sha']);
     $runs[] = ['moved' => $GLOBALS['moved'], 'logs' => $GLOBALS['logs'], 'status' => $GLOBALS['summaryStatus'],
         'marked' => [pmssUserRefreshAlreadyDone('fixtur01', pmssUserRefreshSignature('index-sha')),
             pmssUserRefreshAlreadyDone('fixtur02', pmssUserRefreshSignature('index-sha'))]];

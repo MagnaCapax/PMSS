@@ -106,7 +106,8 @@ PHP));
     private function fixture(): string
     {
         return $this->pmssObservationFixture('BenchmarkHomeDeviceDispatchFixture', 'scripts/lib/storageBenchmark/jobs.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
 function storageBenchmarkAppendJsonLine($path, $entry) {
     observeNumbered(['append', $entry['test'], $entry['ok'], $entry['measured'] ?? null]);
 }
@@ -116,9 +117,8 @@ function random_int($minimum, $maximum) { throw new \Error('unexpected offset sa
 function dispatch($fio, $phase = 0, $fault = null, $measured = true, $rc = 0) {
     $GLOBALS['faults'] = $fault === null ? [] : [$phase => $fault];
     $level = ob_get_level();
-    ob_start();
-    try {
-        [$result, $caught, $events] = operationCaptureObserve(static function () use ($fio, $measured, $rc) {
+    [[$result, $caught, $events], $output] = \pmssTestingStdoutCapture(
+        'PMSS\\Testing\\ProcessFixture\\operationCaptureObserve', [static function () use ($fio, $measured, $rc) {
             storageBenchmarkHomeDeviceRunTests('/fixture/log', ['run_id' => 'fixture'],
                 ['device' => '/dev/fixture0', 'size' => 2097152, 'ok' => true], 2097152, 19, $fio,
                 static function ($path, $size, $runtime, $job) use ($measured) {
@@ -128,12 +128,10 @@ function dispatch($fio, $phase = 0, $fault = null, $measured = true, $rc = 0) {
                     observeNumbered(['dd', $path, $count, $skip]);
                     return ['rc' => $rc, 'mbps' => $measured ? 12.5 : null, 'secs' => $measured ? 0.5 : null];
                 });
-        });
-        $output = ob_get_contents();
-    } finally { ob_end_clean(); }
+        }]);
     return [$result, $caught === $fault, $events, $output, ob_get_level() === $level];
 }
 PHP
-            , ['observeNumbered', 'operationCaptureObserve']);
+            , ['observeNumbered']);
     }
 }

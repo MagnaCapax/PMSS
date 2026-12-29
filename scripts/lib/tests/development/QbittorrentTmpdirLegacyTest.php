@@ -38,15 +38,13 @@ final class QbittorrentTmpdirLegacyTest extends TestCase
             $home = $this->scratchHome($layout);
             $this->pmssWriteFile($home.'/www/qbittorrent.php', $this->pmssReadRepoFile('etc/skel/www/qbittorrent.php'));
             $this->pmssWriteFile($home.'/www/scriptsIncAppProcess.php', $this->pmssReadRepoFile('etc/skel/www/scriptsIncAppProcess.php'));
-            $this->pmssWriteFile($home.'/www/scriptsInc.php', <<<'PHP'
-<?php
+            $this->pmssWriteFile($home.'/www/scriptsInc.php', '<?php require_once '
+                .var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
 require_once __DIR__.'/scriptsIncAppProcess.php';
 function pmssFrontendActionRequest() { return 'start'; }
 function pmssFrontendPostActionRequired() {}
 function pmssFrontendToggleAction($file, $start, $stop) {
-    ob_start();
-    $result = $start();
-    $body = ob_get_clean();
+    [$result, $body] = \pmssTestingStdoutCapture($start);
     echo json_encode(['ok' => $result, 'status' => http_response_code(), 'tmp' => getenv('TMPDIR'), 'body' => $body]);
 }
 PHP

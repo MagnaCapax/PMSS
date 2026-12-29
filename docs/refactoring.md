@@ -1883,6 +1883,9 @@ class/message snapshots; reservation faults retain throwable identity and leak
 observations. Child fixtures use `pmssTestingRemoveTree()` for temporary-tree
 cleanup instead of declaring another recursive remover. Execution belongs on
 testing machines; devbox verification checks changed-file PHP syntax only.
+Benchmark dispatch, account-refresh retry, compression delivery, legacy qBittorrent
+launch and Welcome feed fixtures also share `pmssTestingStdoutCapture()`; reports,
+by-reference diagnostics, fault identity and buffer-balance assertions stay local.
 
 The 2026-12-04 whole-tree DRY audit scanned 3,488 tracked source files. Remaining
 stdout-buffer sites need their scope and observation contracts preserved:

@@ -103,16 +103,15 @@ function pmssReplaceUserFilePreservingMetadata($path, $body) {
     return $GLOBALS['write'] && \pmssReplaceUserFilePreservingMetadata($path, $body);
 }
 PHP
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
             .'require '.var_export($this->pmssRepoPath('scripts/lib/update.php'), true).';'
             .'require '.var_export($this->pmssRepoPath('scripts/lib/update/users.php'), true).';', []);
         $result = $this->pmssRunInlinePhpJson($script.'$GLOBALS["ctx"] = '.var_export($this->ctx, true).';'.<<<'PHP'
 $results = [];
 foreach ([false, true] as $write) {
     $GLOBALS['write'] = $write;
-    ob_start();
     $reason = null;
-    $ok = pmssUpdateUserEnvironment($GLOBALS['ctx']['user'], '', $reason);
-    ob_end_clean();
+    [$ok] = \pmssTestingStdoutCapture(__NAMESPACE__.'\\pmssUpdateUserEnvironment', [$GLOBALS['ctx']['user'], '', &$reason]);
     $body = file_get_contents($GLOBALS['ctx']['home'].'/www/rutorrent/conf/config.php');
     $results[] = [$ok, $reason, strpos($body, 'zlib.output_compression') !== false];
 }

@@ -133,12 +133,13 @@ final class FleetCompareTest extends TestCase
         $home = $this->pmssMakeTempDir('pmss-fleet-feed-');
         $fleet = 'https://pulsedmedia.com/data/v1/fleet-performance.json';
         // Serve every HTTPS read from a recorder, so the news request is seen without any network.
-        $script = 'class FleetFeedRecorder { public $context; public static $urls = []; private $done = false;'
+        $script = 'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
+            .'class FleetFeedRecorder { public $context; public static $urls = []; private $done = false;'
             .' public function stream_open($path, $mode, $options, &$opened) { self::$urls[] = $path; return true; }'
             .' public function stream_read($count) { if ($this->done) return ""; $this->done = true; return "{\"fixture\":1}"; }'
             .' public function stream_eof() { return $this->done; } public function stream_stat() { return []; } }'
             .'stream_wrapper_unregister("https"); stream_wrapper_register("https", "FleetFeedRecorder");'
-            .'ob_start(); pmssWelcomeHomeNewsEmit('.var_export($home, true).'); ob_end_clean(); echo json_encode(FleetFeedRecorder::$urls);';
+            .'pmssTestingStdoutCapture("pmssWelcomeHomeNewsEmit", ['.var_export($home, true).']); echo json_encode(FleetFeedRecorder::$urls);';
         $urls = $this->runWelcomeHome($script);
         $this->assertTrue(in_array($fleet, $urls, true), 'the news refresh also fetches the fleet feed: '.json_encode($urls));
         $cache = $home.'/.cache/pmss-welcome/'.substr(sha1($fleet), 0, 16).'.cache';
