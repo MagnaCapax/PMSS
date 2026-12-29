@@ -107,8 +107,7 @@ $probe = __NAMESPACE__.'\\pmssStorageHealthSnapshot'.ucfirst($backend);
 PHP
             , $paths, <<<'PHP'
 // Reset each trace so a prior successful probe cannot conceal a later acquisition.
-    $path = $case;
-    $rows[] = operationObserve($probe, [['path' => $path, 'kname' => 'nvme0n1'], [], 'fixture']);
+    $rows[] = operationObserve($probe, [['path' => $case, 'kname' => 'nvme0n1'], [], 'fixture']);
 PHP
         );
     }

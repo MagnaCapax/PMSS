@@ -46,8 +46,7 @@ PHP));
     public function testMissingParentIndexStopsBeforeDerivedProbes(): void
     {
         $this->assertSame(array_fill(0, 3, $this->refusal('parent')), $this->pmssRunCaseRowsFixture($this->fixture(), [-1, 7, 'parent'], <<<'PHP'
-    $key = $case;
-    $rows[] = walkObserve('parent', [$key => '/fixture/sys/sda/sda1/partition'], true);
+    $rows[] = walkObserve('parent', [$case => '/fixture/sys/sda/sda1/partition'], true);
 PHP
         ));
     }
@@ -58,8 +57,7 @@ PHP
         $events = array_merge($this->prefix('slave'), $this->leafEvents('sda'), $this->leafEvents('sdb'));
         $this->assertSame(array_fill(0, 6, [['leaves' => ['sda', 'sdb'], 'complete' => false], $events]),
             $this->pmssRunCaseRowsFixture($this->fixture(), [null, false, 1, [], '', "/fixture/sys/dm-0/slaves/sda\0"], <<<'PHP'
-    $value = $case;
-    $rows[] = walkObserve('slave', ['/fixture/sys/dm-0/slaves/sda', $value, '/fixture/sys/dm-0/slaves/sdb'], true);
+    $rows[] = walkObserve('slave', ['/fixture/sys/dm-0/slaves/sda', $case, '/fixture/sys/dm-0/slaves/sdb'], true);
 PHP
         ));
     }

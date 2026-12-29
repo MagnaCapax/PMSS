@@ -11,11 +11,10 @@ class StorageBenchmarkPeerMedianSortSafetyTest extends CaseRowsTestCase
     {
         $this->assertSame(array_fill(0, 3 * 3 * 4 * 13, [true, true, [['sort']]]),
             $this->pmssRunCaseRowsFixture($this->fixture(), ['dd_mb', 'iop_ms', 'fio4k_mb'], <<<'PHP'
-    $key = $case;
     foreach (['unchanged', 'sorted', 'truncated'] as $mode) {
         foreach ([[9], [9, 1, 7], [9, 1, 7, 3], [null, 9, 1, 7]] as $samples) {
             foreach ([false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1'] as $status) {
-                $rows[] = medianObserve($samples, $key, $status, $mode, 0.0);
+                $rows[] = medianObserve($samples, $case, $status, $mode, 0.0);
             }
         }
     }
@@ -40,12 +39,11 @@ PHP));
     {
         $this->assertSame(array_fill(0, 3 * 10, [true, true, [['sort']]]),
             $this->pmssRunCaseRowsFixture($this->fixture(), ['dd_mb', 'iop_ms', 'fio4k_mb'], <<<'PHP'
-    $key = $case;
     foreach ([[[], 0.0], [[null], 0.0], [[9], 9.0], [[9, 1, 7], 7.0], [[9, 1, 7, 3], 5.0],
         [[null, '9', '1', '7'], 7.0], [[-9, -1, -7, -3], -5.0],
         [[0.1, 0.2], 0.15000000000000002], [[PHP_FLOAT_MAX, PHP_FLOAT_MAX], PHP_FLOAT_MAX],
         [[-PHP_FLOAT_MAX, -PHP_FLOAT_MAX], -PHP_FLOAT_MAX]] as [$samples, $expected]) {
-        $rows[] = medianObserve($samples, $key, true, 'sorted', $expected);
+        $rows[] = medianObserve($samples, $case, true, 'sorted', $expected);
     }
 PHP));
     }
@@ -55,9 +53,8 @@ PHP));
     {
         $this->assertSame(array_fill(0, 6, [null, true, true, [['sort']]]),
             $this->pmssRunCaseRowsFixture($this->fixture(), ['unchanged', 'sorted', 'truncated'], <<<'PHP'
-    $mode = $case;
     foreach ([new \RuntimeException('sort fault'), new \Error('sort fault')] as $fault) {
-        $GLOBALS['sortMode'] = $mode;
+        $GLOBALS['sortMode'] = $case;
         $GLOBALS['sortStatus'] = true;
         $GLOBALS['faults'] = ['sort' => $fault];
         $peer = ['last' => ['dd_mb' => 9], 8 => ['dd_mb' => 1], 'middle' => ['dd_mb' => 7]];

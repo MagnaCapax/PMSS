@@ -50,15 +50,13 @@ function fopen($path, $mode) {
 function fstat($handle) { return observe(['fstat'], $GLOBALS['snapshot'], 'fstat'); }
 PHP, ['observe', 'operationObserve'], ['filesystemStream.php'])
             .'$snapshots = '.var_export($snapshots, true).';', $paths, <<<'PHP'
-    $path = $case;
     foreach ($snapshots as $snapshot) {
         foreach ([false, true] as $supplied) {
             $GLOBALS['handle'] = null;
             $metadata = ['stale' => true];
-            $result = null;
             try {
                 [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssRegularFileOpenVerified',
-                    [$path, $supplied ? $GLOBALS['snapshot'] : null, &$metadata]);
+                    [$case, $supplied ? $GLOBALS['snapshot'] : null, &$metadata]);
                 // Successful acquisition transfers a live stream to the caller.
                 $rows[] = [$result === false, $result === $GLOBALS['handle'],
                     is_resource($GLOBALS['handle']), $metadata, $events];

@@ -68,13 +68,12 @@ PHP));
     public function testMatcherThrowablesRetainIdentityAndStopLaterProbes(): void
     {
         $this->assertSame(array_fill(0, 4, [null, true, ['match']]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['pmssCliEntrypointRelativePathIsSafe', 'pmssCliEntrypointScriptResolve'] as $function) {
-    $arguments = $function === 'pmssCliEntrypointScriptResolve'
+            $this->pmssRunCaseRowsFixture($this->fixture(),
+                ['pmssCliEntrypointRelativePathIsSafe', 'pmssCliEntrypointScriptResolve'], <<<'PHP'
+    $arguments = $case === 'pmssCliEntrypointScriptResolve'
         ? ['/fixture/base', 'util/target.php'] : ['util/target.php'];
-    array_push($rows, ...operationFaultRows(['match' => 'path matcher fault'], __NAMESPACE__.'\\'.$function, $arguments));
-}
-PHP)));
+    array_push($rows, ...operationFaultRows(['match' => 'path matcher fault'], __NAMESPACE__.'\\'.$case, $arguments));
+PHP));
     }
 
     /** Intercept scripts/lib/runtime/cli.php matching and resolution; use the real lexical path rules. */

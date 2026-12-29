@@ -61,8 +61,7 @@ PHP));
         ];
         $this->assertSame(array_fill(0, count($paths) * 2, [null, self::DISCOVERY_EVENTS]),
             $this->pmssRunCaseRowsFixture($this->fixture(), $paths, <<<'PHP'
-    $path = $case;
-    foreach ([false, true] as $injected) $rows[] = resolveObserve([$path], $injected);
+    foreach ([false, true] as $injected) $rows[] = resolveObserve([$case], $injected);
 PHP
         ));
     }
@@ -77,8 +76,7 @@ PHP
                 ['8:0', array_merge(self::DISCOVERY_EVENTS, [['read', '/sys/block/'.$name.'/dev']])]));
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $names, <<<'PHP'
-    $name = $case;
-    foreach ([false, true] as $injected) $rows[] = resolveObserve(['/sys/block/'.$name.'/sda1/partition'], $injected);
+    foreach ([false, true] as $injected) $rows[] = resolveObserve(['/sys/block/'.$case.'/sda1/partition'], $injected);
 PHP
         ));
     }
