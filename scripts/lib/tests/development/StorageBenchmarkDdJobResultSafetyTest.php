@@ -28,7 +28,10 @@ foreach (array_keys($base) as $field) {
         $cases[] = array_replace($base, [$field => $value]);
     }
 }
-foreach ($cases as $response) {
+foreach ($cases as $response)
+foreach ([null, new \RuntimeException('pending publication'), new \Error('pending publication')] as $pending) {
+    // Malformed runner evidence cannot reach a faulting publisher.
+    $GLOBALS['faults'] = $pending === null ? [] : ['append' => $pending];
     [, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
     $valid = $valid && $caught instanceof \RuntimeException
         && $caught->getMessage() === 'Invalid dd job result'
@@ -64,16 +67,25 @@ PHP)));
     public function testRunnerAndPublicationThrowablesRetainIdentityWithoutDisplay(): void
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
-foreach (['run', 'append'] as $phase) foreach ([new \RuntimeException('job fault'), new \Error('job fault')] as $failure) {
-    $GLOBALS['response'] = ['rc' => 0, 'mbps' => 2.5, 'secs' => 0.5];
-    $GLOBALS['faults'] = [$phase => $failure];
-    [, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
-    $expected = [['run', '/fixture/data', 2, 0]];
-    if ($phase === 'append') $expected[] = ['append', '/fixture/log', ['run_id' => 'fixture', 'test' => 'fixture-dd',
-        'params' => ['bs' => '1M', 'count' => 2, 'skip_blocks' => 0], 'ok' => true,
-        'metrics' => ['seqread_MBps' => 2.5, 'elapsed_s' => 0.5]]];
-    $expected[] = ['output', ''];
-    $valid = $valid && $caught === $failure && $events === $expected;
+foreach ([2097152, 6291457] as $size) foreach (['random', 'run', 'append'] as $phase) {
+    if ($phase === 'random' && $size === 2097152) continue;
+    foreach ([new \RuntimeException('job fault'), new \Error('job fault')] as $failure)
+    foreach ($phase === 'append' ? [null] : [null, new \RuntimeException('pending fault'), new \Error('pending fault')] as $pending) {
+        $GLOBALS['response'] = ['rc' => 0, 'mbps' => 2.5, 'secs' => 0.5];
+        $GLOBALS['skip'] = 0;
+        // Competing downstream faults stay pending when sampling or execution already failed.
+        $GLOBALS['faults'] = $pending === null ? [] : ['append' => $pending];
+        if ($phase === 'random' && $pending !== null) $GLOBALS['faults']['run'] = $pending;
+        $GLOBALS['faults'][$phase] = $failure;
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume', [$size]);
+        $expected = $size === 2097152 ? [] : [['random', 0, 4]];
+        if ($phase !== 'random') $expected[] = ['run', '/fixture/data', 2, 0];
+        if ($phase === 'append') $expected[] = ['append', '/fixture/log', ['run_id' => 'fixture', 'test' => 'fixture-dd',
+            'params' => ['bs' => '1M', 'count' => 2, 'skip_blocks' => 0], 'ok' => true,
+            'metrics' => ['seqread_MBps' => 2.5, 'elapsed_s' => 0.5]]];
+        $expected[] = ['output', ''];
+        $valid = $valid && $result === null && $caught === $failure && $events === $expected;
+    }
 }
 PHP)));
     }

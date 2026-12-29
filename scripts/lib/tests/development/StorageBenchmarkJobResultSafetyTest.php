@@ -32,8 +32,12 @@ foreach (['read_bw_MBps', 'write_bw_MBps', 'read_iops', 'write_iops', 'read_p95_
 }
 foreach ($cases as $response) {
     // Both an initial refusal and a refusal after one completed job must stop the sequence.
-    foreach ([[], [['ok' => false, 'error' => 'earlier failure']]] as $prior) {
+    foreach ([[], [['ok' => false, 'error' => 'earlier failure']]] as $prior)
+    foreach ([null, new \RuntimeException('pending publication'), new \Error('pending publication')] as $pending) {
         $GLOBALS['responses'] = array_merge($prior, [$response]);
+        // Result validation must win even when the publication boundary would throw.
+        $GLOBALS['faults'] = $pending === null ? []
+            : ['append:'.($prior === [] ? 'first' : 'second') => $pending];
         [, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
         $expected = [];
         if ($prior !== []) $expected = [['run', 'first'], ['append', '/fixture/log',
@@ -92,9 +96,14 @@ PHP, '[$valid, $identity]', '$valid = true;')));
 // Failure after an earlier publication must preserve that result without yielding the current one.
 foreach ([['ok' => true, 'result' => ['read_bw_MBps' => 12.5]],
     ['ok' => false, 'error' => 'fixture failure']] as $response) {
-    foreach (['first', 'second'] as $failedName) foreach ([new \RuntimeException('append fault'), new \Error('append fault')] as $failure) {
+    foreach (['first', 'second'] as $failedName) foreach (['run', 'append'] as $phase)
+    foreach ([new \RuntimeException('job fault'), new \Error('job fault')] as $failure)
+    foreach ([null, new \RuntimeException('pending fault'), new \Error('pending fault')] as $pending) {
         $GLOBALS['responses'] = [$response, $response];
-        $GLOBALS['faults'] = ['append:'.$failedName => $failure];
+        // Later boundary faults must not replace the first failure or consume another result.
+        $GLOBALS['faults'] = $pending === null ? []
+            : ['append:'.$failedName => $pending, 'yield:'.$failedName => $pending];
+        $GLOBALS['faults'][$phase.':'.$failedName] = $failure;
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
         $expected = [];
         foreach (['first', 'second'] as $name) {
@@ -102,12 +111,14 @@ foreach ([['ok' => true, 'result' => ['read_bw_MBps' => 12.5]],
                 'ok' => $response['ok']];
             if ($response['ok']) $entry['metrics'] = $response['result'];
             else $entry['error'] = $response['error'];
-            array_push($expected, ['run', $name], ['append', '/fixture/log', $entry]);
+            $expected[] = ['run', $name];
+            if ($name === $failedName && $phase === 'run') break;
+            $expected[] = ['append', '/fixture/log', $entry];
             if ($name === $failedName) break;
             $expected[] = ['yield', $name, $response];
         }
         $valid = $valid && $result === null && $caught === $failure && $events === $expected
-            && count($GLOBALS['responses']) === ($failedName === 'first' ? 1 : 0);
+            && count($GLOBALS['responses']) === ($failedName === 'first' ? 1 : 0) + ($phase === 'run' ? 1 : 0);
     }
 }
 PHP)));
