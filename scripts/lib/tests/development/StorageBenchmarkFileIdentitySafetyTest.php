@@ -72,6 +72,33 @@ foreach (\pmssTestingFieldMutations($valid, ['dev', 'ino'],
 PHP)));
     }
 
+    /** Metadata containers remain borrowed evidence, never conversion hooks or proof of ownership. */
+    public function testMalformedMetadataContainersCannotCertifyOwnershipOrConsumeValues(): void
+    {
+        $this->assertSame([true, true, false, 0, 0, 0],
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+echo json_encode(\pmssTestingTextContainerCapture('7', static function ($values, $stream) {
+    $snapshots = array_merge([null, true, 0, 7, 0.0, 7.0, '', '7'], array_values($values));
+    // Cover malformed whole observations and either field of otherwise plausible metadata.
+    foreach (\pmssTestingFieldMutations(['dev' => 7, 'ino' => 19], ['dev', 'ino'],
+        array_values($values)) as [, $snapshot]) $snapshots[] = $snapshot;
+    $valid = true;
+    foreach ($snapshots as $snapshot) {
+        $GLOBALS['snapshot'] = $GLOBALS['current'] = $snapshot;
+        [$result, $events] = operationObserve(static function () {
+            return [storageBenchmarkFileReserve('/fixture/reserved.dat'),
+                storageBenchmarkFileCleanup('/fixture/reserved.dat', ['dev' => 7, 'ino' => 19])];
+        });
+        $valid = $result === [null, false] && $events === [
+            ['open', '/fixture/reserved.dat', 'x'], 'inspect', 'close', 'clear', 'current',
+        ] && !is_resource($GLOBALS['handle']) && $valid;
+    }
+    // The acquired reservation closes; a stream supplied as metadata retains its position and lifetime.
+    return $valid && ftell($stream) === 0;
+}));
+PHP));
+    }
+
     public function testIntegerIdentitiesRetainValuesClosureAndReplacementGuard(): void
     {
         $identities = [['dev' => 0, 'ino' => 0], ['dev' => 7, 'ino' => 19],

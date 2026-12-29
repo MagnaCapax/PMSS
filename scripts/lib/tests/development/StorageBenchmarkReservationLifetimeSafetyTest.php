@@ -113,21 +113,31 @@ foreach ([false, [], $identity] as $metadata) foreach ([false, true] as $closed)
 PHP)));
     }
 
-    /** Zero, signed and extreme native identities retain their bytes and native close-success requirement. */
+    /** Zero, signed and extreme identities require native true closure without consuming return containers. */
     public function testLiveReservationsPreserveIdentityAndCloseResultPolicy(): void
     {
         $identities = [['dev' => 0, 'ino' => 0], ['dev' => 7, 'ino' => 19],
             ['dev' => PHP_INT_MIN, 'ino' => PHP_INT_MAX]];
+        $closes = [true, false, null, 0, 1, 0.0, 1.0, '', '1', 'true', [], [true]];
         $expected = [];
-        foreach ($identities as $identity) foreach ([true, false] as $closed) {
-            $expected[] = [$closed ? $identity : null, [self::OPEN, 'stat', 'close'], false];
+        foreach ($identities as $identity) {
+            foreach ($closes as $closed) {
+                $expected[] = [$closed === true ? $identity : null, [self::OPEN, 'stat', 'close'], false];
+            }
+            // All nine malformed containers must refuse ownership without invoking conversions.
+            array_push($expected, ...array_fill(0, 9, [null, [self::OPEN, 'stat', 'close'], false]));
         }
-        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $identities, <<<'PHP'
-foreach ([true, false] as $closed) {
-    $GLOBALS['metadata'] = $case; $GLOBALS['closeResult'] = $closed;
-    [$result, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
-    $rows[] = [$result, $events, is_resource($GLOBALS['handle'])];
-}
+        $this->assertSame([[$expected, true], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $this->fixture().'$closes = '.var_export($closes, true).';$identities = '.var_export($identities, true).';'.<<<'PHP'
+echo json_encode(\pmssTestingTextContainerCapture('1', static function ($values, $stream) use ($identities, $closes) {
+    $rows = [];
+    foreach ($identities as $identity) foreach (array_merge($closes, array_values($values)) as $closed) {
+        $GLOBALS['metadata'] = $identity; $GLOBALS['closeResult'] = $closed;
+        [$result, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
+        $rows[] = [$result, $events, is_resource($GLOBALS['handle'])];
+    }
+    return [$rows, ftell($stream) === 0];
+}));
 PHP));
     }
 }
