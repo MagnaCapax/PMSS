@@ -11,7 +11,7 @@ class BlockDeviceLeavesProbeSafetyTest extends CaseRowsTestCase
     {
         $expected = [];
         foreach (['directory', 'partition', 'parent'] as $phase) {
-            $expected = array_merge($expected, array_fill(0, 24,
+            array_push($expected, ...array_fill(0, 24,
                 [['leaves' => [], 'complete' => false], $this->prefix($phase)]));
         }
         $this->assertSame([[$expected, 0], true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), 'true', <<<'PHP'
@@ -31,7 +31,7 @@ PHP, [], 'conversion fault', '[$rows, ftell($stream)]'
         foreach (['directory', 'partition', 'parent'] as $phase) {
             $events = array_merge([['visit', 'top0'], ['dir', '/fixture/sys/top0'],
                 ['glob', '/fixture/sys/top0/slaves/*']], $this->leaf('left0'), $this->prefix($phase), $this->leaf('right0'));
-            $expected = array_merge($expected, array_fill(0, 6, [['leaves' => ['left0', 'right0'], 'complete' => false], $events]));
+            array_push($expected, ...array_fill(0, 6, [['leaves' => ['left0', 'right0'], 'complete' => false], $events]));
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), ['directory', 'partition', 'parent'], <<<'PHP'
     foreach ([null, 0, 1, '', 'true', []] as $value) $rows[] = walkObserve($case, $value, true);
@@ -61,7 +61,7 @@ PHP
     {
         $expected = [];
         foreach (['directory', 'partition', 'parent'] as $phase) {
-            $expected = array_merge($expected, array_fill(0, 2, [true, $this->prefix($phase)]));
+            array_push($expected, ...array_fill(0, 2, [true, $this->prefix($phase)]));
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), ['directory', 'partition', 'parent'], <<<'PHP'
     foreach ([new \RuntimeException('probe'), new \Error('probe')] as $failure) {
@@ -79,7 +79,7 @@ PHP
         foreach (['directory', 'partition', 'parent'] as $phase) {
             $events = array_merge([['visit', 'top0'], ['dir', '/fixture/sys/top0'],
                 ['glob', '/fixture/sys/top0/slaves/*']], $this->leaf('left0'), $this->prefix($phase));
-            $expected = array_merge($expected, array_fill(0, 2, [null, true, $events]));
+            array_push($expected, ...array_fill(0, 2, [null, true, $events]));
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), ['directory', 'partition', 'parent'], <<<'PHP'
     foreach ([new \RuntimeException('branch'), new \Error('branch')] as $failure) {
@@ -94,7 +94,7 @@ PHP
     {
         $events = [['visit', 'sda1'], ['dir', '/fixture/sys/sda1']];
         if ($phase === 'directory') return $events;
-        $events = array_merge($events, [['glob', '/fixture/sys/sda1/slaves/*'], ['file', '/fixture/sys/sda1/partition']]);
+        array_push($events, ['glob', '/fixture/sys/sda1/slaves/*'], ['file', '/fixture/sys/sda1/partition']);
         return $phase === 'partition' ? $events : array_merge($events, [['real', '/fixture/sys/sda1'], ['dir', '/fixture/sys/sda']]);
     }
 

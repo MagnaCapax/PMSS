@@ -52,7 +52,7 @@ PHP));
         foreach (['file', 'read'] as $stage) {
             $events = [['file', '/fixture/report.jsonl']];
             if ($stage === 'read') $events[] = ['read', '/fixture/report.jsonl'];
-            $expected = array_merge($expected, array_fill(0, 2, [null, true, $events]));
+            array_push($expected, ...array_fill(0, 2, [null, true, $events]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().'$GLOBALS[\'available\'] = true;'
             .<<<'PHP'

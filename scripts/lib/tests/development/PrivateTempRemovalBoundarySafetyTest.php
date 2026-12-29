@@ -13,7 +13,7 @@ class PrivateTempRemovalBoundarySafetyTest extends CaseRowsTestCase
             'link', 'target-real', 'target-directory'];
         $expected = [];
         foreach ($phases as $index => $phase) {
-            $expected = array_merge($expected, array_fill(0, 4,
+            array_push($expected, ...array_fill(0, 4,
                 [null, true, array_slice($phases, 0, $index + 1)]));
         }
         $this->assertSame($expected, $this->pmssRunObservationCasesFixture($this->fixture(), array_fill_keys($phases, 'validation fault'), <<<'PHP'
@@ -39,7 +39,7 @@ PHP));
         $arguments = $expected = [];
         foreach ($cases as [$path, $prefix, $canonical, $events]) {
             foreach ([true, false] as $custom) $arguments[] = [$path, $prefix, $custom, $canonical];
-            $expected = array_merge($expected, array_fill(0, 2, [null, true, $events]));
+            array_push($expected, ...array_fill(0, 2, [null, true, $events]));
         }
         $this->assertSame(array_merge($expected, $expected), $this->pmssRunObservationCasesFixture($this->fixture(), $arguments, <<<'PHP'
 $rows = operationFaultArgumentRows(['log' => 'logger fault'], __NAMESPACE__.'\\remove', $cases);

@@ -2,7 +2,6 @@
 /** Verify account-integrity tail stream cleanup and unchanged bounded-read results with memory fixtures. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 class AccountIntegrityTailCleanupSafetyTest extends CaseRowsTestCase
@@ -35,7 +34,7 @@ PHP, ['caseStart', 'caseKinds', 'caseObserve', 'observe', 'releaseThenObserve'])
             if (!in_array($phase, ['stat', 'seek'], true)) $events[] = 'read';
             $events[] = 'close';
             if ($phase === 'mtime') $events[] = 'mtime';
-            $expected = array_merge($expected, array_fill(0, in_array($phase, ['stat', 'seek', 'read'], true) ? 4 : 2,
+            array_push($expected, ...array_fill(0, in_array($phase, ['stat', 'seek', 'read'], true) ? 4 : 2,
                 [null, true, 0, $events]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'

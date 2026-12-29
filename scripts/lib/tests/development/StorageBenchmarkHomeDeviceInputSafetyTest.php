@@ -1,7 +1,6 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 class StorageBenchmarkHomeDeviceInputSafetyTest extends CaseRowsTestCase
@@ -38,7 +37,7 @@ PHP
         $expected = [];
         foreach ([null, '/dev/fixture'] as $mountDevice) {
             $result = array_replace(self::REFUSED_DEVICE, ['device' => $mountDevice]);
-            $expected = array_merge($expected, array_fill(0, 6, [$result, []]));
+            array_push($expected, ...array_fill(0, 6, [$result, []]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, '/dev/fixture'] as $mountDevice) {
