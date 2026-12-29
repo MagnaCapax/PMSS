@@ -2,18 +2,18 @@
 /** Verify lock acquisition results and PID evidence before transfer or payload mutation. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../runtime.php';
 
 final class RuntimeLockResultSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
+
     /** Invalid acquisition results must reach the existing skip callback without conversion. */
     public function testMalformedAcquisitionsUseSkipPolicyAndLeaveResourcesUntouched(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixture().TextContainerTestCase::pmssTextContainerSource('held', <<<'PHP'
-    $failures = []; $context = \stream_context_create();
+        $this->pmssAssertTextContainerEvidence($this->fixture(), 'held', <<<'PHP'
+    $context = \stream_context_create();
     $skip = new \RuntimeException('skip');
     $onBusy = static function ($message) use ($skip): void { observe(['busy', $message], null, 'busy'); throw $skip; };
     foreach (array_merge([false, null, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', 'held', $context], $containers) as $index => $value) {
@@ -25,12 +25,11 @@ final class RuntimeLockResultSafetyTest extends FunctionObservationTestCase
             $expected = [['path', 'pmss-fixture.lock'], $acquire === null
                 ? ['acquire', '/fixture/lock', true] : ['callback', '/fixture/lock'],
                 ['busy', 'fixture already running; skipping']];
-            if ($result !== null || $caught !== $skip || $events !== $expected) $failures[] = $index;
+            if ($result !== null || $caught !== $skip || $events !== $expected) $rows[] = $index;
         }
     }
-    if (!is_resource($context)) $failures[] = 'closed context';
-    return [$failures, ftell($stream)];
-PHP)));
+    if (!is_resource($context)) $rows[] = 'closed context';
+PHP);
     }
 
     /** Valid acquired streams transfer unchanged, without invoking skip handling or closing. */
@@ -54,20 +53,18 @@ PHP)));
     /** Failed or malformed PID lookup must preserve both bytes and the caller's current offset. */
     public function testInvalidPidEvidenceDoesNotEnterPayloadWriter(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixture().TextContainerTestCase::pmssTextContainerSource('123', <<<'PHP'
-    $handle = \pmssTestingMemoryStreamCreate('previous pid'); $failures = [];
+        $this->pmssAssertTextContainerEvidence($this->fixture(), '123', <<<'PHP'
+    $handle = \pmssTestingMemoryStreamCreate('previous pid');
     try {
         foreach (array_merge([false, null, true, 0, -1, 0.0, 1.0, INF, NAN, '', '123'], $containers) as $index => $pid) {
             $GLOBALS['pid'] = $pid; \fseek($handle, 4);
             if (operationObserve(__NAMESPACE__.'\\pmssLockHandleWritePid', [$handle]) !== [false, ['pid']]
-                || !is_resource($handle) || ftell($handle) !== 4) $failures[] = $index;
+                || !is_resource($handle) || ftell($handle) !== 4) $rows[] = $index;
             \rewind($handle);
-            if (stream_get_contents($handle) !== 'previous pid') $failures[] = 'changed bytes';
+            if (stream_get_contents($handle) !== 'previous pid') $rows[] = 'changed bytes';
         }
     } finally { \fclose($handle); }
-    return [$failures, ftell($stream)];
-PHP)));
+PHP);
     }
 
     /** Positive native PIDs keep decimal bytes without a newline and preserve caller ownership. */

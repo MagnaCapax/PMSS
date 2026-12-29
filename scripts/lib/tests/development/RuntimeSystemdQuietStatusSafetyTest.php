@@ -2,11 +2,12 @@
 /** Verify quiet status evidence in scripts/lib/runtime/system.php without systemd or command execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 final class RuntimeSystemdQuietStatusSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
+
     /** Load the real gates and wrappers beside intercepted runtime and execution observations. */
     private function fixtureScript(): string
     {
@@ -26,18 +27,15 @@ PHP
 
     public function testMalformedExecutionCannotCertifySuccessOrConsumeInputs(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
-            $this->fixtureScript(), '', <<<'PHP'
-    $failures = [];
+        $this->pmssAssertTextContainerEvidence($this->fixtureScript(), '', <<<'PHP'
     foreach (['is-active', 'is-enabled'] as $action) foreach (array_merge(
         [null, false, true, 0, 1, -1, 0.0, INF, -INF, NAN], array_values($containers)) as $index => $result) {
         $GLOBALS['result'] = $result;
         if (operationObserve(__NAMESPACE__.'\\pmssSystemdUnitQuietStatus', [$action, 'fixture.service']) !== [false, [
             ['runtime', '/run/systemd/system'], ['execute', 'systemctl '.$action." --quiet 'fixture.service'"],
-        ]]) $failures[] = [$action, $index];
+        ]]) $rows[] = [$action, $index];
     }
-    return [$failures, ftell($stream)];
-PHP));
+PHP);
     }
 
     public function testOnlyIntegerZeroStatusAuthorizesNativeTextResults(): void

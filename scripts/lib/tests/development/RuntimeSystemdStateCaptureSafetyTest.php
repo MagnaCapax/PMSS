@@ -2,11 +2,12 @@
 /** Verify state capture evidence in scripts/lib/runtime/system.php without systemd or command execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 final class RuntimeSystemdStateCaptureSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
+
     /** Load scripts/lib/runtime/system.php beside intercepted runtime and shell observations. */
     private function fixtureScript(): string
     {
@@ -22,18 +23,15 @@ PHP
     public function testMalformedCapturesKeepEmptyFallbackWithoutConversionOrConsumption(): void
     {
         // The shared capture also records all conversion hooks and input-stream ownership.
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
-            $this->fixtureScript(), 'masked', <<<'PHP'
-    $failures = [];
+        $this->pmssAssertTextContainerEvidence($this->fixtureScript(), 'masked', <<<'PHP'
     foreach (['is-active', 'is-enabled'] as $action) foreach (array_merge(
         [null, false, true, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN], array_values($containers)) as $index => $state) {
         $GLOBALS['state'] = $state;
         if (operationObserve(__NAMESPACE__.'\\pmssSystemdUnitState', [$action, 'fixture.service']) !== ['', [
             ['runtime', '/run/systemd/system'], ['capture', 'systemctl '.$action." 'fixture.service' 2>/dev/null"],
-        ]]) $failures[] = [$action, $index];
+        ]]) $rows[] = [$action, $index];
     }
-    return [$failures, ftell($stream)];
-PHP));
+PHP);
     }
 
     public function testNulAnywhereCannotSupplyARecognizedState(): void

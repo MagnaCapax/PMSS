@@ -2,12 +2,13 @@
 /** Verify default scripts/lib/systemStatus/probes.php filesystem readers without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../systemStatus/probes.php';
 
 final class SystemStatusDefaultReaderSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
+
     /** Export the strict resolver beside intercepted reads and fixed host selectors. */
     private function fixtureScript(): string
     {
@@ -29,16 +30,13 @@ PHP, ['observe', 'operationObserve', 'warningsThrow'], [], true);
 
     public function testMalformedReadsCannotConvertObjectsOrConsumeStreams(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().TextContainerTestCase::pmssTextContainerSource('bookworm', <<<'PHP'
-    $failures = [];
+        $this->pmssAssertTextContainerEvidence($this->fixtureScript(), 'bookworm', <<<'PHP'
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], array_values($containers)) as $index => $response) {
         foreach (['readFile', 'readLink'] as $kind) {
-            if (runObserve($kind, $response) !== ['', [[$kind, '/fixture/value']]]) $failures[] = [$kind, $index];
+            if (runObserve($kind, $response) !== ['', [[$kind, '/fixture/value']]]) $rows[] = [$kind, $index];
         }
     }
-    return [$failures, ftell($stream)];
-PHP)));
+PHP);
     }
 
     public function testTextKeepsExactBytesIncludingCallerValidatedCorruption(): void

@@ -2,23 +2,21 @@
 /** Verify native exit-status evidence in scripts/lib/runtime/commandProcess.php with memory-only process shims. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class RuntimeProcessCloseResultSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
+
     /** Malformed close results cannot certify success, use a status fallback or consume input containers. */
     public function testMalformedCloseResultsRetainUnknownExitCode(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
-            $this->fixture(), '0', <<<'PHP'
-    $failures = [];
+        $this->pmssAssertTextContainerEvidence($this->fixture(), '0', <<<'PHP'
     foreach (array_merge([null, false, true, 0.0, -0.0, 7.5, INF, -INF, NAN, '', '0', '-1', '7', "\0"],
         array_values($containers)) as $index => $value) foreach ([null, ['exitcode' => 0], ['exitcode' => 7]] as $status) {
-        if (closeObserve($value, $status) !== [-1, true, false, ['close']]) $failures[] = $index;
+        if (closeObserve($value, $status) !== [-1, true, false, ['close']]) $rows[] = $index;
     }
-    return [$failures, ftell($stream)];
-PHP));
+PHP);
     }
 
     /** Native close codes retain precedence; only native -1 permits an already observed integer fallback. */

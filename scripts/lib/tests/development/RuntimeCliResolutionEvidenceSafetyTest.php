@@ -2,11 +2,12 @@
 /** Verify canonical path and probe evidence in scripts/lib/runtime/cli.php without host filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 final class RuntimeCliResolutionEvidenceSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
+
     /** Intercept only acquisition; retain the real resolver, path rules and exception messages. */
     private function fixture(): string
     {
@@ -34,9 +35,8 @@ PHP
 
     public function testMalformedCanonicalPathsStopBeforeProbesOrConversion(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '/fixture/canonical', <<<'PHP'
+        $this->pmssAssertTextContainerEvidence($this->fixture(), '/fixture/canonical', <<<'PHP'
     $values = array_merge([null, false, true, 0, 1, 0.0, INF, NAN, '', "\0", "/fixture\0/path"], array_values($containers));
-    $failures = [];
     foreach (['base', 'script'] as $stage) foreach ($values as $index => $value) {
         $GLOBALS['base'] = '/fixture/canonical'; $GLOBALS['script'] = '/fixture/canonical/util/target.php';
         $GLOBALS[$stage] = $value;
@@ -44,17 +44,15 @@ PHP
         if ($stage === 'script') $events = array_merge($events, [
             ['directory', '/fixture/canonical'], ['realpath', '/fixture/canonical/util/target.php']]);
         $message = $stage === 'base' ? 'Unsafe CLI entrypoint base directory' : 'Unable to resolve CLI entrypoint script';
-        if (resolveObserve() !== [$message, $events]) $failures[] = [$stage, $index];
+        if (resolveObserve() !== [$message, $events]) $rows[] = [$stage, $index];
     }
-    return [$failures, ftell($stream)];
-PHP));
+PHP);
     }
 
     public function testOnlyNativeProbeSuccessMayResolveAScript(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '1', <<<'PHP'
+        $this->pmssAssertTextContainerEvidence($this->fixture(), '1', <<<'PHP'
     $values = array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], array_values($containers));
-    $failures = [];
     foreach (['directory', 'file'] as $stage) foreach ($values as $index => $value) {
         $GLOBALS['directory'] = $GLOBALS['file'] = true;
         $GLOBALS[$stage] = $value;
@@ -63,10 +61,9 @@ PHP));
             ['realpath', '/fixture/canonical/util/target.php'], ['file', '/fixture/canonical/util/target.php']]);
         $message = $value === true ? '/fixture/canonical/util/target.php'
             : ($stage === 'directory' ? 'Unsafe CLI entrypoint base directory' : 'Unable to resolve CLI entrypoint script');
-        if (resolveObserve() !== [$message, $events]) $failures[] = [$stage, $index];
+        if (resolveObserve() !== [$message, $events]) $rows[] = [$stage, $index];
     }
-    return [$failures, ftell($stream)];
-PHP));
+PHP);
     }
 
     public function testValidCanonicalPathsKeepExactBytesAndContainment(): void

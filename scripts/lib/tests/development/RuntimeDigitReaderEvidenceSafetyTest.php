@@ -2,19 +2,19 @@
 /** Verify boolean digit evidence in runtime file-marker and systemd property readers. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../runtime/filesystemRead.php';
 require_once __DIR__.'/../../runtime/systemdProperties.php';
 
 class RuntimeDigitReaderEvidenceSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
+
     /** Unknown results authorize neither numeric values, configured defaults nor unit parsing. */
     public function testMalformedEvidenceRetainsUnavailableResultsWithoutConversion(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixture().TextContainerTestCase::pmssTextContainerSource('1', <<<'PHP'
-    $failures = []; $GLOBALS['override'] = true;
+        $this->pmssAssertTextContainerEvidence($this->fixture(), '1', <<<'PHP'
+    $GLOBALS['override'] = true;
     foreach (array_merge([null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $key => $evidence) {
         $GLOBALS['evidence'] = $evidence;
         foreach ([['pmssReadRegularFileDigits', ['/fixture/counter'], null, ['read', ['digits', '0012']]],
@@ -25,12 +25,11 @@ class RuntimeDigitReaderEvidenceSafetyTest extends FunctionObservationTestCase
             ['pmssSystemdTimeSpanUsec', ['12ms'], null, [['digits', '12ms']]]]
             as [$reader, $arguments, $expected, $events]) {
             if (operationObserve(__NAMESPACE__.'\\'.$reader, $arguments) !== [$expected, $events]) {
-                $failures[] = [$key, $reader];
+                $rows[] = [$key, $reader];
             }
         }
     }
-    return [$failures, ftell($stream)];
-PHP)));
+PHP);
     }
 
     /** Keep whitespace normalization, leading zeroes, raw corruption checks and exact integer bounds. */

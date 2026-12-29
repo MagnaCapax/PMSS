@@ -2,10 +2,12 @@
 /** Verify native TTY evidence in scripts/lib/runtime/system.php without terminal or process probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 final class RuntimeTtyProbeEvidenceSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
+
     /** Load the real stream guard and terminal selector beside intercepted native probes. */
     private function fixtureScript(): string
     {
@@ -29,9 +31,7 @@ PHP
     public function testMalformedProbeEvidenceRetainsFallbackWithoutConversionOrSecondProbe(): void
     {
         // The shared capture checks resource ownership and all string conversion hooks too.
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
-            $this->fixtureScript(), '1', <<<'PHP'
-    $failures = [];
+        $this->pmssAssertTextContainerEvidence($this->fixtureScript(), '1', <<<'PHP'
     foreach ([['stream_isatty', 'posix_isatty'], ['posix_isatty']] as $available) {
         $GLOBALS['available'] = $available;
         $probe = $available[0];
@@ -42,12 +42,11 @@ PHP
             [null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'false'], $containers) as $value) {
             $GLOBALS['evidence'] = $value;
             if (operationObserve(__NAMESPACE__.'\\pmssStreamIsTty', [$stream, $fallback]) !== [$fallback, $expectedEvents]) {
-                $failures[] = [$probe, $fallback, gettype($value)];
+                $rows[] = [$probe, $fallback, gettype($value)];
             }
         }
     }
-    return [$failures, ftell($stream)];
-PHP));
+PHP);
     }
 
     public function testNativeBooleansAndUnavailableProbesPreservePrecedenceAndStreamContents(): void

@@ -2,35 +2,33 @@
 /** Verify native numeric and finite-validation evidence in scripts/lib/runtime/values.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class RuntimeNumericValidationEvidenceSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
+
     /** Refusal must precede conversion and must not consume resources or invoke text hooks. */
     public function testMalformedNumericEvidenceCannotAuthorizeConversions(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
-            $this->fixture(), '12', <<<'PHP'
-    $failures = []; $GLOBALS['probe'] = 'numeric';
+        $this->pmssAssertTextContainerEvidence($this->fixture(), '12', <<<'PHP'
+    $GLOBALS['probe'] = 'numeric';
     foreach (array_merge([null, false, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $key => $evidence) {
         $GLOBALS['evidence'] = $evidence;
         foreach (['pmssNumericInt', 'pmssFiniteFloat', 'pmssFiniteNonNegativeFloat', 'pmssParseSizeToMiB'] as $reader) {
             if (operationObserve(__NAMESPACE__.'\\'.$reader, ['12e0']) !== [null, ['numeric']]) {
-                $failures[] = [$key, $reader];
+                $rows[] = [$key, $reader];
             }
         }
     }
-    return [$failures, ftell($stream)];
-PHP));
+PHP);
     }
 
     /** Size scaling and rounded MiB casts must require the same finiteness evidence. */
     public function testMalformedFiniteEvidenceRetainsUnavailableResults(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
-            $this->fixture(), '12', <<<'PHP'
-    $failures = []; $GLOBALS['probe'] = 'finite';
+        $this->pmssAssertTextContainerEvidence($this->fixture(), '12', <<<'PHP'
+    $GLOBALS['probe'] = 'finite';
     foreach (array_merge([null, false, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $key => $evidence) {
         $GLOBALS['evidence'] = $evidence;
         foreach ([['pmssFiniteFloat', '12', ['numeric', 'finite']],
@@ -39,12 +37,11 @@ PHP));
             ['pmssParseSizeToMiB', '1048576e0', ['numeric', 'finite']],
             ['pmssParseSizeToMiB', '1MB', ['finite']]] as [$reader, $raw, $expected]) {
             if (operationObserve(__NAMESPACE__.'\\'.$reader, [$raw]) !== [null, $expected]) {
-                $failures[] = [$key, $reader, $raw];
+                $rows[] = [$key, $reader, $raw];
             }
         }
     }
-    return [$failures, ftell($stream)];
-PHP));
+PHP);
     }
 
     /** Keep integer truncation, signed numeric grammar, binary units and overflow policies distinct. */

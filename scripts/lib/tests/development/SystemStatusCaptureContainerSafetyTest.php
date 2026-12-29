@@ -2,12 +2,13 @@
 /** Verify scripts/lib/systemStatus/probes.php capture containers without host probes or command execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../systemStatus/probes.php';
 
 final class SystemStatusCaptureContainerSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
+
     /** Export the strict context resolver beside a capture shim and fixed host selectors. */
     private function fixtureScript(): string
     {
@@ -47,17 +48,14 @@ PHP)));
 
     public function testNativeArraysStillRejectMalformedOutputWithoutConversionOrConsumption(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().TextContainerTestCase::pmssTextContainerSource('tool 1.0', <<<'PHP'
-    $failures = [];
+        $this->pmssAssertTextContainerEvidence($this->fixtureScript(), 'tool 1.0', <<<'PHP'
     $cases = [[], ['rc' => 0], ['stderr' => 'tool 1.0']];
     foreach (array_merge([null, false, true, 0, 1, 0.0, INF, NAN], array_values($containers),
         iterator_to_array(\pmssTestingNulInsertions('tool 1.0'))) as $stdout) $cases[] = ['stdout' => $stdout];
     foreach ($cases as $index => $response) {
-        if (runObserve($response) !== ['', [['capture', 'fixture version', 15]]]) $failures[] = $index;
+        if (runObserve($response) !== ['', [['capture', 'fixture version', 15]]]) $rows[] = $index;
     }
-    return [$failures, ftell($stream)];
-PHP)));
+PHP);
     }
 
     public function testNativeTextKeepsTrimmingAndExistingExitStatusPolicy(): void

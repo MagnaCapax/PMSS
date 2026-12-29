@@ -2,30 +2,29 @@
 /** Verify native digit-validation evidence in the shared decimal and environment readers. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class RuntimeDecimalValidationEvidenceSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
+
     /** Truthy containers must neither certify digits nor invoke conversion or consume borrowed streams. */
     public function testMalformedValidationEvidenceCannotAuthorizeEitherCast(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
-            $this->fixture(), '1', <<<'PHP'
-    $failures = []; $raw = '0012';
+        $this->pmssAssertTextContainerEvidence($this->fixture(), '1', <<<'PHP'
+    $raw = '0012';
     $GLOBALS['override'] = true; $GLOBALS['raw'] = $raw;
     foreach (array_merge([null, false, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $key => $evidence) {
         $GLOBALS['evidence'] = $evidence;
         // The raw and normalization-enabled parser must require identical validator evidence.
         foreach ([false, true] as $normalize) {
             if (operationObserve(__NAMESPACE__.'\\pmssUnsignedDecimalIntParse', [$raw, $normalize])
-                !== [null, [['digits', $raw]]]) $failures[] = ['parser', $key, $normalize];
+                !== [null, [['digits', $raw]]]) $rows[] = ['parser', $key, $normalize];
         }
         if (operationObserve(__NAMESPACE__.'\\pmssEnvReadDigits', ['PMSS_TEST_DECIMAL'])
-            !== [null, [['get', 'PMSS_TEST_DECIMAL'], ['digits', $raw]]]) $failures[] = ['environment', $key];
+            !== [null, [['get', 'PMSS_TEST_DECIMAL'], ['digits', $raw]]]) $rows[] = ['environment', $key];
     }
-    return [$failures, ftell($stream)];
-PHP));
+PHP);
     }
 
     /** Preserve each reader's existing grammar instead of making their conversion policies identical. */

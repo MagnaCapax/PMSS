@@ -2,13 +2,14 @@
 /** Verify journal directory-entry types and acquisition refusal without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once dirname(__DIR__, 2).'/systemStats/jbd2.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 final class SystemStatsJbd2EntrySafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
+
     public function testMalformedEntriesCannotConvertConsumeOrCertifyASibling(): void
     {
         $this->assertSame([0, true, false, 0, 0, 0], \pmssTestingTextContainerCapture('md1-8', function ($containers, $stream) {
@@ -40,15 +41,13 @@ final class SystemStatsJbd2EntrySafetyTest extends TextContainerTestCase
 
     public function testMalformedDiscoverySkipsInfoReadWithoutConversionOrConsumption(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), 'md1-8', <<<'PHP'
-    $failures = [];
+        $this->pmssAssertTextContainerEvidence($this->fixture(), 'md1-8', <<<'PHP'
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.5, INF, NAN], $containers) as $index => $entry) {
         foreach ([[$entry], [$entry, 'md1-8'], ['md1-8', $entry]] as $position => $entries) {
-            if (readObserve($entries) !== ['na', discoveryEvents()]) $failures[] = [$index, $position];
+            if (readObserve($entries) !== ['na', discoveryEvents()]) $rows[] = [$index, $position];
         }
     }
-    return [$failures, ftell($stream)];
-PHP));
+PHP);
     }
 
     public function testNativeDiscoveryRetainsInfoReadOrderAndMissingFallback(): void

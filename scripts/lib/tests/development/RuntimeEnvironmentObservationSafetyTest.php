@@ -2,11 +2,12 @@
 /** Guard environment reads in scripts/lib/runtime/environment.php without changing process state. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 final class RuntimeEnvironmentObservationSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
+
     /** Intercept acquisition and decoding while loading the actual environment readers. */
     private function fixtureScript(): string
     {
@@ -21,21 +22,18 @@ PHP
     /** A conversion-capable container must never supply an override or lose its borrowed resource. */
     public function testMalformedObservationsUseFallbacksBeforeConversionOrDecoding(): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
-            $this->fixtureScript(), '123', <<<'PHP'
-    $failures = [];
+        $this->pmssAssertTextContainerEvidence($this->fixtureScript(), '123', <<<'PHP'
     // Include integer character codes as well as ordinary numeric and container observations.
     foreach (array_merge([null, true, 0, 1, 48, 57, -1, 0.0, 1.5, INF, -INF, NAN], $containers) as $key => $value) {
         $GLOBALS['value'] = $value;
         foreach (['', ' default ', '0'] as $default) {
             if (operationObserve(__NAMESPACE__.'\\pmssEnvTrimmed', ['PMSS_TEST_OBSERVATION', $default])
-                !== [$default, [['get', 'PMSS_TEST_OBSERVATION']]]) $failures[] = ['trimmed', $key, $default];
+                !== [$default, [['get', 'PMSS_TEST_OBSERVATION']]]) $rows[] = ['trimmed', $key, $default];
         }
         if (operationObserve(__NAMESPACE__.'\\pmssEnvReadDigits', ['PMSS_TEST_OBSERVATION'])
-            !== [null, [['get', 'PMSS_TEST_OBSERVATION']]]) $failures[] = ['digits', $key];
+            !== [null, [['get', 'PMSS_TEST_OBSERVATION']]]) $rows[] = ['digits', $key];
     }
-    return [$failures, ftell($stream)];
-PHP));
+PHP);
     }
 
     /** Defaults remain verbatim; native text retains the existing trim policy, including NUL handling. */
