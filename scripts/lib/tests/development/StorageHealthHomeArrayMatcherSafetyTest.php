@@ -2,12 +2,12 @@
 /** Verify home-array matcher captures and statuses without filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class StorageHealthHomeArrayMatcherSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedCapturesRemainUnknownWithoutConversions(): void
     {
         $this->assertSame([[], true, false, 0, 0, 0],
@@ -27,14 +27,14 @@ PHP));
 
     public function testNonSuccessStatusesCannotAuthorizePlausibleCaptures(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 $captures = [0 => '/md7', 1 => 'md7'];
 // Plausible leftover captures do not override the match status.
 foreach ([0, false, null, true, '1', 1.0, 2, -1, [], [1], 'matched'] as $index => $status) {
     [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve');
     if ($result !== null || $events !== $expectedEvents) $rows[] = $index;
 }
-PHP)));
+PHP);
     }
 
     public function testNativeMatchingKeepsCanonicalAndDirectDeviceSelection(): void
@@ -50,13 +50,13 @@ PHP)));
 
     public function testMatcherThrowablesRetainIdentityAndObservationOrder(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 // Both throwable families must escape as the original object after the same probes.
 foreach (caseKinds(['match' => 'matcher fault']) as $kind) {
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve');
     if ($result !== null || $caught !== $GLOBALS['faults']['match'] || $events !== $expectedEvents) $rows[] = $kind;
 }
-PHP)));
+PHP);
     }
 
     /** Intercept scripts/lib/storageHealth/raidHome.php observations while running the real resolver. */

@@ -2,13 +2,13 @@
 /** Verify systemd property capture shapes without querying the host. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class SystemdPropertyDecodedCaptureSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedTrailingCapturesKeepTheUnavailableResult(): void
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
@@ -42,7 +42,7 @@ PHP)));
 
     public function testIncompleteDurationExtractionCannotPublishSumsOrQuotas(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 $override = true;
 $first = [1 => '1', 2 => 's'];
 $last = [1 => '500', 2 => 'ms'];
@@ -52,12 +52,12 @@ foreach ([[], [$first], [$last], [$first, $last, $first], [$last, $first, $last]
     if (pmssSystemdTimeSpanUsec('1s 500ms') !== null
         || pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s 500ms']) !== null) $rows[] = $index;
 }
-PHP)));
+PHP);
     }
 
     public function testMalformedDurationMagnitudesCannotPublishSumsOrQuotas(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 $override = true;
 // Neither numeric prefixes nor negative components may reduce or fabricate a usable quota.
 foreach (['', 'not-a-number', '500suffix', '-1', '-0.5', '1e9999'] as $index => $number) {
@@ -65,7 +65,7 @@ foreach (['', 'not-a-number', '500suffix', '-1', '-0.5', '1e9999'] as $index => 
     if (pmssSystemdTimeSpanUsec('1s 500ms') !== null
         || pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s 500ms']) !== null) $rows[] = $index;
 }
-PHP)));
+PHP);
     }
 
     public function testContainersNeverInvokeHooksOrConsumeStreams(): void

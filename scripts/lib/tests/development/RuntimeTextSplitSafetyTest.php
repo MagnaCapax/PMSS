@@ -2,20 +2,20 @@
 /** Verify checked line and column splitting in runtime/config.php without host observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
 final class RuntimeTextSplitSafetyTest extends LibraryFixtureTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testFailedAndNonArraySplitsSupplyNoRows(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach ([false, null, true, 0, 1, -1, 0.0, 1.0, '', "first\nsecond", INF, NAN] as $splitResult) {
     if (pmssTextLines("first\nsecond") !== [] || pmssConfigLineColumns('first second') !== []) $rows[] = gettype($splitResult);
 }
-PHP)));
+PHP);
     }
 
     public function testSuccessfulArraysKeepTheirKeysAndBytes(): void

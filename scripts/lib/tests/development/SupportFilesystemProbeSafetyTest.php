@@ -2,11 +2,11 @@
 /** Verify support-local filesystem probe guards and runtime parity without host filesystem I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 final class SupportFilesystemProbeSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Every probe requires a native boolean before any later operation is attempted. */
     public function testMalformedObservationsStopAtTheFailingBoundary(): void
     {
@@ -64,7 +64,7 @@ PHP));
     /** Fault objects propagate unchanged and prevent later probes or mutations. */
     public function testProbeAndCreationFaultsRetainIdentity(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
     foreach (['DirEnsureExists' => ['dir1', 'mkdir', 'dir2'], 'RegularFilePathIsReadable' => ['file', 'link'],
         'LockFilePathIsSafe' => ['link', 'exists', 'file']] as $suffix => $phases) {
@@ -76,7 +76,7 @@ foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
         }
     }
 }
-PHP)));
+PHP);
     }
 
     /** Load both independently delivered modules beside fully intercepted filesystem primitives. */

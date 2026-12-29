@@ -2,12 +2,12 @@
 /** Verify hostname matcher evidence, grammar and probe order without host access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class RuntimeHostnameMatcherSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testWhitespaceMatcherFailureRefusesBeforeIpv4OrShapeChecks(): void
     {
         // Even IPv4 must not bypass an unavailable whitespace check.
@@ -39,7 +39,7 @@ PHP)));
 
     public function testNativeResultsRetainHostnameGrammarAndIpv4Policy(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 $maximum = str_repeat('a', 63).'.'.str_repeat('b', 63).'.'.str_repeat('c', 63).'.'.str_repeat('d', 61);
 foreach ([
     ['node', true, true], ['Node-01.Example.Test', true, true], ['a', true, true],
@@ -55,7 +55,7 @@ foreach ([
         if (hostnameObserve($hostname, $allow)[0] !== ($allow ? $allowed : $denied)) $rows[] = [$index, $allow];
     }
 }
-PHP)));
+PHP);
     }
 
     public function testMalformedIpv4EvidenceCannotAuthorizeOrFallThroughToHostnameMatching(): void

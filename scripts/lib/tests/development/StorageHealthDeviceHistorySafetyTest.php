@@ -2,11 +2,11 @@
 /** Verify SMART/NVMe history record guards and retained counter-growth findings without device access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 final class StorageHealthDeviceHistorySafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedRecordsAndMetricsUseAbsentHistoryWithoutConversions(): void
     {
         $this->assertSame([[], true, false, 0, 0, 0],
@@ -28,7 +28,7 @@ PHP));
 
     public function testArrayHistoryKeepsGrowthFindingsAndSmartAliasPrecedence(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach ([
     [[], ['pending_sectors'], []],
     [['metrics' => []], ['pending_sectors'], []],
@@ -45,7 +45,7 @@ foreach ([
     if ([$entries[0]['flags'], $entries[1]['flags']] !== [$smartFlags, $nvmeFlags]
         || $events !== $GLOBALS['expectedEvents']) $rows[] = $index;
 }
-PHP)));
+PHP);
     }
 
     /** Intercept scripts/lib/storageHealth/deviceProbe.php acquisition; keep both real parsers. */

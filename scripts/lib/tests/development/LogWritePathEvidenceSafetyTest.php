@@ -2,12 +2,12 @@
 /** Verify log target evidence and refusal order without host probes or writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class LogWritePathEvidenceSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMatcherFailureCannotAuthorizePathProbes(): void
     {
         $this->assertSame(array_fill(0, 13, [false, ['match']]),
@@ -53,7 +53,7 @@ PHP)));
 
     public function testNativeMatchingRetainsRawByteChecksAndTrimmedPaths(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 $results['match'] = 'native';
 // Raw CR/LF/NUL rejection precedes trim; tabs and spaces retain legacy normalization.
 foreach (['', '  ', "\t", "/fixture/a\n", "/fixture/a\r", "\0/fixture/a", "/fixture/a\0"] as $path) {
@@ -68,7 +68,7 @@ foreach ([['/fixture/events.log', '/fixture/events.log', '/fixture'],
     if ($observation !== [true, ['match', 'segments', 'target', 'directory', 'link']]
         || $paths !== [$trimmed, $trimmed, $parent, $parent] || $matched !== $path) $rows[] = $path;
 }
-PHP)));
+PHP);
     }
 
     public function testObservationThrowablesRetainIdentity(): void

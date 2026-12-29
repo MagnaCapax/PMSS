@@ -2,12 +2,12 @@
 /** Verify deadline environment writes in scripts/lib/runtime/commandEnvironment.php without changing the environment. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class RuntimeCommandTimeoutEnvironmentSafetyTest extends LibraryFixtureTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Refuse an unusable saved environment before mutation, callbacks or attempted restoration. */
     public function testMalformedReadsCannotAuthorizeEnvironmentWritesOrWork(): void
     {
@@ -47,7 +47,7 @@ PHP)));
 
     public function testNativeSuccessPreservesResultsArgumentsAndExactPreviousValues(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach ([false, '', '0', '900', ' 0900 '] as $prior) foreach ([-1, 0, 37] as $seconds) {
     foreach ([null, false, true, 0, 17, 'value', ['value'], new \stdClass()] as $value) {
         [$result, $error] = run($prior, [true, true], $value, null, null, $seconds);
@@ -59,12 +59,12 @@ foreach ([false, '', '0', '900', ' 0900 '] as $prior) foreach ([-1, 0, 37] as $s
         }
     }
 }
-PHP)));
+PHP);
     }
 
     public function testObservationAndCallbackFaultsRetainIdentityAndCleanupOrder(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $kind) foreach ([false, '', '900'] as $prior) {
     foreach (['get', 'install', 'callback', 'restore'] as $phase) foreach ([false, true] as $restore) {
         $fault = new $kind('deadline fault');
@@ -81,7 +81,7 @@ foreach ([\RuntimeException::class, \Error::class] as $kind) foreach ([false, ''
         }
     }
 }
-PHP)));
+PHP);
     }
 
     /** Intercept every environment operation; no command or real environment mutation occurs. */

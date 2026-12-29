@@ -2,13 +2,13 @@
 /** Verify capture and PATH evidence in scripts/lib/runtime/commandEnvironment.php without shell execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class RuntimeCommandInvocationCaptureSafetyTest extends LibraryFixtureTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** A native success status cannot replace absent, incomplete or non-text capture data. */
     public function testMalformedCapturesLeaveTheOriginalCommandIntact(): void
     {
@@ -44,7 +44,7 @@ PHP)));
 
     public function testNativeCapturesAndPathStringsRetainExactInvocationBytes(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach ([false, '', '0', '/fixture/bin', '/fixture/with space', "/fixture/quote'bin"] as $path) {
     $prefix = $path === false || $path === '' ? '' : 'PATH='.escapeshellarg($path).' ';
     foreach (['A=1 dpkg --configure -a' => 'A=1 exec dpkg --configure -a',
@@ -56,18 +56,18 @@ foreach ([false, '', '0', '/fixture/bin', '/fixture/with space', "/fixture/quote
     }
     if (pmssCommandBashInvocation('printf ok') !== expected('printf ok', rtrim($prefix))) $rows[] = $path;
 }
-PHP)));
+PHP);
     }
 
     public function testEnvironmentFaultsRetainIdentityBeforeLockDiscovery(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach ([new \RuntimeException('environment fault'), new \Error('environment fault')] as $fault) {
     $GLOBALS['locks'] = 0;
     [$value, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCommandBashInvocation', ['apt-get update']);
     if ($value !== null || $caught !== $fault || $GLOBALS['locks'] !== 0) $rows[] = get_class($fault);
 }
-PHP)));
+PHP);
     }
 
     /** Only observation seams are intercepted; parsing and quoting use native PHP. */

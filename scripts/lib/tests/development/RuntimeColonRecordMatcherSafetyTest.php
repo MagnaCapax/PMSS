@@ -2,12 +2,12 @@
 /** Verify colon-record matcher refusal and lookup order without host file access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class RuntimeColonRecordMatcherSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMatcherFailureStopsBeforePathProbeOrRecordRead(): void
     {
         // Matching fixture records cannot hide a failed selector check behind a missing-row result.
@@ -36,7 +36,7 @@ PHP)));
 
     public function testNativeMatchingPreservesFieldsPrefixAndFirstRecordPrecedence(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 // First matching rows own the result, including a short row before a later complete duplicate.
 foreach ([
     [[], 2, null], [['fixtur010:x:9', 'fixtur01:x:1:2', 'fixtur01:y:3:4'], 2, ['fixtur01', 'x', '1', '2']],
@@ -51,7 +51,7 @@ foreach ([
             ['read', '/fixture/records', FILE_IGNORE_NEW_LINES | ($skip ? FILE_SKIP_EMPTY_LINES : 0)]]]) $rows[] = [$index, $skip];
     }
 }
-PHP)));
+PHP);
     }
 
     public function testUnreadablePathAndFailedCaptureKeepUnavailableResults(): void
