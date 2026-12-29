@@ -1200,7 +1200,11 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     read-only remounts skip the host mount-table write (`mount -n`), so a mount
     that carries a userspace option works. Source
     subordinate IDs map to the target allocation; unmappable ownership fails
-    the transfer. Both
+    the transfer. A target that holds fewer subordinate IDs than the source
+    first receives the difference through `usermod --add-subuids` and
+    `--add-subgids`, from a span that overlaps no other account's range; a
+    grant that cannot be made or verified stops the transfer before any copy
+    (ADR 0415). Both
     rsync passes exclude `.billingId`, `.billingServiceId`, and
     `.billingClientId`; target provisioning records service identity in the
     target's root store (ADR 0152); the client ID is present once recorded there.

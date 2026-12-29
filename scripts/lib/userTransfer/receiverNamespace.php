@@ -7,6 +7,7 @@
  */
 
 require_once dirname(__DIR__).'/user/subordinateIds.php';
+require_once dirname(__DIR__).'/user/subordinateIdsGrant.php';
 
 /** Obtain the source account and subordinate ranges without trusting names in rsync's file list. */
 function pmssUserTransferBuildIdentityProbe(array $cfg): string
@@ -176,6 +177,10 @@ function pmssUserTransferReceiverConfig(string $user, string $home, array $sourc
     }
     $uid = (int) $account['uid'];
     $gid = (int) $account['gid'];
+    // ADR 0415: the target gets as many subordinate IDs as the source holds, from a span no other account's range
+    // touches, before the ranges are paired; a grant that cannot be made safely stops the transfer here.
+    pmssSubordinateIdsEnsureTotal($user, $uid, 'uid', array_sum(array_column($source['subuid'], 1)));
+    pmssSubordinateIdsEnsureTotal($user, $gid, 'gid', array_sum(array_column($source['subgid'], 1)));
     return [
         'uid' => $uid, 'gid' => $gid, 'home' => $home,
         'uidMap' => pmssUserTransferIdMap($source['subuid'], pmssSubordinateIdRanges($user, $uid, 'uid'), $uid),

@@ -8,6 +8,13 @@
 
 require_once __DIR__.'/../runtime.php';
 
+/** Resolve the subordinate ID file using the existing per-kind override. */
+function pmssSubordinateIdPath(string $kind): string
+{
+    return getenv($kind === 'uid' ? 'PMSS_SUBUID_PATH' : 'PMSS_SUBGID_PATH')
+        ?: ($kind === 'uid' ? '/etc/subuid' : '/etc/subgid');
+}
+
 /** @return array<int, array{0:int, 1:int}> */
 function pmssSubordinateIdRanges(string $user, int $primaryId, string $kind): array
 {
@@ -15,8 +22,7 @@ function pmssSubordinateIdRanges(string $user, int $primaryId, string $kind): ar
         return [];
     }
 
-    $path = getenv($kind === 'uid' ? 'PMSS_SUBUID_PATH' : 'PMSS_SUBGID_PATH')
-        ?: ($kind === 'uid' ? '/etc/subuid' : '/etc/subgid');
+    $path = pmssSubordinateIdPath($kind);
     try {
         $lines = @file($path, FILE_IGNORE_NEW_LINES);
     } catch (Throwable $e) {
