@@ -11,6 +11,13 @@ already shares bucket addition and sum/average projection; traffic retains a
 different daily policy. The LinuxServer catalog already derives both links from
 each name, and its generator contract remains documented in
 [the customer apps contracts](contracts.md#customer-apps-controls--etcskelwwwscriptsincappsstatusphp-and-related-parts).
+The follow-up recheck confirmed that both concrete statistics processors select
+inline work, but the base processor's detached mode remains an exercised contract:
+`resourceStatsCliCharacterizationTest.php::testStatsProcessorCliKeepsUserAndSpawnContracts()`
+requires forwarding discovered accounts without inline validation. The protected
+common traffic harness also overrides `spawnWorkers()`. See
+[ADR 0188](adr/0188-statistics-dispatch-boundary.md); concrete inline use does not
+justify removing the inherited mode or its NUL-refusal checks.
 No safe, substantial net-negative arc was established in these inspected paths;
 the safety-uncertainty stop applies. Cumulative runtime LOC delta: 0; concepts
 delta: 0; no behavior lock added; the simplification objective remains unmet.
