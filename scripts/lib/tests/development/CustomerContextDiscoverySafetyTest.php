@@ -41,12 +41,10 @@ function fgets($handle) {
 PHP
             .\pmssTestingMemoryStreamCloseSource('in_array($GLOBALS["case"], ["close-throw", "read-close-throw"], true) ? $GLOBALS["faults"]["close"] : null')
             , ['caseKinds'])
-            .'[$root, $cases] = '.var_export([$root, $cases], true).';'.<<<'PHP'
+            .'[$root, $cases] = '.var_export([$root, $cases], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $discovery = new class {
     use PmssCustomerContextFiles { shebangPhpFiles as public discover; }
 };
-PHP
-            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $case) {
     foreach (caseKinds(['read' => 'read/open fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
         [$result, $caught, $live] = pmssTestingStreamOperationCapture([$discovery, 'discover'], $GLOBALS['handles'], [$root]);

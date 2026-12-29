@@ -1,5 +1,11 @@
 # Refactoring Guidelines
 
+Five logging, watchdog, Docker-stop, discovery and ruTorrent row fixtures fold
+independent setup into their existing row assembler, removing five source-string
+boundaries. Cases, assertions, cleanup and test names stay intact. Runtime LOC
+delta: 0; test PHP delta: -10; behavior concepts delta: 0; assembly boundaries
+delta: -5. Devbox checks changed-file PHP syntax; tests stay on the testing VM/CI.
+
 Eight probe, parser and watchdog suites fold fixture setup into their existing
 row scenarios, removing eight source-concatenation boundaries. Cases, assertions,
 cleanup and test names stay intact; empty rows initialize before independent setup.

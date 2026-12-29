@@ -53,11 +53,9 @@ PHP));
 function fstat($handle) { return observe('stream', $GLOBALS['open']); }
 function stat($path) { return observe($path, $GLOBALS['file']); }
 PHP
-            , ['observe', 'operationObserve', 'warningsThrow'], ['log/append.php']).<<<'PHP'
+            , ['observe', 'operationObserve', 'warningsThrow'], ['log/append.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 warningsThrow();
 $valid = ['dev' => 1, 'ino' => 2];
-PHP
-            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $pairs = [];
 foreach ([false, [], ['dev' => 1], ['ino' => 2], ['dev' => null, 'ino' => 2],
     ['dev' => 1, 'ino' => null]] as $invalid) {

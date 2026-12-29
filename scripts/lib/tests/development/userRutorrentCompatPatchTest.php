@@ -257,10 +257,8 @@ PHP
         $this->pmssWriteRelativeFile($dir, 'cache.php', '<?php');
         $script = 'set_include_path('.var_export($dir, true).'); require '
             .var_export($this->pmssRepoPath('etc/skel/www/rutorrent/php/settings.php'), true).';'
-            . <<<'PHP'
-$settings = (new ReflectionClass('rTorrentSettings'))->newInstanceWithoutConstructor();
-PHP
             .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+$settings = (new ReflectionClass('rTorrentSettings'))->newInstanceWithoutConstructor();
 foreach ([0x903, 0x904, 0x908, 0xfff, 0x1000, 0x100f, 0x1010, 0x1019] as $version) {
     $settings->iVersion = $version;
     foreach (['view', 'ratio.min', 'ratio.max', 'ratio.upload', 'enable'] as $name) {

@@ -22,7 +22,7 @@ function file_get_contents($path) {
     return $GLOBALS['case'][2][$path];
 }
 PHP
-        ).<<<'PHP'
+        ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $zombie = "Name:\tdeluged\nState:\tZ (zombie)\n";
 $sleeping = "Name:\tdeluged\nState:\tS (sleeping)\n";
 $cases = [
@@ -53,8 +53,6 @@ foreach (["\0".'17', '1'."\0".'7', "17\0", " \t17\0\n", "\0".'17'."\0"] as $inde
 foreach (['R', 'S', 'D', 'T', 't', 'I'] as $state) {
     $cases['state-'.$state] = [['17'], 0, ['/proc/17/status' => "State:\t".$state."\n"], true];
 }
-PHP
-            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $name => $case) {
     $GLOBALS['reads'] = $GLOBALS['commands'] = [];
     $running = pmssUserWatchdogProcessRunning('fixtur01', 'deluged');

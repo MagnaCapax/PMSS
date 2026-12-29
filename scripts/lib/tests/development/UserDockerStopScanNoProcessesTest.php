@@ -20,15 +20,13 @@ function exec($command, &$lines = null, &$rc = null) {
     return '';
 }
 PHP
-        ).<<<'PHP'
+        ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $cases = [
     'no-processes' => [1, []],
     'ps-error' => [1, ['error: user name does not exist']],
     'other-failure' => [2, []],
     'running' => [0, ['  4242 dockerd   dockerd --rootless', '  4243 rootlesskit rootlesskit dockerd']],
 ];
-PHP
-            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ($cases as $name => [$rc, $lines]) {
     $GLOBALS['psRc'] = $rc;
     $GLOBALS['psLines'] = $lines;
