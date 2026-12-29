@@ -71,7 +71,6 @@ PHP)));
         $this->assertSame([['PASSED', 2, ['pending_sectors']],
             [0, 70, 69, 27, 343, null, null], [343, 343, 343, 343, 70]], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $smart = parseObserve('smart');
-$rows = [];
 foreach (['temperature : 0', 'temperature : 343 K', 'temperature : 69 C',
     "temperature : 300 k\r\ntemperature : 90 C", 'temperature : 343',
     'temperature : '.PHP_INT_MAX.'0 K', 'unrecognized'] as $nvme) $rows[] = parseObserve('nvme')[0];
@@ -79,7 +78,7 @@ $units = [];
 $nvme = 'temperature : 343 K';
 foreach ([[1 => '343'], [1 => '343', 2 => null], [1 => '343', 2 => ''],
     [1 => '343', 2 => 'c'], [1 => '343', 2 => 'k']] as $capture) $units[] = parseObserve('nvme')[0];
-PHP, '[$smart, $rows, $units]', '')));
+PHP, '[$smart, $rows, $units]')));
     }
 
     /** Guards must not wrap or replace exceptions thrown by the observation boundary. */

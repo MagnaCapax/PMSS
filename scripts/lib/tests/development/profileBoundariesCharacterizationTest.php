@@ -105,17 +105,14 @@ PHP, '[$calls, array_column($GLOBALS[\'PMSS_PROFILE\'], \'description\')]', '$ca
 
     public function testSummaryKeepsRawStoreTopFiveCountsAndPublicationOrder(): void
     {
-        $result = $this->fixture(<<<'PHP'
+        $result = $this->fixture(\pmssTestingJsonReportSource(<<<'PHP'
 $GLOBALS['env'] = ['PMSS_JSON_LOG' => '/fixture/events.jsonl'];
-$rows = [];
 foreach (['ok', 'err', 'skip', 'warn', null, 'ok'] as $index => $status) {
     $rows[] = ['description' => 'row '.$index, 'status' => $status, 'duration' => $index + 1];
 }
 $GLOBALS['PMSS_PROFILE'] = array_merge($rows, ['garbage']);
 pmssProfileSummary();
-echo json_encode([$GLOBALS['PMSS_PROFILE'], $GLOBALS['trace']]);
-PHP
-        );
+PHP, '[$GLOBALS[\'PMSS_PROFILE\'], $GLOBALS[\'trace\']]'));
         $raw = []; $normalized = [];
         foreach (['ok', 'err', 'skip', 'warn', null, 'ok'] as $index => $status) {
             $raw[] = ['description' => 'row '.$index, 'status' => $status, 'duration' => $index + 1];

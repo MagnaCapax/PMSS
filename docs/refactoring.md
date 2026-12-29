@@ -1,5 +1,10 @@
 # Refactoring Guidelines
 
+Five marker, profiling, device and latency suites reuse report-builder row
+initialization, removing three local JSON envelopes and two redundant initializers.
+Runtime LOC and behavior concepts deltas: 0; test PHP delta: -6. Cases, assertions,
+test names and cleanup order stay intact; devbox checks syntax, CI runs the tests.
+
 Five availability, ioping, lock-name, device and home-array suites reuse the
 case-row runner for four more catalogs and fold a lock-case preamble into its
 scenario. Child tuple assignments still publish shim globals at top level;

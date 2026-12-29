@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 /** Marker readers in scripts/lib/user/qbittorrentWebUiAuthState.php own every acquired stream. */
 class QbittorrentWebUiStateCleanupSafetyTest extends InputObservationTestCase
@@ -36,7 +37,7 @@ function fflush($handle) { return step('flush'); }
 function fclose($handle) { \fclose($handle); return step('close'); }
 PHP
             , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS);
-        $script .= <<<'PHP'
+        $script .= \pmssTestingJsonReportSource(<<<'PHP'
 $ordinary = [
     'active' => ['success' => true, 'path-false' => false, 'open-false' => false, 'lock-false' => false,
         'read-false' => false, 'inactive' => false, 'pending' => true, 'malformed' => false, 'empty' => false,
@@ -47,7 +48,6 @@ $ordinary = [
         'stop' => true, 'read-false' => true, 'write-false' => false, 'truncate-false' => false,
         'flush-false' => false, 'unlock-false' => true, 'close-false' => true],
 ];
-$rows = [];
 foreach ($ordinary as $reader => $results) {
     $phases = $reader === 'active' ? ['path', 'open', 'lock', 'read', 'unlock', 'close']
         : ['path', 'open', 'lock', 'stat', 'uid', 'read', 'rewind', 'write', 'truncate', 'flush', 'unlock', 'close'];
@@ -67,8 +67,7 @@ foreach ($ordinary as $reader => $results) {
             $live, $GLOBALS['events'], $GLOBALS['payloads'], $GLOBALS['opened'], $GLOBALS['locks']];
     }
 }
-echo json_encode(['ordinary' => $ordinary, 'rows' => $rows]);
-PHP;
+PHP, '[\'ordinary\' => $ordinary, \'rows\' => $rows]');
         $data = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(108, count($data['rows']));
         foreach ($data['rows'] as $row) {

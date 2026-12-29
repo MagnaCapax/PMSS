@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 /** Stop transactions in scripts/lib/user/qbittorrentWebUiAuthState.php own their marker stream. */
 class QbittorrentWebUiStopCleanupSafetyTest extends InputObservationTestCase
@@ -30,13 +31,12 @@ function pmssQbittorrentWebUiAuthPidIsNative($pid, $ops) { return caseObserve('n
 function fclose($handle) { \fclose($handle); return caseObserve('close'); }
 PHP
             , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS);
-        $script .= <<<'PHP'
+        $script .= \pmssTestingJsonReportSource(<<<'PHP'
 $ordinary = ['success' => 'stop', 'open-false' => 'state-failed', 'lock-false' => 'state-failed',
     'stat-false' => 'state-failed', 'state-write-false' => 'state-failed', 'config-false' => 'write-failed',
     'native-false' => 'stop-failed', 'signal-false' => 'stop-failed', 'idle' => 'idle', 'deferred' => 'deferred'];
 $cases = array_merge(array_keys($ordinary), ['mode', 'lock', 'stat', 'rewind', 'read', 'state-write',
     'truncate', 'flush', 'config', 'native', 'signal', 'unlock', 'close', 'config+close', 'unlock+close']);
-$rows = [];
 foreach ($cases as $case) {
     foreach (caseKinds(caseFaultKeys($case, array_keys($ordinary))) as $kind) {
         $GLOBALS['case'] = $case;
@@ -51,8 +51,7 @@ foreach ($cases as $case) {
             $live, $GLOBALS['events'], $GLOBALS['payloads'], $GLOBALS['opened'], $GLOBALS['mode']];
     }
 }
-echo json_encode(['ordinary' => $ordinary, 'rows' => $rows]);
-PHP;
+PHP, '[\'ordinary\' => $ordinary, \'rows\' => $rows]');
         $data = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(50, count($data['rows']));
         foreach ($data['rows'] as $row) {

@@ -33,7 +33,7 @@ PHP)));
     {
         $this->assertSame([array_fill(0, 7, []), array_fill(0, 23, [0.125, 3.0])],
             $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
-$containers = $rows = [];
+$override = true; $containers = [];
 $invalid = [null, false, true, 1, 1.5, '125', []];
 foreach ($invalid as $captures) $containers[] = pmssIopingSamplesMsFromOutput('time=1 ms');
 // Test both malformed whole rows and individually absent or mistyped capture fields.
@@ -45,7 +45,7 @@ foreach ($invalid as $row) {
     $captures = [[1 => '125', 2 => 'us'], $row, [1 => '3', 2 => 'MS']];
     $rows[] = pmssIopingSamplesMsFromOutput('time=1 ms');
 }
-PHP, '[$containers, $rows], JSON_PRESERVE_ZERO_FRACTION', '$override = true;')));
+PHP, '[$containers, $rows], JSON_PRESERVE_ZERO_FRACTION')));
     }
 
     public function testUnusableTextCapturesCannotPublishLatency(): void
