@@ -1,9 +1,18 @@
 <?php
-/** Execute isolated PHP probes, requiring exit zero and a JSON array payload. @license GPL-3.0-only */
+/** Decode isolated PHP array reports with caller-selected exit and payload policies. @license GPL-3.0-only */
 namespace PMSS\Tests;
 
 trait InlinePhpJsonTestTrait
 {
+    /** Decode the final line without requiring exit zero; retain bounded diagnostics and optional event evidence. */
+    protected function pmssDecodeFinalJsonArray(array $run, string $failure, ?string $nonemptyField = null, int $outputLimit = 1200): array
+    {
+        $result = json_decode((string) end($run['lines']), true);
+        $this->assertTrue(is_array($result) && ($nonemptyField === null || $result[$nonemptyField] !== []),
+            $failure.str_replace("\n", ' // ', substr($run['output'], 0, $outputLimit)));
+        return $result;
+    }
+
     /** Keep stderr out of JSON while retaining its tracked-file lifetime and exit-failure diagnostics. */
     protected function pmssExecInlinePhpJsonWithTempStderr(string $script, array $environment = [], string $stderrPrefix = 'pmss-stderr-'): array
     {

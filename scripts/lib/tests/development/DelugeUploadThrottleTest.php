@@ -183,7 +183,7 @@ PHP));
     private function observeDelugeWatchdog(bool $running, bool $needsUpdate): array
     {
         $source = $this->pmssEntrypointFileSource('scripts/cron/checkDelugeInstances.php', [], '/^require_once [^\n]+;\n/m');
-        $run = $this->pmssExecInlinePhp('namespace { function pmssDelugeUploadThrottleNeedsUpdate($user) { return $GLOBALS["needsUpdate"]; } } namespace DelugeCronFixture { '
+        return $this->pmssDecodeFinalJsonArray($this->pmssExecInlinePhp('namespace { function pmssDelugeUploadThrottleNeedsUpdate($user) { return $GLOBALS["needsUpdate"]; } } namespace DelugeCronFixture { '
             .'$GLOBALS["running"] = '.var_export($running, true).'; $GLOBALS["needsUpdate"] = '.var_export($needsUpdate, true).';'.<<<'PHP'
 function record(...$event) { $GLOBALS['events'][] = $event; }
 function pmssCronLockAcquire(...$args) { return true; }
@@ -210,8 +210,6 @@ function pmssUserLog($user, $message) {}
 $GLOBALS['events'] = [];
 register_shutdown_function(static function () { echo json_encode($GLOBALS['events']); });
 PHP
-            .'eval('.var_export('namespace DelugeCronFixture;'.$source, true).'); }');
-        $events = $this->pmssDecodeJsonArray((string) end($run['lines']), 'deluge watchdog fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
-        return $events;
+            .'eval('.var_export('namespace DelugeCronFixture;'.$source, true).'); }'), 'deluge watchdog fixture run failed: ');
     }
 }

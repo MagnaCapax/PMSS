@@ -444,8 +444,6 @@ $GLOBALS['events'] = [];
 \pmssTestingStdoutShutdownCapture(static function ($output) { return json_encode(['events' => $GLOBALS['events'], 'stdout' => $output]); });
 PHP;
         $script .= 'eval('.var_export('namespace TrafficCronFixture; use UserConfigStore;'.$source, true).'); }';
-        $run = $this->pmssExecInlinePhp($script, ['PMSS_RUNTIME_DIR' => $runtime]);
-        $result = $this->pmssDecodeJsonArray((string) end($run['lines']), 'traffic limits cron fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
-        return $result;
+        return $this->pmssDecodeFinalJsonArray($this->pmssExecInlinePhp($script, ['PMSS_RUNTIME_DIR' => $runtime]), 'traffic limits cron fixture run failed: ');
     }
 }

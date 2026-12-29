@@ -77,7 +77,7 @@ PHP
     private function observeCheckRtorrent(array $case): array
     {
         $case['lock'] = $this->pmssMakeTempDir('pmss-check-lock-').'/lock';
-        $run = $this->pmssExecInlinePhp('namespace CheckRtorrentFixture;$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
+        return $this->pmssDecodeFinalJsonArray($this->pmssExecInlinePhp('namespace CheckRtorrentFixture;$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 function record(...$event) { $GLOBALS['events'][] = $event; }
 function pmssCliArgvDebugSplit($argv) { return [false]; }
 function pmssCronLockAcquire($name, $onBusy = null) { $handle = fopen($GLOBALS['case']['lock'], 'c'); flock($handle, LOCK_EX | LOCK_NB); return $handle; }
@@ -109,9 +109,6 @@ register_shutdown_function(static function () { echo json_encode(['events' => $G
 $argv = ['checkRtorrent.php'];
 PHP
             .'eval('.var_export('namespace CheckRtorrentFixture;'
-                .$this->pmssEntrypointFileSource('scripts/cron/checkRtorrent.php', [], '/^\h*require_once [^\n]+;\n/m'), true).');');
-        $result = json_decode((string) end($run['lines']), true);
-        $this->assertTrue(is_array($result) && $result['events'] !== [], 'checkRtorrent fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
-        return $result;
+                .$this->pmssEntrypointFileSource('scripts/cron/checkRtorrent.php', [], '/^\h*require_once [^\n]+;\n/m'), true).');'), 'checkRtorrent fixture run failed: ', 'events');
     }
 }

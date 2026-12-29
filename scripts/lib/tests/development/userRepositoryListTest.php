@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 
 // Match the on-disk path and class name for the filesystem helper; both
 // file and class are named `userFilesystem` on case-sensitive systems.
@@ -9,6 +10,8 @@ require_once dirname(__DIR__, 2).'/user/userFilesystem.php';
 
 class UserRepositoryListTest extends LibraryFixtureTestCase
 {
+    use InlinePhpJsonTestTrait;
+
     /** GH#990: discovery uses provisioning evidence, never a healthy-config requirement. */
     public function testProvisionedDiscoveryRetainsDamagedAndLegacyAccounts(): void
     {
@@ -62,7 +65,7 @@ PHP;
     public function testUpdaterRequestsProvisionedAccountsBeforeSummaryCounting(): void
     {
         // GH#990: the maintenance total counts provisioned accounts, not every directory under /home.
-        $run = $this->pmssExecInlinePhp($this->pmssLibraryFixture('UpdateUsersFixture', 'scripts/lib/update/userMaintenance.php', ' '.<<<'PHP'
+        $summary = $this->pmssDecodeFinalJsonArray($this->pmssExecInlinePhp($this->pmssLibraryFixture('UpdateUsersFixture', 'scripts/lib/update/userMaintenance.php', ' '.<<<'PHP'
 class UserConfigStore {}
 class users {
     public static function listHomeUsers($provisionedOnly = false) { return $provisionedOnly ? ['fixtur02', 'fixtur01'] : ['fixtur02', 'fixtur01', 'fixtur07', 'fixtur08']; }
@@ -73,8 +76,7 @@ function pmssUserRefreshSignature($sha) { return 'signature'; }
 function pmssUserRefreshAlreadyDone($user, $signature) { return true; }
 function pmssUserCgroupSliceSelfHeal($user, $store) { return true; }
 PHP
-            ).'echo json_encode(pmssUpdateAllUsers("fixture-sha"));', ['PMSS_TEST_MODE' => '1']);
-        $summary = $this->pmssDecodeJsonArray((string) end($run['lines']), 'updater fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
+            ).'echo json_encode(pmssUpdateAllUsers("fixture-sha"));', ['PMSS_TEST_MODE' => '1']), 'updater fixture run failed: ');
         $this->assertSame(2, $summary['total'], 'only the provisioned accounts are counted');
         $this->assertSame(2, $summary['processed']);
     }

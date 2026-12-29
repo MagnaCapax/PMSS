@@ -7,6 +7,8 @@ require_once dirname(__DIR__, 2).'/user/add/provisioningRuntime.php';
 /** Run addUser's configuration step and the whole addUser.php flow for an account called fixtur01, every host operation recorded. */
 trait AddUserFixture
 {
+    use InlinePhpJsonTestTrait;
+
     /**
      * Cases: present (files that exist), user (extra account fields).
      *
@@ -31,9 +33,7 @@ PHP
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/userConfigApply.php', 'UserConfigApplyFixture')
             .'try { pmssAddUserUserConfigApply(new users(), '.var_export(($case['user'] ?? []) + ['name' => 'fixtur01', 'memory' => 1024, 'quota' => 100], true)
             .', "/fixture/home"); } catch (Stop $stop) {} echo json_encode($GLOBALS["events"]);';
-        $run = $this->pmssExecInlinePhp($script);
-        $events = $this->pmssDecodeJsonArray((string) end($run['lines']), 'userConfigApply fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
-        return $events;
+        return $this->pmssDecodeFinalJsonArray($this->pmssExecInlinePhp($script), 'userConfigApply fixture run failed: ');
     }
 
     /**
@@ -81,10 +81,7 @@ PHP
             .\pmssTestingFunctionExports(['pmssAddUserRunRequiredProvisionStep'], 'AddUserFixture')
             .$this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/artifactVerification.php', 'AddUserFixture')
             .'eval('.var_export('namespace AddUserFixture;'.$source, true).');';
-        $run = $this->pmssExecInlinePhp($script);
-        $result = json_decode((string) end($run['lines']), true);
-        $this->assertTrue(is_array($result) && $result['events'] !== [], 'addUser fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
-        return $result;
+        return $this->pmssDecodeFinalJsonArray($this->pmssExecInlinePhp($script), 'addUser fixture run failed: ', 'events');
     }
 
     /** The event names in order, with the label or code of steps and fatals appended. */

@@ -1,9 +1,13 @@
 <?php
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
+
 /** Run scripts/recreateUser.php for an account called fixtur01 with every host operation recorded, never executed. */
 trait RecreateUserFixture
 {
+    use InlinePhpJsonTestTrait;
+
     /**
      * Cases: home (default true), backup (a prior backup exists), unwritable, passwordRc, failing (a command substring that exits 1), preinstallOk, environmentOk,
      * environmentReason, swapBackup (the backup becomes a link while the password is set).
@@ -68,10 +72,7 @@ $argc = 4;
 $argv = ['recreateUser.php', 'fixtur01', '2048', '100'];
 PHP;
         $script .= 'eval('.var_export('namespace RecreateFixture;'.$source, true).');';
-        $run = $this->pmssExecInlinePhp($script);
-        $result = json_decode((string) end($run['lines']), true);
-        $this->assertTrue(is_array($result) && $result['events'] !== [], 'recreateUser fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
-        return $result;
+        return $this->pmssDecodeFinalJsonArray($this->pmssExecInlinePhp($script), 'recreateUser fixture run failed: ', 'events');
     }
 
     /** The recorded commands and moves in order, as one line each. */

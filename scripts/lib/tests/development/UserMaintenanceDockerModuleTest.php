@@ -2,10 +2,13 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/InlinePhpJsonTestTrait.php';
 require_once __DIR__.'/../../update/users/docker.php';
 
 class UserMaintenanceDockerModuleTest extends LibraryFixtureTestCase
 {
+    use InlinePhpJsonTestTrait;
+
     public function testStaleLingerPruneKeepsLiveNamesAndUnsafeEntries(): void
     {
         $dir = $this->pmssMakeTempDir('pmss-linger-');
@@ -96,7 +99,7 @@ class UserMaintenanceDockerModuleTest extends LibraryFixtureTestCase
             if ($kind === 'masked') symlink('/dev/null', $unit);
             else $this->pmssWriteFile($unit, "[Service]\nExecStart=".PHP_BINARY." --version\n");
         }
-        $run = $this->pmssExecInlinePhp($this->pmssLibraryFixture('DockerUnitFixture', 'scripts/lib/update/users/dockerInstall.php',
+        $runs = $this->pmssDecodeFinalJsonArray($this->pmssExecInlinePhp($this->pmssLibraryFixture('DockerUnitFixture', 'scripts/lib/update/users/dockerInstall.php',
             ' require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/config.php'), true).'; $GLOBALS["home"] = '.var_export($home, true).';'.<<<'PHP'
 function pmssUserMaintenanceUsernameAllowed($user, $context) { return true; }
 function pmssUserAccountLookup($user) { return ['dir' => $GLOBALS['home']]; }
@@ -104,8 +107,7 @@ function pmssUserLog($user, $message) {}
 function pmssRunAndLog($user, $label, $command, $asUser = false) { $GLOBALS['runs'][] = [$label, $asUser]; return 0; }
 $GLOBALS['runs'] = [];
 PHP
-            ).'pmssEnsureRootlessDockerInstalled("fixtur01"); echo json_encode($GLOBALS["runs"]);');
-        $runs = $this->pmssDecodeJsonArray((string) end($run['lines']), 'docker unit fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1000)));
+            ).'pmssEnsureRootlessDockerInstalled("fixtur01"); echo json_encode($GLOBALS["runs"]);'), 'docker unit fixture run failed: ', null, 1000);
         clearstatcache();
         return ['runs' => $runs, 'unitIsLink' => is_link($unit), 'unitIsFile' => is_file($unit),
             'outsideUnitStillLinked' => is_link($outside.'/systemd/user/docker.service') && readlink($outside.'/systemd/user/docker.service') === '/dev/null'];

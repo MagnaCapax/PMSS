@@ -133,11 +133,11 @@ class changePwPasswdFailureGuardTest extends EntrypointFixtureTestCase
         $this->pmssWriteExecutableFile($binDir.'/passwd', "#!/bin/sh\nprintf '%s' \"\$*\" > \"\$PMSS_TEST_ARGS\"\ncat > \"\$PMSS_TEST_INPUT\"\n", 0755, 0700);
         $output = [];
         $this->pmssWithPathPrefixedEnv($binDir, ['PMSS_TEST_INPUT' => $inputPath, 'PMSS_TEST_ARGS' => $argsPath], function () use (&$output, &$status, &$hash): void {
-            [$status, $hash] = \pmssChangePwShadowUpdate('alice', 'legacy-secret', false, $output);
+            [$status, $hash] = \pmssChangePwShadowUpdate('fixtur01', 'legacy-secret', false, $output);
         });
         $this->assertSame(0, $status);
         $this->assertSame('', $hash);
-        $this->assertSame('alice', (string) file_get_contents($argsPath));
+        $this->assertSame('fixtur01', (string) file_get_contents($argsPath));
         $this->assertSame("legacy-secret\nlegacy-secret\n", (string) file_get_contents($inputPath));
     }
 
@@ -249,10 +249,7 @@ $GLOBALS['result'] = ['exit' => null, 'events' => [], 'stderr' => [], 'stdout' =
 $argv = array_merge(['changePw.php'], $GLOBALS['case']['args']);
 PHP;
         $script .= 'eval('.var_export('namespace ChangePwFixture;'.$source, true).');';
-        $run = $this->pmssExecInlinePhp($script);
-        $result = json_decode((string) end($run['lines']), true);
-        $this->assertTrue(is_array($result) && $result['events'] !== [], 'changePw fixture run failed: '.str_replace("\n", ' // ', substr($run['output'], 0, 1200)));
-        return $result;
+        return $this->pmssDecodeFinalJsonArray($this->pmssExecInlinePhp($script), 'changePw fixture run failed: ', 'events');
     }
 
     /** The recorded credential steps, each with the password it was handed. */
