@@ -2,6 +2,22 @@
 
 This short checklist makes it easy to rehearse and diagnose an update.
 
+The 2026-12-29 mode-3 review ranked tracked runtime PHP and customer-command
+sizes across the tree, then inspected older provisioning, network, quota,
+transfer, torrent-catalog and statistics modules beyond the supplied candidates.
+The cgroup CLI already shares a plan across parsing, IO planning and finalization;
+its manager inherits the public resource-sizing API. Resource accumulation
+already shares bucket addition and sum/average projection; traffic retains a
+different daily policy. The LinuxServer catalog already derives both links from
+each name, and its generator contract remains documented in
+[the customer apps contracts](contracts.md#customer-apps-controls--etcskelwwwscriptsincappsstatusphp-and-related-parts).
+No safe, substantial net-negative arc was established in these inspected paths;
+the safety-uncertainty stop applies. Cumulative runtime LOC delta: 0; concepts
+delta: 0; no behavior lock added; the simplification objective remains unmet.
+Only this review record changed. Verification is diff/whitespace review; test
+execution remains on the testing VM/CI. Cooling and protected harness files
+remain untouched.
+
 A whole-tree inventory of 5,809 tracked paths selected 2,664 first-party source
 candidates. Nine suites now reuse `EntrypointFixtureTestCase` at ten source-preparation
 sites for PHP-prefix removal, dependency filtering and directory substitution.
