@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../runtime.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
 
@@ -11,8 +12,7 @@ class RuntimeLockPathMetadataSafetyTest extends FunctionObservationTestCase
 {
     public function testMalformedObservedIdentitiesRefuseWithoutConvertingOrClosingCallerStreams(): void
     {
-        $script = <<<'PHP'
-$rows = [];
+        $script = \pmssTestingJsonReportSource(<<<'PHP'
 foreach (invalidSnapshots() as $snapshot) {
     // Either observation alone, or two identically corrupt records, must fail.
     foreach ([[$snapshot, ['dev' => 1, 'ino' => 1]], [['dev' => 1, 'ino' => 1], $snapshot],
@@ -20,9 +20,7 @@ foreach (invalidSnapshots() as $snapshot) {
         $rows[] = matchObserve();
     }
 }
-echo json_encode([array_unique(array_map('json_encode', $rows)), count($rows)]);
-\fclose($GLOBALS['stream']);
-PHP;
+PHP, '[array_unique(array_map(\'json_encode\', $rows)), count($rows)]').'\\fclose($GLOBALS[\'stream\']);';
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
             $this->assertSame([[json_encode([false, true, ['safe', 'fstat', 'stat'], true, 0])], 3 * self::SNAPSHOT_COUNT],
                 $this->pmssRunInlinePhpJson($this->fixture($prefix).$script), $prefix);
@@ -32,8 +30,7 @@ PHP;
     public function testMalformedAcquisitionClosesBeforeLockingAndKeepsBusyFalse(): void
     {
         $this->assertSame([[json_encode([false, false, ['safe', 'open', 'safe', 'fstat', 'stat', 'close'], false])],
-            self::SNAPSHOT_COUNT], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            self::SNAPSHOT_COUNT], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach (invalidSnapshots() as $snapshot) {
     $GLOBALS['opened'] = $GLOBALS['named'] = $snapshot;
     $busy = true;
@@ -41,9 +38,7 @@ foreach (invalidSnapshots() as $snapshot) {
         ['/fixture/lock', true, 'c+', false, false, &$busy]);
     $rows[] = [$result, $busy, $events, is_resource($GLOBALS['acquired'])];
 }
-echo json_encode([array_unique(array_map('json_encode', $rows)), count($rows)]);
-\fclose($GLOBALS['stream']);
-PHP));
+PHP, '[array_unique(array_map(\'json_encode\', $rows)), count($rows)]').'\\fclose($GLOBALS[\'stream\']);'));
     }
 
     public function testNativeIdentitiesPreserveSignedExtremesMismatchesAndSuppliedSnapshotPolicy(): void

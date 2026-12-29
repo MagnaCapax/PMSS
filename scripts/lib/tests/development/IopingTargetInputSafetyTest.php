@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 class IopingTargetInputSafetyTest extends InputObservationTestCase
 {
@@ -34,11 +35,10 @@ PHP)));
     {
         $events = array_merge(...array_fill(0, 3, ['lookup', 'quote', 'lookup', 'replace']));
         $this->assertSame([array_fill(0, 100, [[null, null, null], $events]), 0, true],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $GLOBALS['flock'] = $GLOBALS['replacementFailed'] = true;
 $stream = \fopen('php://memory', 'w+');
 $text = \pmssTestingStringableValue('', new \RuntimeException('unexpected lock conversion'));
-$rows = [];
 // Non-text observations must neither choose a shared fallback lock nor run conversion hooks.
 foreach ([null, false, true, 0, 1.5, [], ['name'], new \stdClass(), $text, $stream] as $GLOBALS['replacementResult']) {
 foreach (['/', '/0', '/fixture/data', './-name', "/fixture/space 'path"] as $target) {
@@ -52,8 +52,7 @@ foreach (['/', '/0', '/fixture/data', './-name', "/fixture/space 'path"] as $tar
 }
 $observation = [$rows, \ftell($stream), \is_resource($stream)];
 \fclose($stream);
-echo json_encode($observation);
-PHP));
+PHP, '$observation')));
     }
 
     public function testMissingFlockDoesNotNeedLockNameReplacement(): void

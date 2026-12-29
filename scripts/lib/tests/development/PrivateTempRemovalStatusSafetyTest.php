@@ -5,6 +5,7 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../runtime/filesystem.php';
 
 class PrivateTempRemovalStatusSafetyTest extends FunctionObservationTestCase
@@ -24,9 +25,8 @@ PHP)));
 
     public function testMalformedStatusesCannotCertifySuccessfulCleanup(): void
     {
-        $this->assertSame([array_fill(0, 15, [1, $this->events('custom')]), true, 0], $this->fixture(<<<'PHP'
+        $this->assertSame([array_fill(0, 15, [1, $this->events('custom')]), true, 0], $this->fixture(\pmssTestingJsonReportSource(<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate('fixture');
-$rows = [];
 try {
     foreach ([null, false, true, 0.0, 1.5, INF, NAN, '', '0', '23', 'failure', [], [0],
         new \stdClass(), $stream] as $status) $rows[] = removalObserve($status);
@@ -35,9 +35,7 @@ try {
 } finally {
     \fclose($stream);
 }
-echo json_encode([$rows, $live, $position]);
-PHP
-        ));
+PHP, '[$rows, $live, $position]')));
     }
 
     public function testIntegerStatusesKeepTheirValuesAndCommandBytes(): void

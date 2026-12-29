@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 class StorageBenchmarkReservationLifetimeSafetyTest extends CaseRowsTestCase
 {
@@ -39,17 +40,15 @@ PHP
     public function testMalformedOpensCannotReachMetadataOrClosure(): void
     {
         $this->assertSame([array_fill(0, 15, [null, true, [self::OPEN]]), true, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $values = \pmssTestingInvalidStreamValues($context, [null, false, true, 0, 1, -1, 0.0, 1.0, '', '1']);
 $values[] = $text = \pmssTestingStringableValue('stream');
-$rows = [];
 foreach ($values as $value) {
     $GLOBALS['openResult'] = $value;
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
     $rows[] = [$result, $caught === null, $events];
 }
-echo json_encode([$rows, is_resource($context), $text->calls]);
-PHP));
+PHP, '[$rows, is_resource($context), $text->calls]')));
     }
 
     /** Retirement refuses even valid metadata and never replaces an observation fault with a stale close. */

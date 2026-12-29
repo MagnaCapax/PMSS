@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 class StorageBenchmarkTextInputSafetyTest extends StorageBenchmarkFioTestCase
 {
@@ -12,11 +13,10 @@ class StorageBenchmarkTextInputSafetyTest extends StorageBenchmarkFioTestCase
     public function testContainersCannotReachQuotingAllocationOrExecution(): void
     {
         $this->assertSame([array_fill(0, 24, [['ok' => false, 'error' => 'fio failed'], []]), true, false],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $stream = pmssTestingMemoryStreamCreate();
 $closed = pmssTestingClosedMemoryStreamCreate();
 \PMSS\Testing\ProcessFixture\warningsThrow();
-$rows = [];
 try {
     // Arrays, non-convertible objects and both live and closed streams are unusable text.
     foreach (\pmssTestingFieldMutations($job, $fields,
@@ -28,8 +28,7 @@ try {
     restore_error_handler();
     fclose($stream);
 }
-echo json_encode([$rows, $streamStillOpen, is_resource($closed)]);
-PHP));
+PHP, '[$rows, $streamStillOpen, is_resource($closed)]')));
     }
 
     public function testScalarsKeepQuotedCommandBytesResultAndCleanup(): void

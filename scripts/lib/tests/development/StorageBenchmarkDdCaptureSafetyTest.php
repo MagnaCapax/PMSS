@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 class StorageBenchmarkDdCaptureSafetyTest extends CaseRowsTestCase
 {
@@ -13,12 +14,11 @@ class StorageBenchmarkDdCaptureSafetyTest extends CaseRowsTestCase
         foreach ([0, 1, 124] as $rc) {
             array_push($expected, ...array_fill(0, 52, $this->expected(null, null, $rc)));
         }
-        $this->assertSame([$expected, true, false, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([$expected, true, false, 0], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate();
 $closed = \pmssTestingClosedMemoryStreamCreate();
 // Even a string-convertible object must remain unobserved by the text parser.
 $text = \pmssTestingStringableValue($summary);
-$rows = [];
 try {
     foreach ([0, 1, 124] as $rc) {
         // Validate selected and ignored streams, including alongside a plausible peer summary.
@@ -33,8 +33,7 @@ try {
 } finally {
     \fclose($stream);
 }
-echo json_encode([$rows, $stillOpen, is_resource($closed), $text->calls]);
-PHP));
+PHP, '[$rows, $stillOpen, is_resource($closed), $text->calls]')));
     }
 
     public function testTextPrecedenceMissingDefaultsAndExitStatusesRemainUnchanged(): void

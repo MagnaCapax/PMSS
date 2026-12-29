@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 require_once __DIR__.'/../../storageBenchmark.php';
@@ -16,19 +17,16 @@ class StorageBenchmarkFieldMatcherSafetyTest extends FunctionObservationTestCase
         $expected = array_merge(array_fill(0, 2, [null, null, $this->events('001048576')]),
             array_fill(0, 2, [null, "Error: failed to read fixture field.\n", $this->events('001048576')]));
         $this->assertSame([array_merge(...array_fill(0, count($values) + 3, $expected)), true, 0, 0], $this->pmssRunInlinePhpJson($this->fixture()
-            .'$values = '.var_export($values, true).';'.<<<'PHP'
+            .'$values = '.var_export($values, true).';'.\pmssTestingJsonReportSource(<<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate('0');
 $text = \pmssTestingStringableValue('0');
 $values = array_merge($values, [$stream, new \stdClass(), $text]);
-$rows = [];
 foreach ($values as $evidence) {
     foreach ([false, true] as $required) foreach ([false, true] as $positive) {
         $rows[] = fieldObserve($positive, $required);
     }
 }
-echo json_encode([$rows, is_resource($stream), \ftell($stream), $text->calls]);
-\fclose($stream);
-PHP));
+PHP, '[$rows, is_resource($stream), \\ftell($stream), $text->calls]').'\\fclose($stream);'));
     }
 
     /** Native results retain trimming, internal-byte rejection and positive-integer bounds. */
