@@ -3,10 +3,13 @@ namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/testing/WebServerTestCase.php';
 require_once dirname(__DIR__, 2).'/nginxConfig/userConfigsGenerate.php';
+require_once __DIR__.'/NginxAccountDocumentOriginFixture.php';
 
 /** Per-user nginx locations: public pages get an opaque origin, account documents need the account's own login. */
 class NginxAccountDocumentOriginTest extends WebServerTestCase
 {
+    use NginxAccountDocumentOriginFixture;
+
     private const SANDBOX = 'sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads';
     /** Web UIs inside the account area; their locations keep an exact-Origin rule of their own. */
     private const UI_PATHS = ['hermes', 'pikkumies', 'pikkumies-hermes'];
@@ -264,19 +267,6 @@ class NginxAccountDocumentOriginTest extends WebServerTestCase
         return $nginx;
     }
 
-    /** A complete nginx.conf around the rendered per-user config, runnable without root. */
-    private function nginxConfig(string $dir, int $listen, string $userConfig): string
-    {
-        $proxyParams = $this->pmssReadRepoFile('etc/seedbox/config/template.nginx-proxy_params');
-        $webdavParams = $this->pmssReadRepoFile('etc/seedbox/config/template.nginx-webdav_proxy_params');
-        $userConfig = str_replace(['include /etc/nginx/proxy_params;', 'include /etc/nginx/webdav_proxy_params;'], [$proxyParams, $webdavParams], $userConfig);
-        $temps = $this->pmssNginxFixtureTempPaths($dir);
-
-        return "daemon off;\nmaster_process off;\npid {$dir}/nginx.pid;\nerror_log {$dir}/error.log;\nevents {}\n"
-            ."http {\naccess_log off;\n{$temps}limit_conn_zone \$binary_remote_addr zone=addr:1m;\n"
-            ."server {\nlisten 127.0.0.1:{$listen};\nserver_name localhost;\nroot /var/www;\n{$userConfig}\n}\n}\n";
-    }
-
     public function testRenderedConfigPassesNginxSyntaxWhenAvailable(): void
     {
         $nginx = $this->nginxBinary();
@@ -291,31 +281,6 @@ class NginxAccountDocumentOriginTest extends WebServerTestCase
         $process = proc_open('exec '.$command, [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
         $this->assertTrue(is_resource($process), 'spawn: '.$command);
         $this->processes[] = $process;
-    }
-
-    /** @return array{status:int,headers:array<string,string>,body:string} */
-    private function request(int $port, string $method, string $path, array $headers): array
-    {
-        $socket = fsockopen('127.0.0.1', $port, $errno, $errstr, 5);
-        $this->assertTrue($socket !== false, 'connect: '.$errstr);
-        $raw = "{$method} {$path} HTTP/1.1\r\nHost: qa.invalid\r\nConnection: close\r\n";
-        foreach ($headers as $name => $value) {
-            $raw .= "{$name}: {$value}\r\n";
-        }
-        fwrite($socket, $raw."\r\n");
-        stream_set_timeout($socket, 10);
-        $response = stream_get_contents($socket);
-        fclose($socket);
-        [$head, $body] = array_pad(explode("\r\n\r\n", (string) $response, 2), 2, '');
-        $lines = explode("\r\n", $head);
-        $this->assertSame(1, preg_match('#^HTTP/1\.[01] (\d{3})#', (string) array_shift($lines), $status), 'status line for '.$path);
-        $parsed = [];
-        foreach ($lines as $line) {
-            [$name, $value] = array_pad(explode(':', $line, 2), 2, '');
-            $parsed[strtolower(trim($name))] = trim($value);
-        }
-
-        return ['status' => (int) $status[1], 'headers' => $parsed, 'body' => $body];
     }
 
     public function testNginxAnswersAccountDocumentsAndPublicPagesAsConfigured(): void
@@ -336,6 +301,7 @@ class NginxAccountDocumentOriginTest extends WebServerTestCase
         }
 
         $own = self::basic('runown');
+        $this->assertPlainHttpClients($dir.'/outside.sock', $listen, $own);
         $public = $this->request($listen, 'GET', '/public-runown/page.html', ['Sec-Fetch-Dest' => 'document', 'Sec-Fetch-Site' => 'none']);
         $this->assertSame(200, $public['status']);
         $this->assertSame(self::SANDBOX, $public['headers']['content-security-policy'] ?? '');

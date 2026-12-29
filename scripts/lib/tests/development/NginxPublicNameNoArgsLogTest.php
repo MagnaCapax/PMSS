@@ -64,7 +64,7 @@ class NginxPublicNameNoArgsLogTest extends WebServerTestCase
         $this->assertSame('200', $fields[8]);
     }
 
-    /** First-login readers want user $3, /webdav-<user>/ path $7 and a 2xx/3xx status $9. */
+    /** Login readers also need upstream status other than "-": redirects log the client-supplied user name. */
     public function testUc06AuthenticatedWebdavKeepsUserPathAndStatusFields(): void
     {
         $line = $this->serve([['c4', '/webdav-fixtur01/f.txt', ['-u', 'fixtur01:pw']]])[0];

@@ -183,6 +183,9 @@ location /user-##username/ {
         if ($pmss_navigation = "http:1") {
                 return 301 https://$host$request_uri;
         }
+        # Every other plain-http request goes to https too; loopback stays for on-host probes.
+        set $pmss_panel_via "$scheme:$remote_addr";
+        if ($pmss_panel_via ~ "^http:(?!127\.|::1$)") { return 308 https://$host$request_uri; }
         set $pmss_document "$http_sec_fetch_dest:$http_sec_fetch_site:$http_authorization";
         # Other browser requests reach this account's web server only from this origin.
         if ($pmss_document ~ "^(?!(?:document|iframe|frame|object|embed):)[^:]*:(?:cross-site|same-site):") {
