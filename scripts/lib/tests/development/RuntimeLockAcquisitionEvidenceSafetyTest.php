@@ -3,7 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 class RuntimeLockAcquisitionEvidenceSafetyTest extends InputObservationTestCase
@@ -20,16 +20,14 @@ class RuntimeLockAcquisitionEvidenceSafetyTest extends InputObservationTestCase
                 [!$closeOnBusy, true, !$closeOnBusy, true, $events]));
         }
         $this->assertSame([$expected, true], $this->pmssRunInlinePhpJson(
-            $this->fixture().<<<'PHP'
-$rows = [];
+            $this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $context = stream_context_create();
 $values = [null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', [], [true],
     new \stdClass(), $context, \pmssTestingStringableValue('1', new \Error('Unexpected conversion'))];
 foreach ([false, true] as $nonBlocking) foreach ([false, true] as $closeOnBusy) {
     foreach ($values as $value) $rows[] = acquisitionObserve($value, $nonBlocking, $closeOnBusy);
 }
-echo json_encode([$rows, is_resource($context)]);
-PHP));
+PHP, '[$rows, is_resource($context)]')));
     }
 
     /** Native booleans retain flags, parent creation, busy reset and caller-selected open modes. */
@@ -46,7 +44,7 @@ PHP));
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach ([true, false] as $status) foreach ([false, true] as $nonBlocking) {
     foreach ([false, true] as $closeOnBusy) foreach (['c', 'c+', 'a', 'a+', 'r+'] as $mode) {
         $rows[] = acquisitionObserve($status, $nonBlocking, $closeOnBusy, true, $mode);
@@ -65,7 +63,7 @@ PHP)));
                     ['lock', LOCK_EX | ($nonBlocking ? LOCK_NB : 0)], 'close']]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach ([false, true] as $nonBlocking) foreach ([false, true] as $closeOnBusy) {
     foreach ([\RuntimeException::class, \Error::class] as $type) {
         $rows[] = acquisitionObserve(true, $nonBlocking, $closeOnBusy, false, 'c+', new $type('lock'));

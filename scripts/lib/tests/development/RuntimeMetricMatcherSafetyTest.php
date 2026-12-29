@@ -2,7 +2,7 @@
 /** Verify runtime metric matcher failures without commands or host observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -10,7 +10,7 @@ class RuntimeMetricMatcherSafetyTest extends LibraryFixtureTestCase
 {
     public function testOnlyNativeSummaryMatchCanPublishAnAverage(): void
     {
-        $this->assertSame(array_fill(0, 33, null), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 33, null), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['partial', 'empty', 'missing'] as $summaryCaptures) {
     foreach ([false, null, 0, true, '1', 1.0, 2, -1, [], [1], 'matched'] as $summaryResult) {
         $rows[] = pmssIopingAverageMsFromOutput('min/avg/max/mdev = 0 ms / 1.25 ms / 2 ms / 0 ms');
@@ -21,18 +21,16 @@ PHP)));
 
     public function testNativeSummaryMatchingKeepsUnitsZeroAndNoMatch(): void
     {
-        $this->assertSame([0.0, 0.125, 2.5, 500.0, null], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame([0.0, 0.125, 2.5, 500.0, null], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['0 ms', '125 us', '2.5 MS', '.5 S', 'invalid'] as $average) {
     $rows[] = pmssIopingAverageMsFromOutput('min/avg/max/mdev = 0 ms / '.$average.' / 3 ms / 0 ms');
 }
-echo json_encode($rows, JSON_PRESERVE_ZERO_FRACTION);
-PHP));
+PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
     }
 
     public function testFailedIopingExtractionCannotPublishPartialSamples(): void
     {
-        $this->assertSame(array_fill(0, 15, []), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 15, []), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['partial', 'empty', 'missing'] as $mode) {
     foreach (['time=125 us', 'time=1 ms', 'time=.5 S', 'time=0 ms', "time=1 ms\ntime=3 ms"] as $raw) {
         $rows[] = pmssIopingSamplesMsFromOutput($raw);
@@ -43,7 +41,7 @@ PHP)));
 
     public function testFailedDurationExtractionCannotPublishDurationOrFallbackQuota(): void
     {
-        $this->assertSame(array_fill(0, 15, [null, null]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 15, [null, null]), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['partial', 'empty', 'missing'] as $mode) {
     foreach (['1us', '1.25ms', '1s 500ms', '2min 3h', '0s'] as $raw) {
         $rows[] = [pmssSystemdTimeSpanUsec($raw),
@@ -86,7 +84,7 @@ PHP));
 
     public function testMatcherThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach ([new \RuntimeException('matcher fault'), new \Error('matcher fault')] as $fault) {
     foreach (['pmssIopingSamplesMsFromOutput' => 'time=1 ms', 'pmssSystemdTimeSpanUsec' => '1s',
         'pmssIopingAverageMsFromOutput' => 'min/avg/max/mdev = 0 ms / 1 ms / 2 ms / 0 ms'] as $name => $raw) {

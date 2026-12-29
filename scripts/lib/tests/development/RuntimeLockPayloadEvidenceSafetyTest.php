@@ -2,7 +2,7 @@
 /** Verify native success gates for locked payload replacement without host filesystem writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 class RuntimeLockPayloadEvidenceSafetyTest extends CaseRowsTestCase
@@ -15,7 +15,7 @@ class RuntimeLockPayloadEvidenceSafetyTest extends CaseRowsTestCase
             array_fill(0, 17, [false, true, true, ['rewind', ['truncate', 0]], 'previous state']),
             array_fill(0, 17, [false, true, true, ['rewind', ['truncate', 0], ['write', 'fresh'], 'flush'], 'fresh'])
         ), $this->pmssRunInlinePhpJson(
-            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $values = [false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', [], [true],
     new \stdClass(), \pmssTestingStringableValue('1', new \Error('Unexpected conversion'))];
 foreach (['rewind', 'truncate', 'flush'] as $phase) {
@@ -56,7 +56,7 @@ PHP));
                 [null, true, true, array_slice($events, 0, $index + 1), $bytes]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['rewind', 'truncate', 'write', 'flush'] as $phase) {
     foreach ([\RuntimeException::class, \Error::class] as $type) {
         $rows[] = payloadObserve([], 'fresh', [$phase => new $type($phase)]);
@@ -69,13 +69,11 @@ PHP)));
     public function testInvalidHandlesRemainUntouched(): void
     {
         $this->assertSame([array_fill(0, 8, [false, []]), true], $this->pmssRunInlinePhpJson(
-            $this->fixture().<<<'PHP'
-$rows = [];
+            $this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach (\pmssTestingInvalidStreamValues($context) as $handle) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssLockHandleWritePayload', [$handle, 'fresh']);
 }
-echo json_encode([$rows, is_resource($context)]);
-PHP));
+PHP, '[$rows, is_resource($context)]')));
     }
 
     /** Load scripts/lib/runtime/locks.php beside intercepted memory-stream I/O only. */

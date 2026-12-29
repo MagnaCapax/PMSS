@@ -2,20 +2,18 @@
 /** Verify customer-local RAID mount acquisition without host filesystem observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class CustomerStorageHealthMountInputSafetyTest extends TextContainerTestCase
 {
     public function testCorruptPathsCannotReachTheMountReader(): void
     {
-        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach (\pmssTestingNulInsertions('/fixture/mounts') as $path) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', [$path]) === [null, []];
 }
-echo json_encode([count($rows) > 0, !in_array(false, $rows, true)]);
-PHP));
+PHP, '[count($rows) > 0, !in_array(false, $rows, true)]')));
     }
 
     public function testCorruptRowsInvalidateTheWholeTableWithoutConversionOrConsumption(): void
@@ -61,7 +59,7 @@ $cases = [
     [[$row], '0', 'md1', '/dev/md1'],
 ];
 PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            ."\n".\pmssTestingJsonReportSource(<<<'PHP'
 foreach ($cases as [$mounts, $canonical, $expected, $source]) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', ['/fixture/mounts'])
         === [$expected, [['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES], ['canonical', $source]]];

@@ -4,6 +4,7 @@
  */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once dirname(__DIR__, 2).'/storageHealth.php';
 require_once dirname(__DIR__, 2).'/storageHealth/reportModel.php';
 
@@ -19,14 +20,12 @@ final class StorageHealthReportModelCharacterizationTest extends TestCase
             $base + ['flags' => ['health_not_ok'], 'severity' => 'fail', 'ok' => false],
             $base + ['flags' => ['new_finding'], 'severity' => 'warn', 'ok' => false],
             $base + ['flags' => ['degraded', 'standby'], 'severity' => 'fail', 'ok' => false],
-        ], false, false], json_decode($this->pmssRunRepoInlinePhpRequire('scripts/lib/storageHealth/reportModel.php', <<<'PHP'
-$rows = [];
+        ], false, false], json_decode($this->pmssRunRepoInlinePhpRequire('scripts/lib/storageHealth/reportModel.php', \pmssTestingJsonReportSource(<<<'PHP'
 foreach ([[], ['standby', 'standby'], ['health_not_ok'], ['new_finding'], ['degraded', 'standby']] as $flags) {
     $rows[] = pmssStorageHealthEntryFinalize(
         pmssStorageHealthDeviceEntryBuild('smart', ['path' => '/fixture/device'], 'fixture', 1), $flags);
 }
-echo json_encode([$rows, function_exists('pmssCommandCapture'), function_exists('pmssStorageHealthSnapshotSmart')]);
-PHP
+PHP, '[$rows, function_exists(\'pmssCommandCapture\'), function_exists(\'pmssStorageHealthSnapshotSmart\')]')
         ), true));
     }
 

@@ -2,7 +2,7 @@
 /** Guard consumed nested report values in scripts/lib/storageHealth/common.php before history replacement. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class StorageHealthHistoryNestedSafetyTest extends TextContainerTestCase
@@ -39,7 +39,7 @@ PHP));
         $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $first = ['kind' => 'fs', 'device' => '/fixture/mount'];
 PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            ."\n".\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['', 'not-a-number', '1GB', '12suffix', '0x10', '1 2'] as $value) {
     $GLOBALS['entries'] = [$first, $first + ['metrics' => ['free_bytes' => $value]]];
     $rows[] = pmssStorageHealthReadLastEntries('/fixture/history.jsonl') === ['fs::/fixture/mount' => $first];
@@ -51,8 +51,7 @@ PHP)));
     {
         $this->assertSame([array_fill(0, 34, true), ['/fixture/mount', '1 GB', '10%', '90%', 'kept,0'],
             ['/dev/fixture0', '', '', '1', '-', '-', '-', '-', ',,,1,0,1.5,fixture']],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['smart', 'nvme', 'fs'] as $kind) {
     foreach ([[], ['flags' => null], ['flags' => 'ignored'], ['metrics' => null], ['metrics' => 'ignored'],
         ['flags' => [null, '', false, true, 0, 1.5, 'fixture']],
@@ -85,9 +84,8 @@ $cells = \pmssStorageHealthReportRow(pmssStorageHealthReadLastEntries('/fixture/
 $entry = ['kind' => 'smart', 'device' => '/dev/fixture0', 'metrics' => ['health' => true],
     'flags' => [null, '', false, true, 0, 1.5, 'fixture']];
 $GLOBALS['entries'] = [$entry];
-echo json_encode([$rows, $cells,
-    \pmssStorageHealthReportRow(pmssStorageHealthReadLastEntries('/fixture/history.jsonl')['smart::/dev/fixture0'], 'smart', 12)]);
-PHP));
+PHP, '[$rows, $cells,
+    \\pmssStorageHealthReportRow(pmssStorageHealthReadLastEntries(\'/fixture/history.jsonl\')[\'smart::/dev/fixture0\'], \'smart\', 12)]')));
     }
 
     /** Intercept JSONL traversal and promote warnings; report projections remain the real implementation. */

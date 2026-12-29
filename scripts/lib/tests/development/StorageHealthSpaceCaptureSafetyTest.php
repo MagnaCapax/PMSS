@@ -2,7 +2,7 @@
 /** Verify free-space capture completeness without commands or host observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -13,7 +13,7 @@ class StorageHealthSpaceCaptureSafetyTest extends TextContainerTestCase
         $this->assertSame(array_fill(0, 9, null), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $override = true;
 PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            ."\n".\pmssTestingJsonReportSource(<<<'PHP'
 foreach ([null, false, true, 0, 1.5, '4096', [], [0 => 'unused'], new \stdClass()] as $captures) {
     $rows[] = pmssStorageHealthSpaceParse('4096 1000 200 100 1000 900');
 }
@@ -26,7 +26,7 @@ PHP)));
 $override = true;
 $base = [0 => 'unused', 1 => '4096', 2 => '1000', 3 => '200', 4 => '100', 5 => '1000', 6 => '900'];
 PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            ."\n".\pmssTestingJsonReportSource(<<<'PHP'
 foreach (range(1, 6) as $field) {
     $captures = $base;
     unset($captures[$field]);
@@ -61,13 +61,11 @@ PHP));
             ['total_bytes' => 3686400, 'free_bytes' => 409600, 'free_percent' => 11.1, 'inode_free_percent' => 90.0],
             ['total_bytes' => 3276800, 'free_bytes' => 0, 'free_percent' => 0.0, 'inode_free_percent' => null],
             ['total_bytes' => 2, 'free_bytes' => 1, 'free_percent' => 50.0, 'inode_free_percent' => 100.0],
-        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$rows = [];
+        ], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach (["0004096 001000 000200 000100 001000 000900\r\n", "4096 1000 200 0 0 0\t\n", '1 2 1 1 1 1'] as $output) {
     $rows[] = pmssStorageHealthSpaceParse($output);
 }
-echo json_encode($rows, JSON_PRESERVE_ZERO_FRACTION);
-PHP));
+PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
     }
 
     public function testIncompleteCaptureWarnsAndLaterMountIsStillCollected(): void

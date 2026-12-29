@@ -2,7 +2,7 @@
 /** Verify ioping capture evidence and timeout fallbacks without launching probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
@@ -28,7 +28,7 @@ foreach ([$stream, new \stdClass(), $text] as $value) {
     $captures[] = ['rc' => 0, 'stdout' => '', 'stderr' => $value];
 }
 PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            ."\n".\pmssTestingJsonReportSource(<<<'PHP'
 foreach ($captures as $capture) $rows[] = captureObserve($capture);
 \fclose($stream);
 PHP)));
@@ -59,11 +59,9 @@ PHP)));
         $expected = [];
         foreach ($cases as $case) $expected[] = [$case[1], array_fill(0, 3, self::CALL)];
         $this->assertSame($expected,
-            $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.<<<'PHP'
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().'$cases = '.var_export($cases, true).';'.\pmssTestingJsonReportSource(<<<'PHP'
 foreach ($cases as [$capture]) $rows[] = captureObserve($capture);
-echo json_encode($rows, JSON_PRESERVE_ZERO_FRACTION);
-PHP));
+PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
     }
 
     public function testTimeoutAndUnusedStreamsNeverConvertObjectsOrConsumeResources(): void
@@ -74,7 +72,7 @@ PHP));
 $stream = \pmssTestingMemoryStreamCreate('time=1 ms');
 $text = \pmssTestingStringableValue('', new \RuntimeException('unexpected text conversion'));
 PHP
-            ."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            ."\n".\pmssTestingJsonReportSource(<<<'PHP'
 foreach ([$stream, new \stdClass(), $text] as $value) {
     foreach ([124, 137, 75] as $status) {
         $GLOBALS['capture'] = ['rc' => $status, 'stdout' => $value, 'stderr' => $value];

@@ -2,7 +2,7 @@
 /** Verify stdin and close evidence in scripts/lib/cgroup/userSliceMemsw.php without processes or sysfs writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class UserSliceMemswPipeEvidenceSafetyTest extends TextContainerTestCase
@@ -10,9 +10,7 @@ class UserSliceMemswPipeEvidenceSafetyTest extends TextContainerTestCase
     public function testInvalidStdinIsNeverUsedAndTheOwnedChildIsReaped(): void
     {
         $this->assertSame([array_fill(0, 15, [false, true, ['open', 'terminate', 'reap'], false]), true],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$values = \pmssTestingInvalidStreamValues($context, [null, false, true, 0, 1, -1, 0.0, 1.0, '', '1']);
-$rows = [];
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 // Include a missing descriptor as well as closed streams and other resource types.
 foreach (array_merge(['missing'], array_keys($values)) as $case) {
     caseStart([], null);
@@ -23,15 +21,15 @@ foreach (array_merge(['missing'], array_keys($values)) as $case) {
     resourcesClose();
 }
 // The rejected context remains caller-owned; it cannot be passed to fclose().
-echo json_encode([$rows, is_resource($context)]);
-PHP));
+PHP, '[$rows, is_resource($context)]', '$values = \\pmssTestingInvalidStreamValues($context, [null, false, true, 0, 1, -1, 0.0, 1.0, \'\', \'1\']);
+$rows = [];')));
     }
 
     public function testMissingStdinCleanupFaultsStillReapAndPreserveThrowablePrecedence(): void
     {
         // Even a termination fault must attempt reaping; the later fault keeps finally precedence.
         $this->assertSame(array_fill(0, 6, [null, true, ['open', 'terminate', 'reap'], false]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach ([['terminate'], ['reap'], ['terminate', 'reap']] as $stages) {
     foreach (caseKinds($stages) as $kind) {
         $GLOBALS['stage'] = 'stdin'; $GLOBALS['missing'] = true;
