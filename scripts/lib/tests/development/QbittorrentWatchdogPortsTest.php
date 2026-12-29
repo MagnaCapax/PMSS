@@ -24,9 +24,8 @@ final class QbittorrentWatchdogPortsTest extends TestCase
         $script = 'namespace QbittorrentPortRequestFixture; require_once '.var_export($this->pmssRepoPath('scripts/lib/portManager.php'), true).';';
         // No actual socket bind: exercise the allocator's request policy with a deterministic probe.
         $script .= 'function pmssPortManagerPortIsAvailable(int $port): bool { return $port !== 27000; }';
-        $source = $this->pmssReadRepoFile('scripts/lib/portManager/selection.php');
-        $source = substr($source, strpos($source, 'function pmssPortManagerRequestServicePort('));
-        $script .= $source;
+        $script .= \pmssTestingFunctionExports(['pmssPortManagerRequestServicePort',
+            'pmssPortManagerAssignServicePort', 'pmssPortManagerCandidateAssign'], 'QbittorrentPortRequestFixture');
         $script .= FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, 80, 1999, 38001, 45678, 65536, 25000, 26000, 27000, 24000, 28000] as $preferred) {
     $port = pmssPortManagerRequestServicePort('fixtur01', 'qbittorrent', $preferred);

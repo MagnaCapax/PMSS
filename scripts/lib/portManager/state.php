@@ -1,6 +1,6 @@
 <?php
 /**
- * Service-port allocator internals. Loaded by portManager.php.
+ * Service-port paths, validation and reservation scans. Loaded by portManager.php.
  *
  * @license GPL-3.0-only
  * @author PMSS Team
@@ -36,45 +36,6 @@ function pmssPortManagerReservationDir(): ?string
 function pmssPortManagerServiceNameIsValid(string $service): bool
 {
     return preg_match('/^[a-z][a-z0-9-]{0,31}$/', $service) === 1;
-}
-
-/** Guard assignment file reads/writes/removals against symlink and type tricks. */
-function pmssPortManagerAssignmentPathIsSafe(string $portDir, string $portFile): bool
-{
-    $portDir = rtrim($portDir, '/');
-    return $portDir !== '' && dirname($portFile) === $portDir
-        && is_dir($portDir) && !is_link($portDir) && pmssLockFilePathIsSafe($portFile);
-}
-
-/**
- * Resolve one managed assignment target and classify unsafe existing files.
- *
- * @return array{dir:string,file:string,present:bool}|null
- */
-function pmssPortManagerAssignmentContext(string $user, string $service, ?string &$status = null): ?array
-{
-    $status = 'ok';
-    $portDir = pmssPortManagerReservationDir();
-    if ($portDir === null) {
-        $status = 'port_dir_unavailable';
-        return null;
-    }
-    $portFile = $portDir.'/'.$service.'-'.$user;
-    $present = pmssPathExistsOrLink($portFile);
-    if ($present && !pmssPortManagerAssignmentPathIsSafe($portDir, $portFile)) {
-        $status = 'unsafe_existing_assignment';
-        return null;
-    }
-    return ['dir' => $portDir, 'file' => $portFile, 'present' => $present];
-}
-
-/** Persist one assignment through the shared symlink-safe port writer. */
-function pmssPortManagerWriteAssignedPort(string $portDir, string $portFile, int $port): bool
-{
-    return pmssPortManagerAssignmentPathIsSafe($portDir, $portFile)
-        && pmssNetworkPortFileWrite($portFile, $port, PMSS_PORT_MANAGER_MIN_PORT, PMSS_PORT_MANAGER_MAX_PORT, 0640)
-        && pmssPortManagerAssignmentPathIsSafe($portDir, $portFile)
-        && pmssPortManagerReadAssignedPort($portFile) === $port;
 }
 
 /** The legacy and managed reservation scans use the same root boundary. */

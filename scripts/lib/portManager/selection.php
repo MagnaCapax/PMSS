@@ -1,6 +1,6 @@
 <?php
 /**
- * Service-port allocator internals. Loaded by portManager.php.
+ * Service-port candidate selection and allocation policy. Loaded by portManager.php.
  *
  * @license GPL-3.0-only
  * @author PMSS Team
@@ -35,6 +35,26 @@ function pmssPortManagerSelectAvailablePort(array $used): ?int
     return null;
 }
 
+/** Scan and persist under the caller's lock; a current port is the replacement fallback. */
+function pmssPortManagerCandidateAssign(array $context, ?int $preferredPort, ?int $currentPort, &$status): ?int
+{
+    $legacyDir = rtrim(pmssResolvePathFromEnv('PMSS_PORT_MANAGER_LEGACY_DIR', pmssPortManagerDefaultPath('legacy-rtorrent-ports', '/var/lib/pmss/ports')), '/');
+    $used = pmssPortManagerUsedPorts($context['dir'], $legacyDir, $scanComplete);
+    if (!$scanComplete) { $status = 'reservation_scan_failed'; return null; }
+    // Replacement preferences were range-checked before locking; fresh allocations check here.
+    $port = $preferredPort;
+    if ($port === null || ($currentPort === null && !pmssNetworkPortInRange($port, PMSS_PORT_MANAGER_MIN_PORT, PMSS_PORT_MANAGER_MAX_PORT))
+        || isset($used[$port]) || !pmssPortManagerPortIsAvailable($port)) {
+        // Rejected replacement requests retain the current reservation without rewriting it.
+        if ($currentPort !== null) return $currentPort;
+        $port = pmssPortManagerSelectAvailablePort($used);
+    }
+    if ($port === null) { $status = 'port_range_exhausted'; return null; }
+    if (!pmssPortManagerWriteAssignedPort($context['dir'], $context['file'], $port)) { $status = 'write_failed'; return null; }
+    $status = 'assigned';
+    return $port;
+}
+
 /**
  * Assign one managed service port, optionally adopting an existing safe port.
  *
@@ -49,26 +69,10 @@ function pmssPortManagerAssignServicePort(string $user, string $service, ?int $p
 
     return pmssPortManagerAssignmentWithLock($user, $service, static function (?array $context, &$status) use ($preferredPort): ?int {
         if ($context === null) return null;
-        if ($context['present']) {
-            $port = pmssPortManagerReadAssignedPort($context['file']);
-            if ($port === null) { $status = 'invalid_existing_assignment'; return null; }
-            $status = 'already_assigned';
-            return $port;
-        }
-
-        $legacyDir = rtrim(pmssResolvePathFromEnv('PMSS_PORT_MANAGER_LEGACY_DIR', pmssPortManagerDefaultPath('legacy-rtorrent-ports', '/var/lib/pmss/ports')), '/');
-        $used = pmssPortManagerUsedPorts($context['dir'], $legacyDir, $scanComplete);
-        if (!$scanComplete) { $status = 'reservation_scan_failed'; return null; }
-        $port = ($preferredPort !== null
-            && pmssNetworkPortInRange($preferredPort, PMSS_PORT_MANAGER_MIN_PORT, PMSS_PORT_MANAGER_MAX_PORT)
-            && !isset($used[$preferredPort])
-            && pmssPortManagerPortIsAvailable($preferredPort))
-            ? $preferredPort
-            : pmssPortManagerSelectAvailablePort($used);
-        if ($port === null) { $status = 'port_range_exhausted'; return null; }
-        if (!pmssPortManagerWriteAssignedPort($context['dir'], $context['file'], $port)) { $status = 'write_failed'; return null; }
-
-        $status = 'assigned';
+        if (!$context['present']) return pmssPortManagerCandidateAssign($context, $preferredPort, null, $status);
+        $port = pmssPortManagerReadAssignedPort($context['file']);
+        if ($port === null) { $status = 'invalid_existing_assignment'; return null; }
+        $status = 'already_assigned';
         return $port;
     }, $status);
 }
@@ -84,11 +88,6 @@ function pmssPortManagerRequestServicePort(string $user, string $service, ?int $
         if ($context === null || !$context['present']) return null;
         $assigned = pmssPortManagerReadAssignedPort($context['file']);
         if ($assigned === null || $assigned === $preferredPort) return $assigned;
-        $legacyDir = rtrim(pmssResolvePathFromEnv('PMSS_PORT_MANAGER_LEGACY_DIR', pmssPortManagerDefaultPath('legacy-rtorrent-ports', '/var/lib/pmss/ports')), '/');
-        $used = pmssPortManagerUsedPorts($context['dir'], $legacyDir, $scanComplete);
-        if (!$scanComplete) return null;
-        // A rejected request retains the current reservation; never release it first.
-        if (isset($used[$preferredPort]) || !pmssPortManagerPortIsAvailable($preferredPort)) return $assigned;
-        return pmssPortManagerWriteAssignedPort($context['dir'], $context['file'], $preferredPort) ? $preferredPort : null;
+        return pmssPortManagerCandidateAssign($context, $preferredPort, $assigned, $status);
     }, $status);
 }

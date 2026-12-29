@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/portManager.php';
 
 /** Freeze allocator channels, audit events, lock ordering, and failure precedence. */
@@ -12,7 +13,8 @@ final class PortManagerCharacterizationTest extends LibraryFixtureTestCase
         return $this->pmssRunInlinePhpJson(str_replace('ACTION', var_export($action, true),
             $this->pmssLibraryFixture('PortManagerCharacterization', 'scripts/lib/portManager.php',
             'require '.var_export($this->pmssRepoPath('scripts/lib/tests/fixtures/portManagerCharacterization.php'), true).';require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';',
-            ['network/portProbe.php', 'portManager/selection.php', 'portManager/assignment.php', 'portManager/cli.php'])
+            ['network/portProbe.php', 'portManager/selection.php', 'portManager/cli.php'])
+            .\pmssTestingFunctionExports(['pmssPortManagerAssignmentWithLock', 'pmssPortManagerReleaseAssignment'], 'PortManagerCharacterization')
             .'$GLOBALS["scenario"] = '.var_export($scenario, true).'; $GLOBALS["present"] = '.var_export($present, true).';'.<<<'PHP'
 [[$rc, $error], $stdout] = \pmssTestingStdoutCapture('pmssTestingOperationMessageCapture',
     [__NAMESPACE__.'\\pmssPortManagerMain', [['portManager.php', ACTION, 'fixtur01', 'rclone']]]);

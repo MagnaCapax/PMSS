@@ -13,15 +13,15 @@ function pmssPortManagerFail(string $message, string $user = '', string $action 
 function pmssPortManagerCliFailure(string $status, string $user, string $action, string $service): int
 {
     $failures = [
-        'port_dir_unavailable' => ['unable to initialize port directory', ''],
-        'lock_failed' => ['unable to acquire port lock', 'lock_failed'],
-        'port_range_exhausted' => ['no free port available', 'port_range_exhausted'],
-        'write_failed' => ['failed to persist port assignment', 'write_failed'],
-        'release_failed' => ['failed to release port', 'release_failed'],
-        'invalid_existing_assignment' => ['invalid stored port assignment', 'invalid_existing_assignment'],
+        'port_dir_unavailable' => 'unable to initialize port directory',
+        'lock_failed' => 'unable to acquire port lock',
+        'port_range_exhausted' => 'no free port available',
+        'write_failed' => 'failed to persist port assignment',
+        'release_failed' => 'failed to release port',
+        'invalid_existing_assignment' => 'invalid stored port assignment',
     ];
-    [$message, $audit] = $failures[$status] ?? ['invalid stored port assignment', 'unsafe_assignment_path'];
-    return pmssPortManagerFail('Error: '.$message."\n", $user, $action, $service, null, $audit);
+    return pmssPortManagerFail('Error: '.($failures[$status] ?? 'invalid stored port assignment')."\n",
+        $user, $action, $service, null, $status === 'port_dir_unavailable' ? '' : (isset($failures[$status]) ? $status : 'unsafe_assignment_path'));
 }
 
 /** Keep one dispatch path for every CLI action. */
