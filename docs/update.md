@@ -372,6 +372,14 @@ intercept host operations and preserve runtime behavior (ADR 0189). Runtime LOC
 delta: 0; runtime concepts delta: 0. Devbox checks changed-file PHP syntax;
 execution remains on the testing VM/CI.
 
+`StorageBenchmarkSignalRegistrationSafetyTest` combines false or throwing signal
+registration and async-setup faults with immediate and shutdown-cleanup faults.
+It checks the synthesized registration diagnostic, exact cleanup throwable
+precedence, and a later successful invocation of the same shutdown callback.
+Signals and filesystem operations are intercepted. Runtime LOC and concepts
+deltas are zero; devbox verification checks changed-file PHP syntax, with test
+execution left to the testing VM/CI.
+
 `StorageBenchmarkJobLifetimeSafetyTest` covers deferred fio execution and consumer
 failure boundaries: unstarted or empty sequences acquire nothing, repeated result
 inspection does not advance jobs, and early exit or consumer throwables leave later
