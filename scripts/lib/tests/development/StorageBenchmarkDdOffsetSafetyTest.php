@@ -14,7 +14,10 @@ $stream = fopen('php://memory', 'w+');
 $object = \pmssTestingStringableValue('0');
 // Child top-level loop variables already publish inputs to the namespaced shims.
 foreach ([null, false, true, 0.0, 4.0, 0.5, INF, -INF, NAN, '', '0', '4', ' 1 ',
-    [], [0], new \stdClass(), $object, $stream] as $sample) {
+    [], [0], new \stdClass(), $object, $stream] as $sample)
+foreach ([null, new \RuntimeException('pending read fault'), new \Error('pending read fault')] as $pending) {
+    // Untrusted offsets must be rejected before either device reads or publication can throw.
+    $GLOBALS['faults'] = ['run' => $pending, 'append' => $pending];
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
     $valid = $valid && $result === null && $caught instanceof \RuntimeException
         && $caught->getMessage() === 'Invalid dd read offset'
@@ -29,7 +32,9 @@ PHP, '[$valid, $untouched, $object->calls === 0]', '$valid = true;')));
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach ([[6291457, 4], [7340032, 5], [10485761, 8]] as [$size, $maximum]) {
-    foreach ([PHP_INT_MIN, -1, $maximum + 1, PHP_INT_MAX] as $sample) {
+    foreach ([PHP_INT_MIN, -1, $maximum + 1, PHP_INT_MAX] as $sample)
+    foreach ([null, new \RuntimeException('pending read fault'), new \Error('pending read fault')] as $pending) {
+        $GLOBALS['faults'] = ['run' => $pending, 'append' => $pending];
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume', [$size]);
         $valid = $valid && $result === null && $caught instanceof \RuntimeException
             && $caught->getMessage() === 'Invalid dd read offset'
@@ -68,8 +73,10 @@ PHP)));
     public function testSamplingThrowablesRetainIdentityAndStopTheRead(): void
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
-foreach ([new \RuntimeException('sampling fault'), new \Error('sampling fault')] as $failure) {
-    $GLOBALS['faults'] = ['random' => $failure];
+foreach ([new \RuntimeException('sampling fault'), new \Error('sampling fault')] as $failure)
+foreach ([null, new \RuntimeException('pending read fault'), new \Error('pending read fault')] as $pending) {
+    // The original sampling throwable wins; later I/O must remain unobserved.
+    $GLOBALS['faults'] = ['random' => $failure, 'run' => $pending, 'append' => $pending];
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
     $valid = $valid && $result === null && $caught === $failure
         && $events === [['random', 0, 4], ['output', '']];

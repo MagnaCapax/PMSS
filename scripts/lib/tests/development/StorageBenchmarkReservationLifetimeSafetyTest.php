@@ -37,11 +37,14 @@ PHP
 
     public function testMalformedOpensCannotReachMetadataOrClosure(): void
     {
-        $this->assertSame([array_fill(0, 15, [null, true, [self::OPEN]]), true, 0],
+        $this->assertSame([array_fill(0, 45, [null, true, [self::OPEN]]), true, 0],
             $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $values = \pmssTestingInvalidStreamValues($context, [null, false, true, 0, 1, -1, 0.0, 1.0, '', '1']);
 $values[] = $text = \pmssTestingStringableValue('stream');
-foreach ($values as $value) {
+foreach ($values as $value)
+foreach ([null, new \RuntimeException('pending metadata fault'), new \Error('pending metadata fault')] as $pending) {
+    // Refused acquisition owns no stream, even when metadata inspection or closure would throw.
+    $GLOBALS['faults'] = ['stat' => $pending, 'close' => $pending];
     $GLOBALS['openResult'] = $value;
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
     $rows[] = [$result, $caught === null, $events];
