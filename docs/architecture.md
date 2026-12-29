@@ -1299,6 +1299,12 @@ Keep the canonical installer/update details under `docs/install.md` and
   `homeDeviceInspection.php` inspects the mounted device without
   running jobs. The mounted-device controller retains its fio-unavailable
   fallback, and `report.php` owns live and saved summaries (ADRs 0178, 0189).
+  `StorageBenchmarkJobLifetimeSafetyTest` checks producer exceptions and errors
+  at every runner/publication position, preserving the completed result prefix
+  and original throwable identity. Clearing the fault, inspecting, resuming and
+  destroying the failed generator cannot restart jobs or publish more results.
+  Runtime behavior is unchanged; operations are intercepted, with execution left
+  to the testing VM/CI and changed-file PHP syntax checks on the devbox.
   Target-directory preflight requires native `true` directory and, for file jobs,
   writability observations before authorizing a benchmark target. Unknown evidence
   retains the existing target error; read-only mode still skips the access probe.

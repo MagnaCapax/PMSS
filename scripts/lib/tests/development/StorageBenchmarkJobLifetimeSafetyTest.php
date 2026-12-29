@@ -95,18 +95,47 @@ foreach (responses() as $response) foreach ([false, true] as $advance) {
 PHP)));
     }
 
+    /** Producer faults close the generator; clearing a fault must never restart or republish a job. */
+    public function testProducerFaultsCloseSequencesWithoutRestartingCompletedJobs(): void
+    {
+        $this->assertSame(array_fill(0, 24, [true, true, true, true]),
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+$names = ['first', 'second', 'third'];
+foreach (responses() as $response) foreach ($names as $index => $stop) {
+    foreach (['run', 'append'] as $phase) {
+        foreach ([new \RuntimeException('producer fault'), new \Error('producer fault')] as $failure) {
+            $GLOBALS['events'] = []; $GLOBALS['faults'] = [$phase.':'.$stop => $failure];
+            $sequence = sequence(); $seen = [];
+            try {
+                foreach ($sequence as $name => $result) $seen[$name] = $result;
+                $caught = null;
+            } catch (\Throwable $caught) {}
+            $prefix = array_slice($names, 0, $index);
+            $events = expected($prefix); $events[] = ['run', $stop];
+            if ($phase === 'append') $events[] = ['append', $stop];
+            $closed = !$sequence->valid() && $sequence->current() === null && $sequence->key() === null;
+            // Resume and destroy the failed sequence after removing the injected cause.
+            $GLOBALS['faults'] = []; $sequence->next(); unset($sequence);
+            $rows[] = [$caught === $failure, $seen === array_fill_keys($prefix, $response),
+                $closed, $GLOBALS['events'] === $events];
+        }
+    }
+}
+PHP)));
+    }
+
     /** Exercise scripts/lib/storageBenchmark/jobs.php with intercepted execution and JSONL publication. */
     private function fixture(): string
     {
         return $this->pmssObservationFixture('BenchmarkJobLifetimeFixture', 'scripts/lib/storageBenchmark/jobs.php',
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
-function storageBenchmarkAppendJsonLine($path, $entry) { observe(['append', $entry['test']]); }
+function storageBenchmarkAppendJsonLine($path, $entry) { observe(['append', $entry['test']], null, 'append:'.$entry['test']); }
 function responses() { return [['ok' => true, 'result' => []], ['ok' => false, 'error' => 'fixture failure']]; }
 function sequence($names = ['first', 'second', 'third']) {
     return storageBenchmarkFioJobsRun('/fixture/log', '/fixture/data', 4096, 3,
         array_map(static function ($name) { return ['name' => $name, 'rw' => 'read']; }, $names),
         [], [], 'unknown', static function ($path, $size, $runtime, $job) {
-            return observe(['run', $job['name']], $GLOBALS['response']);
+            return observe(['run', $job['name']], $GLOBALS['response'], 'run:'.$job['name']);
         });
 }
 function expected($names) {
