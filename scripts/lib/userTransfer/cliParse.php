@@ -20,6 +20,7 @@ function pmssUserTransferParseCli(array $argv): array
     ], [
         ['--into DIR', 'Recover into DIR without replacing existing files; skip post-transfer setup'],
         ['--force', 'Permit overwriting a completed transfer or newer target files'],
+        ['--update', 'Pull again in place into an account in use, keeping newer target files'],
         ['--main-passes N', 'Number of passes for the main rsync (default 31)'],
         ['--final-passes N', 'Number of passes for the final rsync (default 3)'],
         ['--sleep-min N', 'Minimum sleep seconds between passes (default 60)'],
@@ -34,11 +35,13 @@ function pmssUserTransferParseCli(array $argv): array
         'Password can be provided via env: PMSS_USER_TRANSFER_PASSWORD',
         'DIR must be one component: [A-Za-z0-9._-]+, excluding . and ..',
         'A move that stopped part way is finished by running the same command again (ADR 0411).',
+        'A completed move that came up short is pulled again in place with --update (ADR 0412).',
     ], false, ['--help, -h', 'Show this help']);
 
     $optionSpecs = [
         'into' => ['field' => 'into', 'default' => null, 'expectsValue' => true],
         'force' => ['field' => 'force', 'default' => false, 'expectsValue' => false],
+        'update' => ['field' => 'update', 'default' => false, 'expectsValue' => false],
         'main-passes' => ['field' => 'mainPasses', 'default' => 31, 'expectsValue' => true, 'range' => [1, 500]],
         'final-passes' => ['field' => 'finalPasses', 'default' => 3, 'expectsValue' => true, 'range' => [1, 100]],
         'sleep-min' => ['field' => 'sleepMin', 'default' => 60, 'expectsValue' => true],
@@ -64,8 +67,8 @@ function pmssUserTransferParseCli(array $argv): array
             throw new RuntimeException('Unknown option: '.(strlen((string) $key) === 1 ? '-' : '--').$key, 1);
         }
         if (!$spec['expectsValue']) {
-            if ($key === 'force' && $value !== true) {
-                throw new RuntimeException('Option --force does not accept a value', 1);
+            if (($key === 'force' || $key === 'update') && $value !== true) {
+                throw new RuntimeException('Option --'.$key.' does not accept a value', 1);
             }
             $options[$spec['field']] = true;
             continue;
@@ -117,6 +120,11 @@ function pmssUserTransferParseCli(array $argv): array
         throw new RuntimeException('Invalid hostname', 1);
     }
 
+    // --update keeps newer target files, --force replaces them and --into writes beside them: one rule per run.
+    if ($options['update'] && ($options['force'] || $options['into'] !== null)) {
+        throw new RuntimeException('Option --update cannot be combined with --force or --into', 1);
+    }
+
     if ($options['sleepMin'] < 0 || $options['sleepMax'] < 0) {
         throw new RuntimeException('Invalid sleep values (expected non-negative integers)', 1);
     }
@@ -142,6 +150,7 @@ function pmssUserTransferParseCli(array $argv): array
         $cfg['into'] = $options['into'];
     }
     if ($options['force']) $cfg['force'] = true;
+    if ($options['update']) $cfg['update'] = true;
     // Unset keeps the legacy shape and rsync's unlimited default.
     if ($options['bwlimit'] !== null) $cfg['bwlimit'] = $options['bwlimit'];
 

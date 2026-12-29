@@ -29,11 +29,12 @@ function pmssUserTransferPikkumiesPreinstallRunning(int $uid, string $proc = '/p
  * over that clone, the source's older HEAD and index sit among newer files they do not track, and every later update
  * stops. When the target checkout is at another commit, it is renamed to ~/.mcxPikkumies.kept-<UTC> as the account
  * (the installer's own convention; nothing is deleted), and the main passes then copy the source checkout whole.
- * A preinstall still running is waited for: renaming under a running clone or installer is unsafe.
+ * A preinstall still running is waited for: renaming under a running clone or installer is unsafe. An --update pull
+ * leaves the live account's checkout in place; its newer files are kept (ADR 0412).
  */
 function pmssUserTransferSetAsidePikkumiesCheckout(array $cfg, ?string $sourceHead, array $ops = []): void
 {
-    if (isset($cfg['into']) || $sourceHead === null) return;
+    if (isset($cfg['into']) || !empty($cfg['update']) || $sourceHead === null) return;
     $running = $ops['running'] ?? static function () use ($cfg): bool {
         return pmssUserTransferPikkumiesPreinstallRunning((int) $cfg['receiver']['uid']);
     };

@@ -46,6 +46,72 @@ class UserTransferRepeatSafetyTest extends TestCase
         }
     }
 
+    public function testUpdateIsABareFlagThatNeverCombinesWithForceOrInto(): void
+    {
+        $argv = ['transfer', 'fixtur01', 'source.example'];
+        $this->assertFalse(array_key_exists('update', \pmssUserTransferParseCli($argv)), 'no flag keeps the legacy shape');
+        $this->assertTrue(\pmssUserTransferParseCli(array_merge($argv, ['--update']))['update']);
+        $this->assertTrue(\pmssUserTransferParseCli(['transfer', '--update', '--no-sleep', 'fixtur01', 'source.example'])['update']);
+        foreach (['--update=0', '--update=1', '--update=', '--update=true'] as $flag) {
+            $this->assertThrowsRuntime(static function () use ($argv, $flag): void {
+                \pmssUserTransferParseCli(array_merge($argv, [$flag]));
+            }, 'Option --update does not accept a value');
+        }
+        foreach ([['--update', '--force'], ['--force', '--update'], ['--update', '--into', 'old-copy'], ['--into=old-copy', '--update']] as $flags) {
+            $this->assertThrowsRuntime(static function () use ($argv, $flags): void {
+                \pmssUserTransferParseCli(array_merge($argv, $flags));
+            }, 'cannot be combined with --force or --into');
+        }
+    }
+
+    /** Both refusals name the in-place --update route and never the side-folder --into one. */
+    public function testRefusalTextsNameTheInPlaceRouteAndNeverInto(): void
+    {
+        $store = new UserTransferCompletionStoreStub(['userTransferCompleted' => ['source.example/fixtur02' => 'completed']]);
+        $messages = [];
+        try {
+            \pmssUserTransferAssertNotRepeated($this->config(), $store);
+        } catch (\RuntimeException $e) {
+            $messages['completed'] = $e->getMessage();
+        }
+        $scratch = $this->pmssMakeTempDir('pmss-transfer-refusal-');
+        $cfg = $this->config(['namespaceRsync' => true, 'receiver' => ['uid' => 1001, 'gid' => 1001, 'home' => $scratch]]);
+        $times = ['10', '20'];
+        $previous = $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] ?? null;
+        try {
+            \pmssUserTransferAssertSourceNotOlder($cfg, $scratch, \pmssUserTransferScratchPaths($scratch),
+                static function () use (&$times): int {
+                    $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = ['stdout' => 'PMSS_TRANSFER_NEWEST='.array_shift($times)];
+                    return 0;
+                });
+        } catch (\RuntimeException $e) {
+            $messages['newer'] = $e->getMessage();
+        } finally {
+            if ($previous === null) unset($GLOBALS['PMSS_LAST_COMMAND_OUTPUT']);
+            else $GLOBALS['PMSS_LAST_COMMAND_OUTPUT'] = $previous;
+        }
+        $this->assertSame(['completed', 'newer'], array_keys($messages), 'both guards refuse');
+        $this->assertStringContainsString('already completed', $messages['completed']);
+        $this->assertStringContainsString('Target home has files newer than the source', $messages['newer']);
+        foreach ($messages as $kind => $message) {
+            $this->assertStringContainsAndOmitsStrings(['--update', '--force'], ['--into', 'recover'], $message, $kind.': ');
+        }
+    }
+
+    public function testUpdatePullsACompletedSourceAgainWithoutTheTimestampScan(): void
+    {
+        $store = new UserTransferCompletionStoreStub(['userTransferCompleted' => ['source.example/fixtur02' => 'completed']]);
+        \pmssUserTransferAssertNotRepeated($this->config(['update' => true]), $store);
+        $this->assertSame(0, $store->writes);
+        \pmssUserTransferAssertSourceNotOlder($this->config(['update' => true]), '/unused', [], static function (): int {
+            throw new \RuntimeException('--update keeps newer target files, so no scan runs');
+        });
+        // Unreadable history still refuses: --update opts past the refusals, never past the store check.
+        $this->assertThrowsRuntime(function (): void {
+            \pmssUserTransferAssertNotRepeated($this->config(['update' => true]), new UserTransferCompletionStoreStub(null));
+        }, 'Cannot read transfer completion history');
+    }
+
     public function testCompletedSourceIsRefusedAcrossHostnameCase(): void
     {
         $store = new UserTransferCompletionStoreStub(['userTransferCompleted' => ['source.example/fixtur02' => '2026-10-20T00:00:00+00:00']]);

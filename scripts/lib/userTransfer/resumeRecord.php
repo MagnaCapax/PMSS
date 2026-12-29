@@ -27,6 +27,11 @@ function pmssUserTransferConfigureResume(array &$cfg, UserConfigStore $store): v
     if (!isset($cfg['into']) && empty($cfg['force'])
         && !array_key_exists($key, $payload['userTransferCompleted'] ?? [])
         && isset($payload['userTransferStarted'][$key])) {
+        // The source is still the live account of an unfinished move, so keeping the target's state would be wrong.
+        if (!empty($cfg['update'])) {
+            throw new RuntimeException('The move from this source has not finished; rerun the same command without --update '
+                .'to resume it in place', 1);
+        }
         $cfg['resumeStarted'] = $payload['userTransferStarted'][$key];
     }
 }
@@ -38,10 +43,13 @@ function pmssUserTransferStartTime(): string
     return $seconds.substr($fraction, 1);
 }
 
-/** After the age guard, persist before any home write; recovery invalidates only its source. */
+/**
+ * After the age guard, persist before any home write; recovery invalidates only its source.
+ * --update records no start: a later resume would restore the live files untouched since it over newer ones.
+ */
 function pmssUserTransferRecordStart(array $cfg, UserConfigStore $store): void
 {
-    if (!empty($cfg['dryRun'])) return;
+    if (!empty($cfg['dryRun']) || !empty($cfg['update'])) return;
     $payload = pmssUserTransferCompletionPayload($cfg, $store);
     $key = pmssUserTransferSourceKey($cfg);
     if (isset($cfg['into'])) {

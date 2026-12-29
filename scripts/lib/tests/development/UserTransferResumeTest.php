@@ -83,8 +83,9 @@ class UserTransferResumeStoreStub extends \UserConfigStore
 /**
  * Rerunning the same command finishes an unfinished move: the main pass keeps newer target files, files the
  * move never touched take the source version, the final pass hands over the source's volatile state, and
- * completed, recovered and other-source runs keep their earlier rules (ADR 0411). Covers
- * scripts/lib/userTransfer/resumeRecord.php and resumeRestore.php with the pass builders of rsyncScripts.php.
+ * completed, recovered and other-source runs keep their earlier rules (ADR 0411); --update pulls a completed source
+ * again in place and keeps every newer target file (ADR 0412). Covers scripts/lib/userTransfer/resumeRecord.php and
+ * resumeRestore.php with the pass builders of rsyncScripts.php.
  */
 class UserTransferResumeTest extends TestCase
 {
@@ -361,6 +362,95 @@ class UserTransferResumeTest extends TestCase
         $cfg = $this->config(['force' => true]);
         \pmssUserTransferRecordStart($cfg, $store);
         $this->assertTrue(isset($store->payload['userTransferStarted'][self::KEY]), 'a forced first run records its start');
+    }
+
+    /** --update on a completed source: the main and the final pass keep newer target files and delete nothing (ADR 0412). */
+    public function testUpdateKeepsNewerTargetFilesInEveryPassAndDeletesNothing(): void
+    {
+        $this->requireRsync();
+        $store = new UserTransferResumeStoreStub(['userTransferCompleted' => [self::KEY => '2026-12-01T00:00:00+00:00']]);
+        $cfg = $this->config(['update' => true]);
+        \pmssUserTransferAssertNotRepeated($cfg, $store);
+        \pmssUserTransferConfigureResume($cfg, $store);
+        $this->assertFalse(isset($cfg['resumeStarted']), 'a completed source is never a resume');
+        $this->assertTrue($cfg['update'] ?? false, 'the flag stays for a run that is not a resume');
+
+        $source = $this->pmssMakeTempDir('pmss-transfer-update-src-');
+        $target = $this->pmssMakeTempDir('pmss-transfer-update-dst-');
+        $this->put($source.'/data/came-up-short', 'never arrived', 1700000000);
+        $this->put($source.'/data/edited-on-target', 'old source copy', 1700000000);
+        $this->put($target.'/data/edited-on-target', 'customer edit on target', 1800000000);
+        $this->put($source.'/data/grew-on-source', 'source kept writing', 1800000500);
+        $this->put($target.'/data/grew-on-source', 'first run copy', 1700000100);
+        $this->put($target.'/data/target-only', 'made on target', 1800000000);
+        $this->put($source.'/session/state', 'old source session', 1700000000);
+        $this->put($target.'/session/state', 'live target session', 1800000000);
+        $this->put($source.'/session/missing.torrent', 'source torrent', 1700000000);
+        $this->put($source.'/www/public/index.html', 'old source page', 1700000000);
+        $this->put($target.'/www/public/index.html', 'live target page', 1800000000);
+        $this->runPass($cfg, $source, $target, 'main');
+        $this->runPass($cfg, $source, $target, 'final');
+
+        $this->assertSame('never arrived', file_get_contents($target.'/data/came-up-short'), 'what is missing is pulled into the home');
+        $this->assertSame('customer edit on target', file_get_contents($target.'/data/edited-on-target'));
+        $this->assertSame('source kept writing', file_get_contents($target.'/data/grew-on-source'));
+        $this->assertSame('made on target', file_get_contents($target.'/data/target-only'), 'nothing is deleted');
+        $this->assertSame('live target session', file_get_contents($target.'/session/state'), 'the final pass keeps live state');
+        $this->assertSame('source torrent', file_get_contents($target.'/session/missing.torrent'));
+        $this->assertSame('live target page', file_get_contents($target.'/www/public/index.html'));
+        $this->assertSame(['--update'], \pmssUserTransferRsyncPass($cfg)['options']);
+        $this->assertSame(['-R', '--ignore-missing-args', '--update'], \pmssUserTransferRsyncPass($cfg, true)['options']);
+        // The builders production writes into the scratch scripts carry the same option on both passes.
+        $built = $this->config(['update' => true, 'namespaceRsync' => true,
+            'receiver' => ['uid' => 1001, 'gid' => 1001, 'home' => $target, 'sourceUid' => 1002, 'sourceGid' => 1002]]);
+        foreach ([\pmssUserTransferBuildRsyncMain($built), \pmssUserTransferBuildRsyncFinal($built)] as $script) {
+            $this->assertStringContainsAndOmitsStrings(['--update', '/home/fixtur01/'],
+                ['--delete', '--ignore-existing', '--compare-dest', 'O_NOFOLLOW'], $script);
+        }
+    }
+
+    public function testUpdateWritesNoStartRecordAndIsRefusedOnAnUnfinishedMove(): void
+    {
+        foreach ([['userTransferCompleted' => [self::KEY => 'done']], []] as $payload) {
+            $store = new UserTransferResumeStoreStub($payload);
+            $cfg = $this->config(['update' => true]);
+            \pmssUserTransferConfigureResume($cfg, $store);
+            \pmssUserTransferRecordStart($cfg, $store);
+            $this->assertSame(0, $store->writes, '--update records no start');
+            $plain = $this->config();
+            \pmssUserTransferConfigureResume($plain, $store);
+            $this->assertFalse(isset($plain['resumeStarted']), 'so no later restore pass treats live files as provisioning copies');
+        }
+
+        // An unfinished move's source is still the live account: --update is refused, never silently dropped.
+        $started = new UserTransferResumeStoreStub(['userTransferStarted' => [self::KEY => '1750000000.5']]);
+        $this->assertThrowsRuntime(function () use ($started): void {
+            $cfg = $this->config(['update' => true]);
+            \pmssUserTransferConfigureResume($cfg, $started);
+        }, 'rerun the same command without --update to resume it in place');
+        $this->assertSame(0, $started->writes);
+        $resume = $this->config();
+        \pmssUserTransferConfigureResume($resume, $started);
+        $this->assertSame('1750000000.5', $resume['resumeStarted'] ?? null, 'the same command without it resumes');
+        // Another source's unfinished move does not refuse this source's --update pull.
+        $other = new UserTransferResumeStoreStub(['userTransferStarted' => ['other.example/fixtur09' => '1750000000.5']]);
+        $cfg = $this->config(['update' => true]);
+        \pmssUserTransferConfigureResume($cfg, $other);
+        $this->assertFalse(isset($cfg['resumeStarted']));
+        $this->assertTrue($cfg['update']);
+    }
+
+    public function testUpdateHandsNothingOverAndLeavesThePikkumiesCheckoutInPlace(): void
+    {
+        $cfg = $this->config(['update' => true, 'receiver' => ['uid' => 1001, 'gid' => 1001]]);
+        $this->assertTrue(\pmssUserTransferRunsHandOver($this->config()));
+        $this->assertFalse(\pmssUserTransferRunsHandOver($cfg), 'no Eternals holds and no Docker stop or start on a live account');
+        $calls = [];
+        $record = static function () use (&$calls): int { $calls[] = 'runner'; return 0; };
+        \pmssUserTransferSetAsidePikkumiesCheckout($cfg, 'abc123', ['runner' => $record,
+            'running' => static function () use (&$calls): bool { $calls[] = 'running'; return false; },
+            'sleep' => static function () use (&$calls): void { $calls[] = 'sleep'; }]);
+        $this->assertSame([], $calls, 'the live checkout is neither read nor renamed');
     }
 
     public function testStartRecordFailuresAndMalformedRecordsRefuse(): void

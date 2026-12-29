@@ -26,14 +26,18 @@ function pmssUserTransferSourceKey(array $cfg): string
     return strtolower($cfg['hostname']).'/'.$cfg['remoteUser'];
 }
 
-/** Check before authentication, setup, or any rsync pass; recovery never replaces files. */
+/**
+ * Check before authentication, setup, or any rsync pass; recovery never replaces files.
+ * --update pulls a completed source again in place and keeps every newer target file (ADR 0412).
+ */
 function pmssUserTransferAssertNotRepeated(array $cfg, UserConfigStore $store): void
 {
     if (isset($cfg['into'])) return;
     $payload = pmssUserTransferCompletionPayload($cfg, $store);
     if (array_key_exists(pmssUserTransferSourceKey($cfg), $payload['userTransferCompleted'] ?? [])
-        && empty($cfg['force'])) {
-        throw new RuntimeException('Transfer from this source already completed; use --into for recovery or --force to overwrite', 1);
+        && empty($cfg['force']) && empty($cfg['update'])) {
+        throw new RuntimeException('Transfer from this source already completed; to pull what is missing into the home, '
+            .'rerun with --update (keeps newer target files, deletes nothing); --force overwrites them', 1);
     }
 }
 
@@ -82,10 +86,10 @@ function pmssUserTransferNewestFileTime(string $output): array
     return [$seconds, (int) str_pad($matches[0][2] ?? '', 10, '0')];
 }
 
-/** Fail closed on scan errors or newer target files before the first data pull. */
+/** Fail closed on scan errors or newer target files before the first data pull; --update keeps those files instead. */
 function pmssUserTransferAssertSourceNotOlder(array $cfg, string $home, array $paths, ?callable $runner = null): void
 {
-    if (isset($cfg['into']) || !empty($cfg['force']) || isset($cfg['resumeStarted'])) return;
+    if (isset($cfg['into']) || !empty($cfg['force']) || !empty($cfg['update']) || isset($cfg['resumeStarted'])) return;
     $runner = $runner ?? 'runStep';
     $remote = pmssBuildCommand('bash', ['-c', pmssUserTransferBuildNewestFileShell('/home/'.$cfg['remoteUser'])]);
     if (!empty($cfg['namespaceRsync'])) {
@@ -105,6 +109,7 @@ function pmssUserTransferAssertSourceNotOlder(array $cfg, string $home, array $p
         $times[$side] = pmssUserTransferNewestFileTime((string) ($GLOBALS['PMSS_LAST_COMMAND_OUTPUT']['stdout'] ?? ''));
     }
     if ($times['target'] > $times['source']) {
-        throw new RuntimeException('Target home has files newer than the source; use --into for recovery or --force to overwrite', 1);
+        throw new RuntimeException('Target home has files newer than the source; rerun with --update to pull into the home '
+            .'keeping them (an account already in use here), or with --force to replace them (a new account)', 1);
     }
 }

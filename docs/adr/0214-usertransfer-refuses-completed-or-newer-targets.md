@@ -4,7 +4,8 @@ Date: 2026-10-30
 Category: data
 
 ## Status
-Accepted. ADR 0411 amends it for the rerun of a move that started and did not finish.
+Accepted. ADR 0411 amends it for the rerun of a move that started and did not finish. ADR 0412 adds `--update`, an
+opt-in past both refusals that keeps every newer target file.
 
 ## Context
 Repeating a migration can replace a live target's data with an older source copy.

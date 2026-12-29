@@ -1179,6 +1179,15 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     start record; a start record of another source key is not a resume; `--into`
     removes its source key's record before its first pass; `--force` copies as
     before and records the start.
+  - `--update` pulls again in place into an account in use on the target (ADR 0412):
+    a completed source or a target with newer files is not refused, and the main
+    and final passes both add rsync `--update` into `/home/LOCAL_USERNAME/` (a newer
+    target file is kept, nothing is deleted). Nothing is handed over (no Eternals
+    holds, no Docker stop or start, no Pikkumies checkout set-aside); post-transfer
+    setup runs. It writes no start record, records completion on success, is refused
+    with `--force` or `--into`, and is refused on an unfinished move (the same command
+    without it resumes). The completed and newer-target refusals name `--update` (and
+    `--force`), not `--into`.
   - `--into DIR` (or `--into=DIR`) recovers into `/home/LOCAL_USERNAME/DIR/`
     with `--ignore-existing` and `--compare-dest=/home/LOCAL_USERNAME/` on every rsync pass, so a
     file the live home already holds unchanged is not copied again. `DIR` must be one plain

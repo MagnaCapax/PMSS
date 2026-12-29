@@ -63,6 +63,11 @@ function pmssUserTransferMain(array $argv): int
         if (!empty($cfg['force'])) {
             logMessage('[WARN] --force permits overwriting a completed transfer or a newer target home');
         }
+        if (!empty($cfg['update'])) {
+            // Never a resume here: an unfinished move refuses --update before this point (ADR 0412).
+            logMessage('[INFO] --update: every pass keeps target files newer than the source and deletes nothing; '
+                .'no services are handed over');
+        }
         logMessage(sprintf('[INFO] Local user=%s Remote user=%s Host=%s', $cfg['localUser'], $cfg['remoteUser'], $cfg['hostname']));
         logMessage(sprintf(
             '[INFO] Main passes=%d Final passes=%d Sleep=%d..%d Verify threshold=%d%%',

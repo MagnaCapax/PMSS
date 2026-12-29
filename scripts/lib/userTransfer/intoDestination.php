@@ -46,8 +46,11 @@ PERL;
         .' -- '.escapeshellarg($cfg['receiver']['home']).' '.escapeshellarg($into).' '.$rsync;
 }
 
-/** A migration hands services over (Eternals holds, Docker stop/start); a recovery into a live account never does. */
+/**
+ * A migration hands services over (Eternals holds, Docker stop/start); a copy into a live account never does: neither a
+ * recovery nor an --update pull, whose account already runs on this server (ADR 0412).
+ */
 function pmssUserTransferRunsHandOver(array $cfg): bool
 {
-    return !isset($cfg['into']);
+    return !isset($cfg['into']) && empty($cfg['update']);
 }

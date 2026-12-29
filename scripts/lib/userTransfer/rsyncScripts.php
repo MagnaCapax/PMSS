@@ -102,14 +102,17 @@ function pmssUserTransferRsyncPass(array $cfg, bool $final = false): array
         '/.hermes',
     ], $targetOwned);
     $sources = [''];
-    $options = isset($cfg['resumeStarted']) && !isset($cfg['into']) && empty($cfg['force']) ? ['--update'] : [];
+    // Newer target files are kept on a resume's main pass (ADR 0411) and on every --update pass, whose target is the live
+    // account (ADR 0412); --into and --force never take --update.
+    $keepNewer = !isset($cfg['into']) && empty($cfg['force']) && (!empty($cfg['update']) || (!$final && isset($cfg['resumeStarted'])));
+    $options = $keepNewer ? ['--update'] : [];
     if ($final) {
         $sources = ['session', 'www/rutorrent/share', '.lighttpd/custom', '.lighttpd/custom.d',
             '.local', 'www/public', '.mcxPikkumies/pikkumies/local', '.hermes'];
         // qBittorrent keeps its target config and port, so retain its matching proxy too.
         $excludes = ['/session/rtorrent.lock', '/.lighttpd/custom.d/pmss-qbittorrent.conf', '/.billingId',
             '/.billingServiceId', '/.billingClientId', '/.mcxPikkumies/pikkumies/local/eternals.hold'];
-        $options = ['-R', '--ignore-missing-args'];
+        $options = array_merge(['-R', '--ignore-missing-args'], $options);
     }
     // --bwlimit and the --into recovery options are added by pmssUserTransferBuildRsyncCommand for every caller.
     return ['sources' => $sources, 'excludes' => $excludes, 'options' => $options];
@@ -126,8 +129,8 @@ function pmssUserTransferBuildRsyncPass(array $cfg, bool $final): string
     return pmssUserTransferBuildRsyncCommand($cfg, $sources, $pass['excludes'], $pass['options']);
 }
 
-/** Main copy keeps newer target files only during an unfinished-move resume. */
+/** Main copy keeps newer target files during an unfinished-move resume and with --update. */
 function pmssUserTransferBuildRsyncMain(array $cfg): string { return pmssUserTransferBuildRsyncPass($cfg, false); }
 
-/** Volatile state is always handed over from the source, including on resumes. */
+/** Volatile state is handed over from the source, including on resumes; --update keeps the live account's newer state. */
 function pmssUserTransferBuildRsyncFinal(array $cfg): string { return pmssUserTransferBuildRsyncPass($cfg, true); }
