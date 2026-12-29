@@ -79,6 +79,32 @@ PHP)));
 PHP)));
     }
 
+    /** Returned refusals must stop before jobs; only an acquired reservation requires cleanup. */
+    public function testRefusedCapacityReservationAndPreallocationStopBeforeJobs(): void
+    {
+        $free = ['free', "df -PB1 '/fixture' | awk 'NR==2 {print $4}'", 'free space', true];
+        $reserved = [$free, ['reserve', '/fixture/pmss-fio-61616161.dat']];
+        $allocated = array_merge($reserved, ['register', 'signals', ['lookup', 'fallocate'],
+            ['preallocate', "fallocate -l 500 '/fixture/pmss-fio-61616161.dat'"],
+            ['cleanup', '/fixture/pmss-fio-61616161.dat', ['dev' => 7, 'ino' => 19]]]);
+        $cases = [['free', '0', "Insufficient free space.\n", [$free]],
+            ['free', '1', "Insufficient free space.\n", [$free]],
+            ['reservation', null, "Error: failed to reserve benchmark file.\n", $reserved]];
+        // Truthy values and coerced zeroes cannot certify successful preallocation.
+        foreach ([false, null, true, -1, 1, 124, '0', 0.0, [], [0]] as $status) {
+            $cases[] = ['preallocated', $status, "Error: failed to preallocate benchmark file.\n", $allocated];
+        }
+        $expected = [];
+        foreach ($cases as [, , $message, $events]) $expected[] = [null, $message, $events];
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$phase, $value] = $case;
+    $GLOBALS['free'] = '1000'; $GLOBALS['reservation'] = ['dev' => 7, 'ino' => 19];
+    $GLOBALS['preallocated'] = 0; $GLOBALS['available'] = true;
+    $GLOBALS[$phase] = $value;
+    $rows[] = fileObserve(500, 30);
+PHP)));
+    }
+
     /** Substitute every host operation; no files, shutdown hooks, signals or commands are used. */
     private function fixture(): string
     {
@@ -86,14 +112,14 @@ PHP)));
             'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function storageBenchmarkFail($message) { throw new \RuntimeException($message); }
 function storageBenchmarkRequireCommandField($command, $label, $positive) {
-    return observe(['free', $command, $label, $positive], '1000', 'free');
+    return observe(['free', $command, $label, $positive], $GLOBALS['free'], 'free');
 }
 function random_bytes($length) { return str_repeat('a', $length); }
-function storageBenchmarkFileReserve($path) { return observe(['reserve', $path], ['dev' => 7, 'ino' => 19], 'reserve'); }
+function storageBenchmarkFileReserve($path) { return observe(['reserve', $path], $GLOBALS['reservation'], 'reserve'); }
 function register_shutdown_function($callback) { observe('register'); }
 function storageBenchmarkSignalExitInstall() { observe('signals'); }
 function pmssCommandPath($name) { return observe(['lookup', $name], $GLOBALS['available'] ? '/fixture/fallocate' : '', 'lookup'); }
-function runCommand($command) { return observe(['preallocate', $command], 0, 'preallocate'); }
+function runCommand($command) { return observe(['preallocate', $command], $GLOBALS['preallocated'], 'preallocate'); }
 function storageBenchmarkFileJobs($runtime) { return observe(['catalog', $runtime], [], 'catalog'); }
 function storageBenchmarkEntryBase($stamp, $label, $id) { return observe(['base', $stamp, $label, $id], [], 'base'); }
 function storageBenchmarkFioJobsRun($log, $path, $size, $runtime, $jobs, $base, $params) {
@@ -109,6 +135,9 @@ function fileObserve($size, $runtime, $target = '/fixture') {
             [$target, '/fixture/events.jsonl', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', $size, $runtime]]);
     return array_merge($captured, [$events]);
 }
+$GLOBALS['free'] = '1000';
+$GLOBALS['reservation'] = ['dev' => 7, 'ino' => 19];
+$GLOBALS['preallocated'] = 0;
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP);
     }

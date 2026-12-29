@@ -2442,6 +2442,11 @@ Automation often invokes these utilities; below are expected inputs and effects.
     a partially consumed job sequence. Clearing the injected fault allows the
     original shutdown callback to remove the reserved inode. All filesystem and
     signal operations against the host are intercepted; runtime behavior is unchanged.
+  - `StorageBenchmarkFileBoundsSafetyTest` also covers returned capacity,
+    reservation and preallocation failures. Zero usable capacity and a refused
+    reservation stop before later work; nonzero or malformed preallocation statuses
+    retain the failure diagnostic and clean up before any job starts. These cases
+    intercept every operation and preserve runtime behavior (ADR 0189).
   - RAID activity observation in `scripts/lib/storageBenchmark.php` rejects NUL-containing
     `sync_action` values before trimming. Failed reads, unreadable files and malformed
     observations retain the unavailable `null` fallback when no other array is busy.
