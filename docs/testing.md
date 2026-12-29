@@ -1149,3 +1149,10 @@ reporting, inventory continuation, empty inventory, unavailable latency and fail
 jobs without fabricated peer measurements. Runtime behavior, runtime LOC and
 runtime concepts are unchanged. Changed-file PHP syntax is checked on the devbox;
 execution remains on the testing VM/CI (ADRs 0178 and 0189).
+
+`StorageBenchmarkSignalRegistrationSafetyTest` also covers asynchronous-mode and
+each per-signal setup fault together with successful or throwing immediate cleanup.
+It checks exception/error identity, cleanup-fault precedence, stopped setup before
+preallocation, and the retained shutdown retry through intercepted operations.
+Runtime behavior, runtime LOC and runtime concepts are unchanged. Changed-file PHP
+syntax is checked on the devbox; execution remains on the testing VM/CI.

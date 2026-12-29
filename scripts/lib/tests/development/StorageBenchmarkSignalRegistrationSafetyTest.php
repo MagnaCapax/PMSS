@@ -88,4 +88,39 @@ unset($GLOBALS['signals']['SIGINT']);
 $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkSignalExitInstall');
 PHP)));
     }
+
+    /** Async and per-signal faults must clean up; a cleanup fault takes finally precedence. */
+    public function testSignalSetupAndCleanupFaultsKeepPrecedenceAndRetry(): void
+    {
+        $cleanup = ['cleanup', '/fixture/pmss-fio-61616161.dat', ['dev' => 7, 'ino' => 19]];
+        $expected = [];
+        foreach ([null, 101, 102, 103] as $failedSignal) {
+            $events = [['free'], ['reserve'], ['register'], ['async', true]];
+            if ($failedSignal !== null) foreach (self::SIGNALS as $signal) {
+                $events[] = ['signal', $signal, true];
+                if ($signal === $failedSignal) break;
+            }
+            $events[] = $cleanup;
+            array_push($expected, ...array_fill(0, 2, [null, true, $events, array_merge($events, [$cleanup])]));
+        }
+        $this->assertSame(array_merge($expected, $expected, $expected),
+            $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+foreach ([null, \RuntimeException::class, \Error::class] as $cleanupKind) {
+    foreach ([null, 101, 102, 103] as $failedSignal) {
+        foreach ([new \RuntimeException('setup fault'), new \Error('setup fault')] as $failure) {
+            $cleanupFailure = $cleanupKind === null ? null : new $cleanupKind('cleanup fault');
+            $GLOBALS['faults'] = $failedSignal === null ? ['async' => $failure] : [];
+            if ($cleanupFailure !== null) $GLOBALS['faults']['cleanup'] = $cleanupFailure;
+            $GLOBALS['shutdown'] = null;
+            [$result, $caught, $before] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkRunFileTests',
+                ['/fixture', '/fixture/log', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', 500, 30]);
+            // Retry only after recording the caller-visible fault and immediate cleanup attempt.
+            $GLOBALS['faults'] = [];
+            if ($GLOBALS['shutdown'] !== null) ($GLOBALS['shutdown'])();
+            $rows[] = [$result, $caught === ($cleanupFailure ?? $failure), $before, $GLOBALS['events']];
+        }
+    }
+}
+PHP)));
+    }
 }
