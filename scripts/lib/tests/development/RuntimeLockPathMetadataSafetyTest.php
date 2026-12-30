@@ -50,8 +50,7 @@ PHP, '[array_unique(array_map(\'json_encode\', $rows)), count($rows)]').'\\fclos
         ), $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 $GLOBALS['opened'] = $GLOBALS['named'] = ['dev' => 1, 'ino' => 1];
 foreach (['fstat', 'stat'] as $phase) {
-    foreach ([new \RuntimeException('metadata fault'), new \Error('metadata fault')] as $failure)
-    foreach ([null, new \RuntimeException('pending path fault'), new \Error('pending path fault')] as $pending)
+    foreach (\pmssTestingFaultPairs('metadata fault', 'pending path fault') as [$failure, $pending])
     foreach ([null, new \RuntimeException('close fault'), new \Error('close fault')] as $cleanup)
     foreach ([false, true] as $nonBlocking) foreach ([false, true] as $closeOnBusy) {
         // The first metadata fault wins until finally; later path and lock faults must never run.
@@ -104,7 +103,8 @@ PHP;
         // Normalize only fixture-local names so both copies share the same adversarial scenarios.
         return $this->pmssObservationFunctionsFixture($namespace, [$prefix.'StreamHandleIsOpen',
             $prefix.'FilesystemStatSameInode', 'pmssFilesystemStatHasIdentity', $prefix.'LockFileHandleMatchesPath'],
-            'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+            'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';require_once '
+            .var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate('state');
 function invalidSnapshots() {
     $snapshots = [false, null, [], ['dev' => 1], ['ino' => 1]];

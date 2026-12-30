@@ -23,9 +23,8 @@ class StorageHealthSmartInventorySafetyTest extends TextContainerTestCase
         if (operationObserve($probe, $arguments) !== [$expected, $events]) $rows[] = $index;
     }
     // Faults retain their original identity and stop acquisition at the same boundary.
-    foreach (caseKinds(['readable' => 'readability fault']) as $kind) {
-        [$result, $caught, $observed] = operationCaptureObserve($probe, $arguments);
-        if ($result !== null || $caught !== $GLOBALS['faults']['readable'] || $observed !== $events) $rows[] = $kind;
+    foreach (operationFaultRows(['readable' => 'readability fault'], $probe, $arguments) as $index => [$result, $sameFault, $observed]) {
+        if ($result !== null || !$sameFault || $observed !== $events) $rows[] = [\RuntimeException::class, \Error::class][$index];
     }
     unset($GLOBALS['faults'], $GLOBALS['readable']);
     if (!is_resource($stream) || ftell($stream) !== 0) $rows[] = 'consumed stream';
@@ -116,6 +115,6 @@ function pmssCommandCapture($command, $timeout) {
     return observe(['capture', $command, $timeout], ['rc' => 0, 'stdout' => "SMART Health Status: PASSED\n", 'stderr' => ''], 'capture');
 }
 PHP
-        , ['caseKinds', 'observe', 'operationObserve', 'operationCaptureObserve']);
+        , ['observe', 'operationObserve', 'operationFaultRows']);
     }
 }

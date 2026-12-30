@@ -91,13 +91,11 @@ PHP)));
         return $this->pmssRunInlinePhpJson($this->fixture().'$explicit = '.var_export($explicit, true).';'
             .'$phases = '.var_export($phases, true).';'.self::pmssObservationRowsSource(<<<'PHP'
 foreach ($phases as $index => $phase) {
-    foreach ([new \RuntimeException('inspection fault'), new \Error('inspection fault')] as $failure) {
-        foreach ([null, new \RuntimeException('pending probe fault'), new \Error('pending probe fault')] as $pending) {
-            // Only the earliest observation may run; preserve its exact throwable object.
-            $GLOBALS['faults'] = [$phase => $failure] + array_fill_keys(array_slice($phases, $index + 1), $pending);
-            [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\resolve');
-            $rows[] = [$result, $caught === $failure, $events];
-        }
+    foreach (\pmssTestingFaultPairs('inspection fault', 'pending probe fault') as [$failure, $pending]) {
+        // Only the earliest observation may run; preserve its exact throwable object.
+        $GLOBALS['faults'] = [$phase => $failure] + array_fill_keys(array_slice($phases, $index + 1), $pending);
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\resolve');
+        $rows[] = [$result, $caught === $failure, $events];
     }
 }
 PHP));
@@ -108,7 +106,8 @@ PHP));
     {
         return $this->pmssObservationFunctionsFixture('BenchmarkHomeDeviceFaultFixture',
             ['pmssFilesystemPathHasNulByte', 'pmssUnsignedDecimalIntParse',
-                'storageBenchmarkDevicePathIsSafe', 'storageBenchmarkHomeDeviceResolve'], <<<'PHP'
+                'storageBenchmarkDevicePathIsSafe', 'storageBenchmarkHomeDeviceResolve'],
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function storageBenchmarkCommandFieldRead($command) { return observe(['discover', $command], '/dev/mapper/fixture', 'discover'); }
 function pmssPathSegmentsAreSafe($path, $missing, $symlinks) {
     return observe(['segments', $path, $missing, $symlinks], true, $path === '/dev/md0' ? 'resolved' : 'mount');

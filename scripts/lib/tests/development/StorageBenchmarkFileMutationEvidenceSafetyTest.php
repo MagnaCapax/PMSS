@@ -18,7 +18,8 @@ class StorageBenchmarkFileMutationEvidenceSafetyTest extends FunctionObservation
             'pmssFilesystemPathHasNulByte', 'pmssFilesystemStatSameInode', 'pmssFilesystemStatHasIdentity', 'storageBenchmarkFileCleanup',
             'storageBenchmarkSignalExitInstall', 'storageBenchmarkRunFileTests',
         ],
-            'require_once '.var_export(__DIR__.'/../../testing/inputFixture.php', true).';'.<<<'PHP'
+            'require_once '.var_export(__DIR__.'/../../testing/inputFixture.php', true).';require_once '
+            .var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function clearstatcache($clear, $path) { observe('clear'); }
 function lstat($path) { return observe('current', $GLOBALS['current']); }
 function unlink($path) { return observe('unlink', $GLOBALS['removed']); }
@@ -117,8 +118,7 @@ $conversion = new class { public function __toString() { throw new \Error('Unexp
 foreach (\pmssTestingFieldMutations($identity, ['dev', 'ino'],
     [null, false, true, '7', '19', 7.0, 19.0, [], [7], new \stdClass(), $conversion]) as [, $snapshot]) $metadata[] = $snapshot;
 foreach (['clear' => ['clear'], 'current' => ['clear', 'current'], 'unlink' => ['clear', 'current', 'unlink']] as $phase => $prefix) {
-    foreach ([new \RuntimeException('cleanup fault'), new \Error('cleanup fault')] as $failure) {
-        foreach ([null, new \RuntimeException('pending cleanup'), new \Error('pending cleanup')] as $pending)
+    foreach (\pmssTestingFaultPairs('cleanup fault', 'pending cleanup') as [$failure, $pending]) {
         foreach ($metadata as $nextMetadata) {
             // Every later I/O boundary is armed; only the earliest fault may propagate.
             $later = array_slice(['clear', 'current', 'unlink'], count($prefix));
