@@ -73,10 +73,10 @@ function fclose($handle) {
     return !in_array('close-false', explode('+', $GLOBALS['case']), true);
 }
 function unlink($path) { $GLOBALS['unlinks'][] = $path; return caseObserve('unlink'); }
-PHP, ['caseObserve', 'caseKinds', 'caseFaultKeys', 'fault', 'operationCaptureAndClose', 'pipeOpen']),
+PHP, ['caseObserve', 'caseFaultKinds', 'fault', 'operationCaptureAndClose', 'pipeOpen']),
             $cases, <<<'PHP'
     // Distinct fault objects expose which operation won when several stages throw.
-    foreach (caseKinds(caseFaultKeys($case, ['success'])) as $kind) {
+    foreach (caseFaultKinds($case, ['success']) as $kind) {
         $GLOBALS['unlinks'] = [];
         $GLOBALS['content'] = $GLOBALS['verified'] = $GLOBALS['rename'] = null;
         $GLOBALS['prepared'] = null;

@@ -78,9 +78,9 @@ function pmssRootStagePublishRun($command, &$failure) {
 function unlink($path) { $GLOBALS['removed'][] = $path; return caseObserve('unlink'); }
 function rmdir($path) { $GLOBALS['directories'][] = $path; return caseObserve('rmdir'); }
 PHP
-        , ['caseObserve', 'caseKinds', 'caseFaultKeys', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve'])
+        , ['caseObserve', 'caseFaultKinds', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve'])
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
-    foreach (caseKinds(caseFaultKeys($case, ['success'])) as $kind) {
+    foreach (caseFaultKinds($case, ['success']) as $kind) {
         $GLOBALS['removed'] = $GLOBALS['directories'] = [];
         $GLOBALS['open'] = $GLOBALS['content'] = null;
         $failure = 'stale';

@@ -73,11 +73,11 @@ function is_file($path) { return caseObserve('file'); }
 function is_link($path) { return caseObserve('link', false); }
 function unlink($path) { $GLOBALS['removed'][] = $path; return caseObserve('unlink'); }
 PHP
-            , ['caseObserve', 'caseKinds', 'caseFaultKeys'])
+            , ['caseObserve', 'caseFaultKinds'])
             .\pmssTestingCaseRowsSource(array_keys($cases), <<<'PHP'
     foreach ([true, false] as $scheduled) {
         if (!$scheduled && in_array($case, ['mode', 'exists', 'published-mode', 'stat', 'size', 'file', 'link'], true)) continue;
-        foreach (caseKinds(caseFaultKeys($case, ['ok'])) as $kind) {
+        foreach (caseFaultKinds($case, ['ok']) as $kind) {
             $GLOBALS['removed'] = []; $GLOBALS['out'] = $GLOBALS['pipe'] = null;
             $size = null;
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssCustomerBackupArchiveWrite',

@@ -38,7 +38,7 @@ $ordinary = ['success' => 'stop', 'open-false' => 'state-failed', 'lock-false' =
 $cases = array_merge(array_keys($ordinary), ['mode', 'lock', 'stat', 'rewind', 'read', 'state-write',
     'truncate', 'flush', 'config', 'native', 'signal', 'unlock', 'close', 'config+close', 'unlock+close']);
 foreach ($cases as $case) {
-    foreach (caseKinds(caseFaultKeys($case, array_keys($ordinary))) as $kind) {
+    foreach (caseFaultKinds($case, array_keys($ordinary)) as $kind) {
         $GLOBALS['case'] = $case;
         $GLOBALS['opened'] = $GLOBALS['mode'] = null;
         $GLOBALS['payloads'] = [];

@@ -52,7 +52,7 @@ foreach ($ordinary as $reader => $results) {
     $phases = $reader === 'active' ? ['path', 'open', 'lock', 'read', 'unlock', 'close']
         : ['path', 'open', 'lock', 'stat', 'uid', 'read', 'rewind', 'write', 'truncate', 'flush', 'unlock', 'close'];
     $cases = array_merge(array_keys($results), $phases, ['lock+close', 'read+close', 'unlock+close']);
-    foreach ($cases as $case) foreach (caseKinds(caseFaultKeys($case, array_keys($results))) as $kind) {
+    foreach ($cases as $case) foreach (caseFaultKinds($case, array_keys($results)) as $kind) {
         $GLOBALS['case'] = $case;
         $GLOBALS['opened'] = null;
         $GLOBALS['payloads'] = $GLOBALS['locks'] = [];

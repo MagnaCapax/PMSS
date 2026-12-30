@@ -84,7 +84,7 @@ function fclose($handle) { observeFirst('capture-close'); return \fclose($handle
 PHP
             , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS, ['../runtime/commandProcess.php']),
             $cases, <<<'PHP'
-    foreach (caseKinds(caseFaultKeys($case, ['success', 'terminate-unavailable'])) as $kind) {
+    foreach (caseFaultKinds($case, ['success', 'terminate-unavailable']) as $kind) {
         // Distinct throwable objects expose which combined fault took precedence.
         $GLOBALS['counts'] = [];
         $GLOBALS['launch'] = $GLOBALS['readLength'] = null; $failure = 'stale';

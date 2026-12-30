@@ -86,12 +86,12 @@ function pmssRootStageImmutableSet($path, $expected, $enable) {
 function unlink($path) { return caseObserve('unlink'); }
 function rmdir($path) { return caseObserve('rmdir'); }
 PHP
-            , ['caseObserve', 'caseKinds', 'caseFaultKeys', 'operationCaptureAndClose', 'pipeOpen'])
+            , ['caseObserve', 'caseFaultKinds', 'operationCaptureAndClose', 'pipeOpen'])
             .CaseRowsTestCase::pmssObservationCasesSource(array_keys($cases), <<<'PHP'
 $GLOBALS['old'] = ['dev' => 7, 'ino' => 11, 'mode' => 0100640, 'nlink' => 1];
 $GLOBALS['new'] = ['dev' => 7, 'ino' => 19, 'mode' => 0100640, 'nlink' => 1];
 foreach ($cases as $case) {
-    foreach (caseKinds(caseFaultKeys($case, ['success', 'no-old', 'mutable'])) as $kind) {
+    foreach (caseFaultKinds($case, ['success', 'no-old', 'mutable']) as $kind) {
         $GLOBALS['toggles'] = []; $failure = 'stale';
         [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssRootStageFileWrite',
             ['/fixture/fixtur01/target', 'fixture bytes', 'root', 0640,

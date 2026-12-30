@@ -71,7 +71,7 @@ function proc_close($process) {
 PHP
             , \PMSS\Testing\ProcessFixture\SOURCE_FUNCTIONS)
             .'$ordinary = '.var_export($ordinary, true).';'.\pmssTestingCaseRowsSource($cases, <<<'PHP'
-    foreach (caseKinds(caseFaultKeys($case, array_merge($ordinary, ['terminate-unavailable']))) as $kind) {
+    foreach (caseFaultKinds($case, array_merge($ordinary, ['terminate-unavailable'])) as $kind) {
         // Distinct faults prove both cleanup ordering and throwable precedence.
         $GLOBALS['counts'] = []; $GLOBALS['launch'] = null;
         [$ok, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssUserWebRootMigrationRun',

@@ -6,7 +6,7 @@ namespace PMSS\Testing\ProcessFixture;
 require_once __DIR__.'/processFixtureCapture.php';
 
 /** Keep the full process-fixture import list shared with library assemblers. */
-const SOURCE_FUNCTIONS = ['caseStart', 'caseKinds', 'caseFailures', 'caseFaultKeys', 'caseObserve', 'operationCapture', 'operationCaptureAndClose', 'fault', 'observe', 'observeFirst', 'launchRecord', 'processOpen', 'pipeOpen', 'release', 'releaseThenObserve', 'resourcesLive', 'resourcesClose'];
+const SOURCE_FUNCTIONS = ['caseStart', 'caseKinds', 'caseFailures', 'caseFaultKinds', 'caseObserve', 'operationCapture', 'operationCaptureAndClose', 'fault', 'observe', 'observeFirst', 'launchRecord', 'processOpen', 'pipeOpen', 'release', 'releaseThenObserve', 'resourcesLive', 'resourcesClose'];
 
 /** Import fixture primitives beside caller-owned shims, retaining optional local adapters. */
 function source(string $namespace, array $functions = SOURCE_FUNCTIONS): string
@@ -44,13 +44,13 @@ function caseFailures(string $case, ?string $phase = null): iterable
     }
 }
 
-/** Decode compound cases without treating ordinary outcomes or refusal markers as faults. */
-function caseFaultKeys(string $case, array $ordinary): array
+/** Decode compound faults and reset both throwable runs, including when only ordinary/refusal markers remain. */
+function caseFaultKinds(string $case, array $ordinary): iterable
 {
-    return array_filter(explode('+', $case), static function ($phase) use ($ordinary): bool {
+    return caseKinds(array_filter(explode('+', $case), static function ($phase) use ($ordinary): bool {
         return !in_array($phase, $ordinary, true) && strpos($phase, '-false') === false
             && strpos($phase, '-null') === false;
-    });
+    }));
 }
 
 /** Observe the current case before faults; compound false markers and exact null cases retain their policy. */
