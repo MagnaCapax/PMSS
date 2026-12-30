@@ -11,7 +11,7 @@ require_once __DIR__.'/userLifecycle.php';
 
 const PMSS_AGENT_DIAGNOSTICS_COMMAND_TIMEOUT_DEFAULT = 60;
 
-foreach (['command', 'catalog', 'collect'] as $module) require_once __DIR__.'/agentDiagnostics/'.$module.'.php';
+foreach (['command', 'catalog', 'collect', 'supportView'] as $module) require_once __DIR__.'/agentDiagnostics/'.$module.'.php';
 
 /** Render a readable text view when JSON output is not requested. */
 function pmssAgentDiagnosticsRenderText(array $payload): string
@@ -31,11 +31,12 @@ function pmssAgentDiagnosticsRenderText(array $payload): string
 function pmssAgentDiagnosticsMain(array $argv): int
 {
     $usage = pmssCliHelpUsageOptions([
-        'agentDiagnostics.php [--json] [--pretty] [--user USERNAME]', 'agentDiagnostics.php [--help]',
+        'agentDiagnostics.php [--json] [--pretty] [--user USERNAME] [--support]', 'agentDiagnostics.php [--help]',
     ], [
         ['--json', 'Emit JSON output.'],
         ['--pretty', 'Pretty-print JSON output.'],
         ['--user USER', 'Include per-user diagnostics.'],
+        ['--support', 'Names-free view for one account: states, counts and sizes, no other account or file name.'],
     ], 16, [], false, ['-h, --help', 'Show this help text.']);
     if (($parsed = pmssParseCliTokensOrHelp($argv, $usage, ['user'])) === null) return 0;
 
@@ -57,7 +58,7 @@ function pmssAgentDiagnosticsMain(array $argv): int
         $user = (string) $selection['username'];
     }
 
-    $payload = pmssAgentDiagnosticsCollect($user);
+    $payload = pmssAgentDiagnosticsCollect($user, pmssCliOptionPresent($parsed, 'support'));
     if (pmssCliOptionPresent($parsed, 'json', 'j')) {
         return pmssJsonEmitPayload($payload, 'Failed to encode agent diagnostics JSON.',
             JSON_UNESCAPED_SLASHES | (pmssCliOptionPresent($parsed, 'pretty', 'p') ? JSON_PRETTY_PRINT : 0));

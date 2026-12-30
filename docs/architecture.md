@@ -946,6 +946,8 @@ Keep the canonical installer/update details under `docs/install.md` and
 - **scripts/lib/agentDiagnostics.php** – Stable diagnostic CLI and text renderer.
   `agentDiagnostics/catalog.php` defines ordered probes, `command.php` owns checked
   PHP-script execution, and `collect.php` acquires and projects recursive results.
+  `supportView.php`, `accountSupport.php` and `accountProcesses.php` hold the support
+  facts and the names-free `--support` view (ADR 0418).
   Root/user guards and existing payload/error shapes remain at their original
   boundaries (ADR 0193).
   Script execution rejects NUL-containing paths before trimming and arguments

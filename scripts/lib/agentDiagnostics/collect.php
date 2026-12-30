@@ -59,14 +59,19 @@ function pmssAgentDiagnosticsSpecCollect(array $spec)
 }
 
 /** Assemble the full diagnostics payload. */
-function pmssAgentDiagnosticsCollect(string $user = ''): array
+function pmssAgentDiagnosticsCollect(string $user = '', bool $support = false): array
 {
+    $specs = pmssAgentDiagnosticsSectionSpecs($user);
+    $sections = pmssAgentDiagnosticsSpecCollect($support ? pmssAgentDiagnosticsSupportSpecs($specs) : $specs);
+    if ($support) $sections = pmssAgentDiagnosticsSupportProject($sections, $user);
+    $sections['host_support'] = pmssAgentDiagnosticsHostSupport();
+    if ($user !== '') $sections['account_support'] = pmssAgentDiagnosticsAccountSupport($user);
     return [
         'timestamp' => date('c'),
         'hostname' => gethostname() ?: '',
         'version' => trim((string) @file_get_contents(pmssResolvePathFromEnv('PMSS_AGENT_DIAGNOSTICS_VERSION_PATH', '/etc/seedbox/config/version'))),
         'version_completed' => trim((string) @file_get_contents(pmssResolvePathFromEnv('PMSS_AGENT_DIAGNOSTICS_VERSION_COMPLETED_PATH', '/etc/seedbox/config/version.completed'))),
         'user' => $user !== '' ? $user : null,
-        'sections' => pmssAgentDiagnosticsSpecCollect(pmssAgentDiagnosticsSectionSpecs($user)),
+        'sections' => $sections,
     ];
 }

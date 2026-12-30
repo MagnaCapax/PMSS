@@ -46,7 +46,7 @@ final class agentDiagnosticsCliTest extends TestCase
         ]))));
 
         $this->assertSame(
-            ['motd', 'storage', 'services', 'quota_status', 'system', 'cgroup', 'io_sharing', 'system_test', 'users', 'resources', 'traffic', 'user_settings', 'user_processes', 'user_net_relay', 'user_metrics_latest', 'user_metrics_24h_ago', 'user_identity', 'user_quota', 'user_disk', 'user_http_responsiveness'],
+            ['motd', 'storage', 'services', 'quota_status', 'system', 'cgroup', 'io_sharing', 'system_test', 'users', 'resources', 'traffic', 'user_settings', 'user_processes', 'user_net_relay', 'user_metrics_latest', 'user_metrics_24h_ago', 'user_identity', 'user_quota', 'user_disk', 'user_http_responsiveness', 'host_support', 'account_support'],
             array_keys($payload['sections'])
         );
         $this->assertSame(

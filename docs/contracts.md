@@ -900,8 +900,11 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
 ## Agent Diagnostics – `scripts/util/agentDiagnostics.php`
 
 - pmssAgentDiagnosticsMain(array $argv): int
-  - Inputs: `--json`, `--pretty`, `--user USERNAME`, `--help`.
+  - Inputs: `--json`, `--pretty`, `--user USERNAME`, `--support`, `--help`.
   - Output: text report by default, or JSON envelope with `timestamp`, `hostname`, `version`, `user`, and `sections`.
+  - Support view (ADR 0418): `--support` returns no other account name and no file or folder name: `users` is `{count}`, `resources` and `traffic.users` hold only the asked account's row, `user_processes`, `user_disk`, `user_identity`, `motd`, `storage.fstab`, `users.consistency` and `users.integrity` are absent, and `user_settings` keeps numbers and booleans.
+  - `host_support`: `home_mounted`, `home_read_only`, `listening` (`ftp`, `ssh`, `http`, `https`), `failed_units`, `reboot_required`, `transfers_running`, `update_running`, `vpn` (`wireguard`, `openvpn`); `null` where a probe failed.
+  - `account_support` (with `--user`): `login` (`exists`, `shell`, `password`, `expired`, `suspended_marker`), `home` (`exists`, `owner_matches`, `mode`, `htpasswd_present`, `nginx_user_config_present`), `auth_failures_24h` (`ssh`, `ftp`), `transfer_running`; for an existing account also `processes` (fixed labels: `count`, `oldest_s`, `rss_kib`), `rtorrent` (`open_files`, `open_files_limit`, `control_socket_answers`), `user_manager`, `rutorrent_http`.
   - Side-effects: none intended; collects read-only command and file snapshots.
   - Validation: requires root outside `PMSS_TEST_MODE=1`; `--user` is validated through managed-user selection before per-user sections run.
   - Per-user metrics: `user_metrics_latest` reads the current JSONL tail; `user_metrics_24h_ago` reads the 289th line from the end of the newest uncompressed rotation plus the live log. With less history it returns the oldest available line; callers use its `ts` to determine the actual interval.
