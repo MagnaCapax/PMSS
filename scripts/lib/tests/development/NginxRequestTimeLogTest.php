@@ -10,7 +10,7 @@ class NginxRequestTimeLogTest extends TestCase
     public function testTemplateTimingPreservesOldAndNewLogClassification(): void
     {
         $template = $this->pmssReadRepoFile('etc/seedbox/config/template.nginx-conf');
-        $this->assertSame(1, preg_match('/log_format pmss_combined\s+(.+?);/s', $template, $format));
+        $this->assertSame(1, preg_match('/log_format pmss_public_noargs\s+(.+?);/s', $template, $format));
         preg_match_all("/'([^']*)'/", $format[1], $parts);
         $format = implode('', $parts[1]);
         // Read the actual template so moving timing after the anchored suffix fails.

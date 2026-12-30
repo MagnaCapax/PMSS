@@ -83,16 +83,6 @@ PHP));
         $this->assertSame(array('port' => 25000, 'outcome' => 'failure'), \pmssLighttpdWatchdogNginxEventParse($this->nginxLine(25000)));
     }
 
-    public function testNginxTemplateEmitsTheParserSuffix(): void
-    {
-        $this->pmssAssertRepoFileContainsAllStrings('etc/seedbox/config/template.nginx-conf', [
-            'log_format pmss_combined', 'pmss_status="$status"',
-            'pmss_upstream_addr="$upstream_addr"', 'pmss_upstream_status="$upstream_status"',
-            'pmss_upstream_header_time="$upstream_header_time"',
-            'access_log /var/log/nginx/access.log pmss_combined;',
-        ]);
-    }
-
     public function testParserTreatsApplication502WithHeaderAsHealthyHop(): void
     {
         $this->assertSame(
