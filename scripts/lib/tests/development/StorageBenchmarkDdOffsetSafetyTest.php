@@ -73,8 +73,7 @@ PHP)));
     public function testSamplingThrowablesRetainIdentityAndStopTheRead(): void
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
-foreach ([new \RuntimeException('sampling fault'), new \Error('sampling fault')] as $failure)
-foreach ([null, new \RuntimeException('pending read fault'), new \Error('pending read fault')] as $pending) {
+foreach (\pmssTestingFaultPairs('sampling fault', 'pending read fault') as [$failure, $pending]) {
     // The original sampling throwable wins; later I/O must remain unobserved.
     $GLOBALS['faults'] = ['random' => $failure, 'run' => $pending, 'append' => $pending];
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
@@ -88,7 +87,8 @@ PHP)));
     private function fixture(): string
     {
         return $this->pmssInputObservationFixture('BenchmarkDdOffsetFixture', 'scripts/lib/storageBenchmark/jobs.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
 function random_int($minimum, $maximum) { return observe(['random', $minimum, $maximum], $GLOBALS['sample'], 'random'); }
 function storageBenchmarkAppendJsonLine($path, $entry) { observe(['append', $path, $entry], null, 'append'); }
 function expectedCompletion($skip) {

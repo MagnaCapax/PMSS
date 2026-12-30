@@ -69,8 +69,7 @@ PHP)));
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach ([2097152, 6291457] as $size) foreach (['random', 'run', 'append'] as $phase) {
     if ($phase === 'random' && $size === 2097152) continue;
-    foreach ([new \RuntimeException('job fault'), new \Error('job fault')] as $failure)
-    foreach ($phase === 'append' ? [null] : [null, new \RuntimeException('pending fault'), new \Error('pending fault')] as $pending) {
+    foreach (\pmssTestingFaultPairs('job fault', $phase === 'append' ? null : 'pending fault') as [$failure, $pending]) {
         $GLOBALS['response'] = ['rc' => 0, 'mbps' => 2.5, 'secs' => 0.5];
         $GLOBALS['skip'] = 0;
         // Competing downstream faults stay pending when sampling or execution already failed.
@@ -121,7 +120,8 @@ PHP)));
     private function fixture(): string
     {
         return $this->pmssObservationFixture('BenchmarkDdJobResultFixture', 'scripts/lib/storageBenchmark/jobs.php',
-            'require_once '.var_export(__DIR__.'/../../testing/matcherFixture.php', true).';'
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'
+            .'require_once '.var_export(__DIR__.'/../../testing/matcherFixture.php', true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
 function storageBenchmarkAppendJsonLine($path, $entry) { observe(['append', $path, $entry], null, 'append'); }
 function random_int($minimum, $maximum) {

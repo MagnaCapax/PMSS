@@ -20,10 +20,8 @@ class StorageBenchmarkHomeDeviceDispatchSafetyTest extends InputObservationTestC
                 $phase <= 5 ? '' : $this->fioLine(self::NAMES[0], true), true]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
-foreach (range(1, 10) as $phase) foreach ([new \RuntimeException('dispatch fault'), new \Error('dispatch fault')] as $fault) {
-    foreach ([null, new \RuntimeException('pending fault'), new \Error('pending fault')] as $pending) {
-        $rows[] = dispatch(true, $phase, $fault, true, 0, $pending);
-    }
+foreach (range(1, 10) as $phase) foreach (\pmssTestingFaultPairs('dispatch fault', 'pending fault') as [$fault, $pending]) {
+    $rows[] = dispatch(true, $phase, $fault, true, 0, $pending);
 }
 PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
     }
@@ -37,10 +35,8 @@ PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
                 array_slice($this->ddTrace(true), 0, $phase), $phase <= 2 ? '' : self::NOTE, true]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
-foreach (range(1, 6) as $phase) foreach ([new \RuntimeException('fallback fault'), new \Error('fallback fault')] as $fault) {
-    foreach ([null, new \RuntimeException('pending fault'), new \Error('pending fault')] as $pending) {
-        $rows[] = dispatch(false, $phase, $fault, true, 0, $pending);
-    }
+foreach (range(1, 6) as $phase) foreach (\pmssTestingFaultPairs('fallback fault', 'pending fault') as [$fault, $pending]) {
+    $rows[] = dispatch(false, $phase, $fault, true, 0, $pending);
 }
 PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
     }
@@ -105,7 +101,8 @@ PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
     private function fixture(): string
     {
         return $this->pmssObservationFixture('BenchmarkHomeDeviceDispatchFixture', 'scripts/lib/storageBenchmark/jobs.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
 function storageBenchmarkAppendJsonLine($path, $entry) {
     observeNumbered(['append', $entry['test'], $entry['ok'], $entry['measured'] ?? null]);

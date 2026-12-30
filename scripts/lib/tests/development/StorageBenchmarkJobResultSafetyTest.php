@@ -97,8 +97,7 @@ PHP, '[$valid, $identity]', '$valid = true;')));
 foreach ([['ok' => true, 'result' => ['read_bw_MBps' => 12.5]],
     ['ok' => false, 'error' => 'fixture failure']] as $response) {
     foreach (['first', 'second'] as $failedName) foreach (['run', 'append'] as $phase)
-    foreach ([new \RuntimeException('job fault'), new \Error('job fault')] as $failure)
-    foreach ([null, new \RuntimeException('pending fault'), new \Error('pending fault')] as $pending) {
+    foreach (\pmssTestingFaultPairs('job fault', 'pending fault') as [$failure, $pending]) {
         $GLOBALS['responses'] = [$response, $response];
         // Later boundary faults must not replace the first failure or consume another result.
         $GLOBALS['faults'] = $pending === null ? []
@@ -128,7 +127,8 @@ PHP)));
     private function fixture(): string
     {
         return $this->pmssObservationFixture('BenchmarkJobResultFixture', 'scripts/lib/storageBenchmark/jobs.php',
-            'require_once '.var_export(__DIR__.'/../../testing/matcherFixture.php', true).';'
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'
+            .'require_once '.var_export(__DIR__.'/../../testing/matcherFixture.php', true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
 function storageBenchmarkAppendJsonLine($path, $entry) { observe(['append', $path, $entry], null, 'append:'.$entry['test']); }
 function consume($fallback = 'unknown'): void {

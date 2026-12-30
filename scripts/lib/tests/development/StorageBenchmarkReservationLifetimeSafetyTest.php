@@ -14,7 +14,8 @@ class StorageBenchmarkReservationLifetimeSafetyTest extends CaseRowsTestCase
     private function fixture(): string
     {
         return $this->pmssInputObservationFixture('BenchmarkReservationLifetimeFixture', 'scripts/lib/storageBenchmark/file.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
 function fopen($path, $mode) {
     observe(['open', $path, $mode], null, 'open');
     return $GLOBALS['handle'] = $GLOBALS['openResult'] === 'stream'
@@ -60,9 +61,7 @@ PHP, '[$rows, is_resource($context), $text->calls]')));
             $this->pmssRunCaseRowsFixture($this->fixture().'$GLOBALS["retire"] = true;',
                 [false, [], ['dev' => 7, 'ino' => 19]], <<<'PHP'
     $metadata = $case;
-    foreach ([null, 'RuntimeException', 'Error'] as $type)
-    foreach ([null, new \RuntimeException('pending close fault'), new \Error('pending close fault')] as $closeFault) {
-        $failure = $type === null ? null : new $type('metadata fault');
+    foreach (\pmssTestingFaultPairs('metadata fault', 'pending close fault', true) as [$failure, $closeFault]) {
         $GLOBALS['faults'] = ['stat' => $failure, 'close' => $closeFault];
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
         $rows[] = [$result, $caught === $failure, $events, is_resource($GLOBALS['handle'])];
@@ -103,16 +102,14 @@ PHP)));
 $identity = ['dev' => 7, 'ino' => 19];
 $snapshots = [false, [], ['dev' => 7], ['ino' => 19], ['dev' => '7', 'ino' => 19], ['dev' => 7, 'ino' => 19.0], $identity];
 foreach ($snapshots as $metadata) foreach (array_merge($closes, array_values($containers)) as $closed) {
-    foreach ([null, new \RuntimeException('metadata fault'), new \Error('metadata fault')] as $statFault) {
-        foreach ([null, new \RuntimeException('close fault'), new \Error('close fault')] as $closeFault) {
-            $GLOBALS['metadata'] = $metadata;
-            $GLOBALS['closeResult'] = $closed;
-            $GLOBALS['faults'] = ['stat' => $statFault, 'close' => $closeFault];
-            [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
-            $expectedFault = $closeFault ?? $statFault;
-            $expected = $expectedFault === null && $closed === true && $metadata === $identity ? $identity : null;
-            $rows[] = [$result === $expected, $caught === $expectedFault, $events, is_resource($GLOBALS['handle'])];
-        }
+    foreach (\pmssTestingFaultPairs('metadata fault', 'close fault', true) as [$statFault, $closeFault]) {
+        $GLOBALS['metadata'] = $metadata;
+        $GLOBALS['closeResult'] = $closed;
+        $GLOBALS['faults'] = ['stat' => $statFault, 'close' => $closeFault];
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
+        $expectedFault = $closeFault ?? $statFault;
+        $expected = $expectedFault === null && $closed === true && $metadata === $identity ? $identity : null;
+        $rows[] = [$result === $expected, $caught === $expectedFault, $events, is_resource($GLOBALS['handle'])];
     }
 }
 PHP, ['$closes'], 'conversion fault', '[$rows, ftell($stream) === 0]'));
