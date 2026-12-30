@@ -121,9 +121,9 @@ foreach (['clear' => ['clear'], 'current' => ['clear', 'current'], 'unlink' => [
     foreach (\pmssTestingFaultPairs('cleanup fault', 'pending cleanup') as [$failure, $pending]) {
         foreach ($metadata as $nextMetadata) {
             // Every later I/O boundary is armed; only the earliest fault may propagate.
-            $later = array_slice(['clear', 'current', 'unlink'], count($prefix));
             $GLOBALS['current'] = $identity;
-            $GLOBALS['faults'] = [$phase => $failure] + array_fill_keys($later, $pending);
+            $GLOBALS['faults'] = [$phase => $failure]
+                + array_fill_keys(array_slice(['clear', 'current', 'unlink'], count($prefix)), $pending);
             [$result, $caught, $firstEvents] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup',
                 ['/fixture/data', $identity]);
             // Refreshed metadata, rather than a prior match, authorizes a second unlink.

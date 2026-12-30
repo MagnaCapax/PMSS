@@ -88,12 +88,11 @@ PHP)));
         $this->assertSame([['first' => $first, 'second' => $second],
             ['2.1.1' => ['client' => 'deluge', 'version' => '2.1.1', 'kind' => 'venv']]], $this->fixture(<<<'PHP'
 $first = ['client' => 'qbittorrent', 'version' => 'first', 'kind' => 'system', 'note' => 'old'];
-$last = array_replace($first, ['note' => 'new']);
 $second = array_replace($first, ['version' => 'second', 'kind' => 'static']);
-$deluge = ['client' => 'deluge', 'version' => '2.1.1', 'kind' => 'venv'];
-$GLOBALS['raw'] = json_encode(['versions' => [$first, null, 'invalid', $deluge,
+$GLOBALS['raw'] = json_encode(['versions' => [$first, null, 'invalid',
+    ['client' => 'deluge', 'version' => '2.1.1', 'kind' => 'venv'],
     array_replace($first, ['version' => '../bad']), array_replace($first, ['kind' => 'unknown']),
-    array_replace($first, ['version' => 1]), $second, $last]]);
+    array_replace($first, ['version' => 1]), $second, array_replace($first, ['note' => 'new'])]]);
 echo json_encode([pmssConfigureTorrentClientVersionsRead('/fixture/catalog'),
     pmssConfigureTorrentClientVersionsRead('/fixture/catalog', 'deluge')]);
 PHP));

@@ -67,8 +67,8 @@ PHP));
     /** Pin the last permitted probe independently of the runtime predicate. */
     private function events(string $stage): array
     {
-        $events = [['segments', '/dev/fixture', false, false], ['readable', '/dev/fixture'], ['type', '/dev/fixture']];
-        return array_slice($events, 0, ['segments' => 1, 'readable' => 2, 'type' => 3][$stage]);
+        return array_slice([['segments', '/dev/fixture', false, false], ['readable', '/dev/fixture'], ['type', '/dev/fixture']],
+            0, ['segments' => 1, 'readable' => 2, 'type' => 3][$stage]);
     }
 
     /** Intercept scripts/lib/storageBenchmark/device.php; no block device or command is accessed. */

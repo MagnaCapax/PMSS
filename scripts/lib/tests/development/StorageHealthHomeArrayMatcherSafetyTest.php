@@ -74,14 +74,13 @@ PHP)));
     {
         $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 $row = '/dev/md1 /home ext4 rw 0 0';
-$phases = ['read', 'canonical', 'match'];
 // Every refusal must retain null without observing any later boundary.
 $cases = [["/fixture/mounts\0", [$row], '/dev/md7', 0]];
 foreach ([null, false, 'table', [], [null, $row], [$row, null], ["\0", $row], [$row, "\0"],
     ['/dev/md1 /other ext4 rw 0 0']] as $table) $cases[] = ['/proc/mounts', $table, '/dev/md7', 1];
 foreach ([null, true, 1, [], "/dev/md7\0"] as $value) $cases[] = ['/proc/mounts', [$row], $value, 2];
 foreach ($cases as $index => [$path, $mounts, $canonical, $observations]) {
-    foreach (caseKinds(array_slice($phases, $observations)) as $kind) {
+    foreach (caseKinds(array_slice(['read', 'canonical', 'match'], $observations)) as $kind) {
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', [$path]);
         if ($result !== null || $caught !== null || $events !== array_slice($expectedEvents, 0, $observations)) {
             $rows[] = [$index, $kind];

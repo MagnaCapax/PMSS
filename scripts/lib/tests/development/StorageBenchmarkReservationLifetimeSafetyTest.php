@@ -43,11 +43,10 @@ PHP
             $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $values = \pmssTestingInvalidStreamValues($context, [null, false, true, 0, 1, -1, 0.0, 1.0, '', '1']);
 $values[] = $text = \pmssTestingStringableValue('stream');
-foreach ($values as $value)
+foreach ($values as $openResult)
 foreach ([null, new \RuntimeException('pending metadata fault'), new \Error('pending metadata fault')] as $pending) {
     // Refused acquisition owns no stream, even when metadata inspection or closure would throw.
     $GLOBALS['faults'] = ['stat' => $pending, 'close' => $pending];
-    $GLOBALS['openResult'] = $value;
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
     $rows[] = [$result, $caught === null, $events];
 }
@@ -101,14 +100,12 @@ PHP)));
             $this->pmssRunTextContainerRowsFixture($this->fixture().'$closes = '.var_export(self::CLOSES, true).';', '1', <<<'PHP'
 $identity = ['dev' => 7, 'ino' => 19];
 $snapshots = [false, [], ['dev' => 7], ['ino' => 19], ['dev' => '7', 'ino' => 19], ['dev' => 7, 'ino' => 19.0], $identity];
-foreach ($snapshots as $metadata) foreach (array_merge($closes, array_values($containers)) as $closed) {
+foreach ($snapshots as $GLOBALS['metadata']) foreach (array_merge($closes, array_values($containers)) as $GLOBALS['closeResult']) {
     foreach (\pmssTestingFaultPairs('metadata fault', 'close fault', true) as [$statFault, $closeFault]) {
-        $GLOBALS['metadata'] = $metadata;
-        $GLOBALS['closeResult'] = $closed;
         $GLOBALS['faults'] = ['stat' => $statFault, 'close' => $closeFault];
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
         $expectedFault = $closeFault ?? $statFault;
-        $expected = $expectedFault === null && $closed === true && $metadata === $identity ? $identity : null;
+        $expected = $expectedFault === null && $GLOBALS['closeResult'] === true && $GLOBALS['metadata'] === $identity ? $identity : null;
         $rows[] = [$result === $expected, $caught === $expectedFault, $events, is_resource($GLOBALS['handle'])];
     }
 }
@@ -120,19 +117,17 @@ PHP, ['$closes'], 'conversion fault', '[$rows, ftell($stream) === 0]'));
     {
         $identities = [['dev' => 0, 'ino' => 0], ['dev' => 7, 'ino' => 19],
             ['dev' => PHP_INT_MIN, 'ino' => PHP_INT_MAX]];
-        $closes = self::CLOSES;
         $expected = [];
         foreach ($identities as $identity) {
-            foreach ($closes as $closed) {
+            foreach (self::CLOSES as $closed) {
                 $expected[] = [$closed === true ? $identity : null, [self::OPEN, 'stat', 'close'], false];
             }
             // All nine malformed containers must refuse ownership without invoking conversions.
             array_push($expected, ...array_fill(0, 9, [null, [self::OPEN, 'stat', 'close'], false]));
         }
         $this->assertSame([[$expected, true], true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture(
-            $this->fixture().'$closes = '.var_export($closes, true).';$identities = '.var_export($identities, true).';', '1', <<<'PHP'
-    foreach ($identities as $identity) foreach (array_merge($closes, array_values($containers)) as $closed) {
-        $GLOBALS['metadata'] = $identity; $GLOBALS['closeResult'] = $closed;
+            $this->fixture().'$closes = '.var_export(self::CLOSES, true).';$identities = '.var_export($identities, true).';', '1', <<<'PHP'
+    foreach ($identities as $GLOBALS['metadata']) foreach (array_merge($closes, array_values($containers)) as $GLOBALS['closeResult']) {
         [$result, $events] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
         $rows[] = [$result, $events, is_resource($GLOBALS['handle'])];
     }
