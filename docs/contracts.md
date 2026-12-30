@@ -1883,6 +1883,13 @@ iptables helpers:
   malformed direct quota cannot select its fallback. Scalar conversions,
   missing/null defaults and valid direct-quota precedence remain unchanged.
 - Monitoring projections retain iostat column precedence and the last Certbot marker's excerpt bounds.
+- `diskIostat/sample.php` shares final-report selection through
+  `pmssDiskIostatLatestReport()`. Disk projection throws for a missing Device
+  header or group row, preserves textual values, defaults missing columns to
+  `'0'`, and keeps legacy column-name fallbacks. CPU projection requires all six
+  named percentages in the final report; malformed or missing values leave all
+  four CPU metrics null. A valid busy sum above 100 leaves only busy null.
+  Sharing selection does not make these projection failure policies equivalent.
 - `pmssDiskIostatReadContention()` rejects NUL bytes anywhere in its raw stat and
   mdstat records before selecting a blocked-task count or RAID activity result.
   The affected metric retains its unavailable `null` fallback independently of
@@ -2901,6 +2908,15 @@ Automation often invokes these utilities; below are expected inputs and effects.
 - scripts/lib/cgroup/directApply.php / direct IOPS and BFQ cron writers
   - `pmssIopsParseSpec()` and `pmssIopsWriteThrottle()` retain their parser,
     target, positive-limit, idempotence and dry-run guards in this shared library.
+  - IOPS setting matches any exact device/value line after casting the read to
+    text; clearing instead parses the first matching device record and tests
+    writability only when a write is needed. A missing file is a successful
+    `no-slice` clear but an `unwritable` set. Bandwidth setting in
+    `directBandwidth.php` rejects links and unavailable or NUL-containing reads,
+    compares the parsed device value, and requires a complete write. It exposes
+    no clear operation. Both positive-cap callers share result logging through
+    `pmssCgroupThrottleResultLog()`; their acquisition and convergence policies
+    must remain distinct when restructuring that lifecycle.
   - `pmssCgroupDirectAudit()` appends a private JSONL row with UTC `ts`, user,
     uid, control, old/new integers (old nullable) and source basename through
     `pmssRunSnapshotLogTask`. `PMSS_CGROUP_APPLY_LOG` overrides the default
