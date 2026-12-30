@@ -3,11 +3,12 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class DiskIostatMatcherSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testFailedMatchersLeaveOnlyTheirOwnMetricUnknown(): void
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
@@ -27,7 +28,7 @@ PHP, 'ok')));
 
     public function testMalformedCapturesCannotInvokeHooksOrConsumeStreams(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '7', <<<'PHP'
+        $this->pmssAssertTextContainerPredicate($this->fixture(), '7', <<<'PHP'
     $containers[] = new class extends \ArrayObject {
         public function offsetExists($key): bool { throw new \Error('unexpected capture lookup'); }
     };
@@ -40,8 +41,7 @@ PHP, 'ok')));
         $ok = (($phase === 'latency' ? pmssDiskIostatReadIopingHomeMs() : pmssDiskIostatReadContention('/fixture/proc'))
             === ($phase === 'latency' ? null : array_replace($GLOBALS['baseline'], ['procsBlocked' => null]))) && $ok;
     }
-    return $ok && ftell($stream) === 0;
-PHP));
+PHP, '$ok');
     }
 
     public function testNativeMatchesRetainValuesFormattingAndIndependentMissingSources(): void

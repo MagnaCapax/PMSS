@@ -24,14 +24,13 @@ PHP);
 
     public function testCountContainersAreNeitherConvertedNorConsumed(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), '1', <<<'PHP'
+        $this->pmssAssertTextContainerPredicate($this->fixture(), '1', <<<'PHP'
     foreach ($containers as $GLOBALS['matchResult']) {
         if (pmssIopingSamplesMsFromOutput('time=1 ms') !== []
             || pmssSystemdTimeSpanUsec('1s') !== null
             || pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s']) !== null) return false;
     }
-    return ftell($stream) === 0;
-PHP));
+PHP);
     }
 
     public function testNativeCountsPreserveUnitsOrderingZeroAndQuotaProjection(): void
@@ -70,13 +69,13 @@ PHP));
 
     public function testExtractionThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(array_column(operationFaultArgumentRows(['extract' => 'extraction fault'], 'call_user_func_array', [
+        $this->pmssAssertFaultIdentity($this->fixture(), 6, ['extract' => 'extraction fault'], "'call_user_func_array'", <<<'PHP'
+[
     [__NAMESPACE__.'\\pmssIopingSamplesMsFromOutput', ['time=1 ms']],
     [__NAMESPACE__.'\\pmssSystemdTimeSpanUsec', ['1s']],
     [__NAMESPACE__.'\\pmssSystemdCpuQuotaPercent', [['CPUQuotaPerSecUSec' => '1s']]],
-]), 1));
-PHP));
+]
+PHP);
     }
 
     /** Intercept only extraction; syntax matching, numeric parsing and capture generation stay native. */

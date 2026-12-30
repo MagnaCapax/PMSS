@@ -4,9 +4,11 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class StorageBenchmarkFileIdentitySafetyTest extends CaseRowsTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Intercept scripts/lib/storageBenchmark/file.php I/O; only memory streams are acquired. */
     private function fixture(): string
     {
@@ -91,8 +93,7 @@ PHP));
     /** Metadata containers remain borrowed evidence, never conversion hooks or proof of ownership. */
     public function testMalformedMetadataContainersCannotCertifyOwnershipOrConsumeValues(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0],
-            $this->pmssRunTextContainerFixture($this->fixture(), '7', <<<'PHP'
+        $this->pmssAssertTextContainerPredicate($this->fixture(), '7', <<<'PHP'
     $snapshots = array_merge([null, true, 0, 7, 0.0, 7.0, '', '7'], array_values($containers));
     // Cover malformed whole observations and either field of otherwise plausible metadata.
     foreach (\pmssTestingFieldMutations(['dev' => 7, 'ino' => 19], ['dev', 'ino'],
@@ -109,8 +110,7 @@ PHP));
         ] && !is_resource($GLOBALS['handle']) && $valid;
     }
     // The acquired reservation closes; a stream supplied as metadata retains its position and lifetime.
-    return $valid && ftell($stream) === 0;
-PHP));
+PHP, '$valid');
     }
 
     public function testIntegerIdentitiesRetainValuesClosureAndReplacementGuard(): void

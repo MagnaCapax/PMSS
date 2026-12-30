@@ -3,11 +3,12 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class StorageHealthSpaceCaptureSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedCaptureContainersRetainUnavailableResult(): void
     {
         $this->assertSame(array_fill(0, 9, null), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
@@ -36,16 +37,14 @@ PHP)));
 
     public function testContainersAndCounterValuesAreNeverConvertedOrConsumed(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
-            $this->fixture().'$override = true;', '900', <<<'PHP'
+        $this->pmssAssertTextContainerPredicate($this->fixture().'$override = true;', '900', <<<'PHP'
 foreach ($containers as $GLOBALS['captures']) {
     if (pmssStorageHealthSpaceParse('4096 1000 200 100 1000 900') !== null) return false;
     foreach (\pmssTestingFieldMutations([0 => 'unused', 1 => '4096', 2 => '1000',
         3 => '200', 4 => '100', 5 => '1000', 6 => '900'], range(1, 6), [$GLOBALS['captures']]) as [, $GLOBALS['captures']])
         if (pmssStorageHealthSpaceParse('4096 1000 200 100 1000 900') !== null) return false;
 }
-return ftell($stream) === 0;
-PHP));
+PHP);
     }
 
     public function testNativeCapturesKeepMetricsZeroesAndWhitespace(): void
@@ -82,10 +81,8 @@ PHP, 'pmssStorageHealthSnapshotSpace(\'fixture\', [\'/fixture/mount\', \'/\'], $
 
     public function testMatcherThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(array_column(operationFaultRows(['match' => 'matcher fault'],
-    __NAMESPACE__.'\\pmssStorageHealthSpaceParse', ['4096 1000 200 100 1000 900']), 1));
-PHP));
+        $this->pmssAssertFaultIdentity($this->fixture(), 2, ['match' => 'matcher fault'],
+            "__NAMESPACE__.'\\\\pmssStorageHealthSpaceParse'", "[['4096 1000 200 100 1000 900']]");
     }
 
     /** Intercept scripts/lib/storageHealth/space.php matching beside native numeric decoding. */
@@ -94,6 +91,6 @@ PHP));
         return $this->pmssInputObservationFixture('StorageHealthSpaceCaptureFixture', 'scripts/lib/storageHealth/space.php',
             '$override = false;'
             .\pmssTestingMatcherCaptureSource('$GLOBALS[\'override\']', "fault('match');"),
-            ['fault', 'operationFaultRows']);
+            ['fault', 'operationFaultArgumentRows']);
     }
 }

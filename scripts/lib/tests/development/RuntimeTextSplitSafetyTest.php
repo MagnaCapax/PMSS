@@ -29,20 +29,19 @@ PHP));
 
     public function testNonArrayContainersAreNeitherConvertedNorConsumed(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), 'first', <<<'PHP'
+        $this->pmssAssertTextContainerPredicate($this->fixture(), 'first', <<<'PHP'
     foreach ($containers as $GLOBALS['splitResult']) {
         // Arrays are the accepted split result; this case targets all other containers.
         if (is_array($GLOBALS['splitResult'])) continue;
         if (pmssTextLines('first') !== [] || pmssConfigLineColumns('first') !== []) return false;
     }
-    return ftell($stream) === 0;
-PHP));
+PHP);
     }
 
     /** A bad field anywhere must refuse the whole result before lazy consumers can publish rows. */
     public function testMalformedFieldsNeverConvertOrPublishPartialResults(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), 'first', <<<'PHP'
+        $this->pmssAssertTextContainerPredicate($this->fixture(), 'first', <<<'PHP'
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], array_values($containers)) as $value) {
         foreach ([0, 1, 2] as $index) {
             $GLOBALS['splitResult'] = ['first', 'middle', 'last'];
@@ -53,8 +52,7 @@ PHP));
                 || iterator_to_array(pmssConfigRows(['first second'])) !== []) return false;
         }
     }
-    return ftell($stream) === 0;
-PHP));
+PHP);
     }
 
     public function testNativeColumnsKeepCommentsMinimumsLimitsAndLegacyTrimming(): void
@@ -94,14 +92,14 @@ PHP));
 
     public function testSplitterThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(array_column(operationFaultArgumentRows(['split' => 'split fault'], 'call_user_func', [
+        $this->pmssAssertFaultIdentity($this->fixture(), 8, ['split' => 'split fault'], "'call_user_func'", <<<'PHP'
+[
     [static function () { return pmssTextLines('first'); }],
     [static function () { return pmssConfigLineColumns('first second'); }],
     [static function () { return iterator_to_array(pmssConfigTextLines('first')); }],
     [static function () { return iterator_to_array(pmssConfigTextRows('first 1')); }],
-]), 1));
-PHP));
+]
+PHP);
     }
 
     /** Intercept splitting only; native splitting and generator transforms stay available. */

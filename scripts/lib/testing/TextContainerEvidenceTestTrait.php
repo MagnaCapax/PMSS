@@ -7,6 +7,15 @@ require_once __DIR__.'/TextContainerTestCase.php';
 
 trait TextContainerEvidenceTestTrait
 {
+    /** Require the caller's predicate before non-consumption, ownership and conversion-hook checks. */
+    protected function pmssAssertTextContainerPredicate(string $setup, string $text, string $scenario,
+        string $predicate = 'true'): void
+    {
+        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+            $setup.TextContainerTestCase::pmssTextContainerSource($text,
+                $scenario."\n    return ".$predicate.' && ftell($stream) === 0;')));
+    }
+
     /** Keep ordinary evidence scenarios at child top level and require an empty failure report. */
     protected function pmssAssertObservationEvidence(string $setup, string $scenario): void
     {

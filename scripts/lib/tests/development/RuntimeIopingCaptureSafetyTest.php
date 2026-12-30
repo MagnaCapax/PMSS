@@ -4,10 +4,12 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once dirname(__DIR__, 2).'/testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once dirname(__DIR__, 2).'/testing/matcherFixture.php';
 
 class RuntimeIopingCaptureSafetyTest extends CaseRowsTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedSummaryContainersStayUnavailable(): void
     {
         $this->assertSame(array_fill(0, 9, null), $this->pmssRunCaseRowsFixture($this->fixture(),
@@ -71,7 +73,7 @@ PHP)));
 
     public function testCaptureContainersAreNeverConvertedOrConsumed(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture().'$override = true;', '1', <<<'PHP'
+        $this->pmssAssertTextContainerPredicate($this->fixture().'$override = true;', '1', <<<'PHP'
     foreach ($containers as $value) {
         foreach ([$value, [1 => $value, 2 => 'ms'], [1 => '1', 2 => $value]] as $GLOBALS['captures']) {
             if (pmssIopingAverageMsFromOutput('min/avg/max/mdev = 0 ms / 1 ms / 2 ms / 0 ms') !== null) return false;
@@ -79,8 +81,7 @@ PHP)));
             if (pmssIopingSamplesMsFromOutput('time=1 ms') !== []) return false;
         }
     }
-    return ftell($stream) === 0;
-PHP));
+PHP);
     }
 
     public function testNativeCapturesKeepUnitsOrderZeroAndOverflowFallbacks(): void

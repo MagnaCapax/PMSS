@@ -3844,6 +3844,7 @@ literal-text callers still export their bytes through `pmssTextContainerSource()
   Its optional capture list contains PHP variable spellings such as `'$fields'`,
   preserving caller-selected by-value or by-reference `use` bindings; omitted
   captures retain the existing callback. Setup, scenarios and assertions stay local.
+  Predicate fixtures share ownership, conversion-count and stream-position assertions through the evidence trait.
   Value-only catalogs merge named containers directly, preserving input order
   without a separate reindexing pass or single-use catalog binding.
   `pmssTestingFieldMutations()` yields `[field, record]` in field/value order,

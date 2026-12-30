@@ -70,8 +70,7 @@ PHP);
 
     public function testContainersNeverInvokeHooksOrConsumeStreams(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
-            $this->fixture().'$override = true;', '12', <<<'PHP'
+        $this->pmssAssertTextContainerPredicate($this->fixture().'$override = true;', '12', <<<'PHP'
     $containers[] = new \PmssTestingOffsetTrap(new \Error('unexpected offset probe'));
     foreach ($containers as $value) {
         foreach ([$value, [1 => $value]] as $GLOBALS['captures']) {
@@ -81,8 +80,7 @@ PHP);
             if (pmssSystemdTimeSpanUsec('1s') !== null) return false;
         }
     }
-    return ftell($stream) === 0;
-PHP));
+PHP);
     }
 
     public function testNativeCapturesKeepBoundsUnitsAndQuotaProjection(): void

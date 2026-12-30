@@ -3,11 +3,12 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class RuntimeMeminfoCaptureSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedCapturesCannotSupplyOrOverwriteMemoryCounters(): void
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
@@ -32,8 +33,7 @@ PHP)));
 
     public function testCaptureContainersNeverInvokeHooksOrConsumeStreams(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
-            $this->fixture().'$override = true; $lines = [\'MemTotal: 2048 kB\'];', '2048', <<<'PHP'
+        $this->pmssAssertTextContainerPredicate($this->fixture().'$override = true; $lines = [\'MemTotal: 2048 kB\'];', '2048', <<<'PHP'
     $containers[] = new \PmssTestingOffsetTrap(new \Error('unexpected offset probe'));
     foreach ($containers as $value) {
         foreach ([$value, [1 => $value, 2 => '2048'], [1 => 'MemTotal', 2 => $value]] as $GLOBALS['captures']) {
@@ -41,8 +41,7 @@ PHP)));
                 || pmssProcMeminfoTotalMiBRead('/fixture/meminfo') !== 0) return false;
         }
     }
-    return ftell($stream) === 0;
-PHP));
+PHP);
     }
 
     public function testNativeCapturesKeepUnitsBoundsZeroesAndDuplicateOrdering(): void
