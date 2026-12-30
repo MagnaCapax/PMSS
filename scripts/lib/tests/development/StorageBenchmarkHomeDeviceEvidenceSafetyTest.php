@@ -24,6 +24,31 @@ class StorageBenchmarkHomeDeviceEvidenceSafetyTest extends CaseRowsTestCase
 PHP, ['$resolve']));
     }
 
+    /** Refused evidence must stop before armed later probes, without converting borrowed values. */
+    public function testRejectedEvidenceCannotReachPendingProbeFaults(): void
+    {
+        $expected = [];
+        foreach (['device' => 'mount device is not a readable block device',
+            'directory' => 'unable to read md array status'] as $phase => $error) {
+            array_push($expected, ...array_fill(0, 40, $this->expected($phase, null, $error)),
+                ...array_fill(0, 2, $this->expected($phase, null, $phase === 'device' ? $error : null)));
+        }
+        $this->assertSame([$expected, true, false, 0, 0, 0],
+            $this->pmssRunTextContainerRowsFixture($this->fixtureScript(), '1', <<<'PHP'
+foreach (['device' => ['canonical', 'size', 'rotational', 'directory', 'array_state', 'level', 'degraded', 'exists'],
+    'directory' => ['array_state', 'level', 'degraded', 'exists']] as $phase => $later) {
+    foreach (array_merge([null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers, [false]) as $value) {
+        foreach ([new \RuntimeException('pending probe fault'), new \Error('pending probe fault')] as $pending) {
+            $GLOBALS['probes'] = array_replace(['device' => true, 'directory' => true, 'exists' => false], [$phase => $value]);
+            // A plain disk remains successful when the directory probe returns native false.
+            $GLOBALS['faults'] = array_fill_keys($later, $pending);
+            $rows[] = operationObserve($resolve);
+        }
+    }
+}
+PHP, ['$resolve']));
+    }
+
     public function testNativeBooleansKeepProbeOrderMetadataAndMissingCounterPolicy(): void
     {
         $md = ['array_state' => 'clean', 'degraded' => 0, 'level' => 'raid0'];
@@ -68,7 +93,7 @@ PHP));
     {
         return $this->pmssInputObservationFixture('BenchmarkHomeDeviceEvidenceFixture',
             'scripts/lib/storageBenchmark.php', <<<'PHP'
-function file_get_contents($path) { return observe(['read', $path], $GLOBALS['metadata'][basename($path)], 'read'); }
+function file_get_contents($path) { return observe(['read', $path], $GLOBALS['metadata'][basename($path)], basename($path)); }
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['probes']['directory'], 'directory'); }
 function file_exists($path) { return observe(['exists', $path], $GLOBALS['probes']['exists'], 'exists'); }
 $GLOBALS['metadata'] = ['rotational' => "0\n", 'array_state' => " clean\n", 'level' => 'raid0', 'degraded' => false];

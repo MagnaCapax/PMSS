@@ -72,7 +72,7 @@ PHP)));
         $expected = [];
         foreach (array_keys(self::PROBES) as $phase) {
             if ($explicit && $phase === 'discover') continue;
-            array_push($expected, ...array_fill(0, 2, [null, true, $this->events($explicit, $phase)]));
+            array_push($expected, ...array_fill(0, 6, [null, true, $this->events($explicit, $phase)]));
         }
         return $expected;
     }
@@ -85,14 +85,24 @@ PHP)));
         return array_slice(array_values($probes), 0, array_search($end, array_keys($probes), true) + 1);
     }
 
-    /** Exercise both throwable families with the existing isolated operation fixture. */
+    /** Cross both original throwable families with absent or armed later faults at every probe. */
     private function faultRows(bool $explicit): array
     {
         $phases = array_keys(self::PROBES);
         if ($explicit) array_shift($phases);
         return $this->pmssRunInlinePhpJson($this->fixture().'$explicit = '.var_export($explicit, true).';'
-            .'echo json_encode(operationFaultRows('.var_export(array_fill_keys($phases, 'inspection fault'), true)
-            .', __NAMESPACE__."\\\\resolve"));');
+            .'$phases = '.var_export($phases, true).';'.self::pmssObservationRowsSource(<<<'PHP'
+foreach ($phases as $index => $phase) {
+    foreach ([new \RuntimeException('inspection fault'), new \Error('inspection fault')] as $failure) {
+        foreach ([null, new \RuntimeException('pending probe fault'), new \Error('pending probe fault')] as $pending) {
+            // Only the earliest observation may run; preserve its exact throwable object.
+            $GLOBALS['faults'] = [$phase => $failure] + array_fill_keys(array_slice($phases, $index + 1), $pending);
+            [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\resolve');
+            $rows[] = [$result, $caught === $failure, $events];
+        }
+    }
+}
+PHP));
     }
 
     /** Export scripts/lib/storageBenchmark/homeDeviceInspection.php beside intercepted system boundaries. */
@@ -121,6 +131,6 @@ function resolve() {
 }
 $explicit = false; $directory = true; $level = 'raid0'; $degraded = false;
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP, ['observe', 'caseStart', 'operationObserve', 'operationFaultRows']);
+PHP, ['observe', 'caseStart', 'operationObserve', 'operationCaptureObserve']);
     }
 }
