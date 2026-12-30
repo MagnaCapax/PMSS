@@ -4,7 +4,8 @@ Date: 2026-11-14
 Category: security
 
 ## Status
-Accepted; partial implementation of issue #1268.
+Accepted; partial implementation of issue #1268. The outstanding case, a mount entry root cannot
+stat, is decided in [ADR 0417](0417-permission-pass-runs-with-the-account-mounts-detached.md).
 
 ## Context
 Permission walks could descend into customer-mounted remote storage. They also

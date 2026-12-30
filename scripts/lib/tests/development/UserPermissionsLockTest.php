@@ -27,12 +27,21 @@ class UserPermissionsLockTest extends EntrypointFixtureTestCase
         $this->assertSame("scan held\nconverge held\nresult held\n", (string) file_get_contents($marker));
     }
 
+    public function testADetachedPassEndsTheLauncherBeforeTheLock(): void
+    {
+        $lockDir = $this->pmssMakeTempDir('pmss-permissions-detached-', 0700);
+        $run = $this->runPermissionsPass($lockDir, $lockDir.'/steps', ['PMSS_TEST_DETACHED_RC' => '1']);
+        $this->assertSame(1, $run['rc'], $run['output']);
+        $this->assertSame(['.', '..'], scandir($lockDir), 'the launcher takes no lock and repairs nothing itself');
+    }
+
     /** Run scripts/util/userPermissions.php for fixtur01 with the repair steps recorded; the lock helpers are real. */
-    private function runPermissionsPass(string $lockDir, string $marker): array
+    private function runPermissionsPass(string $lockDir, string $marker, array $env = []): array
     {
         $script = 'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';$marker = '.var_export($marker, true).';'.<<<'PHP'
 class userFilesystem { public static function requireCliUserHome($user, ...$rest) { return ['username' => $user, 'homeDir' => '/fixture/home/'.$user]; } }
 function pmssUserAccountLookup($user) { return ['uid' => 1001, 'gid' => 1001]; }
+function pmssUserPermissionsDetachedRun($user, $home, $script) { return getenv('PMSS_TEST_DETACHED_RC') === false ? null : (int) getenv('PMSS_TEST_DETACHED_RC'); }
 function lockStateOfFixture() {
     $probe = fopen(getenv('PMSS_RUNTIME_LOCK_DIR').'/pmss-userPermissions-fixtur01.lock', 'c');
     $held = !flock($probe, LOCK_EX | LOCK_NB);
@@ -45,6 +54,6 @@ function pmssUserPermissionsResult() { file_put_contents($GLOBALS['marker'], 're
 $argv = ['userPermissions.php', 'fixtur01'];
 PHP;
         $script .= 'eval('.var_export($this->pmssEntrypointFileSource('scripts/util/userPermissions.php', [], '/^(if \(is_file[^\n]+\{\n)?\h*require_once [^\n]+;\n(\}\n)?/m'), true).');';
-        return $this->pmssExecShellCommand('timeout --kill-after=5 1 '.$this->pmssBuildInlinePhpCommand($script), ['PMSS_RUNTIME_LOCK_DIR' => $lockDir]);
+        return $this->pmssExecShellCommand('timeout --kill-after=5 1 '.$this->pmssBuildInlinePhpCommand($script), $env + ['PMSS_RUNTIME_LOCK_DIR' => $lockDir]);
     }
 }

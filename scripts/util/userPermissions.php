@@ -12,6 +12,7 @@ require_once __DIR__.'/../lib/userLifecycle.php';
 require_once __DIR__.'/../lib/shell.php';
 require_once __DIR__.'/../lib/user/permissionsCommands.php';
 require_once __DIR__.'/../lib/user/permissions.php';
+require_once __DIR__.'/../lib/user/permissionsMounts.php';
 // Fail soft: a partial deploy without the scan library must not break the permission repair.
 if (is_file(__DIR__.'/../lib/user/homeOwnerScan.php')) {
     require_once __DIR__.'/../lib/user/homeOwnerScan.php';
@@ -24,6 +25,13 @@ if (empty($argv[1]) ) die('need user name. ' . $usage . "\n");
 
 $userIds = function_exists('pmssUserAccountLookup') ? pmssUserAccountLookup($thisUser) : null;
 if (!is_array($userIds)) die("No such user\n");
+
+// An account's own FUSE mount makes a root find fail or hang at the mount point (#1268): run the pass where
+// the mounts below the home are detached. Before the lock, which the detached pass takes for itself.
+$detachedRc = pmssUserPermissionsDetachedRun($thisUser, $homeDir, __DIR__.'/userPermissions.php');
+if ($detachedRc !== null) {
+    exit($detachedRc);
+}
 
 // One pass per account at a time: rc.local's background sweep, update, transfer, recreate
 // and provisioning all run this script, and a concurrent pass re-sets the traffic files'
