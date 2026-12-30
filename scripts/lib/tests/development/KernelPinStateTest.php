@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once dirname(__DIR__, 2).'/update/systemPrep/kernelPin.php';
 
 class KernelPinStateTest extends FunctionObservationTestCase
@@ -26,15 +27,14 @@ function function_exists($name) { return false; }
 PHP
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep/kernelPin.php'), true).';'
             .'function logmsg($message) {}', [])
-            .'$GLOBALS["queries"] = $GLOBALS["spaces"] = $rows = [];'
-            .'foreach ('.var_export([[],
+            .\pmssTestingJsonReportSource('foreach ('.var_export([[],
                 ['PMSS_KERNEL_PIN_HOLD_PATH' => $dir.'/missing', 'PMSS_KERNEL_PIN_DKMS_PATH' => $dir.'/missing'],
                 ['PMSS_KERNEL_PIN_HOLD_PATH' => $dir.'/empty-hold', 'PMSS_KERNEL_PIN_DKMS_PATH' => $dir.'/not-a-directory'],
                 ['PMSS_KERNEL_PIN_ROOT_PATH' => '/', 'PMSS_KERNEL_PIN_DKMS_PATH' => $dir.'/wireguard-only'],
             ], true).' as $overrides) {'
             .'foreach ($overrides as $key => $value) putenv($key."=".$value);'
-            .'$rows[] = pmssPinnedKernelState(); }'
-            .'echo json_encode(array_merge($rows, [$GLOBALS["spaces"], $GLOBALS["queries"]]));', [
+            .'$rows[] = pmssPinnedKernelState(); }', 'array_merge($rows, [$GLOBALS["spaces"], $GLOBALS["queries"]])',
+                '$GLOBALS["queries"] = $GLOBALS["spaces"] = $rows = [];'), [
                 'PMSS_OS_RELEASE_PATH' => $dir.'/os-release', 'PMSS_KERNEL_PIN_BOOT_PATH' => $dir,
                 'PMSS_KERNEL_PIN_ROOT_PATH' => $dir.'/root', 'PMSS_KERNEL_PIN_HOLD_PATH' => $dir.'/hold',
                 'PMSS_KERNEL_PIN_DKMS_PATH' => $dir.'/dkms',
@@ -65,8 +65,7 @@ function pmssPinnedKernelState() {
 function pmssInstallPinnedRemoteDebPackage(...$args) { throw new \RuntimeException('must not install'); }
 PHP
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep/kernelPin.php'), true).';', [])
-            .'$logs = []; pmssEnsurePinnedKernel(static function ($message) use (&$logs) { $logs[] = $message; });'
-            .'echo json_encode($logs);');
+            .\pmssTestingJsonReportSource('pmssEnsurePinnedKernel(static function ($message) use (&$logs) { $logs[] = $message; });', '$logs', '$logs = [];'));
         $this->assertSame(['[SKIP] Pinned kernel: refusal: #1303 BPF LSM planner pmssBootDefaultsEnsureBpfLsm is absent'], $result);
     }
 }

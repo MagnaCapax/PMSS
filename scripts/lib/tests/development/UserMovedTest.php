@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once dirname(__DIR__, 2).'/user/moved.php';
 
 /** A store that counts the writes that also refresh the account's home cache. */
@@ -90,13 +91,12 @@ class UserMovedTest extends InputObservationTestCase
         $this->pmssWriteFile($this->tempDir.'/home/mvdtst/www/index.php', 'keep');
         $script = $this->pmssObservationLibraryFixture('MovedPredicateFixture', 'scripts/lib/user/watchdog.php',
             'function pmssUserMovedUntil($user) { return \\pmssUserMovedUntil($user, $GLOBALS["store"]); }');
-        $script .= '$GLOBALS["store"] = new \\UserConfigStore('.var_export($this->tempDir.'/config', true).');';
-        $script .= '$root = '.var_export($this->tempDir.'/home', true).'; $out = [];';
-        $script .= '$out[] = pmssUserServicesParked("mvdtst", $root); $GLOBALS["store"]->setMovedUntil("mvdtst", "2020-01-01");';
-        $script .= '$out[] = pmssUserServicesParked("mvdtst", $root); $out[] = pmssUserWebRootUnavailable("mvdtst", $root);';
-        $script .= '$GLOBALS["store"]->setMovedUntil("mvdtst", null); $out[] = pmssUserServicesParked("mvdtst", $root);';
-        $script .= 'mkdir($root."/mvdtst/www-disabled"); $out[] = pmssUserServicesParked("mvdtst", $root);';
-        $script .= '$out[] = pmssUserServicesParked("missing", $root); echo json_encode($out);';
+        $script .= '$GLOBALS["store"] = new \\UserConfigStore('.var_export($this->tempDir.'/config', true).');$root = '.var_export($this->tempDir.'/home', true).';'.\pmssTestingJsonReportSource(
+            '$out[] = pmssUserServicesParked("mvdtst", $root); $GLOBALS["store"]->setMovedUntil("mvdtst", "2020-01-01");'
+            .'$out[] = pmssUserServicesParked("mvdtst", $root); $out[] = pmssUserWebRootUnavailable("mvdtst", $root);'
+            .'$GLOBALS["store"]->setMovedUntil("mvdtst", null); $out[] = pmssUserServicesParked("mvdtst", $root);'
+            .'mkdir($root."/mvdtst/www-disabled"); $out[] = pmssUserServicesParked("mvdtst", $root);'
+            .'$out[] = pmssUserServicesParked("missing", $root);', '$out', '$out = [];');
         $this->assertSame([false, true, false, false, true, true], $this->pmssRunInlinePhpJson($script));
     }
 

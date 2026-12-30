@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 final class TorrentClientsCaBundleTest extends LibraryFixtureTestCase
@@ -89,7 +90,7 @@ function symlink($target, $link) {
     return @\symlink($target, fixturePath($link));
 }
 PHP
-            ).<<<'PHP'
+            ).\pmssTestingJsonReportSource(<<<'PHP'
 $GLOBALS['messages'] = [];
 $GLOBALS['race'] = false;
 pmssTorrentClientsCaBundleEnsure();
@@ -102,8 +103,7 @@ $GLOBALS['race'] = true;
 pmssTorrentClientsCaBundleEnsure();
 $rows[] = \readlink($GLOBALS['root'].'/cert.pem');
 $rows[] = count($GLOBALS['messages']);
-echo json_encode($rows);
-PHP
+PHP, '$rows', '')
         );
         $this->assertSame(['/etc/ssl/certs/ca-certificates.crt', true, 1, '/missing', 2], $result);
         $this->assertSame('fixture trust bundle', file_get_contents($root.'/certs/ca-certificates.crt'));

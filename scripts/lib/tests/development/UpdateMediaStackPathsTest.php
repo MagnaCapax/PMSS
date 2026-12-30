@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once dirname(__DIR__, 2).'/update/users/mediaStackPaths.php';
 
 /** Per-user update moves media-stack app pages to the account path, as the account. */
@@ -135,8 +136,7 @@ PHP
             .'\putenv("PMSS_TEST_MODE=1"); \putenv("PMSS_DRY_RUN=0"); \putenv("PMSS_DOCKER_PACKAGES_CHANGED=0");'
             .'\putenv("PMSS_LOG_DIR=".$GLOBALS["root"]); \putenv("PMSS_USER_REFRESH_STATE_DIR=".$GLOBALS["root"]."/state");',
             ['users/refreshState.php', 'users/legacyCpuQuota.php', 'users/maintenanceAccount.php']);
-        $script .= <<<'PHP'
-$runs = [];
+        $script .= \pmssTestingJsonReportSource(<<<'PHP'
 foreach (['failed', 'ok', 'ok'] as $fixtur01) {
     $GLOBALS['media'] = ['fixtur01' => $fixtur01, 'fixtur02' => 'none'];
     $GLOBALS['moved'] = $GLOBALS['logs'] = [];
@@ -145,8 +145,7 @@ foreach (['failed', 'ok', 'ok'] as $fixtur01) {
         'marked' => [pmssUserRefreshAlreadyDone('fixtur01', pmssUserRefreshSignature('index-sha')),
             pmssUserRefreshAlreadyDone('fixtur02', pmssUserRefreshSignature('index-sha'))]];
 }
-echo json_encode($runs);
-PHP;
+PHP, '$runs', '$runs = [];');
         $runs = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(['fixtur01', 'fixtur02'], $runs[0]['moved']);
         $this->assertSame([false, true], $runs[0]['marked'], 'a failed move leaves the account without its refresh marker');

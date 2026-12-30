@@ -1391,6 +1391,12 @@ Keep the canonical installer/update details under `docs/install.md` and
 - Tests that touch package logic should remain hermetic—seed inputs via temp files and environment overrides (e.g., `PMSS_OS_RELEASE_PATH`, `PMSS_APT_SOURCES_PATH`).
 
 ## Testing Layout
+RPC forwarding, CA-bundle, published-config, moved-account, media-refresh and
+kernel-pin fixtures reuse `testing/booleanFixture.php`'s JSON report builder at
+eleven sites. Initialization order, scenario statements and test names stay local;
+runtime LOC and behavior concepts deltas: 0; test PHP delta: -9. Devbox checks
+changed-file PHP syntax; execution stays on the testing VM/CI.
+
 Fifteen backup, delivery, permissions, Docker, bind-probe, log, storage and
 diagnostic suites reuse `FunctionObservationTestCase::pmssObservationRowsSource()`
 for 27 child result-collection and JSON envelopes. Setup prefixes stay before

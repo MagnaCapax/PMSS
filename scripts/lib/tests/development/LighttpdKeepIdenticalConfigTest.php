@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/EntrypointFixtureTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 /** The main config is skipped only when it already is the exact managed file, and the retry asks the renderer for that (ADR 0407). */
 class LighttpdKeepIdenticalConfigTest extends EntrypointFixtureTestCase
@@ -21,12 +22,12 @@ class LighttpdKeepIdenticalConfigTest extends EntrypointFixtureTestCase
         $this->assertTrue(link($dir.'/exact', $dir.'/hard'));
         mkdir($dir.'/directory');
         $script = $this->pmssLibraryFixture('PublishedConfigFixture', 'scripts/lib/lighttpd/userConfigApply.php', '')
-            .'$dir = '.var_export($dir, true).'; $config = '.var_export($config, true).'; $uid = \posix_getuid(); $gid = \posix_getgid(); $out = [];'
-            .'foreach (["exact", "other", "longer", "shorter", "private", "group-writable", "setgid", "empty", "link", "hard", "directory", "missing"] as $name) {'
+            .'$dir = '.var_export($dir, true).'; $config = '.var_export($config, true).'; $uid = \posix_getuid(); $gid = \posix_getgid();'
+            .\pmssTestingJsonReportSource('foreach (["exact", "other", "longer", "shorter", "private", "group-writable", "setgid", "empty", "link", "hard", "directory", "missing"] as $name) {'
             .' $out[$name] = pmssLighttpdConfigPublished($dir."/".$name, $config, $uid, $gid); }'
             .'$out["foreign owner"] = pmssLighttpdConfigPublished($dir."/exact", $config, $uid + 1, $gid);'
             .'$out["foreign group"] = pmssLighttpdConfigPublished($dir."/exact", $config, $uid, $gid + 1);'
-            .'$out["relative"] = pmssLighttpdConfigPublished("exact", $config, $uid, $gid); echo json_encode($out);';
+            .'$out["relative"] = pmssLighttpdConfigPublished("exact", $config, $uid, $gid);', '$out', '$out = [];');
         // After the hard link is made the exact file has two links, so it is refused as well: drop it to test the plain case.
         $result = $this->pmssRunInlinePhpJson($script);
         $this->assertSame(false, $result['exact'], 'a file with a second hard link is never the managed file');
