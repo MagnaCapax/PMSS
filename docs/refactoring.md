@@ -36,6 +36,12 @@ Runtime LOC delta: 0; test PHP delta: -9; behavior concepts delta: 0;
 duplicated loop envelopes: -4; source assembly boundaries: -1.
 Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
 
+Five text, quota, relaunch and publication suites use `CaseRowsTestCase` at seven
+case-execution sites, removing five redundant dependency declarations. Case bodies
+remain at child top level; assertions, test names and cleanup order stay intact.
+Runtime LOC and behavior concepts deltas: 0; test LOC delta: -9; local assembly
+sites delta: -7. Devbox checks changed-file PHP syntax; tests stay on the testing VM/CI.
+
 Five reader, cleanup, benchmark and RAID suites share accumulator initialization
 and JSON reporting through the existing report builders at eight sites. Cases,
 assertions, test names and report-before-close ordering remain intact. Runtime LOC

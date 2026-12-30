@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** File publication boundaries without creating files or installing AI tools. */
-class AiToolsAtomicWriteSafetyTest extends InputObservationTestCase
+class AiToolsAtomicWriteSafetyTest extends CaseRowsTestCase
 {
     public function testDestinationGuardsAndPublicationKeepTheirContracts(): void
     {
@@ -55,7 +54,7 @@ class AiToolsAtomicWriteSafetyTest extends InputObservationTestCase
                 [$fault !== '' ? null : $case === 'ok', true, $events, null]));
         }
         $this->assertSame($expected,
-            $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('AiToolsAtomicWriteFixture', 'scripts/lib/update/apps/aiToolsCodex.php', <<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('AiToolsAtomicWriteFixture', 'scripts/lib/update/apps/aiToolsCodex.php', <<<'PHP'
 function observe($stage, array $args = []) {
     return \PMSS\Testing\ProcessFixture\observe([$stage, $args], $GLOBALS['case'] !== $stage.'-false', $stage);
 }
@@ -79,13 +78,13 @@ function rename($from, $to) {
 function is_file($path) { observe('inspect', [$path]); return $GLOBALS['temporary'] === $path; }
 function unlink($path) { observe('remove', [$path]); $GLOBALS['temporary'] = null; return true; }
 PHP
-            , ['caseKinds']).\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['caseKinds']), $cases, <<<'PHP'
     [$path, $case, $fault] = $case;
 foreach (caseKinds([$fault => 'publication fault'], $fault !== '') as $type) {
     $GLOBALS['temporary'] = null;
     [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssAiToolsCodexAtomicWrite', [$path, "payload\0bytes\n", 0750, 17, 23]);
     $rows[] = [$result, $caught === $GLOBALS['faults'][$fault], $GLOBALS['events'], $GLOBALS['temporary']];
 }
-PHP)));
+PHP));
     }
 }

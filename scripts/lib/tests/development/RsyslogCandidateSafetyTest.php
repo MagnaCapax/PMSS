@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Candidate lifetime faults without creating files or invoking rsyslog. */
-class RsyslogCandidateSafetyTest extends InputObservationTestCase
+class RsyslogCandidateSafetyTest extends CaseRowsTestCase
 {
     public function testCandidateCleanupCoversPreparationAndPreservesOperationOrder(): void
     {
@@ -53,7 +52,7 @@ class RsyslogCandidateSafetyTest extends InputObservationTestCase
                 [true, $events, $removed, $fault === 'allocate' ? null : ['/fixture', '.pmss-rsyslog-'],
                     $writes, $modes, $validation, $messages]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('RsyslogCandidateFixture',
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('RsyslogCandidateFixture',
             'scripts/lib/update/services/logging/rsyslog.php', <<<'PHP'
 function pmssResolvePathFromEnv(...$args) { return '/fixture/rsyslog.conf'; }
 function pmssReadRegularFileContents($path) { return "module(load=\"imklog\")\n"; }
@@ -80,8 +79,7 @@ function pmssReplaceUserFilePreservingMetadata($path, $body) { observe('publish'
 function pmssSystemdActionSkipReason(...$args) { return 'test'; }
 function pmssSystemdActionSkip(...$args) { observe('restart-gate'); return true; }
 PHP
-            , ['caseKinds', 'observe'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['caseKinds', 'observe']), $cases, <<<'PHP'
 [$case, $fault] = $case;
 foreach (caseKinds([$fault => 'candidate boundary failure'], $fault !== '') as $type) {
     $GLOBALS['writes'] = $GLOBALS['modes'] = $GLOBALS['removed'] = [];
@@ -101,6 +99,6 @@ foreach (caseKinds([$fault => 'candidate boundary failure'], $fault !== '') as $
     $rows[] = [$caught === $GLOBALS['faults'][$fault], $GLOBALS['events'], $GLOBALS['removed'],
         $GLOBALS['allocation'], $GLOBALS['writes'], $GLOBALS['modes'], $validation, $messages];
 }
-PHP)));
+PHP));
     }
 }

@@ -2,16 +2,15 @@
 /** Lock media-stack relaunch records, selection order and decision probe order. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-final class MediaStackBootPlanCharacterizationTest extends InputObservationTestCase
+final class MediaStackBootPlanCharacterizationTest extends CaseRowsTestCase
 {
     /** Load scripts/lib/mediaStackBootRelaunch.php with its plan module, or the unsplit baseline. */
     private function plans(array $cases, bool $traceDates = false): array
     {
         $module = 'mediaStackBootPlan.php';
-        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('MediaStackBootPlanFixture',
+        return $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('MediaStackBootPlanFixture',
             'scripts/lib/mediaStackBootRelaunch.php', <<<'PHP'
 function strtotime($timestamp) {
     if ($GLOBALS['traceDates']) $GLOBALS['events'][] = ['timestamp', $timestamp];
@@ -30,12 +29,11 @@ PHP
             .'$GLOBALS["traceDates"] = '.var_export($traceDates, true).';'
             .<<<'PHP'
 $installed = ['radarr' => [], 'sonarr' => [], 'jellyfin' => []];
-PHP
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+PHP, $cases, <<<'PHP'
     [$previous, $boot, $parked] = $case;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssMediaStackBootRelaunchPlan',
         ['fixtur01', '/fixture/home', $previous, $installed, $boot]);
-PHP));
+PHP);
     }
 
     public function testFullPlansKeepEveryDecisionBoundaryAndRecordShape(): void

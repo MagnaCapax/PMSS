@@ -1,12 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Check quota observations and header completion without live quota I/O. */
-class QuotaRecoveryStateInputSafetyTest extends InputObservationTestCase
+class QuotaRecoveryStateInputSafetyTest extends CaseRowsTestCase
 {
     public function testHeaderCompletionGuardsFreshFileRecovery(): void
     {
@@ -97,7 +95,7 @@ PHP)));
             }
             $expected[] = [$checks, $queried ? ['quotaon -p /home'] : [], $headers];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture(
             'QuotaRecoveryStateFixture', 'scripts/lib/quota/commands.php', <<<'PHP'
 function pmssQuotaHomeDeclaredTypes($log, $path, $context) { return $GLOBALS['types']; }
 function is_file($path) {
@@ -105,8 +103,7 @@ function is_file($path) {
     return false;
 }
 PHP
-            , ['observe', 'operationObserve'], ['recovery.php'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['observe', 'operationObserve'], ['recovery.php']), $cases, <<<'PHP'
     [$quotaOffOk, $types, $rc, $stdout, $stderr] = $case;
     $GLOBALS['headers'] = [];
     $commands = [];
@@ -116,6 +113,6 @@ PHP
     };
     $checks = pmssQuotaFixCheckCommands($quotaOffOk, $runner, null, '/fixture/fstab', '/fixture/quota');
     $rows[] = [$checks, $commands, $GLOBALS['headers']];
-PHP)));
+PHP));
     }
 }
