@@ -22,7 +22,9 @@ pmssUserWatchdogRunService('qBittorrent', 'qbittorrentEnable', ['qbittorrent-nox
     }, 'qbittorrent-nox start requested', 'qBittorrent'),
 ], function (string $thisUser): array {
     // A running, labelled Docker qBittorrent is this account's client; never start a native one beside it.
-    if (pmssLighttpdDockerClientPort($thisUser, 'qbittorrent') !== null) return ['qbittorrent-nox' => true];
+    // A daemon that did not answer in time may still be running it, so that account is left as it is until the next pass.
+    $timedOut = false;
+    if (pmssLighttpdDockerClientPort($thisUser, 'qbittorrent', null, $timedOut) !== null || $timedOut) return ['qbittorrent-nox' => true];
     $home = rtrim(pmssResolvePathFromEnv('PMSS_HOME_DIR', '/home'), '/').'/'.$thisUser;
     pmssQbittorrentResumeObserve($thisUser, $home);
     return ['qbittorrent-nox' => pmssQbittorrentWatchdogRunning($thisUser, $home)];

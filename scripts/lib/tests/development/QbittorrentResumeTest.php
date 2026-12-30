@@ -171,4 +171,30 @@ PHP
             .'eval('.var_export('namespace QbittorrentCronFixture;'
                 .(string) $this->pmssEntrypointFileSource('scripts/cron/checkQbittorrentInstances.php', [], '/^require_once .*;\n/m'), true).'); echo json_encode($GLOBALS["events"]);'));
     }
+
+    /** A Docker daemon that does not answer may still be running the account's client: the watchdog neither observes nor starts a native one. */
+    public function testCronLeavesAnAccountAloneWhileItsDockerDaemonDoesNotAnswer(): void
+    {
+        $this->assertSame([
+            ['wedged' => ['qbittorrent-nox' => true]],
+            ['observe', 'answered', '/home/answered'], ['running?', 'answered'], ['answered' => ['qbittorrent-nox' => false]],
+        ], $this->pmssRunInlinePhpJson(<<<'PHP'
+namespace QbittorrentCronFixture;
+$GLOBALS['events'] = [];
+function pmssCronLockAcquire(...$a) { return true; }
+function pmssUserWatchdogServiceSpec(...$a) { return []; }
+function pmssBuildUserServiceShellCommand(...$a) { return ''; }
+function pmssResolvePathFromEnv($key, $default) { return '/home'; }
+// Only the daemon of the user named wedged times out; every other lookup answers that the account has no Docker client.
+function pmssLighttpdDockerClientPort($user, $client, $inspect = null, &$timedOut = null) { $timedOut = $user === 'wedged'; return null; }
+function pmssQbittorrentResumeObserve($user, $home) { $GLOBALS['events'][] = ['observe', $user, $home]; }
+function pmssQbittorrentWatchdogRunning($user, $home) { $GLOBALS['events'][] = ['running?', $user]; return false; }
+function pmssUserWatchdogRunService($label, $enable, $names, $message, $specs, $status) {
+    // The answering account follows the wedged one: the earlier timeout is not carried over to it.
+    foreach (['wedged', 'answered'] as $user) { $GLOBALS['events'][] = [$user => $status($user)]; }
+}
+PHP
+            .'eval('.var_export('namespace QbittorrentCronFixture;'
+                .(string) $this->pmssEntrypointFileSource('scripts/cron/checkQbittorrentInstances.php', [], '/^require_once .*;\n/m'), true).'); echo json_encode($GLOBALS["events"]);'));
+    }
 }

@@ -29,9 +29,27 @@ function pmssLighttpdDockerClientPortFromInspect(array $container, string $app):
         ? (int) $port : null;
 }
 
-/** Read Docker inspect as the account so root never consults another daemon. */
-function pmssLighttpdDockerClientPort(string $user, string $app, ?callable $inspect = null): ?int
+/**
+ * Map a finished `timeout ... docker container inspect` run to what the lookup reads from it.
+ * timeout(1) exits 124 when the deadline passed and 137 when it had to kill the client after --kill-after.
+ *
+ * @param array<int,string> $output
+ * @return string|false|null the one JSON line; null when Docker answered without a usable client; false when it did not answer in time
+ */
+function pmssLighttpdDockerInspectOutcome(int $rc, array $output)
 {
+    if ($rc === 124 || $rc === 137) return false;
+    return $rc === 0 && count($output) === 1 ? $output[0] : null;
+}
+
+/**
+ * Read Docker inspect as the account so root never consults another daemon.
+ * An inspect callable returns the JSON line, null for no usable answer, or false for no answer in time.
+ * $timedOut tells a daemon that did not answer (wedged: its client may still run) from one that answered "no client".
+ */
+function pmssLighttpdDockerClientPort(string $user, string $app, ?callable $inspect = null, ?bool &$timedOut = null): ?int
+{
+    $timedOut = false;
     if (!pmssValidateUsername($user) || !in_array($app, ['transmission', 'qbittorrent'], true)) {
         return null;
     }
@@ -46,14 +64,15 @@ function pmssLighttpdDockerClientPort(string $user, string $app, ?callable $insp
             .'"NetworkSettings":{"Ports":{{json .NetworkSettings.Ports}}}}';
         $command = 'DOCKER_HOST='.escapeshellarg('unix://'.$socket)
             .' timeout --kill-after=1s 5s docker container inspect --format '.escapeshellarg($format).' '.escapeshellarg($app);
-        $inspect = static function () use ($user, $command): ?string {
+        $inspect = static function () use ($user, $command) {
             $output = [];
             $rc = 1;
             exec(pmssBuildUserShellCommand($user, $command).' 2>/dev/null', $output, $rc);
-            return $rc === 0 && count($output) === 1 ? $output[0] : null;
+            return pmssLighttpdDockerInspectOutcome($rc, $output);
         };
     }
     $raw = $inspect();
+    $timedOut = $raw === false;
     $container = is_string($raw) ? pmssJsonDecodeAssoc($raw) : null;
     return $container !== null ? pmssLighttpdDockerClientPortFromInspect($container, $app) : null;
 }

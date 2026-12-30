@@ -61,6 +61,43 @@ final class DockerTorrentClientProxyTest extends TestCase
         $this->assertSame(null, \pmssLighttpdDockerClientPort('bad/user', 'transmission', self::pmssMakeCallbacks(['inspect' => '{}'])['inspect']));
     }
 
+    /** timeout(1) exits 124 at the deadline and 137 after a kill; any other failure means Docker answered. */
+    public function testInspectOutcomeTellsNoAnswerFromNoClient(): void
+    {
+        $line = json_encode($this->inspectFixture('qbittorrent', '8080'));
+        foreach ([[124, []], [124, [$line]], [137, []], [137, [$line]]] as $case) {
+            $this->assertFalse(\pmssLighttpdDockerInspectOutcome($case[0], $case[1]), (string) $case[0]);
+        }
+        $this->assertSame($line, \pmssLighttpdDockerInspectOutcome(0, [$line]));
+        // Docker answered: no such container (1), unusable output, or the shell could not run the command.
+        foreach ([[0, []], [0, [$line, $line]], [1, []], [1, [$line]], [2, []], [125, []], [126, []], [127, []], [-1, []]] as $case) {
+            $this->assertSame(null, \pmssLighttpdDockerInspectOutcome($case[0], $case[1]), (string) $case[0]);
+        }
+    }
+
+    public function testClientLookupReportsADaemonThatDidNotAnswer(): void
+    {
+        $line = json_encode($this->inspectFixture('qbittorrent', '8080'));
+        $lookup = function (string $user, ?callable $inspect, bool $before) {
+            $timedOut = $before;
+            $port = \pmssLighttpdDockerClientPort($user, 'qbittorrent', $inspect, $timedOut);
+            return [$port, $timedOut];
+        };
+        // No answer in time: no port, and the caller is told the client may still run.
+        $this->assertSame([null, true], $lookup('customer', static function () { return false; }, false));
+        // Answered with no client, or with nothing usable: the account has no Docker client.
+        $this->assertSame([null, false], $lookup('customer', static function () { return null; }, true));
+        $this->assertSame([null, false], $lookup('customer', static function () { return 'not json'; }, true));
+        $this->assertSame([null, false], $lookup('customer', static function () { return '{}'; }, true));
+        // A running labelled client keeps its port and is not a timeout.
+        $this->assertSame([8080, false], $lookup('customer', static function () use ($line) { return $line; }, true));
+        // A refused user or app never reaches the daemon, so it never counts as a timeout, even from a stale flag.
+        $this->assertSame([null, false], $lookup('bad/user', static function () { return false; }, true));
+        $timedOut = true;
+        $this->assertSame(null, \pmssLighttpdDockerClientPort('customer', 'deluge', static function () { return false; }, $timedOut));
+        $this->assertFalse($timedOut);
+    }
+
     public function testDockerFragmentsUsePanelGateAndClientPaths(): void
     {
         $transmission = \pmssLighttpdManagedProxyFragment('transmission', 'customer', 9091);
