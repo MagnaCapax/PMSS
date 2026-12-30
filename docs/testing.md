@@ -77,6 +77,11 @@ with malformed progress at each write offset and live or retired destinations.
 Both delivered writers must refuse without retries, flushes or closure, preserving
 exact bytes and borrowed container inputs. Runtime LOC delta: 0; runtime concepts
 delta: 0. Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
+It also arms pending exceptions and errors at later writes, flushes and closes.
+`RuntimeStreamWriteLifetimeSafetyTest` applies the same pending faults to live
+write failures and stream retirement. Both suites require the original refusal
+or throwable identity, exact committed bytes and caller ownership before fixture
+cleanup; no later I/O may replace the earlier outcome. Runtime behavior is unchanged.
 
 `RtorrentScgiCleanupSafetyTest` exercises socket closure after transport returns
 and I/O faults, including cleanup fault precedence and failures before socket

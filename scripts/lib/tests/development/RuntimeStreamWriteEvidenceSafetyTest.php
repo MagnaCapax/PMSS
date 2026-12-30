@@ -37,27 +37,31 @@ PHP
                 $events = [];
                 for ($step = 0; $step <= $offset; ++$step) $events[] = ['write', substr("a\0b", $step)];
                 if ($retire) $events[] = 'retire';
-                $rows[] = [false, $events, !$retire, substr("a\0b", 0, $offset + 1), [99]];
+                array_push($rows, ...array_fill(0, 3,
+                    [false, true, $events, !$retire, substr("a\0b", 0, $offset + 1), [99]]));
             }
         }
         return $rows;
     }
 
-    /** Every bad observation follows zero, one or two successful writes, with a sentinel detecting retries. */
+    /** Bad observations must stop before pending write, flush or close faults can replace refusal. */
     private function scenario(): string
     {
         return <<<'PHP'
 $rows = [];
-foreach ($values as $value) foreach ([0, 1, 2] as $offset) foreach ([false, true] as $retire) {
+foreach ($values as $value) foreach ([0, 1, 2] as $offset) foreach ([false, true] as $retire)
+foreach ([null, 'RuntimeException', 'Error'] as $pending) {
     $handle = \pmssTestingMemoryStreamCreate();
+    $GLOBALS['faults'] = array_fill_keys(['write', 'flush', 'close'],
+        $pending === null ? null : new $pending('pending write boundary'));
     $GLOBALS['results'] = array_merge(array_fill(0, $offset, 1), [$value, 99]);
     $GLOBALS['events'] = []; $GLOBALS['bytes'] = null;
     $GLOBALS['badAt'] = $offset + 1; $GLOBALS['retire'] = $retire;
     try {
-        $result = $writer($handle, "a\0b");
+        [$result, $caught] = \pmssTestingOperationCapture($writer, [$handle, "a\0b"]);
         $open = is_resource($handle);
         if ($open) { \rewind($handle); $GLOBALS['bytes'] = \stream_get_contents($handle); }
-        $rows[] = [$result, $GLOBALS['events'], $open, $GLOBALS['bytes'], $GLOBALS['results']];
+        $rows[] = [$result, $caught === null, $GLOBALS['events'], $open, $GLOBALS['bytes'], $GLOBALS['results']];
     } finally {
         \pmssTestingStreamLeaksClose([$handle]);
     }
@@ -74,6 +78,7 @@ PHP;
                     ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', <<<'PHP'
 function fwrite($handle, $payload) {
     $GLOBALS['events'][] = ['write', $payload];
+    if (count($GLOBALS['events']) > $GLOBALS['badAt']) fault('write');
     // Commit one real byte before exposing bad progress; all storage is private memory.
     if (\fwrite($handle, substr($payload, 0, 1)) !== 1) throw new \RuntimeException('Fixture write failed');
     if (count($GLOBALS['events']) === $GLOBALS['badAt']) {
@@ -87,10 +92,10 @@ function fwrite($handle, $payload) {
     return array_shift($GLOBALS['results']);
 }
 // Surface any unsolicited flush or close separately from fixture-owned retirement and cleanup.
-function fflush($handle) { $GLOBALS['events'][] = 'flush'; return \fflush($handle); }
-function fclose($handle) { $GLOBALS['events'][] = 'close'; return \fclose($handle); }
+function fflush($handle) { observe('flush'); return \fflush($handle); }
+function fclose($handle) { observe('close'); return \fclose($handle); }
 PHP
-                ).'$writer = '.var_export('StreamWriteEvidenceFixture\\'.$prefix.'StreamWriteAll', true).';'.$script), $prefix);
+                , ['observe', 'fault']).'$writer = '.var_export('StreamWriteEvidenceFixture\\'.$prefix.'StreamWriteAll', true).';'.$script), $prefix);
         }
     }
 }

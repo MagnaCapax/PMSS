@@ -28,14 +28,16 @@ final class RuntimeStreamWriteLifetimeSafetyTest extends InputObservationTestCas
         foreach ($cases as [$payload, $chunk, $failAt, $bytes]) {
             $events = [];
             for ($index = 0; $index < $failAt; ++$index) $events[] = ['write', substr($payload, $index * $chunk)];
-            array_push($expected, ...array_fill(0, 2, [null, true, true, $events, $bytes]));
+            array_push($expected, ...array_fill(0, 6, [null, true, true, $events, $bytes]));
         }
         $this->assertSame($expected, $this->observe(\pmssTestingCaseRowsSource($cases, <<<'PHP'
 [$payload, $chunk, $failAt] = $case;
-foreach (['RuntimeException', 'Error'] as $type) {
+foreach (['RuntimeException', 'Error'] as $type) foreach ([null, 'RuntimeException', 'Error'] as $pending) {
     $handle = \pmssTestingMemoryStreamCreate();
     $GLOBALS['events'] = []; $GLOBALS['retireAt'] = 0;
     $GLOBALS['failure'] = new $type('live write fault');
+    $GLOBALS['faults'] = array_fill_keys(['write', 'flush', 'close'],
+        $pending === null ? null : new $pending('pending write boundary'));
     try {
         [$result, $caught] = \pmssTestingOperationCapture($writer, [$handle, $payload]);
         $open = is_resource($handle);
@@ -82,9 +84,9 @@ PHP));
                     $events[] = ['write', substr($payload, $index * $chunk)];
                 }
                 if ($retireAt !== 0) $events[] = 'close';
-                $expected[] = [$retireAt === 0 ? true : ($type === null ? false : null),
+                array_push($expected, ...array_fill(0, 3, [$retireAt === 0 ? true : ($type === null ? false : null),
                     true, $retireAt === 0, $events,
-                    substr($payload, 0, ($retireAt ?: $writes) * $chunk)];
+                    substr($payload, 0, ($retireAt ?: $writes) * $chunk)]));
             }
         }
         $this->assertSame($expected, $this->observe(
@@ -92,10 +94,13 @@ PHP));
 [$payload, $chunk] = $case;
 foreach ($types as $type) {
     // Include a later complete-write retirement after a successful partial prefix.
-    foreach ([0, 1, (int) ceil(strlen($payload) / $chunk)] as $retireAt) {
+    foreach ([0, 1, (int) ceil(strlen($payload) / $chunk)] as $retireAt)
+    foreach ([null, 'RuntimeException', 'Error'] as $pending) {
         $handle = \pmssTestingMemoryStreamCreate();
         $GLOBALS['events'] = []; $GLOBALS['bytes'] = '';
         $GLOBALS['failure'] = $type === null || $retireAt === 0 ? null : new $type('write retired');
+        $GLOBALS['faults'] = array_fill_keys(['write', 'flush', 'close'],
+            $pending === null ? null : new $pending('pending write boundary'));
         try {
             [$result, $caught] = \pmssTestingOperationCapture($writer, [$handle, $payload]);
             $open = is_resource($handle);
@@ -118,13 +123,15 @@ PHP)));
         return $runtime;
     }
 
-    /** Intercept fwrite only; native stream probes expose stale-handle retries. */
+    /** Native stream probes expose stale handles; pending faults expose unauthorized later I/O. */
     private function fixture(string $prefix): string
     {
         return $this->pmssObservationFixture('StreamWriteLifetimeFixture', $prefix === 'pmss'
             ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', <<<'PHP'
 function fwrite($handle, $payload) {
     $GLOBALS['events'][] = ['write', $payload];
+    $stopAt = $GLOBALS['failAt'] ?? $GLOBALS['retireAt'];
+    if ($stopAt > 0 && count($GLOBALS['events']) > $stopAt) fault('write');
     $count = \fwrite($handle, substr($payload, 0, $GLOBALS['chunk']));
     if (count($GLOBALS['events']) === $GLOBALS['retireAt']) {
         \rewind($handle); $GLOBALS['bytes'] = \stream_get_contents($handle);
@@ -133,8 +140,10 @@ function fwrite($handle, $payload) {
     if (count($GLOBALS['events']) === ($GLOBALS['failAt'] ?? 0)) throw $GLOBALS['failure'];
     return $count;
 }
+function fflush($handle) { observe('flush'); return \fflush($handle); }
+function fclose($handle) { observe('close'); return \fclose($handle); }
 PHP
-        , ['warningsThrow'])
+        , ['warningsThrow', 'observe', 'fault'])
             .'$writer = '.var_export('StreamWriteLifetimeFixture\\'.$prefix.'StreamWriteAll', true).';';
     }
 }
