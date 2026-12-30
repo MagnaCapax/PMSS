@@ -9,11 +9,14 @@ final class RuntimeLockDescriptorInputSafetyTest extends CaseRowsTestCase
     public function testMalformedDirectoryEvidenceClearsExportsWithoutScanning(): void
     {
         $values = [null, false, 0, 1, -1, 0.0, 1.0, '', '0', '1', [], [1]];
-        $this->assertSame(array_fill(0, count($values) + 2, [false, ['directory'], true]),
+        $this->assertSame(array_fill(0, 3 * (count($values) + 2), [false, ['directory'], true]),
             $this->pmssRunObservationCasesFixture($this->fixture(), $values, <<<'PHP'
 $handle = \pmssTestingMemoryStreamCreate();
 try {
-    foreach (array_merge($cases, [new \stdClass(), $handle]) as $GLOBALS['directory']) {
+    foreach (array_merge($cases, [new \stdClass(), $handle]) as $GLOBALS['directory'])
+    foreach ([null, new \RuntimeException('pending probe fault'), new \Error('pending probe fault')] as $pending) {
+        // Refused directory evidence must clear the old export before any later observation.
+        $GLOBALS['faults'] = array_fill_keys(['handle', 'scan', '3'], $pending);
         $GLOBALS['events'] = [];
         putenv('PMSS_UPDATE_LOCK_FDS=41');
         pmssLockHandleExportChildCloseFds($handle);
@@ -69,13 +72,13 @@ PHP));
         return $this->pmssObservationFixture('LockDescriptorInputFixture', 'scripts/lib/runtime/lockDescriptors.php',
             'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .<<<'PHP'
-function is_dir($path) { $GLOBALS['events'][] = 'directory'; return $GLOBALS['directory']; }
-function fstat($handle) { $GLOBALS['events'][] = 'handle'; return ['dev' => 7, 'ino' => 19]; }
-function pmssDirectoryEntriesRead($path) { $GLOBALS['events'][] = 'scan'; return $GLOBALS['entries']; }
-function stat($path) { $GLOBALS['events'][] = basename($path); return ['dev' => 7, 'ino' => 19]; }
+function is_dir($path) { return observe('directory', $GLOBALS['directory']); }
+function fstat($handle) { return observe('handle', ['dev' => 7, 'ino' => 19]); }
+function pmssDirectoryEntriesRead($path) { return observe('scan', $GLOBALS['entries']); }
+function stat($path) { return observe(basename($path), ['dev' => 7, 'ino' => 19]); }
 // Interception permits corrupt observations that a native environment cannot carry intact.
 function getenv($key) { return $GLOBALS['rawFds']; }
 PHP
-            , ['warningsThrow']);
+            , ['observe']);
     }
 }

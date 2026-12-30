@@ -9,14 +9,45 @@ class RuntimeLockFdMetadataSafetyTest extends InputObservationTestCase
 {
     public function testMalformedHandleMetadataClearsStaleClosuresBeforeScanning(): void
     {
-        $this->assertSame(array_fill(0, $this->snapshotCount(), [false, '', ['directory', 'handle'], true]),
+        $this->assertSame(array_fill(0, 3 * $this->snapshotCount(), [false, '', ['directory', 'handle'], true]),
             $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (invalidSnapshots() as $GLOBALS['handleStat']) {
+foreach (invalidSnapshots() as $GLOBALS['handleStat'])
+foreach ([null, new \RuntimeException('pending probe fault'), new \Error('pending probe fault')] as $pending) {
+    $GLOBALS['faults'] = array_fill_keys(['scan', '9', '5', '3', '03'], $pending);
     // A failed observation must remove an earlier export rather than preserve stale closures.
     putenv('PMSS_UPDATE_LOCK_FDS=41');
     $rows[] = closureObserve();
 }
 \fclose($GLOBALS['stream']);
+PHP)));
+    }
+
+    /** A later probe cannot replace the first fault or publish descriptors matched before it. */
+    public function testLiveProbeFaultsPreserveIdentityExportAndCallerOwnership(): void
+    {
+        $phases = ['directory', 'handle', 'scan', '9', '5', '3', '03'];
+        $expected = [];
+        foreach ($phases as $index => $phase) {
+            array_push($expected, ...array_fill(0, 6, [null, true,
+                array_slice($phases, 0, $index + 1), '41', true]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
+            .'$phases = '.var_export($phases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+$GLOBALS['handleStat'] = ['dev' => 7, 'ino' => 19];
+$GLOBALS['candidateStat'] = ['dev' => 7, 'ino' => 20];
+$GLOBALS['entries'] = ['9', '5', '3', '03'];
+try {
+    foreach ($phases as $index => $phase)
+    foreach ([new \RuntimeException('probe fault'), new \Error('probe fault')] as $failure)
+    foreach ([null, new \RuntimeException('pending probe fault'), new \Error('pending probe fault')] as $pending) {
+        $GLOBALS['faults'] = [$phase => $failure] + array_fill_keys(array_slice($phases, $index + 1), $pending);
+        putenv('PMSS_UPDATE_LOCK_FDS=41');
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssLockHandleExportChildCloseFds', [$GLOBALS['stream']]);
+        $rows[] = [$result, $caught === $failure, $events, getenv('PMSS_UPDATE_LOCK_FDS'), is_resource($GLOBALS['stream'])];
+    }
+} finally {
+    \fclose($GLOBALS['stream']);
+}
 PHP)));
     }
 
@@ -88,6 +119,6 @@ function stat($path) {
     return observe($entry, in_array($entry, ['3', '03', '9'], true) ? $GLOBALS['handleStat'] : $GLOBALS['candidateStat']);
 }
 PHP
-        );
+            , ['observe', 'operationObserve', 'operationCaptureObserve']);
     }
 }

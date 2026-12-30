@@ -1,5 +1,12 @@
 # Refactoring Guidelines
 
+Lock-descriptor input and metadata suites pair refused directory/handle evidence
+with pending probe exceptions and errors. Live probe faults also cover discovery
+after earlier descriptor matches, checking exact throwable identity, unchanged
+exports, event prefixes and caller-owned streams. All observations are intercepted;
+runtime LOC and concepts deltas are 0, with no runtime behavior change. Devbox
+verification checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
 The mounted-device and member-device benchmark dispatch suites cross each initial
 exception or error with absent, exception and error faults at all later boundaries.
 They retain exact throwable identity, completed output and event prefixes, covering
