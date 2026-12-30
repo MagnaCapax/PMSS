@@ -37,10 +37,11 @@ PHP, ['caseStart', 'caseKinds', 'caseObserve', 'observe', 'releaseThenObserve'])
             array_push($expected, ...array_fill(0, in_array($phase, ['stat', 'seek', 'read'], true) ? 4 : 2,
                 [null, true, 0, $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-$GLOBALS['case'] = 'valid';
-$GLOBALS['content'] = "discard\nkeep\n";
-foreach (['stat', 'seek', 'read', 'close', 'mtime'] as $phase) {
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(),
+            ['stat', 'seek', 'read', 'close', 'mtime'], <<<'PHP'
+    $phase = $case;
+    $GLOBALS['case'] = 'valid';
+    $GLOBALS['content'] = "discard\nkeep\n";
     foreach (in_array($phase, ['stat', 'seek', 'read'], true) ? [true, false] : [false] as $combined) {
         foreach (caseKinds($combined ? [$phase => $phase, 'close' => 'cleanup'] : [$phase]) as $kind) {
             $failure = end($GLOBALS['faults']);
@@ -49,8 +50,7 @@ foreach (['stat', 'seek', 'read', 'close', 'mtime'] as $phase) {
             $rows[] = [$result, $caught === $failure, $live, $GLOBALS['events']];
         }
     }
-}
-PHP)));
+PHP));
     }
 
     public function testOrdinaryRefusalsAndFalseReturnsKeepTheirResultsAndReadOrder(): void
@@ -66,15 +66,14 @@ PHP)));
             [null, null, 0, array_merge($prefix, ['seek', 'read', 'close'])],
             [['text' => '', 'truncated' => true, 'mtime' => 123], null, 0,
                 array_merge($prefix, ['seek', 'read', 'close', 'mtime'])],
-        ], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-$GLOBALS['content'] = "discard\nkeep\n";
-foreach (['link', 'missing', 'open-false', 'stat-false', 'seek-false', 'read-false', 'close-false'] as $case) {
+        ], $this->pmssRunCaseRowsFixture($this->fixture(),
+            ['link', 'missing', 'open-false', 'stat-false', 'seek-false', 'read-false', 'close-false'], <<<'PHP'
+    $GLOBALS['content'] = "discard\nkeep\n";
     caseStart([], null);
     [$result, $caught, $live] = \pmssTestingStreamOperationCapture(
         __NAMESPACE__.'\\pmssAccountIntegrityTailRead', $GLOBALS['handles'], ['/fixture/log', 5]);
     $rows[] = [$result, $caught, $live, $GLOBALS['events']];
-}
-PHP)));
+PHP));
     }
 
     public function testFullAndTruncatedReadsKeepBytesLimitsAndMetadata(): void

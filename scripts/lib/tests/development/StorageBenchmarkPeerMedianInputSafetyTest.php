@@ -2,25 +2,22 @@
 /** Verify peer median sample validation in scripts/lib/storageBenchmark/report.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class StorageBenchmarkPeerMedianInputSafetyTest extends TextContainerTestCase
+class StorageBenchmarkPeerMedianInputSafetyTest extends CaseRowsTestCase
 {
     /** Invalid samples must not become zeroes, infinities or partial comparison baselines. */
     public function testMalformedAndNonfiniteSamplesRefuseBeforeSorting(): void
     {
         $this->assertSame(array_fill(0, 3 * 4 * 14, [true, []]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['dd_mb', 'iop_ms', 'fio4k_mb'] as $key) {
+            $this->pmssRunCaseRowsFixture($this->fixture(), ['dd_mb', 'iop_ms', 'fio4k_mb'], <<<'PHP'
     foreach ([false, true, '', 'bad', '12suffix', "12\0", 'INF', '-INF', 'NAN',
         '1e9999', '-1e9999', INF, -INF, NAN] as $bad) {
         foreach ([[$bad], [9, $bad, 7], [9, 1, $bad, 3], [null, 9, $bad, 1, 7]] as $samples) {
-            $rows[] = medianObserve($samples, $key, 0.0);
+            $rows[] = medianObserve($samples, $case, 0.0);
         }
     }
-}
-PHP)));
+PHP));
     }
 
     /** Container refusal must precede sorting, conversion hooks and borrowed-stream consumption. */
@@ -43,17 +40,15 @@ PHP
     public function testFiniteSamplesPreserveNullOmissionStringsSignsAndRounding(): void
     {
         $this->assertSame(array_fill(0, 3 * 14, [true, [['sort']]]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['dd_mb', 'iop_ms', 'fio4k_mb'] as $key) {
+            $this->pmssRunCaseRowsFixture($this->fixture(), ['dd_mb', 'iop_ms', 'fio4k_mb'], <<<'PHP'
     foreach ([[[], 0.0], [[null], 0.0], [[9], 9.0], [[9, 1, 7], 7.0], [[9, 1, 7, 3], 5.0],
         [[null, '9', '1', '7'], 7.0], [['1e2', '+2', '-2'], 2.0], [[-9, -1, -7, -3], -5.0],
         [[0.1, 0.2], 0.15000000000000002], [[5.0e-324, 5.0e-324], 5.0e-324],
         [[PHP_FLOAT_MAX, PHP_FLOAT_MAX], PHP_FLOAT_MAX], [[-PHP_FLOAT_MAX, -PHP_FLOAT_MAX], -PHP_FLOAT_MAX],
         [[PHP_INT_MIN, PHP_INT_MAX], -0.5], [[0, 0], 0.0]] as [$samples, $expected]) {
-        $rows[] = medianObserve($samples, $key, $expected);
+        $rows[] = medianObserve($samples, $case, $expected);
     }
-}
-PHP)));
+PHP));
     }
 
     /** An unusable metric suppresses only its own warnings; other comparison text remains exact. */
@@ -67,20 +62,17 @@ PHP)));
             $expected = array_merge($expected, array_fill(0, 5,
                 [implode('', array_diff_key($warnings, [$key => true])), [['sort'], ['sort']]]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['dd_mb', 'iop_ms', 'fio4k_mb'] as $key) {
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), ['dd_mb', 'iop_ms', 'fio4k_mb'], <<<'PHP'
     foreach ([true, 'bad', INF, -INF, NAN] as $bad) {
         $peer = ['/dev/fixture0' => ['dd_mb' => 1.0, 'iop_ms' => 200.0, 'fio4k_mb' => 1.0],
             '/dev/fixture1' => ['dd_mb' => 100.0, 'iop_ms' => 10.0, 'fio4k_mb' => 100.0],
             '/dev/fixture2' => ['dd_mb' => 100.0, 'iop_ms' => 10.0, 'fio4k_mb' => 100.0]];
-        $peer['/dev/fixture1'][$key] = $bad;
+        $peer['/dev/fixture1'][$case] = $bad;
         [[, $output], $events] = operationObserve('pmssTestingStdoutCapture',
             [__NAMESPACE__.'\\storageBenchmarkPrintPeerWarnings', [$peer]]);
         $rows[] = [$output, $events];
     }
-}
-PHP)));
+PHP));
     }
 
     /** Intercept only sorting; run the report's real numeric validation and warning consumer. */

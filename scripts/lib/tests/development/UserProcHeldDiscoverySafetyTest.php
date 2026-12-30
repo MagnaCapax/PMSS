@@ -2,19 +2,17 @@
 /** Verify quota proc discovery boundaries without reading host processes or descriptors. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 class UserProcHeldDiscoverySafetyTest extends CaseRowsTestCase
 {
     public function testMalformedRootsCannotReachFilesystemDiscovery(): void
     {
-        $this->assertSame(array_fill(0, 7, [null, []]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['', "\0", "\0/fixture/proc", "/fixture/proc\0", "/fixture/\0proc",
-    "/fixture/proc\0suffix", " \0/fixture/proc\0\n"] as $root) {
-    $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserProcHeldBlocks', [1500, 7, $root, $statReader]);
-}
-PHP)));
+        $this->assertSame(array_fill(0, 7, [null, []]), $this->pmssRunCaseRowsFixture($this->fixture(),
+            ['', "\0", "\0/fixture/proc", "/fixture/proc\0", "/fixture/\0proc",
+                "/fixture/proc\0suffix", " \0/fixture/proc\0\n"], <<<'PHP'
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserProcHeldBlocks', [1500, 7, $case, $statReader]);
+PHP));
     }
 
     public function testMalformedPidNamesCannotAliasRepresentableProcesses(): void
@@ -22,15 +20,14 @@ PHP)));
         $expected = array_merge(...array_fill(0, 15, [
             [null, $this->discoveryEvents()], [8, $this->discoveryEvents(12345)],
         ]));
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['', '0', '00', '1', '0001', '-2', '+2', '2.0', '2e3', ' 2', '2 ', "2\0",
-    PHP_INT_MAX.'0', '000'.PHP_INT_MAX.'0', str_repeat('9', 80)] as $entry) {
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(),
+            ['', '0', '00', '1', '0001', '-2', '+2', '2.0', '2e3', ' 2', '2 ', "2\0",
+                PHP_INT_MAX.'0', '000'.PHP_INT_MAX.'0', str_repeat('9', 80)], <<<'PHP'
     foreach ([false, true] as $withValid) {
-        $GLOBALS['pids'] = $withValid ? [$entry, '12345'] : [$entry];
+        $GLOBALS['pids'] = $withValid ? [$case, '12345'] : [$case];
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserProcHeldBlocks', [1500, 7, '/fixture/proc', $statReader]);
     }
-}
-PHP)));
+PHP));
     }
 
     public function testValidPidBoundsAndLeadingZerosKeepNormalizedPaths(): void

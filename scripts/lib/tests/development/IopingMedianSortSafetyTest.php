@@ -2,23 +2,20 @@
 /** Verify median sorting evidence in scripts/lib/runtime/ioping.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class IopingMedianSortSafetyTest extends TextContainerTestCase
+class IopingMedianSortSafetyTest extends CaseRowsTestCase
 {
     public function testFailedAndMalformedSortResultsCannotPublishAnyMedian(): void
     {
         $this->assertSame(array_fill(0, 3 * 4 * 13, [null, true, [['sort', SORT_NUMERIC]]]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['unchanged', 'sorted', 'truncated'] as $mode) {
+            $this->pmssRunCaseRowsFixture($this->fixture(), ['unchanged', 'sorted', 'truncated'], <<<'PHP'
     foreach ([[9], [9, 1, 7], [9, 1, 7, 3], ['last' => 9, 8 => 1, 'middle' => 7]] as $samples) {
         foreach ([false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1'] as $status) {
-            $rows[] = medianObserve($samples, $status, $mode);
+            $rows[] = medianObserve($samples, $status, $case);
         }
     }
-}
-PHP)));
+PHP));
     }
 
     public function testSortResultContainersStayUnconvertedUnconsumedAndCallerOwned(): void
@@ -36,34 +33,30 @@ PHP));
     public function testNativeSuccessPreservesOrderingArithmeticAndCallerKeys(): void
     {
         $this->assertSame(array_fill(0, 8, [true, true, [['sort', SORT_NUMERIC]]]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([[[9], 9.0], [[9, 1, 7], 7.0], [[9, 1, 7, 3], 5.0],
-    [['last' => '9', 8 => '1', 'middle' => '7'], 7.0], [[-9, -1, -7, -3], -5.0],
-    [[0.1, 0.2], 0.15000000000000002], [[1.0e308, 1.0e308], 1.0e308],
-    [[-1.0e308, -1.0e308], -1.0e308]] as [$samples, $expected]) {
+            $this->pmssRunCaseRowsFixture($this->fixture(), [[[9], 9.0], [[9, 1, 7], 7.0], [[9, 1, 7, 3], 5.0],
+                [['last' => '9', 8 => '1', 'middle' => '7'], 7.0], [[-9, -1, -7, -3], -5.0],
+                [[0.1, 0.2], 0.15000000000000002], [[1.0e308, 1.0e308], 1.0e308],
+                [[-1.0e308, -1.0e308], -1.0e308]], <<<'PHP'
+    [$samples, $expected] = $case;
     [$value, $unchanged, $events] = medianObserve($samples, true, 'sorted');
     $rows[] = [$value === $expected, $unchanged, $events];
-}
-PHP)));
+PHP));
     }
 
     public function testEmptyAndInvalidSamplesRefuseBeforeSorting(): void
     {
-        $this->assertSame(array_fill(0, 7, [null, true, []]), $this->pmssRunInlinePhpJson(
-            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([[], [null], [true], ['bad', 1, 2], [1, INF], [1, 2, NAN], [1, [], 2]] as $samples) {
-    $rows[] = medianObserve($samples, true, 'sorted');
-}
-PHP)));
+        $this->assertSame(array_fill(0, 7, [null, true, []]), $this->pmssRunCaseRowsFixture(
+            $this->fixture(), [[], [null], [true], ['bad', 1, 2], [1, INF], [1, 2, NAN], [1, [], 2]], <<<'PHP'
+    $rows[] = medianObserve($case, true, 'sorted');
+PHP));
     }
 
     public function testSortingFaultsRetainIdentityAfterPartialMutation(): void
     {
         $this->assertSame(array_fill(0, 6, [null, true, true, [['sort', SORT_NUMERIC]]]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['unchanged', 'sorted', 'truncated'] as $mode) {
+            $this->pmssRunCaseRowsFixture($this->fixture(), ['unchanged', 'sorted', 'truncated'], <<<'PHP'
     foreach ([new \RuntimeException('sort fault'), new \Error('sort fault')] as $fault) {
-        $GLOBALS['sortMode'] = $mode;
+        $GLOBALS['sortMode'] = $case;
         $GLOBALS['sortStatus'] = true;
         $GLOBALS['faults'] = ['sort' => $fault];
         $samples = ['last' => 9, 8 => 1, 'middle' => 7];
@@ -72,8 +65,7 @@ foreach (['unchanged', 'sorted', 'truncated'] as $mode) {
             __NAMESPACE__.'\\pmssIopingMedianMsFromSamples', [$samples]);
         $rows[] = [$value, $caught === $fault, $samples === $before, $events];
     }
-}
-PHP)));
+PHP));
     }
 
     /** Intercept only sort; sample validation and median calculation use the real runtime helpers. */

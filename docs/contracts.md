@@ -3702,6 +3702,13 @@ execution. Their setup, embedded scenarios, assertions and test names stay intac
 the existing helper retains child top-level scope and strict result decoding.
 Runtime LOC delta: 0; test LOC delta: -15; behavior concepts delta: 0;
 duplicated execution wrappers: -15. Execution stays on the testing VM/CI.
+Median sorting, peer samples, quota process discovery, account-integrity cleanup,
+directory paths and fio capture fixtures share that runner for fourteen more
+case tables across six suites. Case catalogs move out of embedded child loops;
+scenario bodies still execute at child top level. The cleanup fixture captures
+its phase before setting the global case marker used by its shims. Expected
+batches, assertions, test names and fault traversal order remain caller-owned.
+Runtime LOC and behavior concepts deltas: 0; duplicated loop envelopes: -14.
 Quota-refresh, lock-descriptor, command-cwd and temporary-path suites also use
 `pmssRunObservationCasesFixture()` for six manually serialized catalogs. Callers
 retain traversal order, keyed faults, cleanup and report projection; execution

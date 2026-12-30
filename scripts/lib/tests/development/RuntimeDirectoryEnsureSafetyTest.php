@@ -77,11 +77,10 @@ PHP));
     /** Reject unusable paths before either intercepted filesystem operation. */
     public function testEmptyAndNulPathsDoNotProbeOrCreate(): void
     {
-        $this->assertSame(array_fill(0, 5, [false, []]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['', "\0", "\0/fixture", "/fixture\0", "/fix\0ture"] as $path) {
-    $rows[] = ensureObserve([true], true, $path);
-}
-PHP)));
+        $this->assertSame(array_fill(0, 5, [false, []]), $this->pmssRunCaseRowsFixture($this->fixture(),
+            ['', "\0", "\0/fixture", "/fixture\0", "/fix\0ture"], <<<'PHP'
+    $rows[] = ensureObserve([true], true, $case);
+PHP));
     }
 
     /** Exceptions and errors keep their identity and stop later operations. */

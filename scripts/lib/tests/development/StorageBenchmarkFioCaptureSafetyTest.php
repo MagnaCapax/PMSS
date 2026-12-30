@@ -87,27 +87,23 @@ PHP)));
     public function testFailedStatusesPreventPendingParsingFaultsAfterCleanup(): void
     {
         $this->assertSame(array_fill(0, 16, $this->expected('fio failed')),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([1, 124, 137, false, true, null, 0.0, '0'] as $rc) {
+            $this->pmssRunCaseRowsFixture($this->fixture(), [1, 124, 137, false, true, null, 0.0, '0'], <<<'PHP'
     // Successful cleanup alone cannot authorize parsing without a native zero process status.
     foreach (caseKinds(['trim' => 'normalization fault', 'decode' => 'decoding fault']) as $kind) {
-        $rows[] = fioObserve($valid, $rc);
+        $rows[] = fioObserve($valid, $case);
     }
-}
-PHP)));
+PHP));
     }
 
     public function testNonTextReadsPreventPendingNormalizationAndDecodingFaults(): void
     {
         $this->assertSame(array_fill(0, 22, $this->expected('fio failed')),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->fixture(), [null, false, true, 0, 1, -1, 1.5, INF, NAN, [], ['jobs' => []]], <<<'PHP'
 // Even successful execution and cleanup cannot authorize parsers to consume a non-text observation.
-foreach ([null, false, true, 0, 1, -1, 1.5, INF, NAN, [], ['jobs' => []]] as $payload) {
     foreach (caseKinds(['trim' => 'normalization fault', 'decode' => 'decoding fault']) as $kind) {
-        $rows[] = fioObserve($payload);
+        $rows[] = fioObserve($case);
     }
-}
-PHP)));
+PHP));
     }
 
     /** Pin result, command bytes and cleanup order independently of capture validation. */
