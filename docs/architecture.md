@@ -106,20 +106,20 @@ Keep the canonical installer/update details under `docs/install.md` and
   Only this survey record changed; diff/whitespace review applies, with test
   execution left to the testing VM/CI. Cooling and protected harness files remain
   unchanged.
-- The 2026-12-28 mode-4 DRY inventory examined 5,800 tracked paths and selected
-  3,968 source candidates by extension, PHP prefix or PHP/shell shebang.
-  Six-significant-line comparisons across 1,151 runtime/support candidates
-  outside known bundled and test/testing trees (variable normalization,
-  180-byte minimum) found three overlapping groups spanning three files:
+- The 2026-12-30 mode-4 DRY inventory examined 5,824 tracked paths and selected
+  2,702 source candidates outside selected bundled trees by PHP/shell/JavaScript
+  extension, PHP prefix or PHP/shell shebang: 1,215 runtime/support and 1,487 tests.
+  Seven-significant-line windows (variable/function-name normalization,
+  200-byte minimum) found four overlapping matches in one three-file group:
   `statsHelpers.php`, `storageHealthNotice.php` and `webCgroupMemoryStatus.php`.
   ADR 0322 requires these independently delivered facades to retain their local
   preflights until the delivery baseline guarantees the batch loader.
-  `PanelFacadeLoaderCompatibilityTest::testLegacyLoaderLoadsCompleteGroupsInOrder()`
-  also requires the batch API to remain absent with the older loader. The
-  architectural stop applies; no extraction was made. These fingerprints do
-  not exclude other duplication. Runtime LOC delta: 0; concepts delta: 0;
-  consolidation remains unmet. Only this record changed; whitespace/diff review
-  applies, with test execution left to CI/the testing VM.
+  Function-body and shorter-window comparisons also supplied fixture candidates;
+  reviewed stream fixtures already share helpers or retain different release,
+  fault and ownership observations. No safe, substantial consolidation was
+  established; the safety-uncertainty stop applies. Runtime LOC and concepts deltas: 0.
+  These fingerprints do not exclude other duplication; consolidation remains unmet.
+  Only this record changed; diff/whitespace review applies, with tests left to CI/the testing VM.
 - A further 2026-12-22 mode-3 survey ranked tracked runtime PHP sizes beyond
   recent candidates and inspected critical-config backups, traffic reporting,
   quota snapshots, MOTD, Docker lifecycle and system-status probes. Backup/prune
