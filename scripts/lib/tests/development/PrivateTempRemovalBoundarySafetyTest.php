@@ -34,19 +34,17 @@ PHP));
             array_push($expected, ...array_fill(0, 4,
                 [null, true, array_slice($phases, 0, $index + 1)]));
         }
-        $this->assertSame($expected, $this->pmssRunObservationCasesFixture($this->fixture(), $phases, <<<'PHP'
-foreach ($cases as $phase) {
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $phases, <<<'PHP'
     foreach (['RuntimeException', 'Error'] as $kind) {
         foreach ([true, false] as $custom) {
             $primary = new $kind('validation fault');
-            $GLOBALS['faults'] = [$phase => $primary, 'log' => new \Error('logger fault'),
+            $GLOBALS['faults'] = [$case => $primary, 'log' => new \Error('logger fault'),
                 'available' => new \Error('availability fault'), 'execute' => new \Error('executor fault')];
             [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\remove',
                 ['/fixture/pmss-temp-token', 'pmss-temp-', $custom]);
             $rows[] = [$result, $caught === $primary, $events];
         }
     }
-}
 PHP));
     }
 

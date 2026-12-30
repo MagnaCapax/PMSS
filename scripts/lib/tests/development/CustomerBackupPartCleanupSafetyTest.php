@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Unpublished parts in etc/skel/www/scriptsIncBackup.php are cleaned after thrown I/O. */
-class CustomerBackupPartCleanupSafetyTest extends InputObservationTestCase
+class CustomerBackupPartCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testUnpublishedPartsAreRemovedAfterStreamCleanupAndPublishedArchivesStayAlone(): void
     {
@@ -50,7 +49,7 @@ class CustomerBackupPartCleanupSafetyTest extends InputObservationTestCase
                 ['/fixture/archive.part', $scheduled ? 'xb' : 'wb'],
                 $scheduled && in_array($case, ['ok', 'file', 'link'], true) ? 42 : null, false, false]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('CustomerBackupPartCleanupFixture', 'etc/skel/www/scriptsIncBackup.php', <<<'PHP'
 function function_exists($name) { return false; }
 // Only memory streams are real; no archive process or filesystem mutation is performed.
@@ -73,8 +72,7 @@ function is_file($path) { return caseObserve('file'); }
 function is_link($path) { return caseObserve('link', false); }
 function unlink($path) { $GLOBALS['removed'][] = $path; return caseObserve('unlink'); }
 PHP
-            , ['caseObserve', 'caseFaultKinds'])
-            .\pmssTestingCaseRowsSource(array_keys($cases), <<<'PHP'
+            , ['caseObserve', 'caseFaultKinds']), array_keys($cases), <<<'PHP'
     foreach ([true, false] as $scheduled) {
         if (!$scheduled && in_array($case, ['mode', 'exists', 'published-mode', 'stat', 'size', 'file', 'link'], true)) continue;
         foreach (caseFaultKinds($case, ['ok']) as $kind) {
@@ -87,6 +85,6 @@ PHP
                 is_resource($GLOBALS['out']), is_resource($GLOBALS['pipe'])];
         }
     }
-PHP)));
+PHP));
     }
 }

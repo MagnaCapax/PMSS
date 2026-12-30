@@ -55,14 +55,12 @@ PHP));
             $expected = array_merge($expected, array_fill(0, 2,
                 [null, true, true, array_slice($events, 0, $index + 1), $bytes]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
-foreach (['rewind', 'truncate', 'write', 'flush'] as $phase) {
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
+            $this->fixture(), ['rewind', 'truncate', 'write', 'flush'], <<<'PHP'
     foreach ([\RuntimeException::class, \Error::class] as $type) {
-        $rows[] = payloadObserve([], 'fresh', [$phase => new $type($phase)]);
+        $rows[] = payloadObserve([], 'fresh', [$case => new $type($case)]);
     }
-}
-PHP)));
+PHP));
     }
 
     /** Closed streams and unrelated resources refuse before any intercepted I/O. */

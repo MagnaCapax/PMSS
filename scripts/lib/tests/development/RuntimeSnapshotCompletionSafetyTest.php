@@ -56,10 +56,9 @@ PHP));
     public function testCallbackOwnedClosureRetainsStatus(): void
     {
         $this->assertSame([$this->row(0, ['open', 'callback', 'close']), $this->row(7, ['open', 'callback', 'close'])],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode([snapshotObserve(0, true), snapshotObserve(7, true)]);
-PHP
-        ));
+            $this->pmssRunCaseRowsFixture($this->fixture(), [0, 7], <<<'PHP'
+    $rows[] = snapshotObserve($case, true);
+PHP));
     }
 
     /** Close still runs after throws; its own throwable keeps normal finally precedence. */
