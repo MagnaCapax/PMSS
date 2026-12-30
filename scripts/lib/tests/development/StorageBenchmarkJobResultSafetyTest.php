@@ -93,15 +93,15 @@ PHP, '[$valid, $identity]', '$valid = true;')));
     public function testPublicationFaultsStopBeforeYieldAndLaterJobs(): void
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
-// Failure after an earlier publication must preserve that result without yielding the current one.
+// Completed jobs remain published; runner, publication and consumer faults stop later jobs.
 foreach ([['ok' => true, 'result' => ['read_bw_MBps' => 12.5]],
     ['ok' => false, 'error' => 'fixture failure']] as $response) {
-    foreach (['first', 'second'] as $failedName) foreach (['run', 'append'] as $phase)
+    foreach (['first', 'second'] as $failedName) foreach (['run', 'append', 'yield'] as $phase)
     foreach (\pmssTestingFaultPairs('job fault', 'pending fault') as [$failure, $pending]) {
         $GLOBALS['responses'] = [$response, $response];
         // Later boundary faults must not replace the first failure or consume another result.
-        $GLOBALS['faults'] = $pending === null ? []
-            : ['append:'.$failedName => $pending, 'yield:'.$failedName => $pending];
+        $GLOBALS['faults'] = array_fill_keys(array_merge($phase === 'yield' ? [] : ['append:'.$failedName, 'yield:'.$failedName],
+            $failedName === 'first' ? ['run:second', 'append:second', 'yield:second'] : []), $pending);
         $GLOBALS['faults'][$phase.':'.$failedName] = $failure;
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
         $expected = [];
@@ -113,8 +113,9 @@ foreach ([['ok' => true, 'result' => ['read_bw_MBps' => 12.5]],
             $expected[] = ['run', $name];
             if ($name === $failedName && $phase === 'run') break;
             $expected[] = ['append', '/fixture/log', $entry];
-            if ($name === $failedName) break;
+            if ($name === $failedName && $phase === 'append') break;
             $expected[] = ['yield', $name, $response];
+            if ($name === $failedName) break;
         }
         $valid = $valid && $result === null && $caught === $failure && $events === $expected
             && count($GLOBALS['responses']) === ($failedName === 'first' ? 1 : 0) + ($phase === 'run' ? 1 : 0);

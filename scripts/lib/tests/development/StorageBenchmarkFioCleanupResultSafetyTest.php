@@ -81,14 +81,15 @@ PHP));
     {
         $expected = [];
         foreach (['execute', 'read'] as $stage) {
-            $expected = array_merge($expected, array_fill(0, 24, [null, true,
+            $expected = array_merge($expected, array_fill(0, $stage === 'execute' ? 72 : 24, [null, true,
                 $stage === 'execute' ? ['allocate', 'execute', 'unlink'] : ['allocate', 'execute', 'read', 'unlink']]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['execute', 'read'] as $stage) {
-    foreach (caseKinds([$stage => 'original']) as $type) {
+    foreach (\pmssTestingFaultPairs('original', $stage === 'execute' ? 'pending read fault' : null) as [$failure, $pending]) {
         // Unknown cleanup evidence must not hide an earlier throwable; execution wins over a pending read fault.
-        if ($stage === 'execute') $GLOBALS['faults']['read'] = new \Error('pending read fault');
+        $GLOBALS['faults'] = [$stage => $failure];
+        if ($stage === 'execute') $GLOBALS['faults']['read'] = $pending;
         foreach ([false, true, null, 0, 1, 0.0, 1.0, '1', 'true', [], [true], new \stdClass()] as $removed) {
             $rows[] = fioObserve($removed, 0, $valid, $GLOBALS['faults'][$stage]);
         }
@@ -120,7 +121,8 @@ PHP)));
     /** Intercept scripts/lib/storageBenchmark/fio.php lifetime operations; native unlink never runs. */
     private function fixture(): string
     {
-        return $this->pmssObservationLibraryFixture('BenchmarkFioCleanupResultFixture', 'scripts/lib/storageBenchmark.php', <<<'PHP'
+        return $this->pmssObservationLibraryFixture('BenchmarkFioCleanupResultFixture', 'scripts/lib/storageBenchmark.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function pmssCreatePrivateTempFile($prefix) { return observe('allocate', $GLOBALS['allocated'], 'allocate'); }
 function escapeshellarg($value) {
     // Ordinary cleanup cases keep their original trace; fault cases observe every quoting boundary.

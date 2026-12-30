@@ -47,22 +47,28 @@ PHP));
             foreach ($payloads as $payload) {
                 $cases[] = [$stage, $payload];
                 // Both throwable families must escape unchanged after exactly one output removal.
-                array_push($expected, ...array_fill(0, 2, [null, true,
+                array_push($expected, ...array_fill(0, $stage === 'trim' ? 6 : 2, [null, true,
                     $this->expected('invalid fio JSON', $stage === 'trim' ? ['trim'] : ['trim', ['decode', $payload]])[1]]));
             }
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     [$stage, $payload] = $case;
-    array_push($rows, ...operationFaultRows([$stage => 'parsing fault'], __NAMESPACE__.'\\fioObserve', [$payload]));
+    foreach (\pmssTestingFaultPairs('parsing fault', $stage === 'trim' ? 'pending decode' : null) as [$failure, $pending]) {
+        $GLOBALS['faults'] = [$stage => $failure];
+        if ($stage === 'trim') $GLOBALS['faults']['decode'] = $pending;
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\fioObserve', [$payload]);
+        $rows[] = [$result, $caught === $failure, $events];
+    }
 PHP));
     }
 
     public function testCleanupThrowablesPreventPendingParsingFaults(): void
     {
-        $this->assertSame(array_fill(0, 2, [null, true, $this->expected('fio failed')[1]]),
+        $this->assertSame(array_fill(0, 6, [null, true, $this->expected('fio failed')[1]]),
             $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Arm later parsing faults too: cleanup must remain the first and only observed failure.
-foreach (caseKinds(['unlink' => 'cleanup fault', 'trim' => 'normalization fault', 'decode' => 'decoding fault']) as $kind) {
+foreach (\pmssTestingFaultPairs('cleanup fault', 'pending parsing fault') as [$failure, $pending]) {
+    $GLOBALS['faults'] = ['unlink' => $failure, 'trim' => $pending, 'decode' => $pending];
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\fioObserve', [$valid]);
     $rows[] = [$result, $caught === $GLOBALS['faults']['unlink'], $events];
 }
@@ -118,7 +124,8 @@ PHP));
     /** Intercept scripts/lib/storageBenchmark/fio.php acquisition and parsing; no files or commands run. */
     private function fixture(): string
     {
-        return $this->pmssObservationLibraryFixture('BenchmarkFioCaptureFixture', 'scripts/lib/storageBenchmark/fio.php', 'require_once '
+        return $this->pmssObservationLibraryFixture('BenchmarkFioCaptureFixture', 'scripts/lib/storageBenchmark/fio.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';require_once '
             .var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'.<<<'PHP'
 function pmssCreatePrivateTempFile($prefix) { return observe(['allocate', $prefix], '/fixture/fio.json', 'allocate'); }
 function runCommand($command, $verbose) { return observe(['execute', $command, $verbose], $GLOBALS['rc'], 'execute'); }
