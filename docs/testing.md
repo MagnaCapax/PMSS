@@ -1,5 +1,19 @@
 # Testing Orchestration
 
+The 2026-12-30 DRY survey inventoried 5,824 tracked paths and compared 2,693
+PHP, shell and JavaScript files outside selected bundled trees. Eight significant
+lines with normalized variables found four overlapping three-file windows, all
+in the customer facade fallbacks. Shorter windows, normalized literals and
+function-body comparisons also selected fixture catalogs and iterator setup;
+these fingerprints do not establish equivalent behavior or exclude other duplication.
+Source review reconfirmed [ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md):
+the facades must retain complete-group preflight with the older single-file loader.
+`PanelFacadeLoaderCompatibilityTest::testLegacyLoaderLoadsCompleteGroupsInOrder()`
+also requires the batch API to remain absent. The architectural stop applies;
+no safe, substantial consolidation was established. Runtime LOC delta: 0;
+concepts delta: 0; the DRY goal remains unmet. Only this record changed;
+diff/whitespace review applies, with test execution left to the testing VM/CI.
+
 Eight parser, logging, diagnostic and probe suites share the existing
 `ProcessFixture\operationFaultRows()` / `operationFaultArgumentRows()` helpers
 for sixty faulted invocations. Exception/error order, arguments, strict identity
