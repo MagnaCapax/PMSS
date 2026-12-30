@@ -27,9 +27,13 @@ class SystemdControlChannelRecordFlowTest extends TestCase
             $this->assertSame(0, \pmssSystemdControlChannelCheck($this->capture($results),
                 static function (): int { return 0; }, $this->pmssMakeArrayLogger($logs), 'pmssSystemdControlChannelRecordIo'));
             $this->assertSame(false, is_file(\pmssSystemdControlChannelRecordPath()));
-            $this->assertSame(count($results) === 2 ? [] : [
-                'control channel failed: systemctl_version; starting recovery', 'control channel recovered',
-            ], $logs);
+            if (count($results) === 2) {
+                $this->assertSame([], $logs);
+            } else {
+                $this->assertSame(2, count($logs));
+                $this->assertMatches('/^control channel failed: systemctl_version; rc=1 seconds=\d+\.\d{3} stderr=; starting recovery$/', $logs[0]);
+                $this->assertSame('control channel recovered', $logs[1]);
+            }
         }
     }
 

@@ -59,6 +59,41 @@ is introduced. Hermetic coverage includes record lifecycle, I/O failure,
 write-before-log ordering, cron wiring and all reader grades; it runs on the
 testing machine, with changed-file PHP syntax checks on the devbox.
 
+## Starved-host probe-deadline amendment (2026-12-30, #1485)
+
+The probe return reasons and validation remain unchanged. An optional output
+argument carries the failing capture and its elapsed seconds. The failure log
+now includes the reason, integer return code (or `unknown` for malformed
+evidence), seconds to three decimal places, and the first stderr line, bounded
+to 200 bytes with control characters replaced. Native array/string checks
+prevent malformed captures from invoking object lookup or conversion hooks.
+
+After updating the failure record, a probe ending with rc 124 or 137 consults
+`pmssCheckRtorrentSessionResetHostStarvation()` before the failure log. A nonempty
+verdict logs `repair deferred: <verdict>`, runs no recovery step or further
+probe, retains the record and exits 1. This optional fifth callback defaults
+to the existing helper. Every other return code, including malformed evidence,
+keeps today's recovery sequence without consulting load; healthy runs do not
+consult it either. Both probe deadlines remain 15 seconds: past the 25-second
+bus timeout, a slow bus returns an ordinary error, which still repairs.
+
+The limits and measurement policy are shared with ADR 0396: CPU pressure some
+avg60 at least 40 percent or steal at least 25 percent. Unmeasurable load counts
+as starved. The next 15-minute run probes again and can repair on an error, or
+on a deadline when the host has CPU to spare. There is no deferral cap, second
+probe, changed cron entry or removed restart step.
+
+A real wedge presenting only as a hang on a starved host is not repaired while
+starvation lasts, which can be days. A wedge that keeps the CPU busy itself
+may hold the reading high. The record and the `systemTest` row expose the fault,
+but nothing runs that row on a schedule or raises the fault automatically.
+This tradeoff avoids disruptive repairs on deadline evidence during starvation;
+it does not make logins on a starved host fast. Judge the effect by `pam_systemd`
+activation timeouts or login time: fewer restart lines only shows the change ran.
+Hermetic tests cover both probe deadlines, record-before-verdict-before-log
+ordering, unchanged error recovery, malformed captures and the real default
+callback. They run on the testing machine; devbox checks remain static only.
+
 ## References
 - Issue #1078
 - `etc/seedbox/config/root.cron`

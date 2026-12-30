@@ -25,7 +25,8 @@ class SystemdControlChannelTest extends TestCase
             ['rc' => 0, 'stdout' => ''],
         ], $commands);
         $this->assertSame(0, \pmssSystemdControlChannelCheck($capture,
-            self::pmssMakeCallbacks(['step' => 0], $steps)['step'], $this->pmssMakeArrayLogger($logs)));
+            self::pmssMakeCallbacks(['step' => 0], $steps)['step'], $this->pmssMakeArrayLogger($logs), null,
+            static function (): string { throw new \RuntimeException('healthy channel must not read load'); }));
         $this->assertSame([['systemctl show --property=Version', 15], ['loginctl list-sessions', 15]], $commands);
         $this->assertSame([], $steps);
         $this->assertSame([], $logs);
