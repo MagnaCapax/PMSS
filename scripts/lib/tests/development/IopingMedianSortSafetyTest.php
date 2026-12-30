@@ -45,9 +45,12 @@ PHP));
 
     public function testEmptyAndInvalidSamplesRefuseBeforeSorting(): void
     {
-        $this->assertSame(array_fill(0, 7, [null, true, []]), $this->pmssRunCaseRowsFixture(
+        $this->assertSame(array_fill(0, 21, [null, true, []]), $this->pmssRunCaseRowsFixture(
             $this->fixture(), [[], [null], [true], ['bad', 1, 2], [1, INF], [1, 2, NAN], [1, [], 2]], <<<'PHP'
-    $rows[] = medianObserve($case, true, 'sorted');
+    foreach ([null, new \RuntimeException('pending sort'), new \Error('pending sort')] as $pending) {
+        $GLOBALS['faults'] = ['sort' => $pending];
+        $rows[] = medianObserve($case, true, 'sorted');
+    }
 PHP));
     }
 

@@ -50,14 +50,21 @@ PHP));
 
     public function testEarlyRefusalsAndBareDurationsKeepTheirExtractionBypass(): void
     {
-        $this->assertSame([[[], null, null, null, null, 0.0, 42.0], 0],
+        $this->assertSame(array_fill(0, 3, [[[], null, null, null, null, 0.0, 42.0], 0]),
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $matchResult = false;
-echo json_encode([[
-    pmssIopingSamplesMsFromOutput("time=1 ms\0"), pmssSystemdTimeSpanUsec("1s\0"),
-    pmssSystemdTimeSpanUsec(''), pmssSystemdTimeSpanUsec('infinity'), pmssSystemdTimeSpanUsec('invalid'),
-    pmssSystemdTimeSpanUsec('0'), pmssSystemdTimeSpanUsec(' 42 '),
-], $calls], JSON_PRESERVE_ZERO_FRACTION);
+$rows = [];
+foreach ([null, new \RuntimeException('pending extraction'), new \Error('pending extraction')] as $pending) {
+    // Early refusals and bare durations must not reach an extraction that would throw.
+    $GLOBALS['faults'] = ['extract' => $pending];
+    $calls = 0;
+    $rows[] = [[
+        pmssIopingSamplesMsFromOutput("time=1 ms\0"), pmssSystemdTimeSpanUsec("1s\0"),
+        pmssSystemdTimeSpanUsec(''), pmssSystemdTimeSpanUsec('infinity'), pmssSystemdTimeSpanUsec('invalid'),
+        pmssSystemdTimeSpanUsec('0'), pmssSystemdTimeSpanUsec(' 42 '),
+    ], $calls];
+}
+echo json_encode($rows, JSON_PRESERVE_ZERO_FRACTION);
 PHP));
     }
 
