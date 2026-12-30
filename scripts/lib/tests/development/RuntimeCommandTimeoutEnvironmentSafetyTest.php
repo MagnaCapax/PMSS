@@ -15,12 +15,11 @@ class RuntimeCommandTimeoutEnvironmentSafetyTest extends LibraryFixtureTestCase
             $this->fixture().TextContainerTestCase::pmssTextContainerRowsSource('900', <<<'PHP'
     foreach (array_merge([null, true, 0, 1, -1, 0.0, 1.5, INF, -INF, NAN], $containers) as $key => $prior) {
         [$result, $error] = run($prior, [true, true]);
-        $unchanged = $GLOBALS['active'] === $prior
-            || (is_float($prior) && is_nan($prior) && is_nan($GLOBALS['active']));
         if ($result !== null || !$error instanceof \RuntimeException
             || $error->getMessage() !== 'Unable to read command timeout override'
             || $GLOBALS['events'] !== [['get', 'PMSS_COMMAND_TIMEOUT']] || $GLOBALS['writes'] !== 0
-            || !$unchanged || !is_resource($stream) || ftell($stream) !== 0) $rows[] = $key;
+            || !($GLOBALS['active'] === $prior || (is_float($prior) && is_nan($prior) && is_nan($GLOBALS['active'])))
+            || !is_resource($stream) || ftell($stream) !== 0) $rows[] = $key;
     }
 PHP)));
     }
@@ -100,8 +99,7 @@ function putenv($assignment) {
     if ($GLOBALS['phase'] === ($index === 0 ? 'install' : 'restore')) throw $GLOBALS['fault'];
     $result = $GLOBALS['statuses'][$index];
     if ($result === true) {
-        $pair = explode('=', $assignment, 2);
-        $GLOBALS['active'] = $pair[1] ?? false;
+        $GLOBALS['active'] = explode('=', $assignment, 2)[1] ?? false;
     }
     return $result;
 }

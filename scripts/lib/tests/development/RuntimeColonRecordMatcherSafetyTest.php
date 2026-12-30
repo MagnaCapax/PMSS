@@ -71,9 +71,9 @@ PHP)));
     public function testObservationThrowablesKeepTheirIdentityAndStopLaterReads(): void
     {
         // Both throwable families must stop at the same observation without being normalized.
-        $read = ['read', '/fixture/records', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES];
         $expected = [];
-        foreach ([['match'], ['match', 'probe'], ['match', 'probe', $read]] as $events) {
+        foreach ([['match'], ['match', 'probe'], ['match', 'probe',
+            ['read', '/fixture/records', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES]]] as $events) {
             foreach ([0, 1] as $kind) $expected[] = [null, true, $events];
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'

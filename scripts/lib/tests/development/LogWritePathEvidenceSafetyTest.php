@@ -64,8 +64,7 @@ foreach ([['/fixture/events.log', '/fixture/events.log', '/fixture'],
     ['events.log', 'events.log', '.'], ['./events.log', './events.log', '.'],
     ['/events.log', '/events.log', '/']] as [$path, $trimmed, $parent]) {
     $paths = [];
-    $observation = operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', [$path]);
-    if ($observation !== [true, ['match', 'segments', 'target', 'directory', 'link']]
+    if (operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', [$path]) !== [true, ['match', 'segments', 'target', 'directory', 'link']]
         || $paths !== [$trimmed, $trimmed, $parent, $parent] || $matched !== $path) $rows[] = $path;
 }
 PHP);

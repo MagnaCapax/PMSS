@@ -51,8 +51,8 @@ foreach ([false, '', '0', '/fixture/bin', '/fixture/with space', "/fixture/quote
         ' A=1 B=0 apt-get update' => ' A=1 B=0 exec apt-get update',
         'A=1 apt-get update | cat' => 'A=1 apt-get update | cat',
         'apt-get update' => 'exec apt-get update', 'PATH=/existing apt-get update' => 'PATH=/existing exec apt-get update'] as $command => $body) {
-        $exports = (strpos($command, 'PATH=') === false ? $prefix : '').environment();
-        if (pmssCommandBashInvocation($command) !== expected($body, $exports)) $rows[] = [$path, $command];
+        if (pmssCommandBashInvocation($command) !== expected($body,
+            (strpos($command, 'PATH=') === false ? $prefix : '').environment())) $rows[] = [$path, $command];
     }
     if (pmssCommandBashInvocation('printf ok') !== expected('printf ok', rtrim($prefix))) $rows[] = $path;
 }

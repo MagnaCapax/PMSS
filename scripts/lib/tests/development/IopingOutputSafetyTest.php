@@ -28,16 +28,15 @@ class IopingOutputSafetyTest extends LibraryFixtureTestCase
 
     public function testSamplesPreserveOrderUnitsAndDenseKeys(): void
     {
-        $raw = "4 KiB time=125 us\n4 KiB time=1.25ms\n4 KiB time = 0.5 S\n4 KiB time=0 ms\ntime=.5 ms\ntime=1. ms\n";
-        $this->assertSame([0.125, 1.25, 500.0, 0.0, 0.5, 1.0], \pmssIopingSamplesMsFromOutput($raw));
+        $this->assertSame([0.125, 1.25, 500.0, 0.0, 0.5, 1.0], \pmssIopingSamplesMsFromOutput(
+            "4 KiB time=125 us\n4 KiB time=1.25ms\n4 KiB time = 0.5 S\n4 KiB time=0 ms\ntime=.5 ms\ntime=1. ms\n"));
         $this->assertSame([], \pmssIopingSamplesMsFromOutput($this->summary('1.5 ms')));
     }
 
     public function testSamplesSkipInvalidValuesWithoutDiscardingValidNeighbours(): void
     {
         foreach (['', '.', '1..2', '1.2.3', '-1', 'NaN', 'INF', '1e3', str_repeat('9', 400)] as $value) {
-            $raw = "time=1 ms\ntime={$value} ms\ntime=3 ms\n";
-            $this->assertSame([1.0, 3.0], \pmssIopingSamplesMsFromOutput($raw), $value);
+            $this->assertSame([1.0, 3.0], \pmssIopingSamplesMsFromOutput("time=1 ms\ntime={$value} ms\ntime=3 ms\n"), $value);
         }
         $this->assertSame([2.0], \pmssIopingSamplesMsFromOutput('time='.str_repeat('9', 306)." s\ntime=2 ms"));
         $this->assertSame([], \pmssIopingSamplesMsFromOutput('time=1..2 ms'));
