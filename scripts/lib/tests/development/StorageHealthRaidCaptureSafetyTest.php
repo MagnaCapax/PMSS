@@ -3,11 +3,12 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class StorageHealthRaidCaptureSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedContainersCannotInspectOffsetsOrCertifyFindings(): void
     {
         $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
@@ -87,10 +88,8 @@ PHP, '[$entries, json_encode($entries)]', '')));
 
     public function testMatcherThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(array_column(operationFaultArgumentRows(['match' => 'matcher fault'],
-    __NAMESPACE__.'\\parseObserve', [['bitmap'], ['members'], ['array'], ['activity']]), 1));
-PHP));
+        $this->pmssAssertFaultIdentity($this->fixture(), 8, ['match' => 'matcher fault'],
+            "__NAMESPACE__.'\\\\parseObserve'", "[['bitmap'], ['members'], ['array'], ['activity']]");
     }
 
     /** Intercept scripts/lib/storageHealth/raidParse.php matching beside native parsing dependencies. */

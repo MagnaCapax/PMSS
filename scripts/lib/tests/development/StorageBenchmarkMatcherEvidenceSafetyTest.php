@@ -2,7 +2,7 @@
 /** Verify storage benchmark matcher evidence without host probes or benchmark execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
@@ -10,6 +10,7 @@ require_once __DIR__.'/../../storageBenchmark.php';
 
 class StorageBenchmarkMatcherEvidenceSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testUnknownNoMatchEvidenceStopsAllThreePathBoundaries(): void
     {
         $values = [false, null, true, '0', '1', 0.0, 1.0, -1, 2, [], [0]];
@@ -66,10 +67,8 @@ PHP, '[$rows, $valid], JSON_PRESERVE_ZERO_FRACTION', '$rows = $valid = [];')));
 
     public function testMatcherThrowablesRetainTheirIdentityAcrossEveryBoundary(): void
     {
-        $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(array_column(operationFaultArgumentRows(['match' => 'matcher fault'],
-    static function ($function, $arguments) { return (__NAMESPACE__.'\\'.$function)(...$arguments); }, calls()), 1));
-PHP));
+        $this->pmssAssertFaultIdentity($this->fixture(), 8, ['match' => 'matcher fault'],
+            'static function ($function, $arguments) { return (__NAMESPACE__.\'\\\\\'.$function)(...$arguments); }', 'calls()');
     }
 
     private function refusals(string $path = '/fixture'): array

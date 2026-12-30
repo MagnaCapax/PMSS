@@ -2,13 +2,13 @@
 /** Verify log text replacement evidence without host I/O or object conversion. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
 final class LogTextReplacementSafetyTest extends LibraryFixtureTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedScalarResultsKeepExistingFallbacks(): void
     {
         $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
@@ -70,12 +70,12 @@ PHP)));
 
     public function testReplacementThrowablesPropagateUnchanged(): void
     {
-        $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(array_column(operationFaultArgumentRows(['replace' => 'replacement fault'], 'call_user_func', [
+        $this->pmssAssertFaultIdentity($this->fixture(), 8, ['replace' => 'replacement fault'], "'call_user_func'", <<<'PHP'
+[
     [__NAMESPACE__.'\\pmssLogWhitespaceCollapse', 'raw'], [__NAMESPACE__.'\\pmssLogControlCharactersReplace', 'raw'],
     [__NAMESPACE__.'\\pmssLogLineCompact', 'raw'], [__NAMESPACE__.'\\pmssSnapshotWarnToken', 'raw'],
-]), 1));
-PHP));
+]
+PHP);
     }
 
     public function testWarningCompositionRetainsNativeBytesAndFailureFallbacks(): void

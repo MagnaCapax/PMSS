@@ -2,12 +2,12 @@
 /** Verify storage-health matcher evidence without commands, devices or host observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class StorageHealthMatcherEvidenceSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedStatusesCannotCertifyCapturedMeasurementsOrArrays(): void
     {
         $this->assertSame(array_fill(0, 30, [null, [], null]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
@@ -77,10 +77,8 @@ PHP));
 
     public function testMatcherThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(array_column(operationFaultArgumentRows(['match' => 'matcher fault'],
-    __NAMESPACE__.'\\parseObserve', [['temperature'], ['array'], ['bitmap']]), 1));
-PHP));
+        $this->pmssAssertFaultIdentity($this->fixture(), 6, ['match' => 'matcher fault'],
+            "__NAMESPACE__.'\\\\parseObserve'", "[['temperature'], ['array'], ['bitmap']]");
     }
 
     /** Intercept scripts/lib/storageHealth/deviceParse.php and raidParse.php matching only. */

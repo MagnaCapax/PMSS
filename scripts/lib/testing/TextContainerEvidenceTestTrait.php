@@ -13,6 +13,15 @@ trait TextContainerEvidenceTestTrait
         $this->assertSame([], $this->pmssRunInlinePhpJson($setup.FunctionObservationTestCase::pmssObservationRowsSource($scenario)));
     }
 
+    /** Keep explicit case counts and child expressions local; require exact identity for every injected fault. */
+    protected function pmssAssertFaultIdentity(string $setup, int $count, array $messages,
+        string $operation, string $arguments): void
+    {
+        $this->assertSame(array_fill(0, $count, true), $this->pmssRunInlinePhpJson(
+            $setup.'echo json_encode(array_column(operationFaultArgumentRows('
+            .var_export($messages, true).', '.$operation.', '.$arguments.'), 1));'));
+    }
+
     /** Scenarios append failed cases to callback-local rows; setup and warning policy remain caller-owned. */
     protected function pmssAssertTextContainerEvidence(string $setup, string $text, string $scenario): void
     {

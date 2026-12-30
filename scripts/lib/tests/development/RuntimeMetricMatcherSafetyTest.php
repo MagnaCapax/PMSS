@@ -3,11 +3,12 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class RuntimeMetricMatcherSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testOnlyNativeSummaryMatchCanPublishAnAverage(): void
     {
         $this->assertSame(array_fill(0, 33, null), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
@@ -84,13 +85,13 @@ PHP));
 
     public function testMatcherThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(array_column(operationFaultArgumentRows(['match' => 'matcher fault'], 'call_user_func_array', [
+        $this->pmssAssertFaultIdentity($this->fixture(), 6, ['match' => 'matcher fault'], "'call_user_func_array'", <<<'PHP'
+[
     [__NAMESPACE__.'\\pmssIopingSamplesMsFromOutput', ['time=1 ms']],
     [__NAMESPACE__.'\\pmssSystemdTimeSpanUsec', ['1s']],
     [__NAMESPACE__.'\\pmssIopingAverageMsFromOutput', ['min/avg/max/mdev = 0 ms / 1 ms / 2 ms / 0 ms']],
-]), 1));
-PHP));
+]
+PHP);
     }
 
     /** Intercept extraction in scripts/lib/runtime/ioping.php and systemdProperties.php. */

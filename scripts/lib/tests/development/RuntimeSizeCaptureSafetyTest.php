@@ -3,11 +3,12 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class RuntimeSizeCaptureSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedCaptureContainersAndMissingFieldsRemainUnavailable(): void
     {
         $this->assertSame(array_fill(0, 12, null), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
@@ -83,10 +84,8 @@ PHP, '[$rows, array_map(__NAMESPACE__.\'\\\\pmssParseSizeToMiB\',
 
     public function testMatcherThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(array_column(operationFaultRows(['match' => 'matcher fault'],
-    __NAMESPACE__.'\\pmssParseSizeToBytes', ['1M']), 1));
-PHP));
+        $this->pmssAssertFaultIdentity($this->fixture(), 2, ['match' => 'matcher fault'],
+            "__NAMESPACE__.'\\\\pmssParseSizeToBytes'", "[['1M']]");
     }
 
     /** Replace captures after native success; preserve the real parser and warning promotion. */
@@ -98,6 +97,6 @@ $captures = null;
 PHP
             .\pmssTestingMatcherCaptureSource('$GLOBALS[\'override\']',
                 'fault(\'match\');')
-        , ['fault', 'operationFaultRows']);
+        , ['fault', 'operationFaultArgumentRows']);
     }
 }

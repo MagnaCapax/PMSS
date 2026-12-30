@@ -2,13 +2,13 @@
 /** Guard SMART health and NVMe temperature captures with hermetic matcher observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class StorageHealthDeviceCaptureSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** A native match result cannot authorize offsets on a non-array capture container. */
     public function testMalformedContainersCannotInspectOffsetsOrCertifyHealthOrTemperature(): void
     {
@@ -84,10 +84,8 @@ PHP, '[$smart, $rows, $units]')));
     /** Guards must not wrap or replace exceptions thrown by the observation boundary. */
     public function testMatcherThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame(array_fill(0, 4, true), $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(array_column(operationFaultArgumentRows(['match' => 'matcher fault'],
-    __NAMESPACE__.'\\parseObserve', [['smart'], ['nvme']]), 1));
-PHP));
+        $this->pmssAssertFaultIdentity($this->fixture(), 4, ['match' => 'matcher fault'],
+            "__NAMESPACE__.'\\\\parseObserve'", "[['smart'], ['nvme']]");
     }
 
     /** Intercept scripts/lib/storageHealth/deviceParse.php matching without commands or device access. */
