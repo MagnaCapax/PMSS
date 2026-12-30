@@ -737,6 +737,12 @@ substantial consolidation was established before the context stop. The goal
 remains unmet; runtime LOC delta 0; concepts delta 0. Only this record changes;
 documentation whitespace review applies, with tests left to the testing VM/CI.
 
+The 2026-12-30 scan inventoried 5,824 tracked paths and selected 3,986 sources (PHP/shell/JavaScript, PHP prefix or shebang).
+Variable-normalized six-significant-line windows (170-byte minimum) found six overlapping three-file runtime groups, all in these
+facades, outside selected bundled/test/testing trees. Source and legacy-loader test review reconfirmed the delivery/absent-batch-API contract.
+Architectural stop: consolidation unmet; cumulative runtime LOC delta 0; concepts delta 0. Only this record changes; no symbols change.
+Documentation diff/whitespace review applies; tests stay on CI/the testing VM. Fingerprints do not establish equivalence or exclude duplication.
+
 ## References
 
 - #1254
