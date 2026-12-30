@@ -9,12 +9,17 @@ final class LogDirectoryEvidenceSafetyTest extends InputObservationTestCase
 {
     public function testNativeOutcomesRetainCreationAndConcurrentRecovery(): void
     {
+        foreach ([null, \RuntimeException::class, \Error::class] as $pendingKind)
         $this->assertSame([[true, null, ['segments', 'initial']],
             [true, null, ['segments', 'initial', 'create']],
             [true, null, ['segments', 'initial', 'create', 'recheck']],
-            [false, 'create', ['segments', 'initial', 'create', 'recheck']]], $this->runRows(<<<'PHP'
+            [false, 'create', ['segments', 'initial', 'create', 'recheck']]], $this->runRows('$pendingKind = '.var_export($pendingKind, true).';'.<<<'PHP'
 foreach ([[true, false, false], [false, true, false], [false, false, true], [false, false, false]] as $signals) {
     $results = array_combine(['initial', 'create', 'recheck'], $signals);
+    // A native success must skip every remaining directory observation.
+    $first = array_search(true, $signals, true);
+    $pending = $pendingKind === null ? null : new $pendingKind('pending directory fault');
+    $faults = $first === false ? [] : array_fill_keys(array_slice(['initial', 'create', 'recheck'], $first + 1), $pending);
     $rows[] = prepareObserve();
 }
 PHP));
@@ -47,15 +52,20 @@ PHP));
 
     public function testPathPolicyAndCreationArgumentsRemainUnchanged(): void
     {
+        foreach ([null, \RuntimeException::class, \Error::class] as $pendingKind)
         $this->assertSame([[false, 'unsafe', []], [false, 'unsafe', ['segments']], [true, null, []],
             [true, null, ['segments', 'initial', 'create']],
             [['segments', '/fixture/log', true, true, false, true], ['initial', '/fixture/log'],
-                ['create', '/fixture/log', 0700, true]]], $this->runRows(<<<'PHP'
+                ['create', '/fixture/log', 0700, true]]], $this->runRows('$pendingKind = '.var_export($pendingKind, true).';'.<<<'PHP'
+$pending = $pendingKind === null ? null : new $pendingKind('pending directory fault');
+$faults = array_fill_keys(['segments', 'initial', 'create', 'recheck'], $pending);
 $rows[] = prepareObserve('');
 $safe = false;
+unset($faults['segments']);
 $rows[] = prepareObserve();
 $rows[] = prepareObserve('.');
 $safe = true;
+$faults = ['recheck' => $pending];
 $results = ['initial' => false, 'create' => true, 'recheck' => false];
 $rows[] = prepareObserve('/fixture/log', 0700, true);
 $rows[] = $probes;
@@ -67,11 +77,19 @@ PHP));
         $expected = $events = [];
         foreach (['segments', 'initial', 'create', 'recheck'] as $phase) {
             $events[] = $phase;
-            foreach ([0, 1] as $kind) $expected[] = [null, true, $events];
+            array_push($expected, ...array_fill(0, 6, [null, true, $events, null]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(operationFaultRows(array_fill_keys(['segments', 'initial', 'create', 'recheck'],
-    'directory observation fault'), __NAMESPACE__.'\\prepareObserve'));
+        $this->assertSame($expected, $this->runRows(<<<'PHP'
+$phases = ['segments', 'initial', 'create', 'recheck'];
+foreach ($phases as $index => $phase)
+foreach ([new \RuntimeException('directory observation fault'), new \Error('directory observation fault')] as $failure)
+foreach ([null, new \RuntimeException('pending directory fault'), new \Error('pending directory fault')] as $pending) {
+    $faults = [$phase => $failure] + array_fill_keys(array_slice($phases, $index + 1), $pending);
+    $directoryReads = 0;
+    $error = 'stale';
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssLogWriteDirectoryPrepare', ['/fixture/log', 0755, &$error]);
+    $rows[] = [$result, $caught === $failure, $events, $error];
+}
 PHP));
     }
 
@@ -109,6 +127,6 @@ function prepareObserve($path = '/fixture/log', $mode = 0755, $allowFile = false
     return [$result, $error, $events];
 }
 PHP
-            , ['observe', 'operationObserve', 'operationFaultRows']);
+            , ['observe', 'operationObserve', 'operationCaptureObserve']);
     }
 }
