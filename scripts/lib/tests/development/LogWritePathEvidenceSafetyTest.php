@@ -13,8 +13,7 @@ final class LogWritePathEvidenceSafetyTest extends InputObservationTestCase
         $this->assertSame(array_fill(0, 13, [false, ['match']]),
             $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Only integer zero proves absence of forbidden bytes, even for an otherwise valid path.
-foreach ([false, null, true, 1, 2, -1, '0', '1', 0.0, 1.0, [], [0], new \stdClass()] as $value) {
-    $results['match'] = $value;
+foreach ([false, null, true, 1, 2, -1, '0', '1', 0.0, 1.0, [], [0], new \stdClass()] as $results['match']) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);
 }
 PHP)));

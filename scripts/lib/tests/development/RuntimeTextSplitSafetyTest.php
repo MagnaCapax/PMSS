@@ -31,10 +31,9 @@ PHP)));
     {
         $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
             $this->fixture().TextContainerTestCase::pmssTextContainerSource('first', <<<'PHP'
-    foreach ($containers as $value) {
+    foreach ($containers as $GLOBALS['splitResult']) {
         // Arrays are the accepted split result; this case targets all other containers.
-        if (is_array($value)) continue;
-        $GLOBALS['splitResult'] = $value;
+        if (is_array($GLOBALS['splitResult'])) continue;
         if (pmssTextLines('first') !== [] || pmssConfigLineColumns('first') !== []) return false;
     }
     return ftell($stream) === 0;

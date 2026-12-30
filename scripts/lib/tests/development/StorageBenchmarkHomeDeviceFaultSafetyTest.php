@@ -41,8 +41,7 @@ class StorageBenchmarkHomeDeviceFaultSafetyTest extends FunctionObservationTestC
         $expected = [];
         foreach ([false, true] as $explicit) {
             foreach ([[false, 'raid0', false], [true, 'raid0', false], [true, 'linear', false],
-                [true, 'raid10', false], [true, 'raid10', '0002'], [true, 'raid0', '0']] as $case) {
-                [$directory, $level, $degraded] = $case;
+                [true, 'raid10', false], [true, 'raid10', '0002'], [true, 'raid0', '0']] as [$directory, $level, $degraded]) {
                 $entry = ['device' => '/dev/mapper/fixture', 'rota' => 0, 'size' => 1048576, 'mode' => 'home-device'];
                 $end = !$directory ? 'directory' : ($degraded === false ? 'exists' : 'degraded');
                 if ($directory && $level === 'raid10' && $degraded === false) {
@@ -57,8 +56,7 @@ class StorageBenchmarkHomeDeviceFaultSafetyTest extends FunctionObservationTestC
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().self::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, true] as $explicit) {
     foreach ([[false, 'raid0', false], [true, 'raid0', false], [true, 'linear', false],
-        [true, 'raid10', false], [true, 'raid10', '0002'], [true, 'raid0', '0']] as $case) {
-        [$directory, $level, $degraded] = $case;
+        [true, 'raid10', false], [true, 'raid10', '0002'], [true, 'raid0', '0']] as [$directory, $level, $degraded]) {
         caseStart([], null);
         $rows[] = operationObserve(__NAMESPACE__.'\\resolve');
     }

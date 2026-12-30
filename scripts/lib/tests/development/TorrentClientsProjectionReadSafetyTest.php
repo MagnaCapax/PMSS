@@ -48,7 +48,6 @@ foreach ([false, 0, 65536, 65537] as $size) {
     foreach ([65535, 65536, 65537, 131072] as $bytes) {
         foreach (['pmssConfigureTorrentClientProjectionRead', 'pmssConfigureTorrentClientVersionsAvailable',
             'pmssConfigureTorrentClientVersionsRead', 'pmssConfigureTorrentClientNotInstalledRead'] as $reader) {
-            $GLOBALS['size'] = $size;
             // Whitespace padding keeps the JSON valid on both sides of the byte boundary.
             $GLOBALS['raw'] = $base.str_repeat(' ', $bytes - strlen($base));
             $rows[] = array_merge([$size, $bytes, $reader],
@@ -77,7 +76,6 @@ PHP)) as [$size, $bytes, $reader, $result, $events]) {
         $this->assertSame(array_fill(0, 12, []), $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, '', '{', 'null', 'false', '1', '"text"', '{}', '{"versions":null}',
     '{"versions":false}', '{"versions":"invalid"}', '{"versions":[]}'] as $raw) {
-    $GLOBALS['raw'] = $raw;
     $rows[] = pmssConfigureTorrentClientVersionsRead('/fixture/catalog');
 }
 PHP)));

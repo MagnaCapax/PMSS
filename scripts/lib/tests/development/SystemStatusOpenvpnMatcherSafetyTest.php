@@ -14,34 +14,30 @@ class SystemStatusOpenvpnMatcherSafetyTest extends FunctionObservationTestCase
 
     public function testSuccessfulMatchesStillRequireTextCaptureRows(): void
     {
-        $rows = $this->observe($this->pmssObservationRowsSource(<<<'PHP'
+        foreach ($this->observe($this->pmssObservationRowsSource(<<<'PHP'
 foreach ([null, false, 0, 1, 1.0, '', '12', [], [0 => 'match'], [1 => null],
-    [1 => false], [1 => 0], [1 => 1.0], [1 => []], [1 => ['inactive']]] as $captures) {
-    $GLOBALS['captureOverride'] = $captures;
+    [1 => false], [1 => 0], [1 => 1.0], [1 => []], [1 => ['inactive']]] as $GLOBALS['captureOverride']) {
     foreach ($properties as $target) $rows[] = [$target, collect($target)];
 }
 PHP)
-        );
-        foreach ($rows as [$target, $row]) $this->assertSame($this->unavailable($target), $row, $target);
+        ) as [$target, $row]) $this->assertSame($this->unavailable($target), $row, $target);
     }
 
     public function testMalformedMatchStatusesCannotAuthorizePlausibleCaptures(): void
     {
-        $rows = $this->observe($this->pmssObservationRowsSource(<<<'PHP'
+        foreach ($this->observe($this->pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, true, 0, -1, 2, 1.0, '1', '', [], [1], INF, NAN] as $evidence) {
     foreach ($properties as $target) $rows[] = [$target, collect($target, $evidence)];
 }
 PHP)
-        );
-        foreach ($rows as [$target, $row]) $this->assertSame($this->unavailable($target), $row, $target);
+        ) as [$target, $row]) $this->assertSame($this->unavailable($target), $row, $target);
     }
 
     public function testContainersNeverConvertOrConsumeBorrowedStreams(): void
     {
         $this->assertSame([true, true, false, 0, 0, 0], $this->observe(TextContainerTestCase::pmssTextContainerSource('inactive', <<<'PHP'
     foreach ($containers as $value) {
-        foreach ([$value, [1 => $value]] as $captures) {
-            $GLOBALS['captureOverride'] = $captures;
+        foreach ([$value, [1 => $value]] as $GLOBALS['captureOverride']) {
             foreach ($properties as $target) {
                 if (collect($target) !== collect($target, 0)) return false;
             }

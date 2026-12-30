@@ -71,9 +71,8 @@ PHP)));
                 [null, true, $events, array_merge($events, self::CLEANUP)]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
-foreach ($GLOBALS['signals'] as $name => $signal) {
+foreach ($GLOBALS['signals'] as $name => $GLOBALS['selectedSignal']) {
     foreach ($malformed as $registered) {
-        $GLOBALS['selectedSignal'] = $signal;
         $GLOBALS['shutdown'] = null;
         [$result, $caught, $before] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkRunFileTests',
                 ['/fixture', '/fixture/log', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', 500, 30]);
