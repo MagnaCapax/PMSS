@@ -73,7 +73,6 @@ PHP
             array_push($expected, ...array_fill(0, $keys === [] ? 1 : 2, [$result, true, false, $events, $launch, $input]));
         }
         $script .= \pmssTestingProcessKeyedRowsSource($cases, <<<'PHP'
-    $GLOBALS['case'] = $case;
     $GLOBALS['input'] = null;
     $rows[] = array_merge(operationTrace(__NAMESPACE__.'\\pmssToggleAppQuiAccountCommand',
         ['/fixture/qui binary', '/fixture/qui config', 'fixtur01', 'fixture-service-secret', 'create-user']), [$GLOBALS['launch'], $GLOBALS['input']]);

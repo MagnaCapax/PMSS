@@ -92,7 +92,6 @@ PHP
 foreach ($inputs as $target => $cases) {
     foreach ($cases as $case => $stages) {
         foreach (caseKinds($stages, true, ' fault') as $kind) {
-            $GLOBALS['target'] = $target; $GLOBALS['case'] = $case;
             $GLOBALS['opened'] = []; $GLOBALS['notices'] = [];
             $GLOBALS['attempt'] = 0;
             $work = static function (): bool {

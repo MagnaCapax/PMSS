@@ -101,9 +101,7 @@ function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS[
 PHP
             , ['observe', 'releaseThenObserve']), $cases, <<<'PHP'
     [$case, $phase, $kind, $close] = $case;
-    $GLOBALS['case'] = $case;
     $GLOBALS['events'] = $GLOBALS['handles'] = $GLOBALS['faults'] = [];
-    $GLOBALS['close'] = $close;
     $GLOBALS['reads'] = 0;
     $GLOBALS['chunks'] = ['empty' => [], 'empty-chunk' => [''], 'read-false' => [false],
         'partial-read-false' => ['raw', false], 'cap' => ['123456789']][$case] ?? ["raw\0"];

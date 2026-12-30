@@ -39,7 +39,6 @@ $cases = array_merge(array_keys($ordinary), ['mode', 'lock', 'stat', 'rewind', '
     'truncate', 'flush', 'config', 'native', 'signal', 'unlock', 'close', 'config+close', 'unlock+close']);
 foreach ($cases as $case) {
     foreach (caseFaultKinds($case, array_keys($ordinary)) as $kind) {
-        $GLOBALS['case'] = $case;
         $GLOBALS['opened'] = $GLOBALS['mode'] = null;
         $GLOBALS['payloads'] = [];
         $GLOBALS['previous'] = $case === 'deferred' ? "99999\n1\nprior\n" : "0\n0\nprior\n";

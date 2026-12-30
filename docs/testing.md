@@ -33,6 +33,9 @@ modifies the accumulator.
 Five CLI, TTY, benchmark and nginx-reader suites bind top-level scenario variables
 directly to shim globals, removing nine duplicate publications. Callback-local
 publications remain explicit. Devbox checks PHP syntax; tests stay on the testing VM/CI.
+Variables assigned at child top level already share storage with their `$GLOBALS`
+entries; cleanup scenarios need no copy back after case traversal or destructuring.
+Keep explicit publication inside functions and callbacks, which have local scope.
 
 Five descriptor, stream-write, systemd and device-probe suites also bind cases
 directly to shim globals, removing nine staging assignments in top-level and

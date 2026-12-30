@@ -72,7 +72,6 @@ PHP
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$case, $written, $stages] = $case;
     foreach (caseKinds($stages, true, ' fault') as $kind) {
-        $GLOBALS['case'] = $case; $GLOBALS['written'] = $written;
         $GLOBALS['bytes'] = $GLOBALS['openArgs'] = $GLOBALS['chmodArgs'] = null;
         // Detect leaks before fixture cleanup; no real marker or network is touched.
         [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssUsageAlertsPreferenceApply',
