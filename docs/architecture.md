@@ -113,19 +113,19 @@ Keep the canonical installer/update details under `docs/install.md` and
   Only this survey record changed; diff/whitespace review applies, with test
   execution left to the testing VM/CI. Cooling and protected harness files remain
   unchanged.
-- The 2026-12-30 mode-4 DRY inventory examined 5,824 tracked paths and selected
-  2,702 source candidates outside selected bundled trees by PHP/shell/JavaScript
-  extension, PHP prefix or PHP/shell shebang: 1,215 runtime/support and 1,487 tests.
-  Seven-significant-line windows (variable/function-name normalization,
-  200-byte minimum) found four overlapping matches in one three-file group:
-  `statsHelpers.php`, `storageHealthNotice.php` and `webCgroupMemoryStatus.php`.
-  ADR 0322 requires these independently delivered facades to retain their local
-  preflights until the delivery baseline guarantees the batch loader.
-  Function-body and shorter-window comparisons also supplied fixture candidates;
-  reviewed stream fixtures already share helpers or retain different release,
-  fault and ownership observations. No safe, substantial consolidation was
-  established; the safety-uncertainty stop applies. Runtime LOC and concepts deltas: 0.
-  These fingerprints do not exclude other duplication; consolidation remains unmet.
+- The 2026-12-30 mode-4 DRY resurvey inventoried 5,827 tracked paths. A
+  PHP/shell pass compared 2,645 sources outside selected bundled/harness trees;
+  a separate runtime/support pass included 1,151 sources selected by extension,
+  PHP prefix or shebang, including JavaScript, CSS and extensionless commands.
+  Four-significant-line windows (variable normalization, 100-byte minimum)
+  found ten overlapping three-file groups: facade preflights, recursive-iterator
+  setup and account-local process cleanup. Matching fragments alone do not
+  establish interchangeable operations. Restart-audit fixture review retained
+  distinct stream registration, callback timing and closure observations.
+  Direct name searches find 111–280 development test files per fixture base
+  for four existing bases, exceeding the lane's 100-selected-test limit.
+  No safe, substantial consolidation was established; the safety-uncertainty
+  stop applies. Runtime LOC and concepts deltas: 0; consolidation remains unmet.
   Only this record changed; diff/whitespace review applies, with tests left to CI/the testing VM.
 - A further 2026-12-22 mode-3 survey ranked tracked runtime PHP sizes beyond
   recent candidates and inspected critical-config backups, traffic reporting,
