@@ -46,6 +46,11 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- Directory assurance and complete-write safety suites cover pending exceptions
+  and errors beyond terminal directory observations and invalid write selectors.
+  Directory probe/creation faults retain exact throwable identity and event
+  prefixes. Runtime LOC and concepts deltas are 0; runtime behavior is unchanged
+  (ADR 0167). Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
 - `RuntimeLockPathMetadataSafetyTest` exercises acquisition with the real inode
   matcher under metadata and close faults, including both contention policies
   and blocking modes. It checks exact throwable precedence, `busy=false`,

@@ -10,10 +10,13 @@ class RuntimeFileWriteInputSafetyTest extends CaseRowsTestCase
 {
     public function testUnusablePathsNeverReachEitherWriter(): void
     {
-        $this->assertSame(array_fill(0, 20, [false, []]), $this->pmssRunInlinePhpJson($this->writeFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 60, [false, []]), $this->pmssRunInlinePhpJson($this->writeFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', "\0", "\0/fixture/output", "/fixture/out\0put", "/fixture/output\0"] as $path) {
     foreach (['', 'payload'] as $bytes) {
-        foreach ([null, $writer] as $callback) {
+        foreach ([null, $writer] as $callback)
+        foreach ([null, new \RuntimeException('pending writer fault'), new \Error('pending writer fault')] as $pending) {
+            // Invalid selectors must refuse before either writer can observe or throw.
+            $GLOBALS['faults'] = ['write' => $pending];
             $GLOBALS['result'] = strlen($bytes);
             $rows[] = operationObserve(__NAMESPACE__.'\\pmssFileWriteComplete', [$path, $bytes, LOCK_EX, $callback]);
         }

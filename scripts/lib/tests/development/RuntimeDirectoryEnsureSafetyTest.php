@@ -36,6 +36,28 @@ foreach (invalidValues() as $value) $rows[] = ensureObserve([false, $value], fal
 PHP)));
     }
 
+    /** Terminal probe/creation observations must bypass pending creation and race-recovery faults. */
+    public function testTerminalObservationsBypassPendingCreationAndRecoveryFaults(): void
+    {
+        $probe = ['probe', '/fixture/directory'];
+        $mkdir = ['mkdir', '/fixture/directory', 0755, true];
+        $expected = [];
+        foreach (array_merge(array_fill(0, 17, false), [true]) as $success) {
+            foreach ([[$probe], [$probe, $mkdir]] as $events) {
+                array_push($expected, ...array_fill(0, 3, [$success, $events]));
+            }
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach (array_merge(invalidValues(), [true]) as $value) {
+    foreach (['probe1', 'mkdir'] as $stage)
+    foreach ([null, new \RuntimeException('pending directory fault'), new \Error('pending directory fault')] as $pending) {
+        $GLOBALS['faults'] = array_fill_keys($stage === 'probe1' ? ['mkdir', 'probe2'] : ['probe2'], $pending);
+        $rows[] = $stage === 'probe1' ? ensureObserve([$value, true], true) : ensureObserve([false, true], $value);
+    }
+}
+PHP)));
+    }
+
     /** Rejected observations must leave conversion hooks and caller-owned resources untouched at every stage. */
     public function testContainerObservationsCannotAuthorizeCreationOrCertifyExistence(): void
     {
@@ -86,11 +108,14 @@ PHP));
     /** Exceptions and errors keep their identity and stop later operations. */
     public function testProbeAndCreationFaultsPropagateUnchanged(): void
     {
-        $this->assertSame([[null, true, 1], [null, true, 1], [null, true, 2],
-            [null, true, 2], [null, true, 3], [null, true, 3]], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $probe = ['probe', '/fixture/directory'];
+        $mkdir = ['mkdir', '/fixture/directory', 0755, true];
+        $this->assertSame(array_merge(array_fill(0, 2, [null, true, [$probe]]),
+            array_fill(0, 2, [null, true, [$probe, $mkdir]]), array_fill(0, 2, [null, true, [$probe, $mkdir, $probe]])),
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (operationFaultRows(array_combine(['probe1', 'mkdir', 'probe2'], ['probe1', 'mkdir', 'probe2']),
     __NAMESPACE__.'\\ensureObserve', [[false, true], false]) as [$result, $identity, $events]) {
-    $rows[] = [$result, $identity, count($events)];
+    $rows[] = [$result, $identity, $events];
 }
 PHP)));
     }
