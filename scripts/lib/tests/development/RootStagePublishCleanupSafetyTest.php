@@ -37,8 +37,8 @@ class RootStagePublishCleanupSafetyTest extends CaseRowsTestCase
             }
             $events[] = 'capture-close';
             // Preserve legacy stage text and the diagnostic byte budget on every path.
-            $stage = in_array($case, ['metadata', 'unlink', 'unlink-false'], true) ? 'publish-stderr' : 'publish-launch';
-            $reason = 'stage='.$stage.' rc=not-started';
+            $reason = 'stage='.(in_array($case, ['metadata', 'unlink', 'unlink-false'], true)
+                ? 'publish-stderr' : 'publish-launch').' rc=not-started';
             if ($case === 'success') $reason = '';
             elseif ($case === 'child-false') $reason = 'stage=publish rc=23';
             elseif (in_array($case, ['rewind', 'read', 'sanitize', 'capture-close'], true)) $reason = '';

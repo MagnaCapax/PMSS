@@ -82,8 +82,7 @@ PHP
 
     private function expected(string $count, int $reads, bool $closed, array $remaining): array
     {
-        $events = array_merge(['open'], array_fill(0, $reads, 'read'), $closed ? ['close'] : [], ['cgroup']);
         return [['[FORK] diag: kernel procs='.$count.' pid_max=n/a threads_max=n/a loadavg=n/a'],
-            $events, $remaining, false];
+            array_merge(['open'], array_fill(0, $reads, 'read'), $closed ? ['close'] : [], ['cgroup']), $remaining, false];
     }
 }

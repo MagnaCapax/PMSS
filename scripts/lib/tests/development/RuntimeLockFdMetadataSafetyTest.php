@@ -104,10 +104,10 @@ function closureObserve() {
         $events, is_resource($GLOBALS['stream'])];
 }
 function invalidSnapshots() {
-    $values = array_merge($GLOBALS['invalidValues'], [$GLOBALS['stream'], new \stdClass(),
-        \pmssTestingStringableValue('', new \RuntimeException('Unexpected metadata conversion'))]);
     $snapshots = [false, null, [], ['dev' => 7], ['ino' => 19]];
-    foreach (\pmssTestingFieldMutations(['dev' => 7, 'ino' => 19], ['dev', 'ino'], $values) as [, $snapshot]) $snapshots[] = $snapshot;
+    foreach (\pmssTestingFieldMutations(['dev' => 7, 'ino' => 19], ['dev', 'ino'],
+        array_merge($GLOBALS['invalidValues'], [$GLOBALS['stream'], new \stdClass(),
+            \pmssTestingStringableValue('', new \RuntimeException('Unexpected metadata conversion'))])) as [, $snapshot]) $snapshots[] = $snapshot;
     return $snapshots;
 }
 function is_dir($path) { return observe('directory', true); }

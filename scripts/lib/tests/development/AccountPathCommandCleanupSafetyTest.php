@@ -94,9 +94,9 @@ PHP));
                 in_array($case, ['timeout', 'timeout-log'], true),
             ], array_slice($row, 2, 5), $label);
             $this->assertSame(['rewind', 'read', 'capture-close'], array_slice($events, -3), $label);
-            $signals = array_values(array_intersect($events, ['terminate', 'group-terminate']));
             $shouldSignal = (!$ordinary && !in_array($case, ['launch', 'reaped', 'timeout-log'], true)) || in_array($case, ['blocking-false', 'timeout', 'timeout-log'], true);
-            $this->assertSame($shouldSignal ? [$timeout > 0 ? 'group-terminate' : 'terminate'] : [], $signals, $label);
+            $this->assertSame($shouldSignal ? [$timeout > 0 ? 'group-terminate' : 'terminate'] : [],
+                array_values(array_intersect($events, ['terminate', 'group-terminate'])), $label);
             $this->assertSame(in_array($case, ['launch-false', 'launch'], true) ? 0 : ($case === 'reap' ? 2 : 1), count(array_keys($events, 'reap', true)), $label);
             // Every acquired child is reaped before the private diagnostic capture closes.
             if (!in_array($case, ['launch-false', 'launch'], true))

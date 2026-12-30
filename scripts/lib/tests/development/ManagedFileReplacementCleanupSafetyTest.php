@@ -17,8 +17,7 @@ class ManagedFileReplacementCleanupSafetyTest extends CaseRowsTestCase
         $expected = [];
         $normal = ['path-initial', 'create', 'write', 'opened-path', 'prepare', 'verify', 'path-final', 'rename'];
         foreach ($cases as $case) {
-            $first = explode('+', $case)[0];
-            $phase = str_replace(['-false', '-null'], '', $first);
+            $phase = str_replace(['-false', '-null'], '', explode('+', $case)[0]);
             $position = array_search($phase, $normal, true);
             $trace = $position === false ? $normal : array_slice($normal, 0, $position + 1);
             // Successful rename clears the name even when a later close throws.
