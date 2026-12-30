@@ -1826,6 +1826,13 @@ iptables helpers:
   any raw mount-table row before normalization or selecting `/home`, returning
   its existing `null` unavailable result. Valid whitespace, CRLF, array payloads,
   probe commands and bitmap findings retain their contracts.
+  Home-array read, canonical-lookup and matcher throwables propagate as the
+  original object and stop subsequent observations, including independently
+  armed later faults. Rejected paths, tables, rows and canonical observations
+  return `null` before those later boundaries.
+  `StorageHealthHomeArrayMatcherSafetyTest` covers both throwable families and
+  exact event prefixes with intercepted filesystem reads and lookups; runtime
+  behavior is unchanged, and execution stays on the testing machine.
   RAID parsers require array captures with string fields before consuming bitmap,
   member, array-header or activity matches. Malformed captures retain unknown
   bitmap/member state or omit the affected header/activity; existing degradation

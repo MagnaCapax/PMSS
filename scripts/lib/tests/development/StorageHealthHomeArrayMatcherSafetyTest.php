@@ -1,5 +1,5 @@
 <?php
-/** Verify home-array matcher captures and statuses without filesystem access. */
+/** Verify home-array observation evidence, faults and early refusals without host I/O. */
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
@@ -50,11 +50,43 @@ PHP)));
 
     public function testMatcherThrowablesRetainIdentityAndObservationOrder(): void
     {
+        $events = [['read', '/proc/mounts', FILE_IGNORE_NEW_LINES], ['canonical', '/dev/md1'], ['match', '/dev/md7']];
+        $expected = [];
+        foreach ([18, 6, 2] as $index => $count) {
+            $expected = array_merge($expected, array_fill(0, $count, [null, true, array_slice($events, 0, $index + 1)]));
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach (['read', 'canonical', 'match'] as $phase) foreach (caseKinds([$phase => 'observation fault']) as $kind) {
+    $original = $GLOBALS['faults'][$phase];
+    $pending = [null, new \RuntimeException('pending fault'), new \Error('pending fault')];
+    // Arm later boundaries independently, including mixed throwable families.
+    foreach ($phase === 'read' ? $pending : [null] as $canonicalFault)
+    foreach ($phase !== 'match' ? $pending : [null] as $matchFault) {
+        $GLOBALS['faults'] = [$phase => $original] + ['canonical' => $canonicalFault, 'match' => $matchFault];
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve');
+        $rows[] = [$result, $caught === $original, $events];
+    }
+}
+PHP)));
+    }
+
+    public function testRejectedObservationsStopBeforePendingLaterFaults(): void
+    {
         $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
-// Both throwable families must escape as the original object after the same probes.
-foreach (caseKinds(['match' => 'matcher fault']) as $kind) {
-    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve');
-    if ($result !== null || $caught !== $GLOBALS['faults']['match'] || $events !== $expectedEvents) $rows[] = $kind;
+$row = '/dev/md1 /home ext4 rw 0 0';
+$phases = ['read', 'canonical', 'match'];
+// Every refusal must retain null without observing any later boundary.
+$cases = [["/fixture/mounts\0", [$row], '/dev/md7', 0]];
+foreach ([null, false, 'table', [], [null, $row], [$row, null], ["\0", $row], [$row, "\0"],
+    ['/dev/md1 /other ext4 rw 0 0']] as $table) $cases[] = ['/proc/mounts', $table, '/dev/md7', 1];
+foreach ([null, true, 1, [], "/dev/md7\0"] as $value) $cases[] = ['/proc/mounts', [$row], $value, 2];
+foreach ($cases as $index => [$path, $mounts, $canonical, $observations]) {
+    foreach (caseKinds(array_slice($phases, $observations)) as $kind) {
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', [$path]);
+        if ($result !== null || $caught !== null || $events !== array_slice($expectedEvents, 0, $observations)) {
+            $rows[] = [$index, $kind];
+        }
+    }
 }
 PHP);
     }
@@ -71,9 +103,10 @@ return observe(['match', $subject], array_key_exists('status', $GLOBALS) ? $GLOB
 PHP
             ).<<<'PHP'
 function file($path, $flags) {
-    return observe(['read', $path, $flags], ['/dev/md1 /home ext4 rw 0 0'], 'read');
+    return observe(['read', $path, $flags], $GLOBALS['mounts'], 'read');
 }
 function realpath($path) { return observe(['canonical', $path], $GLOBALS['canonical'], 'canonical'); }
+$mounts = ['/dev/md1 /home ext4 rw 0 0'];
 $canonical = '/dev/md7';
 $expectedEvents = [['read', '/proc/mounts', FILE_IGNORE_NEW_LINES], ['canonical', '/dev/md1'], ['match', '/dev/md7']];
 PHP
