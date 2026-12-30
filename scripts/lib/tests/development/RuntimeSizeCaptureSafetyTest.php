@@ -3,10 +3,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/booleanFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
-class RuntimeSizeCaptureSafetyTest extends TextContainerTestCase
+class RuntimeSizeCaptureSafetyTest extends CaseRowsTestCase
 {
     use TextContainerEvidenceTestTrait;
     public function testMalformedCaptureContainersAndMissingFieldsRemainUnavailable(): void
@@ -45,13 +46,11 @@ PHP);
 
     public function testUnknownTextUnitsCannotAuthorizeUnscaledSizes(): void
     {
-        $this->assertSame(array_fill(0, 15, null), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
-$override = true;
-foreach (['B', 'KB', 'MiB', 'Z', 'mib', ' K', 'K ', ' ', '0', '1', "\0", "M\0", "\0M", "M\n", 'M/G'] as $unit) {
-    $captures = [1 => '2', 2 => $unit];
+        $this->assertSame(array_fill(0, 15, null), $this->pmssRunCaseRowsFixture($this->fixture().'$override = true;',
+            ['B', 'KB', 'MiB', 'Z', 'mib', ' K', 'K ', ' ', '0', '1', "\0", "M\0", "\0M", "M\n", 'M/G'], <<<'PHP'
+    $captures = [1 => '2', 2 => $case];
     $rows[] = pmssParseSizeToBytes('2M');
-}
-PHP)));
+PHP));
     }
 
     public function testKnownCaptureUnitsRetainScalingIncludingTheZeroPower(): void

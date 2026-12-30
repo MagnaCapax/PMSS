@@ -1,5 +1,10 @@
 # Refactoring Guidelines
 
+Five metric, size, tail and device suites reuse the case-row runner at eight sites.
+Case order, trap ownership, assertions and test names remain. Runtime LOC and behavior
+concepts deltas: 0; test PHP delta: -8; local execution envelopes: -8. Devbox checks
+changed-file PHP syntax; test execution stays on the testing VM/CI.
+
 Lock-descriptor input and metadata suites pair refused directory/handle evidence
 with pending probe exceptions and errors. Live probe faults also cover discovery
 after earlier descriptor matches, checking exact throwable identity, unchanged

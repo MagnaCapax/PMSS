@@ -3,44 +3,41 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
-class StorageHealthDeviceCaptureSafetyTest extends InputObservationTestCase
+class StorageHealthDeviceCaptureSafetyTest extends CaseRowsTestCase
 {
     use TextContainerEvidenceTestTrait;
     /** A native match result cannot authorize offsets on a non-array capture container. */
     public function testMalformedContainersCannotInspectOffsetsOrCertifyHealthOrTemperature(): void
     {
         $this->assertSame([array_fill(0, 11, ['UNKNOWN', 2, ['health_unknown', 'pending_sectors']]),
-            array_fill(0, 11, [null, 1, ['nvme_critical_warning']])], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-$offsets = new \PmssTestingOffsetTrap(new \RuntimeException('Unexpected offset inspection'));
-foreach (['smart', 'nvme'] as $kind) {
+            array_fill(0, 11, [null, 1, ['nvme_critical_warning']])], $this->pmssRunCaseRowsFixture($this->fixture()
+                .'$offsets = new \\PmssTestingOffsetTrap(new \\RuntimeException("Unexpected offset inspection"));', ['smart', 'nvme'], <<<'PHP'
     $results = [];
     foreach ([null, false, true, 0, 1, 1.5, '', 'capture', new \stdClass,
-        new \ArrayObject([1 => '343', 2 => 'K']), $offsets] as $capture) $results[] = parseObserve($kind);
+        new \ArrayObject([1 => '343', 2 => 'K']), $offsets] as $capture) $results[] = parseObserve($case);
     $rows[] = $results;
-}
-PHP)));
+PHP));
     }
 
     /** Text captures must remain strings even when a scalar cast would appear usable. */
     public function testMalformedRequiredCapturesCannotInvokeConversionHooks(): void
     {
         $this->assertSame([array_fill(0, 12, ['UNKNOWN', 2, ['health_unknown', 'pending_sectors']]),
-            array_fill(0, 12, [null, 1, ['nvme_critical_warning']])], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-$conversion = \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
-foreach (['smart', 'nvme'] as $kind) {
+            array_fill(0, 12, [null, 1, ['nvme_critical_warning']])], $this->pmssRunCaseRowsFixture($this->fixture()
+                .'$conversion = \\pmssTestingStringableValue("", new \\RuntimeException("Unexpected conversion"));', ['smart', 'nvme'], <<<'PHP'
     $results = [];
     foreach ([null, false, true, 0, 1, 1.5, INF, NAN, [], new \stdClass, $conversion] as $value) {
         $capture = [1 => $value, 2 => 'K'];
-        $results[] = parseObserve($kind);
+        $results[] = parseObserve($case);
     }
     $capture = [2 => 'K'];
-    $results[] = parseObserve($kind);
+    $results[] = parseObserve($case);
     $rows[] = $results;
-}
-PHP)));
+PHP));
     }
 
     /** Corrupt units invalidate only temperature, retaining the independent warning counter. */

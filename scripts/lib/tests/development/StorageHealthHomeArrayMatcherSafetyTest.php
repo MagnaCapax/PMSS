@@ -3,9 +3,10 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
-final class StorageHealthHomeArrayMatcherSafetyTest extends TextContainerTestCase
+final class StorageHealthHomeArrayMatcherSafetyTest extends CaseRowsTestCase
 {
     use TextContainerEvidenceTestTrait;
     public function testMalformedCapturesRemainUnknownWithoutConversions(): void
@@ -40,12 +41,11 @@ PHP);
     public function testNativeMatchingKeepsCanonicalAndDirectDeviceSelection(): void
     {
         $this->assertSame(['md7', 'md1', 'md1', 'md1', null, null],
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->fixture(), ['/dev/md7', false, '', '0', '/dev/vda1', '/dev/md/home'], <<<'PHP'
 // False and falsey canonical results keep the existing direct-device fallback.
-foreach (['/dev/md7', false, '', '0', '/dev/vda1', '/dev/md/home'] as $canonical) {
+    $canonical = $case;
     $rows[] = pmssStorageHealthHomeArrayResolve();
-}
-PHP)));
+PHP));
     }
 
     public function testMatcherThrowablesRetainIdentityAndObservationOrder(): void

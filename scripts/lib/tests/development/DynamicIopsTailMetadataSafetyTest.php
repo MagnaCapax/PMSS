@@ -48,15 +48,13 @@ PHP));
             $expected = array_merge($expected, array_fill(0, 16,
                 [[], true, ['open', ['seek', $offset], ['read', 65536], 'close'], 0]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([0, 65537] as $size) {
-    $GLOBALS['opened'] = ['size' => $size];
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), [0, 65537], <<<'PHP'
+    $GLOBALS['opened'] = ['size' => $case];
     $GLOBALS['bytes'] = "one\ntwo\npartial";
     foreach ([false, null, 0, 1, -1, 0.0, 1.0, 1.5, INF, NAN, '', '1', 'true', [], [true], new \stdClass()] as $closed) {
         $rows[] = runTail();
     }
-}
-PHP)));
+PHP));
     }
 
     public function testRefusedSeeksAndThrowablesStillReleaseTheStream(): void

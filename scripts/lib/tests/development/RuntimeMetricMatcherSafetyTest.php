@@ -3,21 +3,21 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/booleanFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
-class RuntimeMetricMatcherSafetyTest extends InputObservationTestCase
+class RuntimeMetricMatcherSafetyTest extends CaseRowsTestCase
 {
     use TextContainerEvidenceTestTrait;
     public function testOnlyNativeSummaryMatchCanPublishAnAverage(): void
     {
-        $this->assertSame(array_fill(0, 33, null), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
-foreach (['partial', 'empty', 'missing'] as $summaryCaptures) {
+        $this->assertSame(array_fill(0, 33, null), $this->pmssRunCaseRowsFixture($this->fixture(), ['partial', 'empty', 'missing'], <<<'PHP'
+    $summaryCaptures = $case;
     foreach ([false, null, 0, true, '1', 1.0, 2, -1, [], [1], 'matched'] as $summaryResult) {
         $rows[] = pmssIopingAverageMsFromOutput('min/avg/max/mdev = 0 ms / 1.25 ms / 2 ms / 0 ms');
     }
-}
-PHP)));
+PHP));
     }
 
     public function testNativeSummaryMatchingKeepsUnitsZeroAndNoMatch(): void
@@ -31,25 +31,23 @@ PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
 
     public function testFailedIopingExtractionCannotPublishPartialSamples(): void
     {
-        $this->assertSame(array_fill(0, 15, []), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
-foreach (['partial', 'empty', 'missing'] as $mode) {
+        $this->assertSame(array_fill(0, 15, []), $this->pmssRunCaseRowsFixture($this->fixture(), ['partial', 'empty', 'missing'], <<<'PHP'
+    $mode = $case;
     foreach (['time=125 us', 'time=1 ms', 'time=.5 S', 'time=0 ms', "time=1 ms\ntime=3 ms"] as $raw) {
         $rows[] = pmssIopingSamplesMsFromOutput($raw);
     }
-}
-PHP)));
+PHP));
     }
 
     public function testFailedDurationExtractionCannotPublishDurationOrFallbackQuota(): void
     {
-        $this->assertSame(array_fill(0, 15, [null, null]), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
-foreach (['partial', 'empty', 'missing'] as $mode) {
+        $this->assertSame(array_fill(0, 15, [null, null]), $this->pmssRunCaseRowsFixture($this->fixture(), ['partial', 'empty', 'missing'], <<<'PHP'
+    $mode = $case;
     foreach (['1us', '1.25ms', '1s 500ms', '2min 3h', '0s'] as $raw) {
         $rows[] = [pmssSystemdTimeSpanUsec($raw),
             pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => $raw])];
     }
-}
-PHP)));
+PHP));
     }
 
     public function testSuccessfulMatchersKeepUnitsOrderZeroAndQuotaProjection(): void
