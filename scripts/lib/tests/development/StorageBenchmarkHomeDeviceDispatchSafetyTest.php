@@ -15,13 +15,15 @@ class StorageBenchmarkHomeDeviceDispatchSafetyTest extends InputObservationTestC
     {
         $expected = [];
         foreach (range(1, 10) as $phase) {
-            array_push($expected, ...array_fill(0, 2, [null, true,
+            array_push($expected, ...array_fill(0, 6, [null, true,
                 array_slice($this->fioTrace(true), 0, $phase),
                 $phase <= 5 ? '' : $this->fioLine(self::NAMES[0], true), true]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach (range(1, 10) as $phase) foreach ([new \RuntimeException('dispatch fault'), new \Error('dispatch fault')] as $fault) {
-    $rows[] = dispatch(true, $phase, $fault);
+    foreach ([null, new \RuntimeException('pending fault'), new \Error('pending fault')] as $pending) {
+        $rows[] = dispatch(true, $phase, $fault, true, 0, $pending);
+    }
 }
 PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
     }
@@ -31,12 +33,14 @@ PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
     {
         $expected = [];
         foreach (range(1, 6) as $phase) {
-            array_push($expected, ...array_fill(0, 2, [null, true,
+            array_push($expected, ...array_fill(0, 6, [null, true,
                 array_slice($this->ddTrace(true), 0, $phase), $phase <= 2 ? '' : self::NOTE, true]));
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach (range(1, 6) as $phase) foreach ([new \RuntimeException('fallback fault'), new \Error('fallback fault')] as $fault) {
-    $rows[] = dispatch(false, $phase, $fault);
+    foreach ([null, new \RuntimeException('pending fault'), new \Error('pending fault')] as $pending) {
+        $rows[] = dispatch(false, $phase, $fault, true, 0, $pending);
+    }
 }
 PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
     }
@@ -109,8 +113,10 @@ function storageBenchmarkAppendJsonLine($path, $entry) {
 function number_format($value, $decimals) { observeNumbered(['format', $value, $decimals]); return \number_format($value, $decimals); }
 function printf($format, ...$values) { observeNumbered('display'); return \printf($format, ...$values); }
 function random_int($minimum, $maximum) { throw new \Error('unexpected offset sampling'); }
-function dispatch($fio, $phase = 0, $fault = null, $measured = true, $rc = 0) {
+function dispatch($fio, $phase = 0, $fault = null, $measured = true, $rc = 0, $pending = null) {
     $GLOBALS['faults'] = $fault === null ? [] : [$phase => $fault];
+    // Arm only later boundaries, crossing throwable families without replacing the selected fault.
+    if ($pending !== null) $GLOBALS['faults'] += array_fill_keys(array_slice(range(1, $fio ? 10 : 6), $phase), $pending);
     $level = ob_get_level();
     [[$result, $caught, $events], $output] = \pmssTestingStdoutCapture(
         'PMSS\\Testing\\ProcessFixture\\operationCaptureObserve', [static function () use ($fio, $measured, $rc) {

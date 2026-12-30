@@ -31,9 +31,10 @@ PHP));
             // Includes faults while resuming the job generator after its first displayed result.
             array_push($expected, ...array_fill(0, 2, [null, true, array_slice($this->trace(), 0, $index + 1)]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .'echo json_encode(operationFaultRows('.var_export(array_fill_keys(self::PHASES, 'device fault'), true)
-            .', __NAMESPACE__."\\\\dispatch"));'));
+        foreach ([null, \RuntimeException::class, \Error::class] as $pending)
+            $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
+                .'echo json_encode(operationFaultRows('.var_export(array_fill_keys(self::PHASES, 'device fault'), true)
+                .', __NAMESPACE__."\\\\dispatch", '.var_export([$pending], true).'));'));
     }
 
     public function testSkippedDevicesPublishBeforeReportingAndContinueTheInventory(): void
@@ -129,7 +130,9 @@ function storageBenchmarkFioJobsRun(...$args) {
     }
 }
 function storageBenchmarkPrintPeerWarnings($peer) { observe(['peer', $peer], null, 'peer'); }
-function dispatch() {
+function dispatch($pending = null) {
+    // Keep the original phase authoritative even when every subsequent boundary is armed.
+    if ($pending !== null) $GLOBALS['faults'] += array_fill_keys(array_slice($GLOBALS['phases'], array_search(key($GLOBALS['faults']), $GLOBALS['phases'], true) + 1), new $pending('pending fault'));
     $GLOBALS['entries'] = $GLOBALS['lines'] = []; $GLOBALS['prints'] = 0;
     ob_start();
     try { storageBenchmarkRunDeviceTests('/fixture/log', 'fixture-ts', 'fixture-label', 'fixture-run', 4194304, 3); }
@@ -140,6 +143,7 @@ $GLOBALS['readable'] = $GLOBALS['jobOk'] = true;
 $GLOBALS['size'] = 8388608; $GLOBALS['latency'] = 1.25;
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
+            .'$GLOBALS["phases"] = '.var_export(self::PHASES, true).';'
             .'$GLOBALS["nodes"] = '.var_export([['path' => '/dev/fixture0'] + array_diff_key(self::NODE, ['device' => true])], true).';',
             ['observe', 'operationObserve', 'operationFaultRows']);
     }

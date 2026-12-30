@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+The mounted-device and member-device benchmark dispatch suites cross each initial
+exception or error with absent, exception and error faults at all later boundaries.
+They retain exact throwable identity, completed output and event prefixes, covering
+the fio path and dd fallback without executing commands or writing reports.
+Runtime LOC delta: 0; runtime concepts delta: 0. Existing test names and runtime
+behavior stay intact; devbox checks changed-file PHP syntax, with execution left
+to the testing VM/CI (ADRs 0178 and 0189).
+
 Eight cgroup, benchmark, storage-health, status and traffic-ring suites reuse
 `testing/inputFixture.php`'s `pmssTestingFieldMutations()` at ten mutation sites.
 Single-field calls preserve value-first traversal and missing-field interleaving;
