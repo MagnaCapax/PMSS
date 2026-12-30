@@ -16,9 +16,7 @@ class StorageBenchmarkCleanupIsolationSafetyTest extends FunctionObservationTest
             $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 $cleanups = [[null, null]];
 foreach (['clear', 'stat', 'unlink'] as $phase) {
-    foreach ([new \RuntimeException('cleanup fault'), new \Error('cleanup fault')] as $failure) {
-        $cleanups[] = [$phase, $failure];
-    }
+    foreach (\pmssTestingFaults('cleanup fault') as $failure) $cleanups[] = [$phase, $failure];
 }
 foreach ($cleanups as [$firstPhase, $firstCleanup])
 foreach ($cleanups as [$secondPhase, $secondCleanup])

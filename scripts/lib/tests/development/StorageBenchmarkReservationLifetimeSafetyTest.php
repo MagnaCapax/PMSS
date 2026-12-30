@@ -44,7 +44,7 @@ PHP
 $values = \pmssTestingInvalidStreamValues($context, [null, false, true, 0, 1, -1, 0.0, 1.0, '', '1']);
 $values[] = $text = \pmssTestingStringableValue('stream');
 foreach ($values as $openResult)
-foreach ([null, new \RuntimeException('pending metadata fault'), new \Error('pending metadata fault')] as $pending) {
+foreach (\pmssTestingFaults('pending metadata fault', true) as $pending) {
     // Refused acquisition owns no stream, even when metadata inspection or closure would throw.
     $GLOBALS['faults'] = ['stat' => $pending, 'close' => $pending];
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);

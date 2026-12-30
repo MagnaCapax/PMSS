@@ -51,7 +51,7 @@ PHP, '[array_unique(array_map(\'json_encode\', $rows)), count($rows)]').'\\fclos
 $GLOBALS['opened'] = $GLOBALS['named'] = ['dev' => 1, 'ino' => 1];
 foreach (['fstat', 'stat'] as $phase) {
     foreach (\pmssTestingFaultPairs('metadata fault', 'pending path fault') as [$failure, $pending])
-    foreach ([null, new \RuntimeException('close fault'), new \Error('close fault')] as $cleanup)
+    foreach (\pmssTestingFaults('close fault', true) as $cleanup)
     foreach ([false, true] as $nonBlocking) foreach ([false, true] as $closeOnBusy) {
         // The first metadata fault wins until finally; later path and lock faults must never run.
         $GLOBALS['faults'] = [$phase => $failure] + ['stat' => $pending, 'lock' => $pending, 'close' => $cleanup];

@@ -82,8 +82,7 @@ PHP));
         $this->assertSame($expected, $this->runRows(<<<'PHP'
 $phases = ['segments', 'initial', 'create', 'recheck'];
 foreach ($phases as $index => $phase)
-foreach ([new \RuntimeException('directory observation fault'), new \Error('directory observation fault')] as $failure)
-foreach ([null, new \RuntimeException('pending directory fault'), new \Error('pending directory fault')] as $pending) {
+foreach (\pmssTestingFaultPairs('directory observation fault', 'pending directory fault') as [$failure, $pending]) {
     $faults = [$phase => $failure] + array_fill_keys(array_slice($phases, $index + 1), $pending);
     $directoryReads = 0;
     $error = 'stale';
@@ -102,7 +101,8 @@ PHP));
     /** Intercept scripts/lib/log/append.php filesystem boundaries and retain error output by reference. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('LogDirectoryEvidenceFixture', 'scripts/lib/log/append.php', <<<'PHP'
+        return $this->pmssObservationFixture('LogDirectoryEvidenceFixture', 'scripts/lib/log/append.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 $safe = true;
 $results = ['initial' => false, 'create' => false, 'recheck' => false];
 $faults = $probes = [];

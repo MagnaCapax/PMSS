@@ -12,7 +12,7 @@ class RuntimeLockFdMetadataSafetyTest extends InputObservationTestCase
         $this->assertSame(array_fill(0, 3 * $this->snapshotCount(), [false, '', ['directory', 'handle'], true]),
             $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (invalidSnapshots() as $GLOBALS['handleStat'])
-foreach ([null, new \RuntimeException('pending probe fault'), new \Error('pending probe fault')] as $pending) {
+foreach (\pmssTestingFaults('pending probe fault', true) as $pending) {
     $GLOBALS['faults'] = array_fill_keys(['scan', '9', '5', '3', '03'], $pending);
     // A failed observation must remove an earlier export rather than preserve stale closures.
     putenv('PMSS_UPDATE_LOCK_FDS=41');
@@ -38,8 +38,7 @@ $GLOBALS['candidateStat'] = ['dev' => 7, 'ino' => 20];
 $GLOBALS['entries'] = ['9', '5', '3', '03'];
 try {
     foreach ($phases as $index => $phase)
-    foreach ([new \RuntimeException('probe fault'), new \Error('probe fault')] as $failure)
-    foreach ([null, new \RuntimeException('pending probe fault'), new \Error('pending probe fault')] as $pending) {
+    foreach (\pmssTestingFaultPairs('probe fault', 'pending probe fault') as [$failure, $pending]) {
         $GLOBALS['faults'] = [$phase => $failure] + array_fill_keys(array_slice($phases, $index + 1), $pending);
         putenv('PMSS_UPDATE_LOCK_FDS=41');
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssLockHandleExportChildCloseFds', [$GLOBALS['stream']]);
@@ -94,6 +93,7 @@ PHP)));
     private function fixture(): string
     {
         return $this->pmssInputObservationFixture('RuntimeLockFdMetadataFixture', 'scripts/lib/runtime/lockDescriptors.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.
             'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .'$GLOBALS["invalidValues"] = '.var_export(self::INVALID_VALUES, true).';'.<<<'PHP'
 $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate();

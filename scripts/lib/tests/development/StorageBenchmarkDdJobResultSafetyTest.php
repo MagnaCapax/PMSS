@@ -29,7 +29,7 @@ foreach (array_keys($base) as $field) {
     }
 }
 foreach ($cases as $response)
-foreach ([null, new \RuntimeException('pending publication'), new \Error('pending publication')] as $pending) {
+foreach (\pmssTestingFaults('pending publication', true) as $pending) {
     // Malformed runner evidence cannot reach a faulting publisher.
     $GLOBALS['faults'] = $pending === null ? [] : ['append' => $pending];
     [, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
@@ -95,7 +95,7 @@ PHP)));
 // Below and at the four-MiB margin no sampling is needed; above it both endpoints are legal.
 foreach ([[2097152, null], [6291456, null], [6291457, 4], [7340032, 5], [10485761, 8]] as [$size, $maximum]) {
     foreach ($maximum === null ? [0] : [0, $maximum] as $skip) {
-        foreach ([null, new \RuntimeException('sampling fault'), new \Error('sampling fault')] as $failure) {
+        foreach (\pmssTestingFaults('sampling fault', true) as $failure) {
             $GLOBALS['response'] = ['rc' => 0, 'mbps' => 2.5, 'secs' => 0.5];
             $GLOBALS['faults'] = $failure === null ? [] : ['random' => $failure];
             [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume', [$size]);

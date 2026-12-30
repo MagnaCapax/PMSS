@@ -33,7 +33,7 @@ foreach (['read_bw_MBps', 'write_bw_MBps', 'read_iops', 'write_iops', 'read_p95_
 foreach ($cases as $response) {
     // Both an initial refusal and a refusal after one completed job must stop the sequence.
     foreach ([[], [['ok' => false, 'error' => 'earlier failure']]] as $prior)
-    foreach ([null, new \RuntimeException('pending publication'), new \Error('pending publication')] as $pending) {
+    foreach (\pmssTestingFaults('pending publication', true) as $pending) {
         $GLOBALS['responses'] = array_merge($prior, [$response]);
         // Result validation must win even when the publication boundary would throw.
         $GLOBALS['faults'] = $pending === null ? []
@@ -82,7 +82,7 @@ foreach (['unknown', 'fio failed'] as $fallback) foreach ($cases as $response) {
 }
 // Exceptions from the runner retain their identity and cannot publish or yield a result.
 $identity = true;
-foreach ([new \RuntimeException('runner fault'), new \Error('runner fault')] as $failure) {
+foreach (\pmssTestingFaults('runner fault') as $failure) {
     $GLOBALS['responses'] = [$failure];
     [, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
     $identity = $identity && $caught === $failure && $events === [['run', 'first']];

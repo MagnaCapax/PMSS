@@ -11,7 +11,7 @@ class UserProcHeldDiscoverySafetyTest extends CaseRowsTestCase
         $this->assertSame(array_fill(0, 21, [null, []]), $this->pmssRunCaseRowsFixture($this->fixture(),
             ['', "\0", "\0/fixture/proc", "/fixture/proc\0", "/fixture/\0proc",
                 "/fixture/proc\0suffix", " \0/fixture/proc\0\n"], <<<'PHP'
-    foreach ([null, new \RuntimeException('pending discovery'), new \Error('pending discovery')] as $pending) {
+    foreach (\pmssTestingFaults('pending discovery', true) as $pending) {
         $GLOBALS['faults'] = array_fill(1, 8, $pending);
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserProcHeldBlocks', [1500, 7, $case, $statReader]);
     }
@@ -23,7 +23,7 @@ PHP));
     {
         $this->assertSame(array_fill(0, 15, [null, []]), $this->pmssRunCaseRowsFixture($this->fixture(),
             [[0, 7], [-1, 7], [PHP_INT_MIN, 7], [1500, -1], [1500, PHP_INT_MIN]], <<<'PHP'
-    foreach ([null, new \RuntimeException('pending discovery'), new \Error('pending discovery')] as $pending) {
+    foreach (\pmssTestingFaults('pending discovery', true) as $pending) {
         $GLOBALS['faults'] = array_fill(1, 8, $pending);
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserProcHeldBlocks', [$case[0], $case[1], '/fixture/proc', $statReader]);
     }
@@ -38,7 +38,7 @@ PHP));
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(),
             ['', '0', '00', '1', '0001', '-2', '+2', '2.0', '2e3', ' 2', '2 ', "2\0",
                 PHP_INT_MAX.'0', '000'.PHP_INT_MAX.'0', str_repeat('9', 80)], <<<'PHP'
-    foreach ([null, new \RuntimeException('pending process'), new \Error('pending process')] as $pending)
+    foreach (\pmssTestingFaults('pending process', true) as $pending)
     foreach ([false, true] as $withValid) {
         // A refused PID cannot reach UID or descriptor probes, even if they would fail.
         $GLOBALS['faults'] = $withValid ? [] : array_fill(3, 6, $pending);
@@ -60,7 +60,7 @@ PHP));
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
 $GLOBALS['pids'] = $case[0] > 5 ? ['12345', '12346'] : ['12345'];
 $GLOBALS['results'] = [$case[0] => $case[1]];
-foreach ([null, new \RuntimeException('pending probe'), new \Error('pending probe')] as $pending) {
+foreach (\pmssTestingFaults('pending probe', true) as $pending) {
     $GLOBALS['faults'] = array_fill($case[0] + 1, 8 - $case[0], $pending);
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssUserProcHeldBlocks', [1500, 7, '/fixture/proc', $statReader]);
 }

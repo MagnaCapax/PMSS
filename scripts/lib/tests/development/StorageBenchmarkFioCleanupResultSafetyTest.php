@@ -30,9 +30,8 @@ PHP)));
 $values = ['fixture', '/fixture/data', 'read', '4k', '4k/100', '/fixture/fio.json'];
 foreach (range(1, 6) as $position) foreach (caseKinds(['quote:'.$position => 'quoting fault']) as $type) {
     $original = $GLOBALS['faults']['quote:'.$position];
-    foreach ([null, new \RuntimeException('pending work'), new \Error('pending work')] as $pending)
-    foreach ([false, true, null, 0, 1, -1, 0.0, 1.0, '1', 'true', [], [true], new \stdClass(),
-        new \RuntimeException('cleanup fault'), new \Error('cleanup fault')] as $removed) {
+    foreach (\pmssTestingFaults('pending work', true) as $pending)
+    foreach (array_merge([false, true, null, 0, 1, -1, 0.0, 1.0, '1', 'true', [], [true], new \stdClass()], \pmssTestingFaults('cleanup fault')) as $removed) {
         $GLOBALS['quoteCount'] = 0;
         // Quoting failure releases output before either pending execution or read can run.
         $GLOBALS['faults'] = ['quote:'.$position => $original, 'execute' => $pending, 'read' => $pending];
@@ -108,9 +107,9 @@ PHP)));
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, 'execute', 'read'] as $stage) {
     // Cross both original throwable families with both cleanup families, including mixed pairs.
-    foreach ($stage === null ? [null] : [\RuntimeException::class, \Error::class] as $originalKind) {
+    foreach ($stage === null ? [null] : \pmssTestingFaults('original') as $original) {
         foreach (caseKinds(['unlink' => 'cleanup']) as $type) {
-            if ($stage !== null) $GLOBALS['faults'][$stage] = new $originalKind('original');
+            if ($stage !== null) $GLOBALS['faults'][$stage] = $original;
             $rows[] = fioObserve(false, 0, $valid, $GLOBALS['faults']['unlink']);
         }
     }

@@ -15,7 +15,7 @@ class StorageBenchmarkSignalRegistrationSafetyTest extends FunctionObservationTe
         return $this->pmssObservationFunctionsFixture('BenchmarkSignalRegistrationFixture', [
             'storageBenchmarkSignalExitInstall', 'storageBenchmarkRunFileTests',
         ],
-            <<<'PHP'
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function function_exists($name) { return !in_array($name, $GLOBALS['missing'], true); }
 function defined($name) { return isset($GLOBALS['signals'][$name]); }
 function constant($name) { return $GLOBALS['signals'][$name]; }
@@ -58,7 +58,7 @@ PHP
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
 foreach ($GLOBALS['signals'] as $name => $signal) {
-    foreach ([null, new \RuntimeException('fixture'), new \Error('fixture')] as $failure) {
+    foreach (\pmssTestingFaults('fixture', true) as $failure) {
         $GLOBALS['failedSignal'] = $signal;
         $GLOBALS['shutdown'] = null;
         [$result, $caught, $before] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkRunFileTests',
@@ -106,11 +106,10 @@ PHP)));
         }
         $this->assertSame(array_merge(...array_fill(0, 9, $expected)),
             $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
-foreach ([null, \RuntimeException::class, \Error::class] as $cleanupKind) foreach ([null, \RuntimeException::class, \Error::class] as $retryKind) {
+foreach (\pmssTestingFaultPairs('cleanup fault', 'retry fault', true) as [$cleanupFailure, $retryFailure]) {
     foreach ([null, 101, 102, 103] as $failedSignal) {
         // A false registration synthesizes its own RuntimeException; async failures are throwables.
-        foreach (array_merge($failedSignal === null ? [] : [null], [new \RuntimeException('setup fault'), new \Error('setup fault')]) as $failure) {
-            $cleanupFailure = $cleanupKind === null ? null : new $cleanupKind('cleanup fault');
+        foreach (\pmssTestingFaults('setup fault', $failedSignal !== null) as $failure) {
             $GLOBALS['faults'] = $failedSignal === null ? ['async' => $failure] : [];
             if ($cleanupFailure !== null) $GLOBALS['faults']['cleanup'] = $cleanupFailure;
             $GLOBALS['shutdown'] = null;
@@ -120,7 +119,6 @@ foreach ([null, \RuntimeException::class, \Error::class] as $cleanupKind) foreac
             $matches = $primary !== null ? $caught === $primary : $caught instanceof \RuntimeException
                 && $caught->getMessage() === 'Unable to install benchmark signal handler for '.array_search($failedSignal, $GLOBALS['signals'], true);
             // A shutdown cleanup may itself throw; the same callback must remain callable afterward.
-            $retryFailure = $retryKind === null ? null : new $retryKind('retry fault');
             $GLOBALS['faults'] = ['cleanup' => $retryFailure];
             [$retryResult, $retryCaught, $retryEvents] = operationCaptureObserve($GLOBALS['shutdown']);
             $GLOBALS['faults'] = [];

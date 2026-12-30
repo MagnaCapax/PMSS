@@ -14,7 +14,7 @@ final class LogWritePathEvidenceSafetyTest extends InputObservationTestCase
             $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Only integer zero proves absence of forbidden bytes, even for an otherwise valid path.
 foreach ([false, null, true, 1, 2, -1, '0', '1', 0.0, 1.0, [], [0], new \stdClass()] as $results['match'])
-foreach ([null, new \RuntimeException('pending probe fault'), new \Error('pending probe fault')] as $pending) {
+foreach (\pmssTestingFaults('pending probe fault', true) as $pending) {
     $faults = array_fill_keys(['segments', 'target', 'directory', 'link'], $pending);
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);
 }
@@ -30,7 +30,7 @@ PHP)));
 foreach (['directory', 'link'] as $phase) {
     // Truthy directory values and falsey link values cannot replace native evidence.
     foreach ([null, 0, 1, '', '0', '1', 0.0, 1.0, [], [1], new \stdClass()] as $value)
-    foreach ($phase === 'directory' ? [null, new \RuntimeException('pending link fault'), new \Error('pending link fault')] : [null] as $pending) {
+    foreach ($phase === 'directory' ? \pmssTestingFaults('pending link fault', true) : [null] as $pending) {
         $faults = ['link' => $pending];
         $results['directory'] = true; $results['link'] = false;
         $results[$phase] = $value;
@@ -51,7 +51,7 @@ PHP)));
             $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $phases = ['match', 'segments', 'target', 'directory', 'link'];
 foreach ($phases as $index => $phase)
-foreach ([null, new \RuntimeException('pending probe fault'), new \Error('pending probe fault')] as $pending) {
+foreach (\pmssTestingFaults('pending probe fault', true) as $pending) {
     // Refusal must win even when every later boundary would throw.
     $faults = array_fill_keys(array_slice($phases, $index + 1), $pending);
     $results = ['match' => 0, 'segments' => true, 'target' => true, 'directory' => true, 'link' => false];
@@ -67,7 +67,7 @@ PHP)));
 $results['match'] = 'native';
 // Raw CR/LF/NUL rejection precedes trim; tabs and spaces retain legacy normalization.
 foreach (['', '  ', "\t", "/fixture/a\n", "/fixture/a\r", "\0/fixture/a", "/fixture/a\0"] as $path)
-foreach ([null, new \RuntimeException('pending probe fault'), new \Error('pending probe fault')] as $pending) {
+foreach (\pmssTestingFaults('pending probe fault', true) as $pending) {
     $faults = array_fill_keys(['segments', 'target', 'directory', 'link'], $pending);
     if (operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', [$path]) !== [false, ['match']]) $rows[] = 'refusal';
 }
@@ -93,8 +93,7 @@ PHP);
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $phases = ['match', 'segments', 'target', 'directory', 'link'];
 foreach ($phases as $index => $phase)
-foreach ([new \RuntimeException('path observation fault'), new \Error('path observation fault')] as $failure)
-foreach ([null, new \RuntimeException('pending probe fault'), new \Error('pending probe fault')] as $pending) {
+foreach (\pmssTestingFaultPairs('path observation fault', 'pending probe fault') as [$failure, $pending]) {
     $faults = [$phase => $failure] + array_fill_keys(array_slice($phases, $index + 1), $pending);
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);
     $rows[] = [$result, $caught === $failure, $events];
@@ -106,6 +105,7 @@ PHP)));
     private function fixture(): string
     {
         return $this->pmssObservationFixture('LogWritePathEvidenceFixture', 'scripts/lib/log/append.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.
             \pmssTestingMatcherResultSource('$GLOBALS[\'results\'][\'match\'] !== \'native\'', '$GLOBALS[\'results\'][\'match\']',
                 '$GLOBALS[\'matched\'] = $subject; observe(\'match\');').<<<'PHP'
 $results = ['match' => 0, 'segments' => true, 'target' => true, 'directory' => true, 'link' => false];
