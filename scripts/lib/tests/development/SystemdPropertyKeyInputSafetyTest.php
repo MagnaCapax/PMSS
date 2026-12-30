@@ -44,14 +44,13 @@ final class SystemdPropertyKeyInputSafetyTest extends TestCase
 
     public function testRequestedScalarKeysKeepLegacyCoercionAndDuplicatePrecedence(): void
     {
-        $cases = [
+        $output = "MemoryCurrent=12\nTasksCurrent=99\nTasksCurrent=7\n7=8\n1=9\n0=10\n1.5=11";
+        foreach ([
             [[], []], [['TasksCurrent'], ['TasksCurrent' => '7']],
             [['TasksCurrent', 'MemoryCurrent', 'TasksCurrent'], ['TasksCurrent' => '7', 'MemoryCurrent' => '12']],
             [[7, '7'], [7 => '8']], [[true], [1 => '9']],
             [[false, null, ''], ['' => '']], [[0], [0 => '10']], [[1.5], ['1.5' => '11']],
-        ];
-        $output = "MemoryCurrent=12\nTasksCurrent=99\nTasksCurrent=7\n7=8\n1=9\n0=10\n1.5=11";
-        foreach ($cases as [$names, $expected]) {
+        ] as [$names, $expected]) {
             $this->assertSame($expected, \pmssParseSystemdPropertyOutput($names, $output));
         }
         $this->assertSame(['TasksCurrent' => '', 'MemoryCurrent' => ''],

@@ -56,7 +56,8 @@ PHP
     public function testMissingBpfPlannerRefusesWithoutAnInstaller(): void
     {
         // Do not load systemPrep: absence of #1303 must prevent package installation.
-        $result = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('KernelPinRefusalFixture', ['pmssEnsurePinnedKernel'], <<<'PHP'
+        $this->assertSame(['[SKIP] Pinned kernel: refusal: #1303 BPF LSM planner pmssBootDefaultsEnsureBpfLsm is absent'],
+            $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('KernelPinRefusalFixture', ['pmssEnsurePinnedKernel'], <<<'PHP'
 function pmssPinnedKernelState() {
     return ['distro' => ['name' => 'debian', 'version' => 12], 'status' => '', 'version' => '',
         'hold' => null, 'dkms' => [], 'bootFree' => 2000 * 1048576, 'rootFree' => 2000 * 1048576,
@@ -65,7 +66,6 @@ function pmssPinnedKernelState() {
 function pmssInstallPinnedRemoteDebPackage(...$args) { throw new \RuntimeException('must not install'); }
 PHP
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/update/systemPrep/kernelPin.php'), true).';', [])
-            .\pmssTestingJsonReportSource('pmssEnsurePinnedKernel(static function ($message) use (&$logs) { $logs[] = $message; });', '$logs', '$logs = [];'));
-        $this->assertSame(['[SKIP] Pinned kernel: refusal: #1303 BPF LSM planner pmssBootDefaultsEnsureBpfLsm is absent'], $result);
+            .\pmssTestingJsonReportSource('pmssEnsurePinnedKernel(static function ($message) use (&$logs) { $logs[] = $message; });', '$logs', '$logs = [];')));
     }
 }

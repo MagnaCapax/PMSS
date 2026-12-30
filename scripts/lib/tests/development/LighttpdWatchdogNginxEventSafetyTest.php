@@ -50,8 +50,8 @@ class LighttpdWatchdogNginxEventSafetyTest extends TestCase
     public function testValidHeaderTimesKeepResponseClassificationAndWhitespace(): void
     {
         foreach (['0', '00', '1', '0.003', '12.345', str_repeat('9', 80)] as $headerTime) {
-            foreach ([['502', '502'], ['401', '401'], ['200', '200']] as $statuses) {
-                $line = $this->line($headerTime, $statuses[0], $statuses[1]);
+            foreach ([['502', '502'], ['401', '401'], ['200', '200']] as [$status, $upstreamStatus]) {
+                $line = $this->line($headerTime, $status, $upstreamStatus);
                 foreach ([$line, rtrim($line, "\n"), rtrim($line, "\n")." \t\r\n"] as $raw) {
                     $this->assertSame(['port' => 25000, 'outcome' => 'healthy'],
                         \pmssLighttpdWatchdogNginxEventParse($raw));
@@ -60,8 +60,8 @@ class LighttpdWatchdogNginxEventSafetyTest extends TestCase
         }
         $this->assertSame(['port' => 25000, 'outcome' => 'failure'],
             \pmssLighttpdWatchdogNginxEventParse($this->line('-')));
-        foreach ([['200', '502'], ['502', '200'], ['504', '504']] as $statuses) {
-            $this->assertIgnored($this->line('-', $statuses[0], $statuses[1]));
+        foreach ([['200', '502'], ['502', '200'], ['504', '504']] as [$status, $upstreamStatus]) {
+            $this->assertIgnored($this->line('-', $status, $upstreamStatus));
         }
     }
 }

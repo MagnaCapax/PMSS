@@ -38,11 +38,10 @@ PHP)));
     {
         $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture(
             $this->fixture().'$override = true;', '900', <<<'PHP'
-foreach ($containers as $value) {
-    $GLOBALS['captures'] = $value;
+foreach ($containers as $GLOBALS['captures']) {
     if (pmssStorageHealthSpaceParse('4096 1000 200 100 1000 900') !== null) return false;
     foreach (\pmssTestingFieldMutations([0 => 'unused', 1 => '4096', 2 => '1000',
-        3 => '200', 4 => '100', 5 => '1000', 6 => '900'], range(1, 6), [$value]) as [, $GLOBALS['captures']])
+        3 => '200', 4 => '100', 5 => '1000', 6 => '900'], range(1, 6), [$GLOBALS['captures']]) as [, $GLOBALS['captures']])
         if (pmssStorageHealthSpaceParse('4096 1000 200 100 1000 900') !== null) return false;
 }
 return ftell($stream) === 0;

@@ -29,8 +29,7 @@ class LighttpdKeepIdenticalConfigTest extends EntrypointFixtureTestCase
             .'$out["foreign group"] = pmssLighttpdConfigPublished($dir."/exact", $config, $uid, $gid + 1);'
             .'$out["relative"] = pmssLighttpdConfigPublished("exact", $config, $uid, $gid);', '$out', '$out = [];');
         // After the hard link is made the exact file has two links, so it is refused as well: drop it to test the plain case.
-        $result = $this->pmssRunInlinePhpJson($script);
-        $this->assertSame(false, $result['exact'], 'a file with a second hard link is never the managed file');
+        $this->assertSame(false, $this->pmssRunInlinePhpJson($script)['exact'], 'a file with a second hard link is never the managed file');
         unlink($dir.'/hard');
         $result = $this->pmssRunInlinePhpJson($script);
         $expected = array_fill_keys(array_keys($result), false);
@@ -41,13 +40,12 @@ class LighttpdKeepIdenticalConfigTest extends EntrypointFixtureTestCase
     /** The watchdog flag reaches the renderer's command line only when asked for, and the two flags combine. */
     public function testRefreshCommandCarriesKeepIdenticalOnlyWhenAsked(): void
     {
-        $script = $this->pmssLibraryFixture('KeepIdenticalCommandFixture', 'scripts/lib/lighttpd/watchdogConfig.php',
+        $this->assertSame(["/scripts/util/userConfigLighttpd.php 'fixtur01'", "/scripts/util/userConfigLighttpd.php '--strict' 'fixtur01'",
+            "/scripts/util/userConfigLighttpd.php '--keep-identical' 'fixtur01'", "/scripts/util/userConfigLighttpd.php '--strict' '--keep-identical' 'fixtur01'"],
+            $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('KeepIdenticalCommandFixture', 'scripts/lib/lighttpd/watchdogConfig.php',
             'function pmssUserWatchdogCommandRun($command, $seconds, $user, $service) { return ["rc" => 0, "timed_out" => false, "command" => $command, "seconds" => $seconds]; }'
             .'function pmssBuildCommand($script, array $arguments) { return $script." ".implode(" ", array_map("escapeshellarg", $arguments)); }')
             .'echo json_encode([pmssLighttpdWatchdogConfigRefresh("fixtur01")["command"], pmssLighttpdWatchdogConfigRefresh("fixtur01", true)["command"],'
-            .' pmssLighttpdWatchdogConfigRefresh("fixtur01", false, true)["command"], pmssLighttpdWatchdogConfigRefresh("fixtur01", true, true)["command"]]);';
-        $this->assertSame(["/scripts/util/userConfigLighttpd.php 'fixtur01'", "/scripts/util/userConfigLighttpd.php '--strict' 'fixtur01'",
-            "/scripts/util/userConfigLighttpd.php '--keep-identical' 'fixtur01'", "/scripts/util/userConfigLighttpd.php '--strict' '--keep-identical' 'fixtur01'"],
-            $this->pmssRunInlinePhpJson($script));
+            .' pmssLighttpdWatchdogConfigRefresh("fixtur01", false, true)["command"], pmssLighttpdWatchdogConfigRefresh("fixtur01", true, true)["command"]]);'));
     }
 }
