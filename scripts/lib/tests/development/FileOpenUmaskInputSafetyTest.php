@@ -16,7 +16,10 @@ class FileOpenUmaskInputSafetyTest extends CaseRowsTestCase
             $cases[] = ['/fixture/state', $mode, 'success'];
         }
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
-            $this->assertSame(array_fill(0, count($cases), [false, false, true, 0022, []]), $this->observeOpens($cases, $prefix));
+            // Invalid raw arguments cannot reach a boundary even when every later stage would throw.
+            foreach ([null, 'RuntimeException', 'Error'] as $pending) {
+                $this->assertSame(array_fill(0, count($cases), [false, false, true, 0022, []]), $this->observeOpens($cases, $prefix, $pending));
+            }
         }
     }
 
@@ -60,6 +63,40 @@ PHP), $prefix.' refusal');
         }
     }
 
+    public function testMaskBoundaryFaultsRetainShortCircuitAndFinallyPrecedence(): void
+    {
+        $cases = $expected = [];
+        foreach ([null, 'RuntimeException', 'Error'] as $apply) {
+            foreach (['success', 'false', 'RuntimeException', 'Error'] as $outcome) {
+                foreach ([null, 'RuntimeException', 'Error'] as $restore) {
+                    $cases[] = [$apply, $outcome, $restore];
+                    $opened = $apply === null && $outcome === 'success';
+                    $faulted = $apply !== null || $restore !== null || in_array($outcome, ['RuntimeException', 'Error'], true);
+                    $expected[] = [$faulted ? null : $opened, true, $opened,
+                        $apply === null && $restore !== null ? 0077 : 0022, $apply !== null ? [['umask', 0077]]
+                            : [['umask', 0077], ['open', '/fixture/state', 'wb', 0077], ['umask', 0022]]];
+                }
+            }
+        }
+        foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
+            $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->openFixture($prefix), $cases, <<<'PHP'
+    [$apply, $outcome, $restore] = $case;
+    $GLOBALS['mask'] = 0022;
+    $GLOBALS['stream'] = null;
+    $GLOBALS['faults'] = ['apply' => $apply === null ? null : new $apply('mask acquisition fault'),
+        'open' => in_array($outcome, ['RuntimeException', 'Error'], true) ? new $outcome('open fault') : null,
+        'restore' => $restore === null ? null : new $restore('mask restoration fault')];
+    [$result, $caught, $events] = operationCaptureObserve($opener, ['/fixture/state', 'wb', 0077]);
+    // Acquisition faults skip the try; restoration faults take normal finally precedence.
+    $failure = $GLOBALS['faults']['apply'] ?? $GLOBALS['faults']['restore'] ?? $GLOBALS['faults']['open'];
+    $rows[] = [is_resource($result) ? $result === $GLOBALS['stream'] : $result,
+        $caught === $failure, is_resource($GLOBALS['stream']), $GLOBALS['mask'], $events];
+    // Observe before closing fixture streams; no native process mask is changed by the shim.
+    pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
+PHP), $prefix.' mask boundaries');
+        }
+    }
+
     /** Isolate opener faults and process-mask observations with memory streams only. */
     private function openFixture(string $prefix): string
     {
@@ -67,7 +104,7 @@ PHP), $prefix.' refusal');
             ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function umask($mask) {
-    $previous = observe(['umask', $mask], $GLOBALS['mask'], 'umask');
+    $previous = observe(['umask', $mask], $GLOBALS['mask'], $GLOBALS['events'] === [] ? 'apply' : 'restore');
     $GLOBALS['mask'] = $mask;
     return $previous;
 }
@@ -81,16 +118,18 @@ PHP, ['observe', 'operationObserve', 'operationCaptureObserve'])
             .'$opener = '.var_export('FileOpenUmaskFixture\\'.$prefix.'FileOpenWithUmask', true).';';
     }
 
-    private function observeOpens(array $cases, string $prefix): array
+    private function observeOpens(array $cases, string $prefix, ?string $pending = null): array
     {
-        return $this->pmssRunCaseRowsFixture($this->openFixture($prefix), $cases, <<<'PHP'
+        return $this->pmssRunCaseRowsFixture($this->openFixture($prefix).'$pending = '.var_export($pending, true).';', $cases, <<<'PHP'
     [$path, $mode, $outcome] = $case;
     $GLOBALS['mask'] = 0022;
     $GLOBALS['stream'] = null;
-    $GLOBALS['faults'] = ['open' => $outcome === 'RuntimeException' || $outcome === 'Error' ? new $outcome('open failure') : null];
+    $failure = $outcome === 'RuntimeException' || $outcome === 'Error' ? new $outcome('open failure') : null;
+    $pendingFault = $pending === null ? null : new $pending('pending boundary fault');
+    $GLOBALS['faults'] = ['apply' => $pendingFault, 'open' => $failure ?? $pendingFault, 'restore' => $pendingFault];
     [$result, $caught, $events] = operationCaptureObserve($opener, [$path, $mode, 0077]);
     $rows[] = [is_resource($result) ? null : $result,
-        is_resource($GLOBALS['stream']) && $result === $GLOBALS['stream'], $caught === $GLOBALS['faults']['open'], $GLOBALS['mask'], $events];
+        is_resource($GLOBALS['stream']) && $result === $GLOBALS['stream'], $caught === $failure, $GLOBALS['mask'], $events];
     pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
 PHP);
     }
