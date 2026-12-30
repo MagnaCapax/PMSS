@@ -1,13 +1,12 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../runtime/filesystemStream.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
 
 /** Creation faults in user/directories.php and pmssSupport/diagnostics.php use memory-only I/O. */
-class CreationUmaskSafetyTest extends InputObservationTestCase
+class CreationUmaskSafetyTest extends CaseRowsTestCase
 {
     public function testCreationRestoresUmaskBeforeReturningLoggingOrPropagating(): void
     {
@@ -50,7 +49,7 @@ class CreationUmaskSafetyTest extends InputObservationTestCase
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('CreationUmaskFixture', 'scripts/lib/user/directories.php', <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('CreationUmaskFixture', 'scripts/lib/user/directories.php', <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function function_exists($name) {
     if (in_array($name, ['pmssEnsureDir', 'pmssEnsureUserHomeDir'], true)) {
@@ -98,8 +97,7 @@ function fclose($handle) { observe('close'); return \fclose($handle); }
 function pmssSupportLocalRegularFilePathIsReadable($path) { return true; }
 PHP
             .\pmssTestingFunctionExport('pmssSupportLocalFileOpenWithUmask', 'CreationUmaskFixture'), ['caseStart'],
-            ['directoryManaged.php', '../../../etc/skel/bin/pmssSupport/diagnostics.php'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            ['directoryManaged.php', '../../../etc/skel/bin/pmssSupport/diagnostics.php']), $cases, <<<'PHP'
     [$kind, $initial, $boundary, $fault] = $case;
     $GLOBALS['boundary'] = $boundary; $GLOBALS['fault'] = $fault;
     caseStart([$boundary => 'creation fault'], ['exception' => \RuntimeException::class, 'error' => \Error::class][$fault] ?? null);
@@ -122,6 +120,6 @@ PHP
         \umask($previous);
         \pmssTestingStreamLeaksClose([$GLOBALS['handle']]);
     }
-PHP)));
+PHP));
     }
 }

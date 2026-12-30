@@ -1,11 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Catalog publication faults use simulated files, without changing a real snapshot. */
-class LsioCatalogCleanupSafetyTest extends InputObservationTestCase
+class LsioCatalogCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testUnpublishedFilesAreRemovedBeforeReturningOrPropagating(): void
     {
@@ -36,7 +35,7 @@ class LsioCatalogCleanupSafetyTest extends InputObservationTestCase
                 [$message !== null ? null : $stage === '', true, $message,
                     $cleanup !== '', $stage === '' ? $body : 'previous', $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('LsioCatalogCleanupFixture', 'scripts/dev/appsLsioCatalogBuild.php', <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('LsioCatalogCleanupFixture', 'scripts/dev/appsLsioCatalogBuild.php', <<<'PHP'
 function observe($stage, array $arguments) {
     return \PMSS\Testing\ProcessFixture\observe(array_merge([$stage], $arguments), $stage === 'unlink'
         ? $GLOBALS['cleanup'] !== 'false' : ($stage !== $GLOBALS['stage'] || $GLOBALS['outcome'] !== 'false'), $stage);
@@ -63,8 +62,7 @@ function unlink($path) {
     return true;
 }
 PHP
-            , ['caseKinds'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['caseKinds']), $cases, <<<'PHP'
     [$stage, $outcome, $cleanup, $body] = $case;
 foreach (caseKinds([$stage => 'publication failure'], $outcome === 'throw') as $kind) {
     $GLOBALS['cleanupFailure'] = in_array($cleanup, ['', 'false'], true) ? null : new $cleanup('cleanup failure');
@@ -75,6 +73,6 @@ foreach (caseKinds([$stage => 'publication failure'], $outcome === 'throw') as $
         $caught === null ? null : $caught->getMessage(), $GLOBALS['temporaryExists'],
         $GLOBALS['snapshot'], $GLOBALS['events']];
 }
-PHP)));
+PHP));
     }
 }

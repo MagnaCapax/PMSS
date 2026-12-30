@@ -2,11 +2,10 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Process-state fault coverage for scripts/lib/log.php without filesystem writes. */
-class LogUmaskSafetyTest extends InputObservationTestCase
+class LogUmaskSafetyTest extends CaseRowsTestCase
 {
     public function testLogOperationsRestoreUmaskAndPreserveOutcomes(): void
     {
@@ -39,7 +38,7 @@ class LogUmaskSafetyTest extends InputObservationTestCase
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('LogUmaskFixture', 'scripts/lib/runtime/filesystemStream.php', <<<'PHP'
 function observe($stage, array $request = [], $result = null) {
     return \PMSS\Testing\ProcessFixture\observe([$stage, \umask(), $request], $result, $stage);
@@ -75,8 +74,7 @@ function pmssFileWriteComplete($path, $bytes, $flags) {
 function chmod($path, $mode) { return observe('chmod', [$path, $mode], true); }
 PHP
             .\pmssTestingMemoryStreamCloseSource('$GLOBALS["faults"]["close"] ?? null', '$GLOBALS["stage"] !== "close-false"', '["close", \\umask(), []]')
-            , ['caseKinds'], ['../log.php', '../log/text.php', '../log/json.php', '../log/append.php', '../log/jsonFiles.php'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            , ['caseKinds'], ['../log.php', '../log/text.php', '../log/json.php', '../log/append.php', '../log/jsonFiles.php']), $cases, <<<'PHP'
 [$kind, $mode, $initial, $stage, $throws] = $case;
 foreach (caseKinds([$stage => 'boundary failure'], $throws) as $type) {
     $GLOBALS['exists'] = $kind === 'append';
@@ -91,6 +89,6 @@ foreach (caseKinds([$stage => 'boundary failure'], $throws) as $type) {
             !is_resource($GLOBALS['stream']), $caught === $GLOBALS['faults'][$stage]];
     } finally { \umask($previous); }
 }
-PHP)));
+PHP));
     }
 }

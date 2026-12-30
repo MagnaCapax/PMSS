@@ -2,11 +2,9 @@
 /** Verify opened-size boundaries in scripts/lib/cgroup/dynamicIopsShadow.php without host log access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class DynamicIopsTailMetadataSafetyTest extends InputObservationTestCase
+class DynamicIopsTailMetadataSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedOpenedSizesCloseBeforeSeekingOrReading(): void
     {
@@ -35,12 +33,11 @@ PHP)));
         foreach ($cases as [, , $lines, $offset]) {
             $expected[] = [$lines, true, ['open', ['seek', $offset], ['read', 65536], 'close'], 0];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     [$size, $bytes] = $case;
     $GLOBALS['opened'] = ['size' => $size];
     $rows[] = runTail();
-PHP)));
+PHP));
     }
 
     /** Closure must confirm acquisition before either full or bounded tails become evidence. */

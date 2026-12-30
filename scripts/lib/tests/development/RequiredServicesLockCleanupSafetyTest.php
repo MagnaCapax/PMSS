@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/outputFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once dirname(__DIR__, 2).'/update/services/systemd/recovery.php';
 
 /** Fault injection for scripts/lib/update/services/systemd/recovery.php; no host actions. */
-class RequiredServicesLockCleanupSafetyTest extends InputObservationTestCase
+class RequiredServicesLockCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testEnvironmentFaultsCannotSkipOwnedLockRelease(): void
     {
@@ -40,7 +39,7 @@ class RequiredServicesLockCleanupSafetyTest extends InputObservationTestCase
                     $logs, $case === 'no-runtime' ? [] : ['/fixture/update.lock', true, 'c', true, true]]));
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('RequiredServicesCleanupFixture', 'scripts/lib/update/services/systemd/recovery.php', <<<'PHP'
 function pmssSystemdRuntimeAvailable() { return observe('runtime', $GLOBALS['case'] !== 'no-runtime'); }
 function pmssLockFileAcquire($path, $nonBlocking, $mode, $parents, $closeOnBusy, &$busy) {
@@ -68,8 +67,8 @@ function pmssLockHandleRelease($handle) {
     releaseThenObserve('release', $handle);
 }
 PHP
-            , ['caseKinds', 'observe', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve'])
-            .\pmssTestingCaseRowsSource(array_map(null, array_keys($cases), array_values($cases)), <<<'PHP'
+            , ['caseKinds', 'observe', 'operationCaptureAndClose', 'pipeOpen', 'releaseThenObserve']),
+            array_map(null, array_keys($cases), array_values($cases)), <<<'PHP'
     [$case, $stages] = $case;
     foreach ([false, '', '7,9'] as $prior) {
         foreach (caseKinds($stages, true, ' fault') as $kind) {
@@ -81,6 +80,6 @@ PHP
                 $live, $GLOBALS['releasedOwned'], $GLOBALS['events'], $GLOBALS['restores'], $GLOBALS['logs'], $GLOBALS['arguments']];
         }
     }
-PHP)));
+PHP));
     }
 }
