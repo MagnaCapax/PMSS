@@ -33,8 +33,7 @@ function pmssRestartUserLogWrite(array $record, string $path = '/var/log/pmss/re
         // Matching absent or coerced metadata cannot establish the append target's identity.
         if (!pmssStreamHandleIsOpen($handle) || !is_array($opened) || !is_array($linked) || !is_int($linked['mode'] ?? null)
             || ($linked['mode'] & 0170000) !== 0100000
-            || !is_int($opened['dev'] ?? null) || !is_int($opened['ino'] ?? null)
-            || !is_int($linked['dev'] ?? null) || !is_int($linked['ino'] ?? null)
+            || !pmssFilesystemStatHasIdentity($opened) || !pmssFilesystemStatHasIdentity($linked)
             || !pmssFilesystemStatSameInode($opened, $linked)) return false;
         // Creation and permission changes require native success before audit output starts.
         if ($created && (@chmod($path, 0640) !== true || !pmssStreamHandleIsOpen($handle)

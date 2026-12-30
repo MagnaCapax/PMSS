@@ -78,7 +78,7 @@ PHP;
         $namespace = 'RuntimeLockPathMetadataFixture';
         // Normalize only fixture-local names so both copies share the same adversarial scenarios.
         return $this->pmssObservationFunctionsFixture($namespace, [$prefix.'StreamHandleIsOpen',
-            $prefix.'FilesystemStatSameInode', $prefix.'LockFileHandleMatchesPath'],
+            $prefix.'FilesystemStatSameInode', 'pmssFilesystemStatHasIdentity', $prefix.'LockFileHandleMatchesPath'],
             'require '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate('state');
 function invalidSnapshots() {

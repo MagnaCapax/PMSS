@@ -110,7 +110,7 @@ PHP)));
     private function fixture(): string
     {
         return $this->pmssObservationFunctionsFixture('BenchmarkCleanupIsolationFixture', [
-            'pmssFilesystemPathHasNulByte', 'pmssFilesystemStatSameInode',
+            'pmssFilesystemPathHasNulByte', 'pmssFilesystemStatSameInode', 'pmssFilesystemStatHasIdentity',
             'storageBenchmarkFileCleanup', 'storageBenchmarkRunFileTests',
         ], <<<'PHP'
 function storageBenchmarkRequireCommandField(...$args) { return '1000'; }

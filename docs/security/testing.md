@@ -43,6 +43,9 @@ Security for PMSS emphasizes defense-in-depth on a shared host.
   It snapshots or accepts an existing regular inode, opens with `rbn`, checks device/inode
   identity, and closes rejected streams. Callers retain path, owner, link-count, size,
   EOF and parsing rules; fault fixtures load the stream module beside their I/O shims.
+- Native device/inode checks share `pmssFilesystemStatHasIdentity()` across locks,
+  verified opens, benchmark reservations/cleanup and log writes. Ownership,
+  file-type and stream-lifetime policy stays with each caller.
 - Masked file opens share `pmssFileOpenWithUmask()` in `runtime/filesystemStream.php`.
   Logging, staging, rebuild probes, restart audits and support snapshots retain their
   open modes, masks and path guards; fault fixtures load the real helper beside their I/O shims.

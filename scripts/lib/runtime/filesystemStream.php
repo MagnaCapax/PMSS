@@ -36,8 +36,7 @@ function pmssRegularFileOpenVerified(string $path, ?array $pathStat = null, ?arr
     }
     // Native stat identity fields are integers; absent fields can otherwise compare equal as null.
     if (!is_array($pathStat) || !is_int($pathStat['mode'] ?? null)
-        || !is_int($pathStat['dev'] ?? null) || !is_int($pathStat['ino'] ?? null)
-        || ($pathStat['mode'] & 0170000) !== 0100000) return false;
+        || !pmssFilesystemStatHasIdentity($pathStat) || ($pathStat['mode'] & 0170000) !== 0100000) return false;
     $handle = @fopen($path, 'rbn');
     if (!pmssStreamHandleIsOpen($handle)) return false;
     $verified = false;

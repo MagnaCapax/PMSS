@@ -12,7 +12,7 @@ function pmssLockHandleFdList($handle, string $fdRoot = '/proc/self/fd'): array
     // Directory and metadata callbacks may retire the borrowed stream between observations.
     if (!pmssStreamHandleIsOpen($handle)) return [];
     $handleStat = @fstat($handle);
-    if (!pmssStreamHandleIsOpen($handle) || !is_array($handleStat) || !is_int($handleStat['dev'] ?? null) || !is_int($handleStat['ino'] ?? null)) return [];
+    if (!pmssStreamHandleIsOpen($handle) || !pmssFilesystemStatHasIdentity($handleStat)) return [];
 
     $fds = [];
     foreach (pmssDirectoryEntriesRead($fdRoot) ?: [] as $entry) {
@@ -23,9 +23,7 @@ function pmssLockHandleFdList($handle, string $fdRoot = '/proc/self/fd'): array
         $fdStat = @stat(rtrim($fdRoot, '/').'/'.$entry);
         // Discard earlier matches too: none can certify a descriptor for a retired stream.
         if (!pmssStreamHandleIsOpen($handle)) return [];
-        if (is_array($fdStat)
-            && is_int($fdStat['dev'] ?? null) && is_int($fdStat['ino'] ?? null)
-            && pmssFilesystemStatSameInode($fdStat, $handleStat)) {
+        if (pmssFilesystemStatHasIdentity($fdStat) && pmssFilesystemStatSameInode($fdStat, $handleStat)) {
             $fds[] = $fd;
         }
     }

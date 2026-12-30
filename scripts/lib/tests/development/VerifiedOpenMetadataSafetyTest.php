@@ -3,7 +3,7 @@ namespace PMSS\Tests;
 
 /** Verify rejected regular-file acquisition clears metadata before cleanup in both filesystem copies. */
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
-require_once __DIR__.'/../../runtime/filesystemStream.php';
+require_once __DIR__.'/../../runtime/filesystem.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
 
 class VerifiedOpenMetadataSafetyTest extends FunctionObservationTestCase
@@ -32,7 +32,7 @@ class VerifiedOpenMetadataSafetyTest extends FunctionObservationTestCase
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
             // Intercept metadata and cleanup faults using private memory handles.
             $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-                $this->pmssObservationFunctionsFixture('VerifiedOpenMetadataFixture', [$prefix.'RegularFileOpenVerified', $prefix.'StreamHandleIsOpen'],
+                $this->pmssObservationFunctionsFixture('VerifiedOpenMetadataFixture', [$prefix.'RegularFileOpenVerified', $prefix.'StreamHandleIsOpen', 'pmssFilesystemStatHasIdentity'],
                     str_replace('__PREFIX__', $prefix, <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function clearstatcache($clear, $path) { observe('cache'); }

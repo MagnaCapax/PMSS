@@ -16,8 +16,7 @@ function storageBenchmarkFileReserve(string $path): ?array
         $closed = is_resource($handle) ? @fclose($handle) : false;
     }
     // Allocation needs native integer inode fields and a native true close; faults still propagate.
-    return $closed === true && is_array($identity)
-        && is_int($identity['dev'] ?? null) && is_int($identity['ino'] ?? null)
+    return $closed === true && pmssFilesystemStatHasIdentity($identity)
         ? ['dev' => $identity['dev'], 'ino' => $identity['ino']] : null;
 }
 
@@ -29,9 +28,7 @@ function storageBenchmarkFileCleanup(string $path, array $identity): bool
     clearstatcache(true, $path);
     $current = @lstat($path);
     // Matching malformed fields must never authorize removal; retain signed/zero integer identities.
-    return is_array($current)
-        && is_int($current['dev'] ?? null) && is_int($current['ino'] ?? null)
-        && is_int($identity['dev'] ?? null) && is_int($identity['ino'] ?? null)
+    return pmssFilesystemStatHasIdentity($current) && pmssFilesystemStatHasIdentity($identity)
         && pmssFilesystemStatSameInode($current, $identity) && @unlink($path) === true;
 }
 

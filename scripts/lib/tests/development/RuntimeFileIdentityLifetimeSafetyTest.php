@@ -79,7 +79,7 @@ PHP)));
     private function observeCopy(string $script, string $prefix): array
     {
         return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('FileIdentityLifetimeFixture', [$prefix.'StreamHandleIsOpen', $prefix.'FilesystemStatSameInode',
-                $prefix.'LockFileHandleMatchesPath'],
+                'pmssFilesystemStatHasIdentity', $prefix.'LockFileHandleMatchesPath'],
             <<<'PHP'
 $GLOBALS['opened'] = $GLOBALS['named'] = ['dev' => 7, 'ino' => 19];
 function probe($phase, $result) {

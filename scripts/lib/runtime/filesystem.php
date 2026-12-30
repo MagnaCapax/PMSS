@@ -84,6 +84,12 @@ function pmssLockFilePathIsSafe(string $path): bool
 /** Compare inode snapshots strictly; callers retain metadata validation and all I/O. */
 function pmssFilesystemStatSameInode(array $left, array $right): bool { return ($left['dev'] ?? null) === ($right['dev'] ?? null) && ($left['ino'] ?? null) === ($right['ino'] ?? null); }
 
+/** Native inode identity evidence; signed and zero integers remain valid, with no conversion or I/O. */
+function pmssFilesystemStatHasIdentity($stat): bool
+{
+    return is_array($stat) && is_int($stat['dev'] ?? null) && is_int($stat['ino'] ?? null);
+}
+
 /** True for lstat/fstat data describing a regular file with exactly one name. */
 function pmssUserFileStatIsSingleRegular($stat): bool
 {
@@ -107,9 +113,8 @@ function pmssLockFileHandleMatchesPath($handle, string $path, ?array $pathStat =
     $handleStat = is_array($observedHandleStat) ? $observedHandleStat : null;
     if ($handleStat === null || !is_array($pathStat)) return false;
     if (!$validateLockPath) return pmssFilesystemStatSameInode($handleStat, $pathStat);
-    // Native identities must establish the match; casts can make corrupt observations agree.
-    return is_int($handleStat['dev'] ?? null) && is_int($handleStat['ino'] ?? null)
-        && is_int($pathStat['dev'] ?? null) && is_int($pathStat['ino'] ?? null)
+    // Validate observed identities; supplied snapshots retain the legacy comparison above.
+    return pmssFilesystemStatHasIdentity($handleStat) && pmssFilesystemStatHasIdentity($pathStat)
         && pmssFilesystemStatSameInode($handleStat, $pathStat);
 }
 

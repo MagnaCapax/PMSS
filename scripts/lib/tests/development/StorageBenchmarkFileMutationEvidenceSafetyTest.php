@@ -15,7 +15,7 @@ class StorageBenchmarkFileMutationEvidenceSafetyTest extends FunctionObservation
     private function fixture(): string
     {
         return $this->pmssObservationFunctionsFixture('BenchmarkFileMutationEvidenceFixture', [
-            'pmssFilesystemPathHasNulByte', 'pmssFilesystemStatSameInode', 'storageBenchmarkFileCleanup',
+            'pmssFilesystemPathHasNulByte', 'pmssFilesystemStatSameInode', 'pmssFilesystemStatHasIdentity', 'storageBenchmarkFileCleanup',
             'storageBenchmarkSignalExitInstall', 'storageBenchmarkRunFileTests',
         ],
             'require_once '.var_export(__DIR__.'/../../testing/inputFixture.php', true).';'.<<<'PHP'
