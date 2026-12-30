@@ -44,6 +44,38 @@ foreach ([\RuntimeException::class, \Error::class] as $kind) {
 PHP)));
     }
 
+    /** Later armed probes cannot replace the first fault or publish metadata; a fresh call still works. */
+    public function testPendingProbeFaultsStopAtTheFirstFailureAndPermitRecovery(): void
+    {
+        $expected = [];
+        foreach ([0, 1] as $kind) {
+            foreach ([['safe'], ['safe', 'fstat'], ['safe', 'fstat', 'stat'], ['fstat']] as $events) {
+                foreach ([0, 1, 2] as $pending) foreach ([true, false] as $live) {
+                    $expected[] = [[null, null, true, $events, $live],
+                        [true, ['dev' => 7, 'ino' => 19], true, count($events) === 1 && $events[0] === 'fstat'
+                            ? ['fstat'] : ['safe', 'fstat', 'stat'], true]];
+                }
+            }
+        }
+        $this->assertSame($expected, $this->observe($this->pmssObservationRowsSource(<<<'PHP'
+foreach ([\RuntimeException::class, \Error::class] as $kind) {
+    foreach ([[false, 'safe'], [false, 'fstat'], [false, 'stat'], [true, 'fstat']] as [$supplied, $phase]) {
+        foreach ([null, new \RuntimeException('pending probe'), new \Error('pending probe')] as $pending) {
+            foreach ([null, $phase] as $retireAt) {
+                $GLOBALS['failure'] = new $kind('first probe');
+                $later = array_slice(['safe', 'fstat', 'stat'], array_search($phase, ['safe', 'fstat', 'stat'], true) + 1);
+                $GLOBALS['faults'] = [$phase => $GLOBALS['failure']] + array_fill_keys($later, $pending);
+                $failed = check($supplied);
+                // Clear only the injected state; recovery must reacquire and publish native metadata.
+                $GLOBALS['faults'] = []; $GLOBALS['failure'] = $GLOBALS['retireAt'] = null;
+                $rows[] = [$failed, check($supplied)];
+            }
+        }
+    }
+}
+PHP)));
+    }
+
     public function testLiveStreamsKeepMatchingMetadataAndSuppliedSnapshotPolicy(): void
     {
         $expected = [];

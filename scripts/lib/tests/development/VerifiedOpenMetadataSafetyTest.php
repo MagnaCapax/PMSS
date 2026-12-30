@@ -8,6 +8,52 @@ require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php'
 
 class VerifiedOpenMetadataSafetyTest extends FunctionObservationTestCase
 {
+    /** A pre-acquisition fault owns no stream and cannot enter later probes or cleanup. */
+    public function testEarlyFaultsStopAcquisitionBeforePendingOperations(): void
+    {
+        $expected = [];
+        foreach ([['cache'], ['cache', 'lstat'], ['cache', 'lstat', 'open'], ['open']] as $events) {
+            $expected = array_merge($expected, array_fill(0, 6, [null, true, null, false, $events]));
+        }
+        foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
+            $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+                $this->pmssObservationFunctionsFixture('VerifiedOpenEarlyFaultFixture', [$prefix.'RegularFileOpenVerified',
+                    $prefix.'StreamHandleIsOpen', $prefix.'FilesystemPathHasNulByte', 'pmssFilesystemStatHasIdentity'],
+                    str_replace('__PREFIX__', $prefix, <<<'PHP'
+function clearstatcache($clear, $path) { observe('cache'); }
+function lstat($path) { return observe('lstat', $GLOBALS['snapshot']); }
+function fopen($path, $mode) {
+    observe('open');
+    return $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate();
+}
+function __PREFIX__LockFileHandleMatchesPath($handle, $path, $entry, &$metadata) { return observe('match', true); }
+function fclose($handle) { observe('close'); return \fclose($handle); }
+PHP
+                    ), ['observe', 'operationCaptureObserve', 'warningsThrow'])
+                .$this->pmssObservationRowsSource(str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
+warningsThrow();
+$GLOBALS['snapshot'] = ['mode' => 0100644, 'dev' => 1, 'ino' => 2];
+foreach ([[false, 'cache'], [false, 'lstat'], [false, 'open'], [true, 'open']] as [$supplied, $phase]) {
+    foreach ([\RuntimeException::class, \Error::class] as $kind) {
+        foreach ([null, new \RuntimeException('pending acquisition'), new \Error('pending acquisition')] as $pending) {
+            $failure = new $kind('first acquisition');
+            $later = array_slice(['cache', 'lstat', 'open', 'match', 'close'],
+                array_search($phase, ['cache', 'lstat', 'open', 'match', 'close'], true) + 1);
+            $GLOBALS['faults'] = [$phase => $failure] + array_fill_keys($later, $pending);
+            $GLOBALS['stream'] = null; $metadata = ['stale' => true];
+            [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\__OPENER__',
+                ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$metadata]);
+            $rows[] = [$result, $caught === $failure, $metadata, is_resource($GLOBALS['stream']), $events];
+            // Fixture-owned memory streams are cleaned even if acquisition unexpectedly progressed.
+            \pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
+        }
+    }
+}
+PHP
+            ))), $prefix.' early acquisition faults');
+        }
+    }
+
     public function testMetadataTransfersOnlyWithVerifiedStreams(): void
     {
         $cases = $expected = [];
