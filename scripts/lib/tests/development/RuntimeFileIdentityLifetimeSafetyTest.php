@@ -63,8 +63,8 @@ foreach ([\RuntimeException::class, \Error::class] as $kind) {
         foreach ([null, new \RuntimeException('pending probe'), new \Error('pending probe')] as $pending) {
             foreach ([null, $phase] as $retireAt) {
                 $GLOBALS['failure'] = new $kind('first probe');
-                $later = array_slice(['safe', 'fstat', 'stat'], array_search($phase, ['safe', 'fstat', 'stat'], true) + 1);
-                $GLOBALS['faults'] = [$phase => $GLOBALS['failure']] + array_fill_keys($later, $pending);
+                $GLOBALS['faults'] = [$phase => $GLOBALS['failure']] + array_fill_keys(
+                    array_slice(['safe', 'fstat', 'stat'], array_search($phase, ['safe', 'fstat', 'stat'], true) + 1), $pending);
                 $failed = check($supplied);
                 // Clear only the injected state; recovery must reacquire and publish native metadata.
                 $GLOBALS['faults'] = []; $GLOBALS['failure'] = $GLOBALS['retireAt'] = null;

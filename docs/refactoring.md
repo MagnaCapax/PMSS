@@ -3188,3 +3188,9 @@ Five monitoring, snapshot, benchmark and delivery suites consume single-use valu
 at their assertions and expected projections; case catalogs and test names remain.
 Runtime LOC delta: 0; test LOC delta: -6; staging concepts delta: -8.
 Changed-file PHP syntax is checked here; test execution stays on the testing VM/CI.
+
+Six observation suites consume four single-use bindings directly and use the
+existing text-container runner at three sites. Cases, assertions, test names,
+warning restoration and cleanup order stay intact. Runtime LOC and behavior
+concepts deltas: 0; test LOC delta: -7; staging/assembly concepts delta: -7.
+Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.

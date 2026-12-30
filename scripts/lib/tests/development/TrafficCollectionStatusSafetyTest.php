@@ -10,8 +10,8 @@ final class TrafficCollectionStatusSafetyTest extends TestCase
 {
     public function testMalformedStatusesCannotConvertOrInterruptFailureHandling(): void
     {
-        // Exercise both command boundaries with and without a warning sink.
-        $observed = \pmssTestingTextContainerCapture('0', function (array $statuses): void {
+        // Exercise both boundaries with/without a warning sink; capture checks resource liveness and conversion counts.
+        $this->assertSame([null, true, false, 0, 0, 0], \pmssTestingTextContainerCapture('0', function (array $statuses): void {
             set_error_handler(static function ($severity, $message): void { throw new \RuntimeException($message); });
             try {
                 foreach ($statuses as $name => $status) {
@@ -25,9 +25,7 @@ final class TrafficCollectionStatusSafetyTest extends TestCase
             } finally {
                 restore_error_handler();
             }
-        });
-        // The helper also records resource liveness and every conversion hook count.
-        $this->assertSame([null, true, false, 0, 0, 0], $observed);
+        }));
     }
 
     public function testScalarStatusesRetainStrictSuccessAndDiagnosticBytes(): void

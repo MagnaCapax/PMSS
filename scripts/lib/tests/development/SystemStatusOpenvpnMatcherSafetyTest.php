@@ -87,7 +87,9 @@ PHP
     /** Export the real strict functions beside a matcher shim; all acquisition stays in memory. */
     private function observe(string $script): array
     {
-        $setup = 'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
+        return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('OpenvpnMatcherFixture',
+            ['pmssSystemStatusOpenvpnServiceCheck', 'pmssStatus', 'pmssFilesystemPathHasNulByte'],
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
             .'$properties = '.var_export(self::PROPERTIES, true).';'
             .\pmssTestingMatcherNativeSource(<<<'PHP'
 if ($pattern !== '/^'.$GLOBALS['target'].'=(\S*)$/m') return $result;
@@ -108,9 +110,6 @@ function collect($target, $evidence = 1) {
     if (count($commands) !== 1) throw new \RuntimeException('unexpected command count');
     return $row;
 }
-PHP;
-        return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('OpenvpnMatcherFixture',
-            ['pmssSystemStatusOpenvpnServiceCheck', 'pmssStatus', 'pmssFilesystemPathHasNulByte'], $setup,
-            ['warningsThrow', 'fault', 'operationFaultArgumentRows'], [], true).$script);
+PHP, ['warningsThrow', 'fault', 'operationFaultArgumentRows'], [], true).$script);
     }
 }

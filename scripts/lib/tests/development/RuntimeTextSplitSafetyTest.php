@@ -5,7 +5,7 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 
-final class RuntimeTextSplitSafetyTest extends InputObservationTestCase
+final class RuntimeTextSplitSafetyTest extends TextContainerTestCase
 {
     use TextContainerEvidenceTestTrait;
     public function testFailedAndNonArraySplitsSupplyNoRows(): void
@@ -29,22 +29,20 @@ PHP)));
 
     public function testNonArrayContainersAreNeitherConvertedNorConsumed(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixture().TextContainerTestCase::pmssTextContainerSource('first', <<<'PHP'
+        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), 'first', <<<'PHP'
     foreach ($containers as $GLOBALS['splitResult']) {
         // Arrays are the accepted split result; this case targets all other containers.
         if (is_array($GLOBALS['splitResult'])) continue;
         if (pmssTextLines('first') !== [] || pmssConfigLineColumns('first') !== []) return false;
     }
     return ftell($stream) === 0;
-PHP)));
+PHP));
     }
 
     /** A bad field anywhere must refuse the whole result before lazy consumers can publish rows. */
     public function testMalformedFieldsNeverConvertOrPublishPartialResults(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixture().TextContainerTestCase::pmssTextContainerSource('first', <<<'PHP'
+        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->fixture(), 'first', <<<'PHP'
     foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN], array_values($containers)) as $value) {
         foreach ([0, 1, 2] as $index) {
             $GLOBALS['splitResult'] = ['first', 'middle', 'last'];
@@ -56,7 +54,7 @@ PHP)));
         }
     }
     return ftell($stream) === 0;
-PHP)));
+PHP));
     }
 
     public function testNativeColumnsKeepCommentsMinimumsLimitsAndLegacyTrimming(): void

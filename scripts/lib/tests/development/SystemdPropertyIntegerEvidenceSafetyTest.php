@@ -25,7 +25,7 @@ class SystemdPropertyIntegerEvidenceSafetyTest extends TestCase
     /** Invalid fallback types cannot fabricate zero or one, convert objects, or consume streams. */
     public function testMalformedDefaultsRejectWithoutConversionOrConsumption(): void
     {
-        $result = \pmssTestingTextContainerCapture('7', function ($containers, $stream) {
+        $this->assertSame([true, true, false, 0, 0, 0], \pmssTestingTextContainerCapture('7', function ($containers, $stream) {
             foreach (array_merge([null, false, true, 0.0, 7.5, INF, -INF, NAN, '', '0', '7'],
                 array_values($containers)) as $default) {
                 foreach ([[], ['TasksCurrent' => null], ['TasksCurrent' => ''],
@@ -40,8 +40,7 @@ class SystemdPropertyIntegerEvidenceSafetyTest extends TestCase
                     ['TasksCurrent' => '007'], ['TasksCurrent' => 'tasks'], ['TasksCurrent' => $default]));
             }
             return true;
-        });
-        $this->assertSame([true, true, false, 0, 0, 0], $result);
+        }));
     }
 
     /** Preserve integer bounds, legacy scalar handling, output ordering and overflow refusal. */
