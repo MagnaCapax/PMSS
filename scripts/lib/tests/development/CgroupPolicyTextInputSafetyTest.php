@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 require_once __DIR__.'/../../cgroup/ioPolicy.php';
 require_once __DIR__.'/../../cgroup/bfqPolicy.php';
 
@@ -35,9 +36,8 @@ class CgroupPolicyTextInputSafetyTest extends TestCase
             'IOWriteIOPSMax=/dev/fixtur01 42'];
         foreach (array_keys($source) as $index => $key) {
             $valid = (string) $source[$key];
-            foreach (["\0".$valid, $valid."\0", " \0".$valid."\0\n",
-                substr($valid, 0, 1)."\0".substr($valid, 1), "\0", $valid."\n\0"] as $raw) {
-                $input = array_replace($source, [$key => $raw]);
+            foreach (\pmssTestingFieldMutations($source, [$key], ["\0".$valid, $valid."\0", " \0".$valid."\0\n",
+                substr($valid, 0, 1)."\0".substr($valid, 1), "\0", $valid."\n\0"]) as [, $input]) {
                 foreach ([false, true] as $numeric) {
                     $this->assertSame(null, \pmssCgroupPolicyPositiveValue($input, $key, $numeric));
                 }

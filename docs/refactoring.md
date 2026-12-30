@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+Eight cgroup, benchmark, storage-health, status and traffic-ring suites reuse
+`testing/inputFixture.php`'s `pmssTestingFieldMutations()` at ten mutation sites.
+Single-field calls preserve value-first traversal and missing-field interleaving;
+child assignments still publish matcher captures through `$GLOBALS`. Cases,
+assertions and test names remain intact. Runtime LOC and behavior concepts deltas:
+0; test PHP delta: -8; duplicated mutation builders: -10. Devbox checks changed-file
+PHP syntax; execution stays on the testing VM/CI. Protected and cooling files stay intact.
+
 Five marker, profiling, device and latency suites reuse report-builder row
 initialization, removing three local JSON envelopes and two redundant initializers.
 Runtime LOC and behavior concepts deltas: 0; test PHP delta: -6. Cases, assertions,

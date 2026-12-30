@@ -37,10 +37,8 @@ foreach (['bitmap' => [1 => 'Internal'], 'members' => [1 => '2', 2 => '2', 3 => 
         $capture = $base;
         unset($capture[$field]);
         $valid = $valid && parseObserve($target) === $expected;
-        foreach ([null, false, true, 0, 1, 1.5, INF, NAN, [], $object] as $value) {
-            $capture = array_replace($base, [$field => $value]);
+        foreach (\pmssTestingFieldMutations($base, [$field], [null, false, true, 0, 1, 1.5, INF, NAN, [], $object]) as [, $capture])
             $valid = $valid && parseObserve($target) === $expected;
-        }
     }
 }
 PHP)));
@@ -51,9 +49,8 @@ PHP)));
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach ([1, 2] as $field) {
     $cases = [[3 => 'UU']];
-    foreach ([null, false, true, 2, 2.0, [], new \stdClass, PHP_INT_MAX.'0'] as $value) {
-        $cases[] = array_replace([1 => '2', 2 => '2', 3 => 'UU'], [$field => $value]);
-    }
+    foreach (\pmssTestingFieldMutations([1 => '2', 2 => '2', 3 => 'UU'], [$field],
+        [null, false, true, 2, 2.0, [], new \stdClass, PHP_INT_MAX.'0']) as [, $capture]) $cases[] = $capture;
     foreach ($cases as $capture) {
         $valid = $valid && parseObserve('members') === null;
         $capture[3] = 'U_';

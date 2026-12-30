@@ -22,8 +22,8 @@ foreach ([1, 2] as $field) {
     $missing = [1 => '0.5', 2 => '2.1'];
     unset($missing[$field]);
     $cases[] = $missing;
-    foreach ($bad as $value) {
-        if (!is_string($value)) $cases[] = array_replace([1 => '0.5', 2 => '2.1'], [$field => $value]);
+    foreach (\pmssTestingFieldMutations([1 => '0.5', 2 => '2.1'], [$field], $bad) as [, $capture]) {
+        if (!is_string($capture[$field])) $cases[] = $capture;
     }
 }
 foreach ($cases as $captures) {
@@ -54,8 +54,7 @@ PHP)));
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (['', '.', '1.2.3', 'invalid', str_repeat('9', 400), "2\0"] as $text) {
-    foreach ([1, 2] as $field) {
-        $captures = array_replace([1 => '0.5', 2 => '2.1'], [$field => $text]);
+    foreach (\pmssTestingFieldMutations([1 => '0.5', 2 => '2.1'], [1, 2], [$text]) as [, $captures]) {
         [$result, $events] = operationObserve(__NAMESPACE__.'\measurement', [$captures]);
         $valid = $valid && $result === ['rc' => 0, 'mbps' => null, 'secs' => null]
             && $events === ['execute', 'match', ['decode', $captures[1]], ['decode', $captures[2]]];

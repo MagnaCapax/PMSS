@@ -32,9 +32,7 @@ class StorageHealthPerformanceStatusTest extends TestCase
                 $position = ftell($stream);
                 $rows = array_merge([null, false, true, 0, 7, -1, 1.5, '', 'record'], array_values($containers));
                 foreach ($containers as $value) {
-                    foreach (['severity', 'array', 'operation'] as $field) {
-                        $rows[] = array_replace($valid, [$field => $value]);
-                    }
+                    foreach (\pmssTestingFieldMutations($valid, ['severity', 'array', 'operation'], [$value]) as [, $row]) $rows[] = $row;
                     // A flag container is invalid even beside otherwise plausible findings.
                     $rows[] = array_replace($valid, ['flags' => ['no_write_intent_bitmap', $value]]);
                     if (!is_array($value)) $rows[] = array_replace($valid, ['flags' => $value]);

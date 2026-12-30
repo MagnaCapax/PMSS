@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 require_once __DIR__.'/WelcomeViewFixture.php';
 require_once dirname(__DIR__, 2).'/quotaSnapshot.php';
 
@@ -30,7 +31,7 @@ class WelcomeTrafficRingTest extends TestCase
         foreach (['t' => [0, -1, 1099, 2001, '2000', 2000.5, true, [], null],
             'thr' => [0, -1, '25', 25.5, true, [], null],
             'thr_mtime' => [0, -1, 2001, '1000', true, [], null]] as $key => $values) {
-            foreach ($values as $value) $cases[] = ['samples' => [$good, array_replace($good, [$key => $value])]];
+            foreach (\pmssTestingFieldMutations($good, [$key], $values) as [, $sample]) $cases[] = ['samples' => [$good, $sample]];
         }
         // A newly unthrottled sample supersedes a still-fresh throttled one.
         $cases[] = ['samples' => [$good, ['t' => 2000, 'cpu' => 0, 'mem' => 0, 'tx' => 0, 'rx' => 0]]];

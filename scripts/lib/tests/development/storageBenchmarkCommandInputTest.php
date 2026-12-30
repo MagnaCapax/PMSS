@@ -50,6 +50,7 @@ function runCommand($command, $verbose) { return observe('execute', 0); }
 function file_get_contents($path) { return observe('read', '{"jobs":[{}]}'); }
 function unlink($path) { return observe('unlink', true); }
 PHP
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
             , ['observe', 'operationObserve'], ['storageBenchmark/fio.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $job = ['name' => 'fixture', 'rw' => 'read', 'bs' => '4k', 'bssplit' => '4k/100',
     'iodepth' => 1, 'numjobs' => 1, 'direct' => 1];
@@ -57,9 +58,8 @@ foreach (['', "\0", "\0/unused/data", "/unused/data\0", "/unused/da\0ta", "/unus
     $rows[] = operationObserve(__NAMESPACE__.'\\fioRun', [$path, 4096, 1, $job]);
 }
 foreach (['name', 'rw', 'bs', 'bssplit'] as $key) {
-    foreach (["\0", "\0".$job[$key], $job[$key]."\0", $job[$key]."\0suffix"] as $raw) {
-        $rows[] = operationObserve(__NAMESPACE__.'\\fioRun', ['/unused/data', 4096, 1, array_replace($job, [$key => $raw])]);
-    }
+    foreach (\pmssTestingFieldMutations($job, [$key], ["\0", "\0".$job[$key], $job[$key]."\0", $job[$key]."\0suffix"]) as [, $options])
+        $rows[] = operationObserve(__NAMESPACE__.'\\fioRun', ['/unused/data', 4096, 1, $options]);
 }
 PHP)));
     }

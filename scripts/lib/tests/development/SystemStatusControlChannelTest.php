@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../common/TestCase.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/systemStatus.php';
 
 class SystemStatusControlChannelTest extends TestCase
@@ -45,11 +46,9 @@ class SystemStatusControlChannelTest extends TestCase
     {
         $valid = ['consecutive_failures' => 1, 'first_failed_at' => 100, 'last_failed_at' => 200, 'reason' => 'systemctl_version'];
         $invalid = [false, '', '{', 'null', '[]'];
-        foreach (['consecutive_failures', 'first_failed_at', 'last_failed_at'] as $field) {
-            foreach ([0, -1, '1', 1.5, null, true] as $value) {
-                $invalid[] = json_encode(array_replace($valid, [$field => $value]));
-            }
-        }
+        foreach (\pmssTestingFieldMutations($valid, ['consecutive_failures', 'first_failed_at', 'last_failed_at'],
+            [0, -1, '1', 1.5, null, true]) as [, $record])
+            $invalid[] = json_encode($record);
         $invalid[] = json_encode(array_replace($valid, ['reason' => 'unknown']));
         foreach ($invalid as $contents) {
             $check = \pmssSystemStatusControlChannelCheck(static function (): bool { return true; },

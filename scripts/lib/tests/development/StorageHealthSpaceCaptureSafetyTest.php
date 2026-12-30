@@ -41,11 +41,9 @@ PHP)));
 foreach ($containers as $value) {
     $GLOBALS['captures'] = $value;
     if (pmssStorageHealthSpaceParse('4096 1000 200 100 1000 900') !== null) return false;
-    foreach (range(1, 6) as $field) {
-        $GLOBALS['captures'] = array_replace([0 => 'unused', 1 => '4096', 2 => '1000',
-            3 => '200', 4 => '100', 5 => '1000', 6 => '900'], [$field => $value]);
+    foreach (\pmssTestingFieldMutations([0 => 'unused', 1 => '4096', 2 => '1000',
+        3 => '200', 4 => '100', 5 => '1000', 6 => '900'], range(1, 6), [$value]) as [, $GLOBALS['captures']])
         if (pmssStorageHealthSpaceParse('4096 1000 200 100 1000 900') !== null) return false;
-    }
 }
 return ftell($stream) === 0;
 PHP));
