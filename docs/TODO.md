@@ -205,6 +205,15 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   the recorded positive integer's spelling. Sharing those reads must retain
   both trust policies. `ResourceStatsAccumulator` omits its first observed day,
   while `TrafficStatsProcessor` selects daily samples by the month threshold.
+  The 2026-12-30 source recheck also confirmed that store mutations already
+  share `update()`: `set()` preserves stored `VALUE_KEYS`, while `persist()`
+  publishes its caller's payload to the home cache after the canonical write.
+  `setMovedUntil()` writes only the canonical store. A common mutation/cache
+  path must first characterize those different payload and publication rules,
+  including the documented [locking limitation](contracts.md#user-management-cli).
+  This recheck established no safe net-negative restructuring; runtime LOC and
+  concepts deltas remain 0, with no behavior lock added. The uncertainty stop
+  leaves the simplification objective unmet; tests remain on the testing VM/CI.
   Installer replacement also differs: Syncthing removes a stale binary before
   acquisition; rclone preserves its current binary until the verified install.
   These observations do not establish a safe common lifecycle. No substantial
