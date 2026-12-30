@@ -662,6 +662,22 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   reduction preserving those policies was established within 20 files/2,000
   changed lines. Selection stopped under the uncertainty rule, with runtime LOC
   delta 0, concepts delta 0 and no new behavior lock; the objective remains unmet.
+  The 2026-12-30 mode-3 recheck found that the controller extraction is now
+  present in `directIopsCycle.php`, with the reporting boundary documented in
+  [ADR 0374](adr/0374-direct-iops-cycle-and-throttle-outcome-boundaries.md).
+  The older extraction prerequisite above is historical, not evidence that the
+  controller still lives in the cron. Further consolidation must preserve the
+  full/demand pass distinction: demand passes reuse the logged pool and do not
+  advance steering. In `dynamicIopsShadow.php`, the first allocation supplies
+  read-cap eligibility to the HDD probe; the second uses the probe's returned
+  multiplier. Removing the first call needs an equivalent eligibility decision,
+  not merely reuse of the second result. The broader runtime-size survey also
+  reviewed diagnostics, host/iostat observations, backup retention, FireQOS and
+  RAID-check selection. No safe, substantial net-negative arc was established
+  within 20 files/2,000 changed lines; the uncertainty stop applies. Runtime LOC
+  delta 0; concepts delta 0; no behavior lock added; simplification remains unmet.
+  Only this audit changed; diff/whitespace review applies, with test execution
+  left to the testing VM/CI. Cooling and protected harness files are untouched.
 - [ ] Preserve the direct bandwidth/IOPS writer contracts when assessing a shared
   apply-result dispatcher. `directBandwidth.php` requires a successful text read,
   compares the first parsed device record, honors the environment dry-run flag
