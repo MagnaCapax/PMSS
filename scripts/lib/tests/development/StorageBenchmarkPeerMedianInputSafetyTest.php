@@ -75,7 +75,7 @@ foreach (['dd_mb', 'iop_ms', 'fio4k_mb'] as $key) {
             '/dev/fixture1' => ['dd_mb' => 100.0, 'iop_ms' => 10.0, 'fio4k_mb' => 100.0],
             '/dev/fixture2' => ['dd_mb' => 100.0, 'iop_ms' => 10.0, 'fio4k_mb' => 100.0]];
         $peer['/dev/fixture1'][$key] = $bad;
-        [[$value, $output], $events] = operationObserve('pmssTestingStdoutCapture',
+        [[, $output], $events] = operationObserve('pmssTestingStdoutCapture',
             [__NAMESPACE__.'\\storageBenchmarkPrintPeerWarnings', [$peer]]);
         $rows[] = [$output, $events];
     }

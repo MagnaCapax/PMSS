@@ -8,13 +8,12 @@ class StorageBenchmarkHomeDeviceEvidenceSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedBooleanObservationsCannotCertifyDeviceOrMdStatus(): void
     {
-        $expected = array_merge(
+        // No object conversion or stream consumption is needed to reject non-booleans.
+        $this->assertSame([array_merge(
             array_fill(0, 20, $this->expected('device', null, 'mount device is not a readable block device')),
             array_fill(0, 20, $this->expected('directory', null, 'unable to read md array status')),
             array_fill(0, 20, $this->expected('exists', null, 'unable to read md array status'))
-        );
-        // No object conversion or stream consumption is needed to reject non-booleans.
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixtureScript(), '1', <<<'PHP'
+        ), true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixtureScript(), '1', <<<'PHP'
     // Isolate each boundary so an earlier refusal cannot hide a later coercion.
     foreach (\pmssTestingFieldMutations(['device' => true, 'directory' => true, 'exists' => false],
         ['device', 'directory', 'exists'],

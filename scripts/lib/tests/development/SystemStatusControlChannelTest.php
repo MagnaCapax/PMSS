@@ -22,8 +22,7 @@ class SystemStatusControlChannelTest extends TestCase
             'readLink' => static function (): string { return ''; },
             'filePerms' => static function () { return false; },
         ];
-        $checks = \pmssStatusChecks($context, true);
-        $names = array_column($checks, 'name');
+        $names = array_column(\pmssStatusChecks($context, true), 'name');
         $position = array_search('systemd control channel', $names, true);
         $this->assertSame(1, count(array_keys($names, 'systemd control channel', true)));
         $this->assertSame('CLI symlink: pyLoad', $names[$position - 1]);
@@ -51,9 +50,8 @@ class SystemStatusControlChannelTest extends TestCase
             $invalid[] = json_encode($record);
         $invalid[] = json_encode(array_replace($valid, ['reason' => 'unknown']));
         foreach ($invalid as $contents) {
-            $check = \pmssSystemStatusControlChannelCheck(static function (): bool { return true; },
-                static function () use ($contents) { return $contents; });
-            $this->assertSame('WARN', $check['status']);
+            $this->assertSame('WARN', \pmssSystemStatusControlChannelCheck(static function (): bool { return true; },
+                static function () use ($contents) { return $contents; })['status']);
         }
     }
 

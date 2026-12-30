@@ -29,9 +29,9 @@ PHP));
 
     public function testNativeProbeResultsKeepTheirOrderAndBooleanResult(): void
     {
-        $expected = [[true, $this->events('type')], [false, $this->events('readable')]];
-        $expected = array_merge($expected, array_fill(0, 6, [false, $this->events('type')]));
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge([[true, $this->events('type')], [false, $this->events('readable')]],
+            array_fill(0, 6, [false, $this->events('type')])),
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[true, 'block'], [false, 'block'], [true, 'file'], [true, 'link'],
     [true, 'dir'], [true, 'fifo'], [true, 'char'], [true, false]] as [$readable, $type]) {
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDeviceIsReadableBlock', ['/dev/fixture']);
@@ -41,9 +41,8 @@ PHP)));
 
     public function testUnsafePathsAndRefusedSegmentsStopBeforeReadability(): void
     {
-        $expected = array_fill(0, 8, [false, []]);
-        $expected[] = [false, $this->events('segments')];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge(array_fill(0, 8, [false, []]), [[false, $this->events('segments')]]),
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', '/', '/tmp/fixture', 'dev/fixture', '-fixture', "/dev/fixt\0ure",
     "/dev/fixture\n", "/dev/\rfixture"] as $path) {
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDeviceIsReadableBlock', [$path]);

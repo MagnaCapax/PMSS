@@ -14,9 +14,8 @@ class StorageBenchmarkDeviceDispatchSafetyTest extends FunctionObservationTestCa
 
     public function testCompletedDeviceKeepsPublicationOutputAndPeerMeasurements(): void
     {
-        $entry = ['run_id' => 'fixture-run'] + self::NODE
-            + ['test' => 'device-ioping', 'ok' => true, 'metrics' => ['ioping_avg_ms' => 1.25]];
-        $this->assertSame([[[$entry], ["/dev/fixture0\tioping_avg_ms=1.25\n",
+        $this->assertSame([[[['run_id' => 'fixture-run'] + self::NODE
+            + ['test' => 'device-ioping', 'ok' => true, 'metrics' => ['ioping_avg_ms' => 1.25]]], ["/dev/fixture0\tioping_avg_ms=1.25\n",
             "/dev/fixture0\tdev-randread-4k\tread_MB/s=2.00\tread_IOPS=3.0\tread_p95_ms=4.00\n",
             "/dev/fixture0\tdev-randread-1M\tread_MB/s=2.00\tread_IOPS=3.0\tread_p95_ms=4.00\n"], self::HEADING],
             $this->trace()], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
@@ -81,9 +80,8 @@ PHP)));
 
     public function testUnavailableLatencyAndFailedJobsKeepOnlyObservedPeerMetrics(): void
     {
-        $entry = ['run_id' => 'fixture-run'] + self::NODE
-            + ['test' => 'device-ioping', 'ok' => false, 'metrics' => ['ioping_avg_ms' => 0]];
-        $this->assertSame([[[$entry], [], self::HEADING], ['base', 'inventory', 'check', 'size', 'dd',
+        $this->assertSame([[[['run_id' => 'fixture-run'] + self::NODE
+            + ['test' => 'device-ioping', 'ok' => false, 'metrics' => ['ioping_avg_ms' => 0]]], [], self::HEADING], ['base', 'inventory', 'check', 'size', 'dd',
             'ioping', 'append', 'catalog', 'jobs', 'job:dev-randread-4k', 'job:dev-randread-1M',
             ['peer', ['/dev/fixture0' => ['dd_mb' => 20, 'iop_ms' => null]]]]],
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
