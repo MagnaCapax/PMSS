@@ -1955,6 +1955,17 @@ iptables helpers:
   Missing process counters stay unavailable rather than counting cache as process
   memory. JSON/JSONL retain the cache-inclusive `memory` metric and add
   `process memory` and `page cache` metrics; the latter has no limit or percentage.
+- `pmssUserShowLimitsCollect()` isolates each section's helper loading and reads.
+  A section throwable discards its partially collected metrics and publishes
+  `available=false` with an empty metric list; later sections still run.
+  The optional read-limit history has a narrower catch: its failure preserves
+  the live disk-I/O metrics already collected. `pmssUserShowLimitsMain()` checks
+  the effective UID before collecting or loading panel helpers (ADR 0098).
+  Extracting command dependencies must preserve that order and deliver them
+  before `bin/userShowLimits` through `user/skeletonHomeFiles.php`.
+  The mode-3 review established no safe, substantial net-negative restructuring
+  in the inspected paths and stopped under the uncertainty rule. Runtime LOC
+  and concepts deltas: 0; no behavior lock added; simplification remains unmet.
 - In `userShowLimits --json` and `--jsonl`, fresh `~/.readLimit` data adds
   `read-limit` metrics under `disk I/O` (ADR 0232). `read IOPS last applied` and
   `read limit updated` (Unix seconds) describe the snapshot. The live cgroup
