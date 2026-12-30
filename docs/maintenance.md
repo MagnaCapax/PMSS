@@ -736,7 +736,13 @@ verification is diff review, with test execution left to the testing VM/CI.
 The subsequent mode-3 diagnostic survey inspected older owners beyond the
 recent-file list. `agentDiagnostics/collect.php` already uses one recursive
 dispatcher, retaining raw file bytes, command-text fallbacks and separate
-lines/JSON failure projections. Under `scripts/lib/`, `diskIostat/observe.php`
+lines/JSON failure projections. In `pmssAgentDiagnosticsSpecCollect()`, `wrap`
+applies to files and command text, while `lines`, `json` and `int` return before
+wrapping. Nonzero command status empties a lines result, produces a JSON error
+record, but does not discard captured text or integer output. JSON decoding uses
+the original stdout; invalid-JSON error records use trimmed stdout. A common formatter
+must preserve these distinctions rather than apply one success or wrapping rule.
+Under `scripts/lib/`, `diskIostat/observe.php`
 exposes nullable measurements while `systemStats/observe.php` formats log fields;
 their PSI metric parser is already shared. `motd/health.php` retains historical
 RAID/NVMe warnings but latest-per-device SMART records. Port assignment and
