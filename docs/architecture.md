@@ -46,6 +46,13 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- `RuntimeLockPathMetadataSafetyTest` exercises acquisition with the real inode
+  matcher under metadata and close faults, including both contention policies
+  and blocking modes. It checks exact throwable precedence, `busy=false`,
+  closure of the acquisition-owned stream and refusal before locking.
+  Pending path/lock faults cannot replace an earlier metadata fault. All I/O uses
+  intercepted probes and memory streams; runtime LOC and concepts deltas are 0.
+  Devbox verification checks PHP syntax; execution stays on the testing VM/CI.
 - Five library chains across filesystem, watchdog and media-update fixture suites
   reuse the existing ordered library/module assemblers. Setup, load order and
   assertions remain local; runtime LOC delta: 0; assembly sites delta: -5.

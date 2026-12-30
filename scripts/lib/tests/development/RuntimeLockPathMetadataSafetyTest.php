@@ -41,6 +41,31 @@ foreach (invalidSnapshots() as $snapshot) {
 PHP, '[array_unique(array_map(\'json_encode\', $rows)), count($rows)]').'\\fclose($GLOBALS[\'stream\']);'));
     }
 
+    /** Real metadata faults must release acquisition-owned streams before propagating, even when close fails. */
+    public function testMetadataAndCleanupFaultsPreserveAcquisitionOwnershipAndPrecedence(): void
+    {
+        $this->assertSame(array_merge(
+            array_fill(0, 72, [null, false, true, ['safe', 'open', 'safe', 'fstat', 'close'], false]),
+            array_fill(0, 72, [null, false, true, ['safe', 'open', 'safe', 'fstat', 'stat', 'close'], false])
+        ), $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+$GLOBALS['opened'] = $GLOBALS['named'] = ['dev' => 1, 'ino' => 1];
+foreach (['fstat', 'stat'] as $phase) {
+    foreach ([new \RuntimeException('metadata fault'), new \Error('metadata fault')] as $failure)
+    foreach ([null, new \RuntimeException('pending path fault'), new \Error('pending path fault')] as $pending)
+    foreach ([null, new \RuntimeException('close fault'), new \Error('close fault')] as $cleanup)
+    foreach ([false, true] as $nonBlocking) foreach ([false, true] as $closeOnBusy) {
+        // The first metadata fault wins until finally; later path and lock faults must never run.
+        $GLOBALS['faults'] = [$phase => $failure] + ['stat' => $pending, 'lock' => $pending, 'close' => $cleanup];
+        $busy = true;
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssLockFileAcquire',
+            ['/fixture/lock', $nonBlocking, 'c+', false, $closeOnBusy, &$busy]);
+        $rows[] = [$result, $busy, $caught === ($cleanup ?? $failure), $events, is_resource($GLOBALS['acquired'])];
+    }
+}
+\fclose($GLOBALS['stream']);
+PHP)));
+    }
+
     public function testNativeIdentitiesPreserveSignedExtremesMismatchesAndSuppliedSnapshotPolicy(): void
     {
         $script = $this->pmssObservationRowsSource(<<<'PHP'
@@ -93,7 +118,7 @@ function pmssLockFilePathIsSafe($path) { return observe('safe', true); }
 function fstat($handle) { return observe('fstat', $GLOBALS['opened']); }
 function stat($path) { return observe('stat', $GLOBALS['named']); }
 function fopen($path, $mode) { observe('open'); return $GLOBALS['acquired'] = \pmssTestingMemoryStreamCreate(); }
-function flock($handle, $operation) { throw new \RuntimeException('Rejected metadata reached flock'); }
+function flock($handle, $operation) { return observe('lock', true); }
 function matchObserve($supplied = false) {
     $metadata = ['stale' => true];
     [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssLockFileHandleMatchesPath',
@@ -103,7 +128,8 @@ function matchObserve($supplied = false) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
-            .\pmssTestingMemoryStreamCloseSource('null', 'true', '"close"'), ['observe', 'operationObserve'], [$prefix => 'pmss'])
+            .\pmssTestingMemoryStreamCloseSource('$GLOBALS["faults"]["close"] ?? null', 'true', '"close"'),
+            ['observe', 'operationObserve', 'operationCaptureObserve'], [$prefix => 'pmss'])
             .\pmssTestingFunctionExport('pmssLockFileAcquire', $namespace);
     }
 }
