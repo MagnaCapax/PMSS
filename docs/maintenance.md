@@ -35,6 +35,14 @@ do not establish interchangeable APIs: build discovery exports
 `fileReadVerified.php` versus operator `runtime/filesystem.php` dependencies.
 No safe consolidation of those loading paths was established under
 [the customer/operator boundary](adr/0016-customer-php-tree-separation-from-operator-scripts.md).
+The 2026-12-30 follow-up compared eight-line PHP windows across operator and
+customer trees, then five-line windows within operator PHP, normalizing variable
+names and whitespace. Review also covered quota, cleanup, CLI and command capture.
+`runtime/commandProcess.php` already routes inherited-terminal and piped capture
+through `pmssCommandProcessCapture()`: the modes retain different process-group,
+polling and deadline policies inside that shared lifecycle. Root cleanup already
+shares rotated/atop unlink accounting, while scratch removal and last-resort
+security-log removal retain their distinct guards and operations.
 No safe, substantial net-negative arc was established in these inspected paths;
 the safety-uncertainty stop applies. Cumulative runtime LOC delta: 0; concepts
 delta: 0; no behavior lock added; the simplification objective remains unmet.
