@@ -73,8 +73,7 @@ PHP));
         }, array_column($cases, 2)), CaseRowsTestCase::pmssObservationCasesSource($cases, <<<'PHP'
 $handle = \pmssTestingMemoryStreamCreate();
 try {
-    foreach ($cases as [$payload, $counts]) {
-        $GLOBALS['results'] = $counts;
+    foreach ($cases as [$payload, $GLOBALS['results']]) {
         [$result, $events] = operationObserve($writer, [$handle, $payload]);
         $rows[] = [$result, $events, is_resource($handle), $GLOBALS['results']];
     }
@@ -93,8 +92,7 @@ PHP));
         ], FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 $handle = \pmssTestingMemoryStreamCreate();
 try {
-    foreach ([[1, 7], [2, 6], [6, 2]] as $counts) {
-        $GLOBALS['results'] = $counts;
+    foreach ([[1, 7], [2, 6], [6, 2]] as $GLOBALS['results']) {
         $rows[] = operationObserve($writer, [$handle, 'payload']);
     }
 } finally {

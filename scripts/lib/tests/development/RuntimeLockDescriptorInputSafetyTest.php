@@ -13,8 +13,7 @@ final class RuntimeLockDescriptorInputSafetyTest extends CaseRowsTestCase
             $this->pmssRunObservationCasesFixture($this->fixture(), $values, <<<'PHP'
 $handle = \pmssTestingMemoryStreamCreate();
 try {
-    foreach (array_merge($cases, [new \stdClass(), $handle]) as $value) {
-        $GLOBALS['directory'] = $value;
+    foreach (array_merge($cases, [new \stdClass(), $handle]) as $GLOBALS['directory']) {
         $GLOBALS['events'] = [];
         putenv('PMSS_UPDATE_LOCK_FDS=41');
         pmssLockHandleExportChildCloseFds($handle);
@@ -59,8 +58,7 @@ PHP));
             ["3\0x,9", 'exec 9>&-; '], ["3,\0".'9', 'exec 3>&-; '],
         ];
         $this->assertSame(array_column($cases, 1), $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
-    [$raw, $expected] = $case;
-    $GLOBALS['rawFds'] = $raw;
+    [$GLOBALS['rawFds']] = $case;
     $rows[] = pmssLockChildClosePrefix();
 PHP));
     }

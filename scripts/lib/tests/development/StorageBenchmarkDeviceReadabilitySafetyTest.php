@@ -11,8 +11,7 @@ class StorageBenchmarkDeviceReadabilitySafetyTest extends TextContainerTestCase
     {
         $this->assertSame([array_fill(0, 22, [false, $this->events('readable')]), true, false, 0, 0, 0],
             $this->pmssRunTextContainerRowsFixture($this->fixture(), 'readable', <<<'PHP'
-    foreach (array_merge([null, false, 0, 1, -1, 1.5, INF, NAN, '', '0', '1', [], ['1']], $containers) as $value) {
-        $GLOBALS['readable'] = $value;
+    foreach (array_merge([null, false, 0, 1, -1, 1.5, INF, NAN, '', '0', '1', [], ['1']], $containers) as $GLOBALS['readable']) {
         $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDeviceIsReadableBlock', ['/dev/fixture']);
     }
 PHP));
@@ -22,8 +21,7 @@ PHP));
     {
         $this->assertSame([array_fill(0, 21, [false, $this->events('type')]), true, false, 0, 0, 0],
             $this->pmssRunTextContainerRowsFixture($this->fixture(), 'block', <<<'PHP'
-    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN, '', 'Block', 'block '], $containers) as $value) {
-        $GLOBALS['type'] = $value;
+    foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN, '', 'Block', 'block '], $containers) as $GLOBALS['type']) {
         $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDeviceIsReadableBlock', ['/dev/fixture']);
     }
 PHP));

@@ -11,8 +11,7 @@ class RuntimeLockFdMetadataSafetyTest extends InputObservationTestCase
     {
         $this->assertSame(array_fill(0, $this->snapshotCount(), [false, '', ['directory', 'handle'], true]),
             $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (invalidSnapshots() as $snapshot) {
-    $GLOBALS['handleStat'] = $snapshot;
+foreach (invalidSnapshots() as $GLOBALS['handleStat']) {
     // A failed observation must remove an earlier export rather than preserve stale closures.
     putenv('PMSS_UPDATE_LOCK_FDS=41');
     $rows[] = closureObserve();
@@ -28,9 +27,8 @@ PHP)));
             ['3', 'exec 3>&-; ', ['directory', 'handle', 'scan', '5', '3'], true],
         ])), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 // Test both an entirely unusable list and continuation to a later verified descriptor.
-foreach (invalidSnapshots() as $snapshot) foreach ([false, true] as $keepMatch) {
+foreach (invalidSnapshots() as $GLOBALS['candidateStat']) foreach ([false, true] as $keepMatch) {
     $GLOBALS['handleStat'] = ['dev' => 7, 'ino' => 19];
-    $GLOBALS['candidateStat'] = $snapshot;
     $GLOBALS['entries'] = $keepMatch ? ['5', '3'] : ['5'];
     putenv('PMSS_UPDATE_LOCK_FDS=41');
     $rows[] = closureObserve();

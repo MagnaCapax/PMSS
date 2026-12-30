@@ -25,8 +25,7 @@ PHP
         // The shared capture also records all conversion hooks and input-stream ownership.
         $this->pmssAssertTextContainerEvidence($this->fixtureScript(), 'masked', <<<'PHP'
     foreach (['is-active', 'is-enabled'] as $action) foreach (array_merge(
-        [null, false, true, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN], array_values($containers)) as $index => $state) {
-        $GLOBALS['state'] = $state;
+        [null, false, true, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN], array_values($containers)) as $index => $GLOBALS['state']) {
         if (operationObserve(__NAMESPACE__.'\\pmssSystemdUnitState', [$action, 'fixture.service']) !== ['', [
             ['runtime', '/run/systemd/system'], ['capture', 'systemctl '.$action." 'fixture.service' 2>/dev/null"],
         ]]) $rows[] = [$action, $index];

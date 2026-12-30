@@ -34,6 +34,12 @@ Five CLI, TTY, benchmark and nginx-reader suites bind top-level scenario variabl
 directly to shim globals, removing nine duplicate publications. Callback-local
 publications remain explicit. Devbox checks PHP syntax; tests stay on the testing VM/CI.
 
+Five descriptor, stream-write, systemd and device-probe suites also bind cases
+directly to shim globals, removing nine staging assignments in top-level and
+text-container callback scenarios. Inputs, assertions, cleanup and test names
+stay intact. Runtime LOC/concepts deltas: 0; test PHP delta: -9. Devbox checks
+changed-file PHP syntax; execution stays on the testing VM/CI.
+
 Five boot, locale and account I/O suites share the stderr/exit/JSON envelope in
 `testing/InlinePhpJsonTestTrait.php`. Loader, quota and memory fixtures reuse
 `pmssRunInlinePhpRequireJson()`; raw-output warning checks remain local.
