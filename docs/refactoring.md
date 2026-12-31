@@ -1,5 +1,19 @@
 # Refactoring Guidelines
 
+The 2026-12-31 mode-3 devbox review ranked tracked operator PHP and customer
+commands beyond the recent-file list, then inspected configuration generation,
+media-stack boot planning, AI installers and torrent-client store convergence.
+Proxy selection retains native, Docker, idle-socket and absent-route outcomes;
+store fallback repairs unavailable store selections while preserving custom builds.
+`userShowLimits` keeps section-local helper checks and discards partial sections
+on failure; its optional read-limit history preserves previously collected I/O
+metrics (see [the collection contract](contracts.md#resource-statistics)).
+No safe, substantial net-negative arc was established within 20 files/2,000
+changed lines, so the uncertainty stop applies. Cumulative runtime LOC delta: 0;
+concepts delta: 0; no behavior lock added; the simplification objective remains
+unmet. Only this review record changed. Whitespace/diff review applies; no PHP,
+shell or symbols changed, and test execution remains on the testing VM/CI.
+
 Five observation suites share row execution through the existing evidence trait.
 Private builders return source; scenarios, assertions and child scope stay local.
 Runtime LOC/concepts: 0; test/support LOC: -6; execution wrappers: -4.
