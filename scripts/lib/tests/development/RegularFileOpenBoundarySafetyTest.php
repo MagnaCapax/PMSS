@@ -19,18 +19,22 @@ $failures = [];
 try {
     // Stat lookup accepts no stream; only the opener can transfer the final live-stream control.
     foreach ([['lstat', false], ['open', false], ['open', true]] as [$boundary, $supplied]) {
-        foreach ($values as $index => $candidate) {
+        foreach ($values as $index => $candidate) foreach ([null, 'RuntimeException', 'Error'] as $pending) {
+            $accepted = $boundary === 'open' && $candidate === $stream;
+            if ($accepted && $pending !== null) continue;
             $snapshot = ['mode' => 0100600, 'dev' => 7, 'ino' => 19];
             $GLOBALS['snapshot'] = $boundary === 'lstat' ? $candidate : $snapshot;
             $GLOBALS['openResult'] = $boundary === 'open' ? $candidate : $stream;
+            // Refusal must stop before any later probe or cleanup can replace it with a fault.
+            $later = $boundary === 'lstat' ? ['open', 'fstat', 'close'] : ['fstat', 'close'];
+            $GLOBALS['faults'] = array_fill_keys($later, $pending === null ? null : new $pending('pending acquisition fault'));
             $metadata = ['stale' => true];
             [$result, $caught, $events] = operationCaptureObserve($opener, ['/fixture/state', $supplied ? $snapshot : null, &$metadata]);
-            $accepted = $boundary === 'open' && $candidate === $stream;
             $expectedEvents = $supplied ? [] : [['cache', true, '/fixture/state'], ['lstat', '/fixture/state']];
             if ($boundary === 'open') $expectedEvents[] = ['open', '/fixture/state', 'rbn'];
             if ($accepted) $expectedEvents[] = 'fstat';
             if ($result !== ($accepted ? $stream : false) || $metadata !== ($accepted ? $snapshot : null)
-                || $caught !== null || $events !== $expectedEvents) $failures[] = [$boundary, $supplied, $index];
+                || $caught !== null || $events !== $expectedEvents) $failures[] = [$boundary, $supplied, $index, $pending];
         }
     }
     // Neither malformed observations nor successful transfers consume or close caller-owned inputs.

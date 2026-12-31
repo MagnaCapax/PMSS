@@ -22,11 +22,11 @@ class RegularFileSnapshotIdentitySafetyTest extends TextContainerTestCase
                 [null, false, true, 0.0, 1.0, 1.5, INF, NAN, '1', '33188', '', [], [1], new \stdClass()]) as [, $invalid]) $snapshots[] = $invalid;
         }
         // Rejection clears stale metadata without reaching fopen or fstat.
-        $expected = array_merge(...array_fill(0, count($snapshots), [
-            [true, false, null, ['cache', 'lstat']], [true, false, null, []],
+        $expected = array_merge(...array_fill(0, count($snapshots) * 3, [
+            [true, false, null, true, ['cache', 'lstat']], [true, false, null, true, []],
         ]));
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
-            $this->assertSame($expected, $this->observeSnapshots($prefix, $snapshots), $prefix.' malformed snapshots');
+            $this->assertSame($expected, $this->observeSnapshots($prefix, $snapshots, true), $prefix.' malformed snapshots');
         }
     }
 
@@ -44,7 +44,7 @@ class RegularFileSnapshotIdentitySafetyTest extends TextContainerTestCase
         $expected = [];
         foreach ($snapshots as $snapshot) {
             foreach ([['cache', 'lstat'], []] as $events) {
-                $expected[] = [false, true, $snapshot, array_merge($events, [['open', '/fixture/state', 'rbn'], 'fstat'])];
+                $expected[] = [false, true, $snapshot, true, array_merge($events, [['open', '/fixture/state', 'rbn'], 'fstat'])];
             }
         }
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
@@ -55,8 +55,8 @@ class RegularFileSnapshotIdentitySafetyTest extends TextContainerTestCase
     /** Objects and resources cannot supply inode evidence or be consumed during rejection. */
     public function testSnapshotContainersStayUnconvertedUnconsumedAndCallerOwned(): void
     {
-        $expected = array_merge(...array_fill(0, 27, [
-            [true, false, null, ['cache', 'lstat']], [true, false, null, []],
+        $expected = array_merge(...array_fill(0, 27 * 3, [
+            [true, false, null, true, ['cache', 'lstat']], [true, false, null, true, []],
         ]));
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
             $this->assertSame([[$expected, true, 0], true, false, 0, 0, 0],
@@ -68,17 +68,17 @@ class RegularFileSnapshotIdentitySafetyTest extends TextContainerTestCase
     foreach (\pmssTestingFieldMutations(['mode' => 0100644, 'dev' => 1, 'ino' => 2],
         ['mode', 'dev', 'ino'], array_values($containers)) as [, $snapshot]) $snapshots[] = $snapshot;
 PHP
-                    .$this->snapshotRowsSource($prefix), [], 'Unexpected snapshot conversion',
+                    .$this->snapshotRowsSource($prefix, true), [], 'Unexpected snapshot conversion',
                     '[$rows, is_resource($stream), \\ftell($stream)]'), $prefix.' snapshot containers');
         }
     }
 
     /** Run the same acquisition observations for parent-built scalar snapshots. */
-    private function observeSnapshots(string $prefix, array $snapshots): array
+    private function observeSnapshots(string $prefix, array $snapshots, bool $pendingFaults = false): array
     {
         return $this->pmssRunInlinePhpJson($this->fixture($prefix)
             .'$snapshots = '.var_export($snapshots, true).';'
-            .FunctionObservationTestCase::pmssObservationRowsSource($this->snapshotRowsSource($prefix)));
+            .FunctionObservationTestCase::pmssObservationRowsSource($this->snapshotRowsSource($prefix, $pendingFaults)));
     }
 
     /** Intercept only observation boundaries; the real inode matcher runs on memory streams. */
@@ -91,29 +91,34 @@ use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function clearstatcache($clear, $path) { observe('cache'); }
 function lstat($path) { return observe('lstat', $GLOBALS['snapshot']); }
 function fopen($path, $mode) {
-    observe(['open', $path, $mode]);
+    observe(['open', $path, $mode], null, 'open');
     return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
 }
 function fstat($handle) { return observe('fstat', $GLOBALS['snapshot']); }
+function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 PHP
-            , ['observe', 'operationObserve'], $prefix === 'pmss' ? ['filesystemStream.php'] : []);
+            , ['observe', 'operationCaptureObserve', 'releaseThenObserve'], $prefix === 'pmss' ? ['filesystemStream.php'] : []);
     }
 
     /** Keep callback-local snapshot inputs visible to the namespaced observation shims. */
-    private function snapshotRowsSource(string $prefix): string
+    private function snapshotRowsSource(string $prefix, bool $pendingFaults = false): string
     {
-        return str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
-foreach ($snapshots as $snapshot) {
+        return str_replace(['__OPENER__', '__PENDING__'], [$prefix.'RegularFileOpenVerified',
+            var_export($pendingFaults ? [null, 'RuntimeException', 'Error'] : [null], true)], <<<'PHP'
+foreach ($snapshots as $snapshot) foreach (__PENDING__ as $pending) {
     $GLOBALS['snapshot'] = $snapshot;
+    // Neither supplied nor observed malformed snapshots may enter later faulting operations.
+    $GLOBALS['faults'] = array_fill_keys(['open', 'fstat', 'close'],
+        $pending === null ? null : new $pending('pending snapshot fault'));
     // Cover both observed and explicitly supplied snapshots with the same evidence.
     foreach ([false, true] as $supplied) {
         $GLOBALS['handle'] = null;
         $metadata = ['stale' => true];
         try {
-            [$result, $events] = operationObserve(__NAMESPACE__.'\\__OPENER__',
+            [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\__OPENER__',
                 ['/fixture/state', $supplied ? $snapshot : null, &$metadata]);
             $rows[] = [$result === false, is_resource($result) && $result === $GLOBALS['handle'],
-                $metadata, $events];
+                $metadata, $caught === null, $events];
         } finally {
             // Successful acquisition transfers ownership; only the fixture closes its stream.
             pmssTestingStreamLeaksClose([$GLOBALS['handle']]);

@@ -442,6 +442,10 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   openers against container-valued mode, device and inode fields. Rejected snapshots
   clear stale metadata before opening, without converting objects, consuming streams
   or taking ownership of caller resources; execution stays on the testing VM/CI.
+  The snapshot and `RegularFileOpenBoundarySafetyTest` refusal cases also arm later
+  open, inode-probe and cleanup operations with exceptions and errors. Refused
+  evidence must still return `false`, clear metadata and stop at the same event
+  prefix without consuming caller resources. Runtime behavior remains unchanged.
 
 - `pmssStreamWriteAll($handle, string $payload): bool` checks for an open stream
   before each write, including partial-write retries. Invalid or closed handles
