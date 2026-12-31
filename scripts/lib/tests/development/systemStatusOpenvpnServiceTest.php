@@ -1,12 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once dirname(__DIR__, 2).'/systemStatus.php';
-require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
+require_once __DIR__.'/../../testing/SystemStatusTestCase.php';
 
 /** systemTest must flag a configured OpenVPN server that is restart-looping or down. */
-class SystemStatusOpenvpnServiceTest extends TextContainerTestCase
+class SystemStatusOpenvpnServiceTest extends SystemStatusTestCase
 {
     /** Build `systemctl show` output for openvpn@openvpn. */
     private function showOutput(string $active, string $sub, string $load = 'loaded', string $unitFile = 'enabled', string $restarts = '0'): string
@@ -110,8 +108,7 @@ class SystemStatusOpenvpnServiceTest extends TextContainerTestCase
 
     public function testCommandFaultsKeepTheirIdentity(): void
     {
-        foreach ([\RuntimeException::class, \Error::class] as $kind) {
-            $fault = new $kind('command observation fault');
+        foreach (\pmssTestingFaults('command observation fault') as $fault) {
             $this->assertSame([null, $fault], \pmssTestingOperationCapture(static function () use ($fault): ?array {
                 return \pmssSystemStatusOpenvpnServiceCheck(static function (): bool { return true; },
                     static function () use ($fault): void { throw $fault; });

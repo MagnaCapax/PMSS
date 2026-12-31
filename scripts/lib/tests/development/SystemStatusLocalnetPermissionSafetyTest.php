@@ -2,11 +2,9 @@
 /** Verify scripts/lib/systemStatus.php localnet permission evidence without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../systemStatus.php';
-require_once __DIR__.'/../../testing/inputFixture.php';
+require_once __DIR__.'/../../testing/SystemStatusTestCase.php';
 
-final class SystemStatusLocalnetPermissionSafetyTest extends TextContainerTestCase
+final class SystemStatusLocalnetPermissionSafetyTest extends SystemStatusTestCase
 {
     // Fixture order matches file metadata followed by each parent directory.
     private const MODES = ['/etc/seedbox/config/localnet' => 0664, '/etc/seedbox' => 0755, '/etc/seedbox/config' => 0755];
@@ -80,9 +78,8 @@ final class SystemStatusLocalnetPermissionSafetyTest extends TextContainerTestCa
     public function testMetadataFaultsKeepIdentityAndStopAtTheFailingObservation(): void
     {
         // Validation handles returned evidence; thrown faults still propagate unchanged.
-        foreach ([\RuntimeException::class, \Error::class] as $kind) {
-            foreach (array_keys(self::MODES) as $offset => $target) {
-                $fault = new $kind('metadata failure');
+        foreach (array_keys(self::MODES) as $offset => $target) {
+            foreach (\pmssTestingFaults('metadata failure') as $fault) {
                 $reads = [];
                 $read = static function ($path) use (&$reads, $target, $fault): int {
                     $reads[] = $path;

@@ -2,11 +2,9 @@
 /** Verify scripts/lib/systemStatus/probes.php binary evidence without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../systemStatus.php';
-require_once __DIR__.'/../../testing/inputFixture.php';
+require_once __DIR__.'/../../testing/SystemStatusTestCase.php';
 
-final class SystemStatusBinaryEvidenceSafetyTest extends TextContainerTestCase
+final class SystemStatusBinaryEvidenceSafetyTest extends SystemStatusTestCase
 {
     public function testCorruptNamesStopBeforeLookup(): void
     {
@@ -59,9 +57,8 @@ final class SystemStatusBinaryEvidenceSafetyTest extends TextContainerTestCase
 
     public function testCallbackFaultsRetainIdentityAndProbeOrder(): void
     {
-        foreach ([\RuntimeException::class, \Error::class] as $kind) {
-            foreach (['lookup', 'executable'] as $phase) {
-                $fault = new $kind('probe failure');
+        foreach (['lookup', 'executable'] as $phase) {
+            foreach (\pmssTestingFaults('probe failure') as $fault) {
                 $events = [];
                 $run = static function ($command) use (&$events, $phase, $fault): string {
                     $events[] = 'lookup';

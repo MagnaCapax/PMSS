@@ -2,11 +2,9 @@
 /** Verify scripts/lib/systemStatus.php filesystem text evidence without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../systemStatus.php';
-require_once __DIR__.'/../../testing/inputFixture.php';
+require_once __DIR__.'/../../testing/SystemStatusTestCase.php';
 
-final class SystemStatusFilesystemTextSafetyTest extends TextContainerTestCase
+final class SystemStatusFilesystemTextSafetyTest extends SystemStatusTestCase
 {
     public function testMalformedReadsNeverConvertOrConsumeStreams(): void
     {
@@ -84,8 +82,7 @@ final class SystemStatusFilesystemTextSafetyTest extends TextContainerTestCase
     public function testReadFaultsKeepTheirIdentity(): void
     {
         foreach (['readFile', 'readLink'] as $boundary) {
-            foreach ([\RuntimeException::class, \Error::class] as $kind) {
-                $fault = new $kind('read failure');
+            foreach (\pmssTestingFaults('read failure') as $fault) {
                 $this->assertSame([null, $fault], \pmssTestingOperationCapture(function () use ($boundary, $fault): array {
                     return $this->observe('bookworm', '', 'bookworm', true, [
                         $boundary => static function () use ($fault): void { throw $fault; },

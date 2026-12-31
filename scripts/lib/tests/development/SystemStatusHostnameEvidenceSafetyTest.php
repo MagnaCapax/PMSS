@@ -2,11 +2,9 @@
 /** Verify scripts/lib/systemStatus.php hostname evidence without host probes or conversions. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../systemStatus.php';
-require_once __DIR__.'/../../testing/inputFixture.php';
+require_once __DIR__.'/../../testing/SystemStatusTestCase.php';
 
-final class SystemStatusHostnameEvidenceSafetyTest extends TextContainerTestCase
+final class SystemStatusHostnameEvidenceSafetyTest extends SystemStatusTestCase
 {
     public function testMalformedHostnameReadsNeverConvertOrConsumeStreams(): void
     {
@@ -79,8 +77,7 @@ final class SystemStatusHostnameEvidenceSafetyTest extends TextContainerTestCase
 
     public function testHostnameReadFaultsKeepTheirIdentityAndSingleObservation(): void
     {
-        foreach ([\RuntimeException::class, \Error::class] as $kind) {
-            $fault = new $kind('hostname read failure');
+        foreach (\pmssTestingFaults('hostname read failure') as $fault) {
             $reads = [];
             $read = static function ($path) use (&$reads, $fault): void { $reads[] = $path; throw $fault; };
             $this->assertSame([null, $fault], \pmssTestingOperationCapture(function () use ($read): array {

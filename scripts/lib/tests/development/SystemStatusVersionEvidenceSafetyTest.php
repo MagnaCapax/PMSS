@@ -2,11 +2,9 @@
 /** Verify scripts/lib/systemStatus/probes.php version evidence with callbacks and isolated capture fixtures. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../systemStatus.php';
-require_once __DIR__.'/../../testing/inputFixture.php';
+require_once __DIR__.'/../../testing/SystemStatusTestCase.php';
 
-final class SystemStatusVersionEvidenceSafetyTest extends TextContainerTestCase
+final class SystemStatusVersionEvidenceSafetyTest extends SystemStatusTestCase
 {
     public function testMalformedCapturesNeverConvertOrConsumeStreams(): void
     {
@@ -66,8 +64,7 @@ final class SystemStatusVersionEvidenceSafetyTest extends TextContainerTestCase
 
     public function testVersionFaultsRetainIdentityAfterPresenceWasProven(): void
     {
-        foreach ([\RuntimeException::class, \Error::class] as $kind) {
-            $fault = new $kind('version failure');
+        foreach (\pmssTestingFaults('version failure') as $fault) {
             $calls = [];
             $run = static function ($command) use (&$calls, $fault): string {
                 $calls[] = $command;

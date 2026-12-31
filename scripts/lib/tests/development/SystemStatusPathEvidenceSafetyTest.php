@@ -2,11 +2,9 @@
 /** Verify scripts/lib/systemStatus/probes.php path selectors and presence evidence without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../systemStatus.php';
-require_once __DIR__.'/../../testing/inputFixture.php';
+require_once __DIR__.'/../../testing/SystemStatusTestCase.php';
 
-final class SystemStatusPathEvidenceSafetyTest extends TextContainerTestCase
+final class SystemStatusPathEvidenceSafetyTest extends SystemStatusTestCase
 {
     public function testMalformedSelectorsNeverConvertOrReachTheProbe(): void
     {
@@ -50,8 +48,7 @@ final class SystemStatusPathEvidenceSafetyTest extends TextContainerTestCase
 
     public function testProbeFaultsRetainIdentityAndOneObservation(): void
     {
-        foreach ([\RuntimeException::class, \Error::class] as $kind) {
-            $fault = new $kind('probe failure');
+        foreach (\pmssTestingFaults('probe failure') as $fault) {
             $calls = [];
             $probe = static function ($path) use (&$calls, $fault): bool { $calls[] = $path; throw $fault; };
             $this->assertSame([null, $fault], \pmssTestingOperationCapture('pmssStatusProbeViews', [
