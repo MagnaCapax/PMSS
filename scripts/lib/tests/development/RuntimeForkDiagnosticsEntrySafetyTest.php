@@ -2,14 +2,13 @@
 /** Verify process-scan entries in scripts/lib/runtime/commandDiagnostics.php without host reads. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RuntimeForkDiagnosticsEntrySafetyTest extends TextContainerTestCase
+class RuntimeForkDiagnosticsEntrySafetyTest extends CaseRowsTestCase
 {
     public function testMalformedDirectoryHandlesKeepTheUnavailableCountWithoutReadOrClose(): void
     {
-        $this->assertSame([[[], 0, true], true, false, 0, 0, 0], $this->observe('\\PMSS\\Testing\\ProcessFixture\\warningsThrow();'.$this->pmssTextContainerSource('directory-handle', <<<'PHP'
+        $this->assertSame([[[], 0, true], true, false, 0, 0, 0], $this->pmssRunTextContainerFixture($this->observe().'\\PMSS\\Testing\\ProcessFixture\\warningsThrow();', 'directory-handle', <<<'PHP'
     // Live memory streams model valid directory handles in the ordinary scan cases.
     unset($containers['stream']);
     $context = stream_context_create();
@@ -21,7 +20,7 @@ class RuntimeForkDiagnosticsEntrySafetyTest extends TextContainerTestCase
             ['open', 'cgroup'], ['17', '99']]) $failures[] = $index;
     }
     return [$failures, ftell($stream), is_resource($context)];
-PHP)));
+PHP));
     }
 
     public function testMalformedEntriesDiscardPartialCountsWithoutConversionOrRetry(): void
@@ -30,14 +29,14 @@ PHP)));
             $this->expected('n/a', ['open', 'read', 'close', 'cgroup'], ['99']),
             $this->expected('n/a', ['open', 'read', 'read', 'close', 'cgroup'], ['99']),
         ])), 0], true, false, 0, 0, 0],
-            $this->observe($this->pmssTextContainerRowsSource('17', <<<'PHP'
+            $this->pmssRunTextContainerRowsFixture($this->observe(), '17', <<<'PHP'
     foreach (array_merge([null, true, 0, 1, -1, 48, 57, 1.0, 1.5, INF, -INF, NAN, "\0"],
         iterator_to_array(\pmssTestingNulInsertions('17')), $containers) as $value) {
         // Refuse the first entry and corruption after an already counted process.
         $rows[] = scan([$value, '99']);
         $rows[] = scan(['17', $value, '99']);
     }
-PHP, [], 'conversion fault', '[$rows, ftell($stream)]')));
+PHP, [], 'conversion fault', '[$rows, ftell($stream)]'));
     }
 
     public function testNativeEntriesAndEofKeepCountsAndCleanupOrder(): void
@@ -51,10 +50,10 @@ PHP, [], 'conversion fault', '[$rows, ftell($stream)]')));
             // A native false is EOF, including when a shim has later queued data.
             [['17', false, '99'], '1', ['99']],
         ];
-        $rows = $this->observe(\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $rows = $this->pmssRunCaseRowsFixture($this->observe(), $cases, <<<'PHP'
     [$entries] = $case;
     $rows[] = scan($entries);
-PHP));
+PHP);
         foreach ($cases as $index => [$entries, $count]) {
             $remaining = $cases[$index][2] ?? [];
             $reads = $remaining === [] ? count($entries) + 1 : 2;
@@ -64,9 +63,9 @@ PHP));
     }
 
     /** Intercept only acquisition; no directory, kernel file or cgroup is read. */
-    private function observe(string $script): array
+    private function observe(): string
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('ForkEntryFixture',
+        return $this->pmssObservationLibraryFixture('ForkEntryFixture',
             'scripts/lib/runtime/commandDiagnostics.php', <<<'PHP'
 function opendir($path) {
     return observe('open', array_key_exists('openResult', $GLOBALS)
@@ -83,7 +82,7 @@ function scan(array $entries): array {
         $GLOBALS['events'], $GLOBALS['entries']];
 }
 PHP
-            .'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';', ['observe']).$script);
+            .'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';', ['observe']);
     }
 
     private function expected(string $count, array $events, array $remaining): array

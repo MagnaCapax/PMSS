@@ -2,17 +2,14 @@
 /** Verify root-cleanup byte measurements reject corrupt observations without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RootCleanupPathBytesSafetyTest extends InputObservationTestCase
+class RootCleanupPathBytesSafetyTest extends CaseRowsTestCase
 {
     /** Intercept scripts/lib/rootCleanup/collect.php path, metadata and command boundaries. */
-    private function fixture(string $body): array
+    private function fixture(): string
     {
-        return $this->pmssRunInlinePhpJson(
-            $this->pmssObservationLibraryFixture('RootCleanupPathBytesFixture', 'scripts/lib/rootCleanup/collect.php', <<<'PHP'
+        return $this->pmssObservationLibraryFixture('RootCleanupPathBytesFixture', 'scripts/lib/rootCleanup/collect.php', <<<'PHP'
 function is_file($path) { return observe(['file', $path], $GLOBALS['file'], 'file'); }
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['directory'], 'directory'); }
 function filesize($path) { return observe(['size', $path], $GLOBALS['size'], 'size'); }
@@ -22,14 +19,14 @@ function measure($path, $file = false, $directory = true, $size = false, $output
     $GLOBALS['size'] = $size; $GLOBALS['output'] = $output;
     return operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupPathBytes', [$path]);
 }
-PHP, ['observe', 'operationObserve', 'operationFaultRows']).$body);
+PHP, ['observe', 'operationObserve', 'operationFaultRows']);
     }
 
     /** Invalid selectors must stop before any file, directory, metadata or command probe. */
     public function testCorruptPathsSkipAllProbes(): void
     {
         $this->assertSame(array_fill(0, 11, [0, []]),
-            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['', "\0", "\0/var/tmp/fixture", "/var/tmp/fixt\0ure", "/var/tmp/fixture\0",
     '-', '--', '-s', '--help', '--files0-from=fixture', '-fixture'] as $path) {
     $rows[] = measure($path, true, true, 42, "42\tfixture\n");
@@ -42,16 +39,16 @@ PHP)));
     {
         $paths = ['/var/tmp/fixture', 'fixture', './-fixture', '../-fixture', '/var/tmp/-fixture'];
         $this->assertSame(array_map(function ($path) { return [42, $this->directoryEvents($path)]; }, $paths),
-            $this->fixture(\pmssTestingCaseRowsSource($paths, <<<'PHP'
+            $this->pmssRunCaseRowsFixture($this->fixture(), $paths, <<<'PHP'
     $rows[] = measure($case, false, true, false, "42\tfixture\n");
-PHP)));
+PHP));
     }
 
     /** A file disappearing after classification cannot fall through to a directory command. */
     public function testUnusableFileSizesReturnZeroWithoutFurtherProbes(): void
     {
         $this->assertSame(array_fill(0, 11, [0, [['file', '/var/tmp/fixture'], ['size', '/var/tmp/fixture']]]),
-            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, true, '', '42', 42.0, -1, [], new \stdClass(), INF, NAN] as $size) {
     $rows[] = measure('/var/tmp/fixture', true, true, $size);
 }
@@ -64,7 +61,7 @@ PHP)));
         $sizes = [0, 42, PHP_INT_MAX];
         $this->assertSame(array_map(static function ($size) {
             return [$size, [['file', '/var/tmp/fixture'], ['size', '/var/tmp/fixture']]];
-        }, $sizes), $this->fixture('$sizes = '.var_export($sizes, true).';'.<<<'PHP'
+        }, $sizes), $this->pmssRunInlinePhpJson($this->fixture().'$sizes = '.var_export($sizes, true).';'.<<<'PHP'
 echo json_encode(array_map(static function ($size) { return measure('/var/tmp/fixture', true, false, $size); },
     $sizes));
 PHP
@@ -75,7 +72,7 @@ PHP
     public function testMalformedDirectoryCountsReturnZero(): void
     {
         $this->assertSame(array_fill(0, 15, [0, $this->directoryEvents('/var/tmp/fixture')]),
-            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, false, true, [], new \stdClass(), '', "\tfixture\n", "-1\tfixture\n", "1.5\tfixture\n",
     "1e3\tfixture\n", "42junk\tfixture\n", PHP_INT_MAX."0\tfixture\n", "\00042\tfixture\n",
     "42\0\tfixture\n", "42\tfixt\0ure\n"] as $output) {
@@ -91,17 +88,16 @@ PHP)));
             [" 42 \tfixture\n", 42], [PHP_INT_MAX."\tfixture\n", PHP_INT_MAX]];
         $this->assertSame(array_map(function ($case) {
             return [$case[1], $this->directoryEvents("/var/tmp/fixture'quoted")];
-        }, $cases), $this->fixture(\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        }, $cases), $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     $rows[] = measure("/var/tmp/fixture'quoted", false, true, false, $case[0]);
-PHP)
-        ));
+PHP));
     }
 
     /** Missing paths keep the zero fallback and never acquire a child command. */
     public function testMissingPathStopsAfterClassification(): void
     {
         $this->assertSame([0, [['file', '/var/tmp/fixture'], ['directory', '/var/tmp/fixture']]],
-            $this->fixture('echo json_encode(measure("/var/tmp/fixture", false, false));'));
+            $this->pmssRunInlinePhpJson($this->fixture().'echo json_encode(measure("/var/tmp/fixture", false, false));'));
     }
 
     /** Unknown file kinds cannot certify sizes or fall through into a du command. */
@@ -110,7 +106,7 @@ PHP)
         $this->assertSame(array_merge(...array_fill(0, 9, [
             [0, [['file', '/var/tmp/fixture']]],
             [0, [['file', '/var/tmp/fixture'], ['directory', '/var/tmp/fixture']]]])),
-            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([null, 0, 1, 1.5, '', 'true', [], [true], new \stdClass()] as $value) {
     $rows[] = measure('/var/tmp/fixture', $value, true, 42, "42\tfixture\n");
     $rows[] = measure('/var/tmp/fixture', false, $value, 42, "42\tfixture\n");
@@ -122,7 +118,7 @@ PHP)));
     public function testClassificationThrowablesRetainTheirIdentity(): void
     {
         $this->assertSame(array_fill(0, 4, true),
-            $this->fixture(<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 echo json_encode(array_column(operationFaultRows(['file' => 'probe', 'directory' => 'probe'],
     __NAMESPACE__.'\\measure', ['/var/tmp/fixture']), 1));
 PHP));

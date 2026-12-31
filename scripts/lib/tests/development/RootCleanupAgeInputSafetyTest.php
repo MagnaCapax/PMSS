@@ -5,12 +5,12 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
-class RootCleanupAgeInputSafetyTest extends InputObservationTestCase
+class RootCleanupAgeInputSafetyTest extends CaseRowsTestCase
 {
     /** Intercept scripts/lib/rootCleanup/collect.php discovery and metadata reads. */
-    private function fixture(string $body): array
+    private function fixture(): string
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('RootCleanupAgeInputFixture', 'scripts/lib/rootCleanup/collect.php',
+        return $this->pmssObservationLibraryFixture('RootCleanupAgeInputFixture', 'scripts/lib/rootCleanup/collect.php',
             \pmssTestingDirectoryIteratorSource('[new FileInfo()]', "observe('open', null);").<<<'PHP'
 function is_dir($path) { return observe('directory', true); }
 function glob($pattern) { return observe('glob', [$GLOBALS['path']]); }
@@ -32,7 +32,7 @@ function collect($kind, $days, $now, $mtime = 0) {
     return operationObserve(__NAMESPACE__.'\\'.($kind === 'atop'
         ? 'pmssSafeRootCleanupCollectAtopLogs' : 'pmssSafeRootCleanupCollectRotatedLogs'), [$days, $now]);
 }
-PHP, ['observe', 'operationObserve']).$body);
+PHP, ['observe', 'operationObserve']);
     }
 
     /** Reversed retention and overflowing multiplication/subtraction stop before discovery. */
@@ -41,14 +41,13 @@ PHP, ['observe', 'operationObserve']).$body);
         $cases = [[-1, 100000], [-2, 100000], [PHP_INT_MIN, 100000],
             [PHP_INT_MAX, 100000], [intdiv(PHP_INT_MAX, 86400) + 1, PHP_INT_MAX],
             [1, PHP_INT_MIN], [1, PHP_INT_MIN + 86399]];
-        $this->assertSame(array_fill(0, 2 * count($cases), [[], []]), $this->fixture(CaseRowsTestCase::pmssObservationCasesSource($cases, <<<'PHP'
+        $this->assertSame(array_fill(0, 2 * count($cases), [[], []]), $this->pmssRunObservationCasesFixture($this->fixture(), $cases, <<<'PHP'
 foreach (['rotated', 'atop'] as $kind) {
     foreach ($cases as [$days, $now]) {
         $rows[] = collect($kind, $days, $now);
     }
 }
-PHP)
-        ));
+PHP));
     }
 
     /** Keep inclusive cutoffs, zero retention, pre-epoch stamps and both integer extremes. */
@@ -72,10 +71,9 @@ PHP)
                 }
             }
         }
-        $this->assertSame($expected, $this->fixture(\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
 [$kind, $days, $now, $mtime] = $case;
 $rows[] = collect($kind, $days, $now, $mtime);
-PHP)
-        ));
+PHP));
     }
 }

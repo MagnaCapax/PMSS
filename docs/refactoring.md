@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+Three root-cleanup and two fork-diagnostic suites return fixture source separately
+from execution, replacing five custom execution wrappers with the existing case,
+observation and text-container runners at ten sites. Seven redundant includes are
+removed; catalogs, child source, assertions, test names and cleanup order remain.
+Cumulative runtime LOC delta: 0; test PHP delta: -14; local execution concepts
+delta: -5; runtime behavior concepts delta: 0. Devbox checks changed-file PHP syntax;
+execution stays on the testing VM/CI. Cooling files and the harness stay unchanged.
+
 Three filesystem suites pair unusable paths and malformed early probes with pending
 exceptions and errors. Directory creation and file-path predicates check exact
 first-fault identity and event prefixes with later probes armed; directory scans

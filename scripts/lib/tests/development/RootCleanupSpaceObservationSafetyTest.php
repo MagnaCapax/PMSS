@@ -2,17 +2,14 @@
 /** Verify security-log cleanup stops on unusable free-space observations without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RootCleanupSpaceObservationSafetyTest extends InputObservationTestCase
+class RootCleanupSpaceObservationSafetyTest extends CaseRowsTestCase
 {
     /** Intercept every filesystem operation; retain the real percentage calculation and removal loop. */
-    private function fixture(string $body): array
+    private function fixture(): string
     {
-        return $this->pmssRunInlinePhpJson(
-            $this->pmssObservationLibraryFixture('RootCleanupSpaceObservationFixture', 'scripts/lib/rootCleanup/collect.php', <<<'PHP'
+        return $this->pmssObservationLibraryFixture('RootCleanupSpaceObservationFixture', 'scripts/lib/rootCleanup/collect.php', <<<'PHP'
 function disk_free_space($path) {
     observe(['space', $path], null, 'space');
     if ($GLOBALS['samples'] === []) throw new \RuntimeException('Unexpected space read');
@@ -27,14 +24,14 @@ function pmssCliReturnWithStderr($message, $rc) { observe(['warning', $message, 
 // The input order differs from age order, exposing any change to oldest-first removal.
 $GLOBALS['mtimes'] = ['/var/log/auth.log.1' => 30, '/var/log/wtmp.1' => 10, '/var/log/users.log.1' => 20];
 $security = ['/var/log/auth.log.1' => 10, '/var/log/wtmp.1' => 20, '/var/log/users.log.1' => 30];
-PHP, ['observe', 'operationObserve'], ['apply.php']).$body);
+PHP, ['observe', 'operationObserve'], ['apply.php']);
     }
 
     /** A refused observation consumes one sample and never reaches a removal gate. */
     public function testUnusableReadingsStopBeforeAnyRemovalGate(): void
     {
         $this->assertSame(array_fill(0, 15, [[], [['space', '/']], 1]),
-            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, true, '', '0', '500', [], new \stdClass(), -1, -1.0,
     INF, -INF, NAN, (float) PHP_INT_MAX, PHP_INT_MAX] as $sample) {
     $GLOBALS['samples'] = [$sample, 0];
@@ -57,12 +54,11 @@ PHP)));
             if ($allowed) $events = array_merge($events, $this->removalEvents('/var/log/auth.log.1', 10, $percent, $floor));
             $expected[] = [$allowed ? ['/var/log/auth.log.1' => [10, 30]] : [], $events];
         }
-        $this->assertSame($expected, $this->fixture(\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     [$sample, $floor, $total, $percent] = $case;
     $GLOBALS['samples'] = [$sample];
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [['/var/log/auth.log.1' => 10], $floor, $total]);
-PHP)
-        ));
+PHP));
     }
 
     /** Each removal needs a fresh usable observation; later samples cannot rescue a failed read. */
@@ -70,7 +66,7 @@ PHP)
     {
         $events = array_merge([['space', '/']], $this->removalEvents('/var/log/wtmp.1', 20, 95), [['space', '/']]);
         $this->assertSame(array_fill(0, 5, [['/var/log/wtmp.1' => [20, 10]], $events, 1]),
-            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, -1, INF, NAN, (float) PHP_INT_MAX] as $sample) {
     $GLOBALS['samples'] = [500, $sample, 0];
     [$removed, $events] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [$security, 90, 10000]);
@@ -85,7 +81,7 @@ PHP)));
         $events = [['space', '/'], ['guard', '/var/log/wtmp.1'], ['space', '/'],
             ['guard', '/var/log/users.log.1'], ['unlink', '/var/log/users.log.1'], ['space', '/']];
         $this->assertSame([['/var/log/auth.log.1' => [10, 30]],
-            array_merge($events, $this->removalEvents('/var/log/auth.log.1', 10, 95))], $this->fixture(<<<'PHP'
+            array_merge($events, $this->removalEvents('/var/log/auth.log.1', 10, 95))], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $GLOBALS['samples'] = [500, 500, 500];
 $GLOBALS['denied'] = '/var/log/wtmp.1'; $GLOBALS['unlinkFailure'] = '/var/log/users.log.1';
 echo json_encode(operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [$security, 90, 10000]));
