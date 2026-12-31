@@ -10,7 +10,7 @@ final class SupportFilesystemProbeSafetyTest extends InputObservationTestCase
     /** Every probe requires a native boolean before any later operation is attempted. */
     public function testMalformedObservationsStopAtTheFailingBoundary(): void
     {
-        $this->assertSame([[], true, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([[], true, 0], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $context = \stream_context_create();
 $text = \pmssTestingStringableValue('1', new \Error('unexpected conversion'));
 foreach ([null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'false', [], [true], new \stdClass(), $context, $text] as $value) {
@@ -23,14 +23,13 @@ foreach ([null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', 'false', [], [
     check('LockFilePathIsSafe', ['exists' => $value], false, ['link', 'exists']);
     check('LockFilePathIsSafe', ['file' => $value], false, ['link', 'exists', 'file']);
 }
-echo json_encode([$GLOBALS['failures'], is_resource($context), $text->calls]);
-PHP));
+PHP, '[$GLOBALS["failures"], is_resource($context), $text->calls]', ''));
     }
 
     /** Native outcomes keep exact paths, creation modes, race recovery and short-circuit order. */
     public function testNativeBooleansPreserveResultsAndIoArguments(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([false, true] as $first) foreach ([false, true] as $created) foreach ([false, true] as $last) {
     foreach ([0700, 0750, 0755, 0777] as $mode) {
         check('DirEnsureExists', ['dir1' => $first, 'mkdir' => $created, 'dir2' => $last],
@@ -44,21 +43,19 @@ foreach ([false, true] as $file) foreach ([false, true] as $link) foreach ([fals
     check('LockFilePathIsSafe', compact('file', 'link', 'exists'), !$link && (!$exists || $file),
         $link ? ['link'] : ($exists ? ['link', 'exists', 'file'] : ['link', 'exists']), ' relative target/ ');
 }
-echo json_encode($GLOBALS['failures']);
-PHP));
+PHP, '$GLOBALS["failures"]', ''));
     }
 
     /** Invalid raw paths must not probe or mutate even with favorable observations. */
     public function testEmptyAndNulPathsRefuseBeforeIo(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['', "\0", "\0/fixture", "/fixture\0", "/fix\0ture"] as $path) {
     foreach (['DirEnsureExists', 'RegularFilePathIsReadable', 'LockFilePathIsSafe'] as $suffix) {
         check($suffix, [], false, [], $path);
     }
 }
-echo json_encode($GLOBALS['failures']);
-PHP));
+PHP, '$GLOBALS["failures"]', ''));
     }
 
     /** Fault objects propagate unchanged and prevent later probes or mutations. */

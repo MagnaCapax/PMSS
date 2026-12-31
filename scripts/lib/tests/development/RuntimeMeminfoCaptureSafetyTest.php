@@ -2,7 +2,6 @@
 /** Verify meminfo capture shapes and counter ordering without reading host files. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -11,7 +10,7 @@ class RuntimeMeminfoCaptureSafetyTest extends TextContainerTestCase
     use TextContainerEvidenceTestTrait;
     public function testMalformedCapturesCannotSupplyOrOverwriteMemoryCounters(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $override = true;
 $cases = [null, false, true, 0, 1, 0.5, '2048', [], [1 => 'MemTotal'], [2 => '2048']];
 foreach (\pmssTestingFieldMutations([1 => 'MemTotal', 2 => '2048'], [1, 2],
@@ -28,7 +27,7 @@ foreach ($cases as $captures) {
             && pmssProcMeminfoTotalMiBRead('/fixture/meminfo') === $mib;
     }
 }
-PHP)));
+PHP, '[$valid]', '$valid = true;'));
     }
 
     public function testCaptureContainersNeverInvokeHooksOrConsumeStreams(): void
@@ -46,7 +45,7 @@ PHP);
 
     public function testNativeCapturesKeepUnitsBoundsZeroesAndDuplicateOrdering(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([
     [[], [], 0],
     [['MemTotal: 0002048 kB', 'MemFree: 0 kB'], ['MemTotal' => 2048, 'MemFree' => 0], 2],
@@ -60,12 +59,12 @@ foreach ([
     $valid = $valid && pmssProcMeminfoFieldsRead('/fixture/meminfo') === $expected
         && pmssProcMeminfoTotalMiBRead('/fixture/meminfo') === $mib;
 }
-PHP)));
+PHP, '[$valid]', '$valid = true;'));
     }
 
     public function testObservationThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $lines = ['MemTotal: 2048 kB'];
 foreach (['read', 'match'] as $phase) {
     $expected = [['read', '/fixture/meminfo']];
@@ -75,7 +74,7 @@ foreach (['read', 'match'] as $phase) {
         [__NAMESPACE__.'\\pmssProcMeminfoTotalMiBRead', '/fixture/meminfo'],
     ]) as [, $same, $events]) $valid = $valid && $same && $events === $expected;
 }
-PHP)));
+PHP, '[$valid]', '$valid = true;'));
     }
 
     /** Intercept scripts/lib/runtime/filesystemHost.php reads and matching in the child namespace. */

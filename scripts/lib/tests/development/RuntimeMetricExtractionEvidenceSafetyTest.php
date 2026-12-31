@@ -50,9 +50,8 @@ PHP));
     public function testEarlyRefusalsAndBareDurationsKeepTheirExtractionBypass(): void
     {
         $this->assertSame(array_fill(0, 3, [[[], null, null, null, null, 0.0, 42.0], 0]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $matchResult = false;
-$rows = [];
 foreach (\pmssTestingFaults('pending extraction', true) as $pending) {
     // Early refusals and bare durations must not reach an extraction that would throw.
     $GLOBALS['faults'] = ['extract' => $pending];
@@ -63,8 +62,7 @@ foreach (\pmssTestingFaults('pending extraction', true) as $pending) {
         pmssSystemdTimeSpanUsec('0'), pmssSystemdTimeSpanUsec(' 42 '),
     ], $calls];
 }
-echo json_encode($rows, JSON_PRESERVE_ZERO_FRACTION);
-PHP));
+PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION'));
     }
 
     public function testExtractionThrowablesRetainTheirIdentity(): void

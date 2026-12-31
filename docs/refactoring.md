@@ -3278,3 +3278,10 @@ existing text-container runner at three sites. Cases, assertions, test names,
 warning restoration and cleanup order stay intact. Runtime LOC and behavior
 concepts deltas: 0; test LOC delta: -7; staging/assembly concepts delta: -7.
 Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
+Five capture, matcher and filesystem suites execute thirteen reports through the
+existing observation runner, removing three redundant includes and five explicit
+report/initializer lines. Boolean accumulators, report expressions, JSON flags,
+cases and test names remain intact. Runtime LOC and behavior concepts deltas: 0;
+test PHP delta: -8; local source/execution assembly sites delta: -13. Changed-file
+PHP syntax is checked here; test execution stays on the testing VM/CI.

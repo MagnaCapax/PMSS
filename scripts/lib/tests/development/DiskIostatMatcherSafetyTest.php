@@ -2,7 +2,6 @@
 /** Verify supplemental iostat matcher evidence without host probes or process execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -11,7 +10,7 @@ class DiskIostatMatcherSafetyTest extends TextContainerTestCase
     use TextContainerEvidenceTestTrait;
     public function testFailedMatchersLeaveOnlyTheirOwnMetricUnknown(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // Even plausible captures cannot override failed or non-native match status.
 foreach (['latency', 'blocked', 'raid'] as $phase) {
     $values = [null, false, true, 0.0, 1.0, 2, '0', '1', [], new \stdClass()];
@@ -23,7 +22,7 @@ foreach (['latency', 'blocked', 'raid'] as $phase) {
                 : array_replace($baseline, [$phase === 'raid' ? 'mdSyncActive' : 'procsBlocked' => null]))) && $ok;
     }
 }
-PHP, 'ok')));
+PHP, '[$ok]', '$ok = true;'));
     }
 
     public function testMalformedCapturesCannotInvokeHooksOrConsumeStreams(): void
@@ -46,7 +45,7 @@ PHP, '$ok');
 
     public function testNativeMatchesRetainValuesFormattingAndIndependentMissingSources(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // Preserve decimals, leading zeroes, missing signals and case-sensitive suffixes.
 foreach ([['0ms', 0.0], ['0.25ms', 0.25], ['0001.50ms', 1.5], ['1ms', 1.0],
     ['na', null], ['1 ms', null], ['1MS', null], ["1ms\0", null], ['1e2ms', null]] as [$latency, $expected]) {
@@ -66,19 +65,19 @@ $records['stat'] = "procs_blocked 7\n";
 foreach ([null, "idle\0", "resync\0 = 2.5%\n"] as $records['mdstat']) {
     $ok = (pmssDiskIostatReadContention('/fixture/proc') === array_replace($baseline, ['mdSyncActive' => null])) && $ok;
 }
-PHP, 'ok')));
+PHP, '[$ok]', '$ok = true;'));
     }
 
     public function testMatcherThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // Failure identity survives each match boundary without a replacement fault.
 foreach (['latency', 'blocked', 'raid'] as $phase) {
     $function = $phase === 'latency' ? 'pmssDiskIostatReadIopingHomeMs' : 'pmssDiskIostatReadContention';
     foreach (operationFaultRows([$phase => 'match fault'], __NAMESPACE__.'\\'.$function,
         $phase === 'latency' ? [] : ['/fixture/proc']) as [$result, $same]) $ok = ($result === null && $same) && $ok;
 }
-PHP, 'ok')));
+PHP, '[$ok]', '$ok = true;'));
     }
 
     public function testValidProbeAndProjectionOrderStayStable(): void
