@@ -2,11 +2,11 @@
 /** Verify lock descriptor discovery lifetimes with intercepted observations and memory streams. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 final class RuntimeLockFdLifetimeSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Retired streams invalidate even earlier matches, without another probe or a stale export. */
     public function testRetirementAtEveryObservationClearsTheExport(): void
     {
@@ -43,7 +43,7 @@ final class RuntimeLockFdLifetimeSafetyTest extends InputObservationTestCase
     /** Load scripts/lib/runtime/lockDescriptors.php beside intercepted lifetime observations. */
     private function observe(array $stops, array $types): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationFixture('LockFdLifetimeFixture', 'scripts/lib/runtime/lockDescriptors.php', <<<'PHP'
+        return $this->pmssRunObservationRowsFixture($this->pmssObservationFixture('LockFdLifetimeFixture', 'scripts/lib/runtime/lockDescriptors.php', <<<'PHP'
 function probe($phase, $result) {
     $GLOBALS['events'][] = $phase;
     if (count($GLOBALS['events']) === $GLOBALS['stop']) {
@@ -66,7 +66,7 @@ function stat($path) {
 PHP
             , ['warningsThrow'], ['filesystemStream.php'])
             .'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
-            .'[$stops, $types] = '.var_export([$stops, $types], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            .'[$stops, $types] = '.var_export([$stops, $types], true).';', <<<'PHP'
 foreach ($stops as $stop) foreach ($types as $type) {
     $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate('state');
     $GLOBALS['events'] = [];
@@ -80,6 +80,6 @@ foreach ($stops as $stop) foreach ($types as $type) {
         \pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
     }
 }
-PHP));
+PHP);
     }
 }

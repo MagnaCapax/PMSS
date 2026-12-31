@@ -2,11 +2,11 @@
 /** Verify mount-identity evidence in scripts/lib/storageHealth/space.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class StorageHealthSpaceDeviceEvidenceSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Intercept native stat and capture operations; keep the actual snapshot and parser. */
     private function fixture(): string
     {
@@ -37,7 +37,7 @@ PHP;
 
     public function testMalformedNativeMetadataCannotAuthorizeHomeSpaceProbe(): void
     {
-        $this->assertSame(array_fill(0, 57, [true, true]), $this->pmssRunInlinePhpJson($this->fixture()."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 57, [true, true]), $this->pmssRunObservationRowsFixture($this->fixture()."\n", <<<'PHP'
 $badStats = [false, null, true, 0, 1.5, 'stat', [], $object, $stream];
 foreach ($invalidIds as $id) $badStats[] = ['dev' => $id];
 foreach ($badStats as $bad) {
@@ -51,12 +51,12 @@ foreach ($badStats as $bad) {
 }
 fclose($stream);
 restore_error_handler();
-PHP)));
+PHP));
     }
 
     public function testMalformedInjectedIdentitiesKeepWarningAndLaterMountCollection(): void
     {
-        $this->assertSame(array_fill(0, 30, [true, true]), $this->pmssRunInlinePhpJson($this->fixture()."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 30, [true, true]), $this->pmssRunObservationRowsFixture($this->fixture()."\n", <<<'PHP'
 foreach ($invalidIds as $bad) {
     foreach ([['/home' => $bad, '/' => 1], ['/home' => 2, '/' => $bad],
         ['/home' => $bad, '/' => $bad]] as $ids) {
@@ -68,12 +68,12 @@ foreach ($invalidIds as $bad) {
 }
 fclose($stream);
 restore_error_handler();
-PHP)));
+PHP));
     }
 
     public function testNativeIntegerIdentitiesRetainProbeOrderAndPayloads(): void
     {
-        $this->assertSame(array_fill(0, 14, [true, true]), $this->pmssRunInlinePhpJson($this->fixture()."\n".FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 14, [true, true]), $this->pmssRunObservationRowsFixture($this->fixture()."\n", <<<'PHP'
 foreach ([[2, 1], [0, 1], [1, 0], [-1, 0], [PHP_INT_MAX, PHP_INT_MIN], [0, 0], [7, 7]] as [$home, $system]) {
     $GLOBALS['stats'] = ['/home' => ['dev' => $home], '/' => ['dev' => $system]];
     $GLOBALS['ids'] = ['/home' => $home, '/' => $system];
@@ -89,6 +89,6 @@ foreach ([[2, 1], [0, 1], [1, 0], [-1, 0], [PHP_INT_MAX, PHP_INT_MIN], [0, 0], [
 }
 fclose($stream);
 restore_error_handler();
-PHP)));
+PHP));
     }
 }

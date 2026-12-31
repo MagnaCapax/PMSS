@@ -2,41 +2,41 @@
 /** Verify live-statistics read boundaries without probing host files. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class LiveStatsReadBoundarySafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedPathsStopBeforeFilesystemAccess(): void
     {
-        $this->assertSame(array_fill(0, 5, [null, []]), $this->pmssRunInlinePhpJson(
+        $this->assertSame(array_fill(0, 5, [null, []]), $this->pmssRunObservationRowsFixture(
             $this->pmssObservationLibraryFixture('LiveStatsReadPathFixture', 'scripts/lib/liveStats.php', <<<'PHP'
 function is_link($path) { throw new \RuntimeException('unexpected link probe'); }
 function is_file($path) { throw new \RuntimeException('unexpected file probe'); }
 PHP
-            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            ), <<<'PHP'
 foreach (['', "\0", "\0/fixture/log", "/fixture/log\0", "/fixture/\0log"] as $path) {
     $rows[] = [pmssLiveStatsLastLine($path), pmssLiveStatsRingRead($path)];
 }
-PHP)));
+PHP));
     }
 
     public function testUnusableSizesCloseWithoutSeekingOrReading(): void
     {
-        $this->assertSame(array_fill(0, 12, [null, ['size', 'close'], false]), $this->pmssRunInlinePhpJson($this->tailFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 12, [null, ['size', 'close'], false]), $this->pmssRunObservationRowsFixture($this->tailFixture(), <<<'PHP'
 foreach ([false, null, -1, PHP_INT_MIN, 0.0, 7.5, '7', true, [], new \stdClass(), INF, NAN] as $size) {
     $rows[] = tailObserve(['size' => $size]);
 }
-PHP)));
+PHP));
     }
 
     public function testUnusableHandleMetadataClosesWithoutSeekingOrReading(): void
     {
-        $this->assertSame(array_fill(0, 8, [null, ['size', 'close'], false]), $this->pmssRunInlinePhpJson($this->tailFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 8, [null, ['size', 'close'], false]), $this->pmssRunObservationRowsFixture($this->tailFixture(), <<<'PHP'
 foreach ([false, null, [], ['ino' => 7], true, '7', 7, new \stdClass()] as $metadata) {
     $rows[] = tailObserve($metadata);
 }
-PHP)));
+PHP));
     }
 
     public function testValidSizesPreserveOffsetsReadBudgetAndResult(): void
@@ -45,11 +45,11 @@ PHP)));
         foreach ([0, 7, 1024, 1025, 2048, PHP_INT_MAX] as $size) {
             $expected[] = ['latest', ['size', ['seek', max(0, $size - 1024)], ['read', 1024], 'close'], false];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->tailFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->tailFixture(), <<<'PHP'
 foreach ([0, 7, 1024, 1025, 2048, PHP_INT_MAX] as $size) {
     $rows[] = tailObserve(['size' => $size], 'relative.log');
 }
-PHP)));
+PHP));
     }
 
     public function testRingPathsAndUnavailablePayloadsKeepTheirResults(): void
@@ -64,20 +64,20 @@ PHP)));
             if (!in_array($case, ['link', 'missing'], true)) $events[] = ['read', $path];
             $expected[] = [$case === 'valid' ? [['t' => 1]] : [], $events];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture(
             $this->pmssObservationLibraryFixture('LiveStatsRingReadFixture', 'scripts/lib/liveStats.php', <<<'PHP'
 function is_link($path) { return observe(['link', $path], $GLOBALS['case'] === 'link', 'link'); }
 function is_file($path) { return observe(['file', $path], $GLOBALS['case'] !== 'missing', 'file'); }
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['payload'], 'read'); }
 PHP
             )
-            .'[$paths, $cases] = '.var_export([$paths, $cases], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            .'[$paths, $cases] = '.var_export([$paths, $cases], true).';', <<<'PHP'
 foreach ($paths as $path) {
     foreach ($cases as $case => $payload) {
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssLiveStatsRingRead', [$path]);
     }
 }
-PHP)));
+PHP));
     }
 
     /** Replace acquisition and observations; only a private memory stream is opened. */

@@ -2,11 +2,11 @@
 /** Verify restart audit stream lifetime in scripts/lib/user/restartLog.php without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class RestartUserLogLifetimeSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Every retiring callback stops the append without retrying the stream or claiming completion. */
     public function testRetirementStopsAtEveryAuditBoundary(): void
     {
@@ -18,11 +18,11 @@ class RestartUserLogLifetimeSafetyTest extends InputObservationTestCase
                 $expected[] = [false, true, false, $prefix];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([false, true] as $created) foreach (phases($created) as $phase) {
     $rows[] = auditObserve($phase, $created);
 }
-PHP)));
+PHP));
     }
 
     /** A callback that closes then throws retains the exact exception or error without double-close. */
@@ -38,11 +38,11 @@ PHP)));
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([false, true] as $created) foreach (phases($created) as $phase) {
     foreach ([\RuntimeException::class, \Error::class] as $kind) $rows[] = auditObserve($phase, $created, $kind);
 }
-PHP)));
+PHP));
     }
 
     /** Surviving streams keep existing/new log ordering, exact bytes and one successful close. */
@@ -53,12 +53,12 @@ PHP)));
             [true, true, false, array_merge(['open'], $this->phases($created), ['close'])],
             "{\"user\":\"fixtur01\",\"outcome\":\"success\"}\n",
         ];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([false, true] as $created) {
     $result = auditObserve('', $created);
     $rows[] = [$result, $GLOBALS['bytes']];
 }
-PHP)));
+PHP));
     }
 
     /** Creation-only mode and group callbacks remain between inode inspection and locking. */

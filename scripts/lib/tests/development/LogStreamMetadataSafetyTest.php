@@ -2,16 +2,16 @@
 /** Verify native log stream identities before console mirroring can be suppressed. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class LogStreamMetadataSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Captured traces retain values, faults, reference outputs and caller-owned streams. */
     public function testCapturedObserverResetsTraceWithoutClosingCallerResources(): void
     {
-        $this->assertSame(array_fill(0, 10, [true, true, true, true, ['call']]), $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('CapturedObserverFixture', ['observe', 'operationCaptureObserve']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 10, [true, true, true, true, ['call']]), $this->pmssRunObservationRowsFixture(
+            \PMSS\Testing\ProcessFixture\source('CapturedObserverFixture', ['observe', 'operationCaptureObserve']), <<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate('untouched');
 foreach ([null, false, 0, '', [], ['nested' => [null]], new \stdClass(), $stream, new \RuntimeException('fixture'), new \Error('fixture')] as $value) {
     $GLOBALS['events'] = ['stale']; $argument = null;
@@ -22,15 +22,15 @@ foreach ([null, false, 0, '', [], ['nested' => [null]], new \stdClass(), $stream
         $argument === $value, is_resource($stream) && ftell($stream) === 0, $events];
 }
 \fclose($stream);
-PHP)));
+PHP));
     }
 
     /** Pin scripts/lib/testing/processFixtureCapture.php result, trace and throwable contracts. */
     public function testOperationObserverResetsTraceAndPreservesResultsAndFaults(): void
     {
         $this->assertSame(array_merge(array_fill(0, 6, [true, true, ['first', 'last']]),
-            array_fill(0, 2, [true, true, ['first']])), $this->pmssRunInlinePhpJson(
-            \PMSS\Testing\ProcessFixture\source('OperationObserverFixture', ['observe', 'operationObserve']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            array_fill(0, 2, [true, true, ['first']])), $this->pmssRunObservationRowsFixture(
+            \PMSS\Testing\ProcessFixture\source('OperationObserverFixture', ['observe', 'operationObserve']), <<<'PHP'
 foreach ([null, false, 0, '', [], ['nested' => [null]], new \RuntimeException('fixture'), new \Error('fixture')] as $value) {
     $GLOBALS['events'] = ['stale'];
     [$result, $caught] = pmssTestingOperationCapture('PMSS\\Testing\\ProcessFixture\\operationObserve', [static function ($value) {
@@ -41,7 +41,7 @@ foreach ([null, false, 0, '', [], ['nested' => [null]], new \RuntimeException('f
     $rows[] = $value instanceof \Throwable ? [$result === null, $caught === $value, $GLOBALS['events']]
         : [$result === [$value, ['first', 'last']], $caught === null, $GLOBALS['events']];
 }
-PHP)));
+PHP));
     }
 
     /** Pin processFixtureCapture.php phase/type/argument order, references, identity and negative outcomes. */
@@ -78,7 +78,7 @@ PHP));
     public function testMalformedFieldsCannotSuppressEitherConsoleStream(): void
     {
         $this->assertSame(array_fill(0, 240, [false, ['stream', '/fixture/log']]),
-            $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixtureScript(), <<<'PHP'
 $handle = \fopen('php://memory', 'w+');
 $object = \pmssTestingStringableValue('', new \RuntimeException('unexpected metadata conversion'));
 try {
@@ -96,14 +96,14 @@ try {
 } finally {
     \fclose($handle);
 }
-PHP)));
+PHP));
     }
 
     public function testNativeIntegerIdentitiesRetainMatchingAndZeroInodePolicy(): void
     {
         $expected = array_merge(array_fill(0, 5, [true, ['stream', '/fixture/log']]),
             array_fill(0, 3, [false, ['stream', '/fixture/log']]));
-        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge($expected, $expected), $this->pmssRunObservationRowsFixture($this->fixtureScript(), <<<'PHP'
 foreach (['STDOUT', 'STDERR'] as $stream) {
     foreach ([[$valid, $valid], [['dev' => 0, 'ino' => 2], ['dev' => 0, 'ino' => 2]],
         [['dev' => -1, 'ino' => -2], ['dev' => -1, 'ino' => -2]],
@@ -115,7 +115,7 @@ foreach (['STDOUT', 'STDERR'] as $stream) {
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogStreamIsFile', [$stream, '/fixture/log']);
     }
 }
-PHP)));
+PHP));
     }
 
     /** Intercept scripts/lib/log/append.php metadata without probing or modifying real files. */

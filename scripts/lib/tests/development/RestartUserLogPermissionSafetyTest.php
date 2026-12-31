@@ -2,30 +2,30 @@
 /** Verify restart audit permission evidence and cleanup without host filesystem operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class RestartUserLogPermissionSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** A failed lookup cannot pass the writable-bit mask as zero; containers are never coerced. */
     public function testMalformedPermissionsRefuseBeforeOpeningEitherKindOfLog(): void
     {
         $this->assertSame(array_fill(0, 30, [false, true, false, ['owner', 'perms'], []]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([false, null, true, 0.0, 1.0, 1.5, INF, -INF, NAN, '', '0', '493', [], [0755], new \stdClass()] as $mode) {
     foreach ([false, true] as $created) $rows[] = auditObserve(['perms' => $mode], $created);
 }
-PHP)));
+PHP));
     }
 
     /** The root-owner requirement still short circuits before reading permissions. */
     public function testOwnerRefusalsAndWritableModesKeepTheirBoundaries(): void
     {
         $this->assertSame(array_merge(array_fill(0, 9, [false, true, false, ['owner'], []]),
-            array_fill(0, 6, [false, true, false, ['owner', 'perms'], []])), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            array_fill(0, 6, [false, true, false, ['owner', 'perms'], []])), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([false, null, true, 0.0, '0', -1, 1, [], new \stdClass()] as $owner) $rows[] = auditObserve(['owner' => $owner]);
 foreach ([0002, 0020, 0022, 0777, 0775, 0772] as $mode) $rows[] = auditObserve(['perms' => $mode]);
-PHP)));
+PHP));
     }
 
     /** Refused mutations skip later stages and close any stream already acquired. */
@@ -36,13 +36,13 @@ PHP)));
             ['owner', 'perms', 'open', 'stat', 'chmod', 'chgrp', 'close']] as $events) {
             $expected = array_merge($expected, array_fill(0, 15, [false, true, false, $events, []]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['mkdir', 'chmod', 'chgrp'] as $phase) {
     foreach ([false, null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '1', 'true', [], [true], new \stdClass()] as $status) {
         $rows[] = auditObserve([$phase => $status], true, $phase === 'mkdir');
     }
 }
-PHP)));
+PHP));
     }
 
     /** Successful native modes retain payload bytes, creation-only work and operation order. */
@@ -54,11 +54,11 @@ PHP)));
                 $created ? ['chmod', 'chgrp'] : [], ['lock', 'write', 'flush', 'close']);
             $expected[] = [true, true, false, $events, ["{\"outcome\":\"test\"}\n"]];
         }
-        $this->assertSame(array_merge(...array_fill(0, 6, $expected)), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge(...array_fill(0, 6, $expected)), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([0, 0700, 0750, 0755, 01755, 0040755] as $mode) foreach ([false, true] as $created) {
     foreach ([false, true] as $missing) $rows[] = auditObserve(['perms' => $mode], $created, $missing);
 }
-PHP)));
+PHP));
     }
 
     /** Explicit custom paths retain their existing policy without default-directory probes. */
@@ -78,13 +78,13 @@ PHP));
             ['owner', 'perms', 'open', 'stat', 'chmod', 'chgrp', 'close']] as $events) {
             array_push($expected, [null, true, false, $events, []], [null, true, false, $events, []]);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['mkdir', 'owner', 'perms', 'chmod', 'chgrp'] as $phase) {
     foreach ([new \RuntimeException($phase), new \Error($phase)] as $failure) {
         $rows[] = auditObserve([], true, $phase === 'mkdir', '/var/log/pmss/restartUser.log', [$phase => $failure]);
     }
 }
-PHP)));
+PHP));
     }
 
     /** Intercept scripts/lib/user/restartLog.php; only fixture-owned memory streams perform native I/O. */

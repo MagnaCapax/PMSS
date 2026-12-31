@@ -3,11 +3,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class LogReaderCompletionSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testCompletionRequiresEofAndClosureWithoutChangingThrowablePrecedence(): void
     {
         $expected = [];
@@ -31,7 +31,7 @@ class LogReaderCompletionSafetyTest extends InputObservationTestCase
         }
         $expected[] = [[$row], $row];
         // Intercept acquisition and I/O: never read a host log or invoke a system command.
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture(
             $this->pmssObservationLibraryFixture('LogReaderCompletionFixture', 'scripts/lib/log/jsonFiles.php', <<<'PHP'
 function pmssLogWritePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
@@ -47,7 +47,7 @@ function fgets($handle) {
 function pmssJsonDecodeAssoc($line) { observe('decode'); return \json_decode($line, true); }
 function feof($handle) { observe('eof'); return \feof($handle); }
 PHP
-            .\pmssTestingMemoryStreamCloseSource('$GLOBALS["closeResult"] instanceof \\Throwable ? $GLOBALS["closeResult"] : null', '$GLOBALS["closeResult"] === true', '"close"'), ['observe', 'caseFailures']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            .\pmssTestingMemoryStreamCloseSource('$GLOBALS["closeResult"] instanceof \\Throwable ? $GLOBALS["closeResult"] : null', '$GLOBALS["closeResult"] === true', '"close"'), ['observe', 'caseFailures']), <<<'PHP'
 foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $closeResult) {
     foreach (['valid', 'read-false', 'open-false', 'open', 'read', 'decode', 'handler', 'eof'] as $stage) {
         $throwing = in_array($stage, ['open', 'read', 'decode', 'handler', 'eof'], true);
@@ -68,6 +68,6 @@ foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $
 // Collecting wrappers still retain delivered rows even when closure returns false.
 $GLOBALS['stage'] = 'valid'; $GLOBALS['faults'] = []; $GLOBALS['closeResult'] = false;
 $rows[] = [pmssJsonLineFileRead('/fixture/events.jsonl'), pmssJsonLineFileLast('/fixture/events.jsonl')];
-PHP)));
+PHP));
     }
 }

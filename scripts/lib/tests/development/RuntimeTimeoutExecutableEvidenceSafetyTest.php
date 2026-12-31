@@ -2,11 +2,11 @@
 /** Verify executable evidence for timeout wrapping without host probes or child processes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 final class RuntimeTimeoutExecutableEvidenceSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Load scripts/lib/runtime/commandTimeout.php beside intercepted probes and loggers. */
     private function fixture(): string
     {
@@ -45,7 +45,7 @@ PHP, ['$warning']));
 
     public function testNativeBooleansPreserveCandidateOrderCommandBytesAndWarningChannel(): void
     {
-        $this->assertSame(array_fill(0, 8, true), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 8, true), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([true, false] as $logger) foreach ([true, false] as $first) foreach ([true, false] as $second) {
     $events = ['/usr/bin/timeout'];
     if (!$first) $events[] = '/bin/timeout';
@@ -54,27 +54,27 @@ foreach ([true, false] as $logger) foreach ([true, false] as $first) foreach ([t
         .' --kill-after=5s 32s printf fixture-command' : 'printf fixture-command';
     $rows[] = wrapObserve($first, $second, 2, $logger) === [$expected, $events];
 }
-PHP)));
+PHP));
     }
 
     public function testUnboundedCommandsSkipProbesAndWarnings(): void
     {
-        $this->assertSame(array_fill(0, 12, true), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 12, true), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([0, -1, PHP_INT_MIN] as $seconds) foreach ([true, false] as $logger) {
     $rows[] = wrapObserve(true, true, $seconds, $logger) === ['printf fixture-command', []];
     $rows[] = wrapObserve(false, false, $seconds, $logger) === ['printf fixture-command', []];
 }
-PHP)));
+PHP));
     }
 
     public function testProbeFaultsRetainOriginalThrowableWithoutFurtherProbesOrWarnings(): void
     {
-        $this->assertSame(array_fill(0, 4, true), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 4, true), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['/usr/bin/timeout', '/bin/timeout'] as $phase) {
     foreach (operationFaultRows([$phase => 'fixture probe failure'], __NAMESPACE__.'\\wrapObserve', [false, true])
         as [, $same, $events]) $rows[] = $same && $events === ($phase === '/usr/bin/timeout'
             ? ['/usr/bin/timeout'] : ['/usr/bin/timeout', '/bin/timeout']);
 }
-PHP)));
+PHP));
     }
 }

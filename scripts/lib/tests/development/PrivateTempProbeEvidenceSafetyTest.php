@@ -2,12 +2,11 @@
 /** Verify native filesystem probe evidence before temporary-workspace allocation or removal. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class PrivateTempProbeEvidenceSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Pin refusal order and cleanup independently of the intercepted implementation. */
     private const REFUSALS = [
         'base-dir' => [null, 'file', ['base-real', 'base-dir']],
@@ -43,22 +42,22 @@ PHP)));
     {
         $expected = [];
         foreach (self::REFUSALS as $row) $expected = array_merge($expected, array_fill(0, 15, $row));
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $values = [null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1', 'true', [], [true], new \stdClass()];
 foreach ($phases as $phase) {
     foreach ($values as $value) $rows[] = probeObserve($phase, $value);
 }
-PHP)));
+PHP));
     }
 
     /** Native refusals use the same guarded cleanup as malformed observations. */
     public function testNativeNegativeProbesRetainTheirRefusalsAndCleanup(): void
     {
-        $this->assertSame(array_values(self::REFUSALS), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_values(self::REFUSALS), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ($phases as $phase) {
     $rows[] = probeObserve($phase, strpos($phase, 'link') !== false);
 }
-PHP)));
+PHP));
     }
 
     /** Exercise each positive gate through its caller, including repeated directory validation. */
@@ -73,9 +72,9 @@ PHP)));
                 ['unlink', ['mkdir', 0700], 'create-link', ['chmod', 0700]], $base,
                 ['create-link', 'candidate-real', 'directory-type'])],
             $removed, $removed,
-        ]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        ]), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ($phases as $phase) $rows[] = probeObserve($phase, strpos($phase, 'link') === false);
-PHP)));
+PHP));
     }
 
     /** Intercept scripts/lib/runtime/filesystemTemp.php; no host filesystem probes or mutations occur. */
