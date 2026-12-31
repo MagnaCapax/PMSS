@@ -3284,6 +3284,18 @@ customer UID, audit result shape, live-client refusal and disk precheck remain.
   `userConfigRuntime.php` include. Torrent setup, quota application and the
   owned-process restart stay in the CLI, in their original order (ADR 0321).
 
+- Boolean option parsers in `scripts/lib/user/userConfigParse.php` retain
+  different input contracts despite sharing their text grammar. Docker accepts
+  integer `1` and `0` through string normalization; GPU and public-request
+  streaming reject non-string values except the absent `null` and bare `true`
+  sentinels. Both stricter parsers also reject NUL bytes before normalization.
+  All three return `null` for absence, reject bare `true` or empty text with
+  `--<option> requires true or false`, and reject other invalid values with
+  `Invalid --<option> value`. Their option-specific exception messages are part
+  of the CLI contract. Replacing the GPU/public-request wrappers with the Docker
+  parser directly would relax validation; a shared parser must preserve these
+  type, byte and diagnostic policies.
+
 - `scripts/lib/user/userConfigStore.php` retains the durable store API, per-user
   locking, required-field checks and display-cache orchestration. Pure payload
   and user-map normalization live in `userConfigPayload.php`; canonical/legacy
