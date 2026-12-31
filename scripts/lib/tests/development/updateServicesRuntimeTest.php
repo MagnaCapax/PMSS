@@ -71,6 +71,15 @@ class UpdateServicesRuntimeTest extends LibraryFixtureTestCase
         $this->assertEquals(['/bin/sh -c '.escapeshellarg('exit 127')], $this->pmssProfileCommands());
     }
 
+    /** #1335: require exactly one active system-manager policy, never a commented setting. */
+    public function testSystemdTemplateKeepsOtherProcessesRunningAfterOomKill(): void
+    {
+        $config = $this->pmssReadRepoFile('etc/seedbox/config/template.systemd.system.conf');
+
+        $this->assertSame(1, preg_match_all('/^DefaultOOMPolicy=(.*)$/m', $config, $matches));
+        $this->assertSame(['continue'], $matches[1]);
+    }
+
     public function testApplyRuntimeTemplatesLogsCommandsInStableOrderDuringDryRun(): void
     {
         $this->pmssResetRuntimeProfile();
