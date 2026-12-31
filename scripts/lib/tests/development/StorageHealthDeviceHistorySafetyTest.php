@@ -9,8 +9,7 @@ final class StorageHealthDeviceHistorySafetyTest extends TextContainerTestCase
     use TextContainerEvidenceTestTrait;
     public function testMalformedRecordsAndMetricsUseAbsentHistoryWithoutConversions(): void
     {
-        $this->assertSame([[], true, false, 0, 0, 0],
-            $this->pmssRunTextContainerRowsFixture($this->fixture(), 'history', <<<'PHP'
+        $this->pmssAssertTextContainerEvidence($this->fixture(), 'history', <<<'PHP'
     $expected = [\pmssStorageHealthParseSmartctlOutput($GLOBALS['output']."\n", $GLOBALS['disk'], null, 'fixture'),
         \pmssStorageHealthParseNvmeOutput($GLOBALS['output'], $GLOBALS['disk'], null, 'fixture')];
     $values = array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN, '', 'record'], $containers,
@@ -23,7 +22,7 @@ final class StorageHealthDeviceHistorySafetyTest extends TextContainerTestCase
         }
     }
     if (!is_resource($stream) || ftell($stream) !== 0) $rows[] = 'consumed history stream';
-PHP));
+PHP, false);
     }
 
     public function testArrayHistoryKeepsGrowthFindingsAndSmartAliasPrecedence(): void

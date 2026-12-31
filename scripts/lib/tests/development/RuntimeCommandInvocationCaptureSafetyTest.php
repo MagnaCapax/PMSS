@@ -12,8 +12,7 @@ final class RuntimeCommandInvocationCaptureSafetyTest extends LibraryFixtureTest
     /** A native success status cannot replace absent, incomplete or non-text capture data. */
     public function testMalformedCapturesLeaveTheOriginalCommandIntact(): void
     {
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixture().TextContainerTestCase::pmssTextContainerRowsSource('A=1 ', <<<'PHP'
+        $this->pmssAssertTextContainerEvidence($this->fixture(), 'A=1 ', <<<'PHP'
     $cases = [[], 'text', 'A=1 ', [1 => 'A=1 '], [2 => 'dpkg --configure -a']];
     foreach (array_merge([null, false, true, 0, 1, 0.0, INF, NAN, ''], $containers) as $value) {
         $cases[] = $value;
@@ -25,21 +24,20 @@ final class RuntimeCommandInvocationCaptureSafetyTest extends LibraryFixtureTest
         if (pmssCommandBashInvocation('A=1 dpkg --configure -a') !== expected('A=1 dpkg --configure -a')
             || !is_resource($stream) || ftell($stream) !== 0) $rows[] = $key;
     }
-PHP)));
+PHP, false);
     }
 
     /** Invalid environment observations must reach neither the matcher nor shell quoting. */
     public function testMalformedPathObservationsAreNeitherConvertedNorConsumed(): void
     {
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixture().TextContainerTestCase::pmssTextContainerRowsSource('/fixture/bin', <<<'PHP'
+        $this->pmssAssertTextContainerEvidence($this->fixture(), '/fixture/bin', <<<'PHP'
     foreach (array_merge([null, true, 0, 1, -1, 0.0, 1.5, INF, NAN], $containers) as $key => $GLOBALS['path']) {
         $GLOBALS['pathMatches'] = 0;
         if (pmssCommandBashInvocation('printf ok') !== expected('printf ok', '')
             || pmssCommandBashInvocation('apt-get update') !== expected('exec apt-get update')
             || $GLOBALS['pathMatches'] !== 0 || !is_resource($stream) || ftell($stream) !== 0) $rows[] = $key;
     }
-PHP)));
+PHP, false);
     }
 
     public function testNativeCapturesAndPathStringsRetainExactInvocationBytes(): void

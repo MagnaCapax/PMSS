@@ -37,11 +37,12 @@ trait TextContainerEvidenceTestTrait
             .var_export($messages, true).', '.$operation.', '.$arguments.'), 1));'));
     }
 
-    /** Scenarios append failed cases to callback-local rows; setup and warning policy remain caller-owned. */
-    protected function pmssAssertTextContainerEvidence(string $setup, string $text, string $scenario): void
+    /** Require empty callback-local rows; callers retain environment overrides and optional position checks. */
+    protected function pmssAssertTextContainerEvidence(string $setup, string $text, string $scenario,
+        bool $reportPosition = true, array $environment = []): void
     {
-        $this->assertSame([[[], 0], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
+        $this->assertSame([$reportPosition ? [[], 0] : [], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
             $setup.TextContainerTestCase::pmssTextContainerRowsSource($text, $scenario,
-                [], 'conversion fault', '[$rows, ftell($stream)]')));
+                [], 'conversion fault', $reportPosition ? '[$rows, ftell($stream)]' : '$rows'), $environment));
     }
 }

@@ -11,8 +11,7 @@ final class StorageHealthHomeArrayMatcherSafetyTest extends CaseRowsTestCase
     use TextContainerEvidenceTestTrait;
     public function testMalformedCapturesRemainUnknownWithoutConversions(): void
     {
-        $this->assertSame([[], true, false, 0, 0, 0],
-            $this->pmssRunTextContainerRowsFixture($this->fixture(), 'md7', <<<'PHP'
+        $this->pmssAssertTextContainerEvidence($this->fixture(), 'md7', <<<'PHP'
     // Both the capture row and its selected group must have native shapes.
     $cases = ['', 'md7'];
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $value) {
@@ -23,7 +22,7 @@ final class StorageHealthHomeArrayMatcherSafetyTest extends CaseRowsTestCase
         if ($result !== null || $events !== $GLOBALS['expectedEvents']) $rows[] = $index;
     }
     if (!is_resource($stream) || ftell($stream) !== 0) $rows[] = 'consumed capture stream';
-PHP));
+PHP, false);
     }
 
     public function testNonSuccessStatusesCannotAuthorizePlausibleCaptures(): void

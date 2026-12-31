@@ -2,15 +2,15 @@
 /** Verify SMART inventory type guards without device access or command execution. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class StorageHealthSmartInventorySafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Unknown readability cannot authorize lookup or probing, even when truthy. */
     public function testReadabilityRequiresNativeTrueAndPreservesProbeFaults(): void
     {
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixtureScript(), '1', <<<'PHP'
+        $this->pmssAssertTextContainerEvidence($this->fixtureScript(), '1', <<<'PHP'
     $disk = ['path' => '/fixture/device'];
     $arguments = [$disk, [], 'fixture'];
     $probe = __NAMESPACE__.'\\pmssStorageHealthSnapshotSmart';
@@ -28,7 +28,7 @@ class StorageHealthSmartInventorySafetyTest extends TextContainerTestCase
     }
     unset($GLOBALS['faults'], $GLOBALS['readable']);
     if (!is_resource($stream) || ftell($stream) !== 0) $rows[] = 'consumed stream';
-PHP));
+PHP, false);
     }
 
     public function testMalformedInventoryUsesUnreadableEntryBeforeAcquisition(): void

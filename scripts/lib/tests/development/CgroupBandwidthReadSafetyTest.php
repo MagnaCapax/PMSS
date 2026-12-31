@@ -2,18 +2,20 @@
 /** Verify directBandwidth.php current-state reads before convergence, previews or writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class CgroupBandwidthReadSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedReadsCannotAuthorizeCapsOrHideCorruption(): void
     {
-        $script = $this->pmssInputObservationFixture('CgroupBandwidthReadFixture', 'scripts/lib/cgroup/directBandwidth.php', <<<'PHP'
+        $setup = $this->pmssInputObservationFixture('CgroupBandwidthReadFixture', 'scripts/lib/cgroup/directBandwidth.php', <<<'PHP'
 function pmssCgroupDirectWritableFileTarget($path) { return observe('target', true); }
 function file_get_contents($path) { return observe('read', $GLOBALS['raw']); }
 function file_put_contents($path, $value) { return observe(['write', $value], strlen($value), 'write'); }
 PHP
-            .$this->pmssInlinePhpFileWriteCompleteShim()).$this->pmssTextContainerRowsSource('8:0 5000000', <<<'PHP'
+            .$this->pmssInlinePhpFileWriteCompleteShim());
+        $scenario = <<<'PHP'
     // Corruption anywhere in the capture must be refused, including trim-removable edge NULs.
     $inputs = array_merge([null, false, true, 0, 5000000, 0.0, INF, NAN], array_values($containers),
         iterator_to_array(\pmssTestingNulInsertions("8:1 999\n8:0 5000000\n")));
@@ -38,11 +40,10 @@ PHP
             if ($actual !== $expected) $rows[] = ['valid', $direction, $dry, $raw, $actual];
         }
     }
-PHP);
+PHP;
         // The shared capture also checks resource ownership and all three conversion hooks.
         foreach (['0', '1'] as $environmentDryRun) {
-            $this->assertSame([[], true, false, 0, 0, 0],
-                $this->pmssRunInlinePhpJson($script, ['PMSS_DRY_RUN' => $environmentDryRun]));
+            $this->pmssAssertTextContainerEvidence($setup, '8:0 5000000', $scenario, false, ['PMSS_DRY_RUN' => $environmentDryRun]);
         }
     }
 }

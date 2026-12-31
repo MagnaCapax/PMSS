@@ -25,16 +25,13 @@ PHP);
 
     public function testContainersAreNeitherConvertedNorConsumed(): void
     {
-        $this->assertSame([true, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$native = false;
-PHP.TextContainerTestCase::pmssTextContainerSource('plausible', <<<'PHP'
+        $this->pmssAssertTextContainerPredicate($this->fixture().'$native = false;', 'plausible', <<<'PHP'
     foreach ($containers as $GLOBALS['replacement']) {
         if ([pmssLogWhitespaceCollapse('raw'), pmssLogControlCharactersReplace('raw'),
             pmssLogLineCompact('raw'), pmssSnapshotWarnToken('raw', 'fallback')]
             !== ['', '', '', 'fallback']) return false;
     }
-    return ftell($stream) === 0;
-PHP)));
+PHP);
     }
 
     public function testNativeTransformsPreserveBytesWhitespaceAndTokenLimits(): void

@@ -2,16 +2,16 @@
 /** Verify selection integrity in scripts/lib/runtime/commandPipes.php using memory-only observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
 
 class RuntimeCommandPipeSelectionSafetyTest extends RuntimeCommandPipeTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Refuse inconsistent counts and foreign, duplicated or retired streams before consuming any selection. */
     public function testSelectionEvidencePreservesCaptureAndCallerOwnership(): void
     {
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture(
-            $this->pmssCommandPipeFixture('CommandPipeSelectionFixture', <<<'PHP'
+        $this->pmssAssertTextContainerEvidence($this->pmssCommandPipeFixture('CommandPipeSelectionFixture', <<<'PHP'
 function microtime($asFloat = false) { return 100.0; }
 function feof($stream) {
     $slot = array_search($stream, $GLOBALS['pipes'], true);
@@ -70,7 +70,7 @@ PHP
     } finally {
         \pmssTestingStreamLeaksClose(array_merge($pipes, [$foreign]));
     }
-PHP));
+PHP, false);
     }
 
     /** Input aliases remain valid occurrences; the guard rejects only copies added by selection. */

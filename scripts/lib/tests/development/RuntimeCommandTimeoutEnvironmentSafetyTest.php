@@ -11,8 +11,7 @@ class RuntimeCommandTimeoutEnvironmentSafetyTest extends LibraryFixtureTestCase
     /** Refuse an unusable saved environment before mutation, callbacks or attempted restoration. */
     public function testMalformedReadsCannotAuthorizeEnvironmentWritesOrWork(): void
     {
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson(
-            $this->fixture().TextContainerTestCase::pmssTextContainerRowsSource('900', <<<'PHP'
+        $this->pmssAssertTextContainerEvidence($this->fixture(), '900', <<<'PHP'
     foreach (array_merge([null, true, 0, 1, -1, 0.0, 1.5, INF, -INF, NAN], $containers) as $key => $prior) {
         [$result, $error] = run($prior, [true, true]);
         if ($result !== null || !$error instanceof \RuntimeException
@@ -21,12 +20,12 @@ class RuntimeCommandTimeoutEnvironmentSafetyTest extends LibraryFixtureTestCase
             || !($GLOBALS['active'] === $prior || (is_float($prior) && is_nan($prior) && is_nan($GLOBALS['active'])))
             || !is_resource($stream) || ftell($stream) !== 0) $rows[] = $key;
     }
-PHP)));
+PHP, false);
     }
 
     public function testFailedWritesCannotAuthorizeCallbackOrSuccessfulCompletion(): void
     {
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture().TextContainerTestCase::pmssTextContainerRowsSource('1', <<<'PHP'
+        $this->pmssAssertTextContainerEvidence($this->fixture(), '1', <<<'PHP'
     foreach ([false, '', '0', '900'] as $prior) foreach (['install', 'restore'] as $phase) {
         foreach (array_merge([false, null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1', 'true'], $containers) as $key => $value) {
             [$result, $error] = run($prior, $phase === 'install' ? [$value, true] : [true, $value]);
@@ -41,7 +40,7 @@ PHP)));
                 || !is_resource($stream) || ftell($stream) !== 0) $rows[] = [$prior, $phase, $key];
         }
     }
-PHP)));
+PHP, false);
     }
 
     public function testNativeSuccessPreservesResultsArgumentsAndExactPreviousValues(): void

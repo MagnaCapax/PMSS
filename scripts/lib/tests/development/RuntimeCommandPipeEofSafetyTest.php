@@ -3,14 +3,16 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class RuntimeCommandPipeEofSafetyTest extends RuntimeCommandPipeTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Native EOF combinations retain capture behavior; every other type uses the existing failure path. */
     public function testEofEvidencePreservesBytesMirroringAndCallerOwnership(): void
     {
         // The shared capture also proves no text conversion hooks or input-stream consumption ran.
-        $this->assertSame([[], true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->pmssCommandPipeFixture('CommandPipeEofFixture', <<<'PHP'
+        $this->pmssAssertTextContainerEvidence($this->pmssCommandPipeFixture('CommandPipeEofFixture', <<<'PHP'
 function microtime($asFloat = false) { return 100.0; }
 function feof($stream) {
     if ($GLOBALS['polls'] === 0) return false;
@@ -59,6 +61,6 @@ PHP
             }
         }
     }
-PHP));
+PHP, false);
     }
 }
