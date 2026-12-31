@@ -2840,6 +2840,12 @@ Automation often invokes these utilities; below are expected inputs and effects.
     `cgroup/ioPlan.php` owns ordered device, profile, latency, cost and fallback
     planning. Live properties are filtered before display, and all apply
     commands are constructed after root checking and before the first runs.
+  - Existing-value precedence: `--defaults --respect-existing` filters only
+    planned scalar properties, leaving IO property pairs and io.cost writes
+    intact. CPUQuota uses the native `CPUQuotaPerSecUSec` timespan parser to
+    recognize a set value; other scalar properties exclude empty, `infinity`
+    and `[not set]` values. An empty plan without `--wipe` returns before root
+    checking; a dry run also returns before root checking.
   - Apply errors: when `--apply` runs a planned `systemctl` or `io.cost`
     write and any step returns non-zero, the script attempts the remaining
     planned writes for visibility, then exits non-zero.
