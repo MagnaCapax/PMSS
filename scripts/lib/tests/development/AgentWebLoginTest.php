@@ -96,8 +96,8 @@ class AgentWebLoginTest extends WebServerTestCase
     /** Live check: lighttpd mod_auth with the UTF-8 login in require and in the htpasswd file. */
     public function testLighttpdAcceptsTheUtf8AgentLoginOnThePanelZoneOnly(): void
     {
-        $lighttpd = $this->binary(['/usr/sbin/lighttpd', '/usr/local/sbin/lighttpd', '/usr/bin/lighttpd']);
-        $curl = $this->binary(['/usr/bin/curl', '/usr/local/bin/curl']);
+        $lighttpd = $this->binary(self::LIGHTTPD_PATHS);
+        $curl = $this->binary(self::CURL_PATHS);
         $authn = array_merge(glob('/usr/lib/lighttpd/mod_authn_file.so') ?: [], glob('/usr/lib/*/lighttpd/mod_authn_file.so') ?: []);
         if ($lighttpd === null || $curl === null || $authn === []) {
             throw new SkipTest('needs lighttpd, mod_authn_file and curl (lighttpd='.var_export($lighttpd, true)
@@ -145,16 +145,6 @@ class AgentWebLoginTest extends WebServerTestCase
                         $label.'; lighttpd error log: '.substr((string) @file_get_contents($dir.'/error.log'), -800));
                 }
             });
-    }
-
-    private function binary(array $paths): ?string
-    {
-        foreach ($paths as $path) {
-            if (is_executable($path)) {
-                return $path;
-            }
-        }
-        return null;
     }
 
     /** 16 characters a-z0-9, the agent password shape. */

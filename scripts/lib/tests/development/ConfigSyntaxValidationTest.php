@@ -22,9 +22,9 @@
 
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/WebServerTestCase.php';
 
-class ConfigSyntaxValidationTest extends TestCase
+class ConfigSyntaxValidationTest extends WebServerTestCase
 {
     private $lighttpdBinary;
     private $nginxBinary;
@@ -34,11 +34,7 @@ class ConfigSyntaxValidationTest extends TestCase
         $this->pmssAssignTempDirProperty('tempDir', 'pmss-config-validation', 0700);
 
         // Locate binaries - check common paths
-        $this->lighttpdBinary = $this->findBinary('lighttpd', array(
-            '/usr/sbin/lighttpd',
-            '/usr/local/sbin/lighttpd',
-            '/usr/bin/lighttpd',
-        ));
+        $this->lighttpdBinary = $this->findBinary('lighttpd', self::LIGHTTPD_PATHS);
 
         $this->nginxBinary = $this->findBinary('nginx', array(
             '/usr/sbin/nginx',
@@ -50,11 +46,8 @@ class ConfigSyntaxValidationTest extends TestCase
     private function findBinary(string $name, array $paths): ?string
     {
         // Check explicit paths first
-        foreach ($paths as $path) {
-            if (is_executable($path)) {
-                return $path;
-            }
-        }
+        $binary = $this->binary($paths);
+        if ($binary !== null) return $binary;
 
         // Fall back to which
         $which = trim($this->pmssRunShellCommand('which '.escapeshellarg($name), [], '2>/dev/null'));

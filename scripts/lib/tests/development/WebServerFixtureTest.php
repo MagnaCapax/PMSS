@@ -1,11 +1,25 @@
 <?php
-/** Verify bounded web-fixture polling and private loopback port lifetimes. @license GPL-3.0-only */
+/** Verify web-fixture executable selection, bounded polling and loopback port lifetimes. @license GPL-3.0-only */
 namespace PMSS\Tests;
 
 require_once dirname(__DIR__, 2).'/testing/WebServerTestCase.php';
 
 class WebServerFixtureTest extends WebServerTestCase
 {
+    /** Candidate order and executable permissions decide selection, without consulting the host PATH. */
+    public function testBinarySelectionSkipsUnavailableCandidatesAndKeepsCallerOrder(): void
+    {
+        $dir = $this->pmssMakeTempDir('pmss-web-tools-', 0700);
+        foreach (['first', 'second'] as $name) $this->pmssWriteExecutableFile($dir.'/'.$name, "#!/bin/sh\nexit 0\n");
+        $first = $dir.'/first'; $second = $dir.'/second'; $missing = $dir.'/missing';
+        $plain = $this->pmssWriteFile($dir.'/plain', 'not executable');
+        $this->assertTrue(chmod($plain, 0600));
+        foreach ([[[], null], [[$missing], null], [[$plain], null], [[$missing, $plain, $second], $second],
+            [[$first, $second], $first], [[$second, $first], $second]] as [$paths, $expected]) {
+            $this->assertSame($expected, $this->binary($paths));
+        }
+    }
+
     /** Zero budgets, first/last success and exhausted retries must retain their exact probe counts. */
     public function testReadinessPollingHonoursItsBudgetAndStopsAtSuccess(): void
     {

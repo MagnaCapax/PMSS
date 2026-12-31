@@ -1,10 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
+require_once dirname(__DIR__, 2).'/testing/WebServerTestCase.php';
 require_once dirname(__DIR__, 2).'/lighttpd/configRender.php';
 
-final class TorrentClientsP3ProxyTest extends TestCase
+final class TorrentClientsP3ProxyTest extends WebServerTestCase
 {
     private function render(bool $selected): string
     {
@@ -45,10 +45,7 @@ final class TorrentClientsP3ProxyTest extends TestCase
     public function testRenderedRouteParsesWithLighttpdWhenAvailable(): void
     {
         // An unprivileged account's PATH can omit /usr/sbin, where Debian and Ubuntu install lighttpd.
-        $binary = '';
-        foreach (['/usr/sbin/lighttpd', '/usr/local/sbin/lighttpd', '/usr/bin/lighttpd'] as $candidate) {
-            if (is_executable($candidate)) { $binary = $candidate; break; }
-        }
+        $binary = $this->binary(self::LIGHTTPD_PATHS) ?? '';
         if ($binary === '') $binary = trim((string) shell_exec('command -v lighttpd 2>/dev/null'));
         if ($binary === '') throw new SkipTest('lighttpd is unavailable');
         $root = $this->pmssMakeTempDir('pmss-p3-lighttpd-');

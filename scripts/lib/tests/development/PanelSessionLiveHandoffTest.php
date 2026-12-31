@@ -11,15 +11,15 @@ class PanelSessionLiveHandoffTest extends WebServerTestCase
     /** Real requests detect module-order and external-auth regressions that mocked Lua cannot. */
     public function testCookieOrBasicHandoffAndFailureControls(): void
     {
-        $servers = array_values(array_filter(['/usr/sbin/lighttpd', '/usr/local/sbin/lighttpd', '/usr/bin/lighttpd'], 'is_executable'));
-        $clients = array_values(array_filter(['/usr/bin/curl', '/usr/local/bin/curl'], 'is_executable'));
+        $lighttpd = $this->binary(self::LIGHTTPD_PATHS);
+        $client = $this->binary(self::CURL_PATHS);
         $magnet = $authn = [];
         foreach (\PMSS_LIGHTTPD_PANEL_SESSION_MAGNET_MODULE_GLOBS as $pattern) {
             $magnet = array_merge($magnet, glob($pattern) ?: []);
             $authn = array_merge($authn, glob(str_replace('mod_magnet.so', 'mod_authn_file.so', $pattern)) ?: []);
         }
         $missing = [];
-        foreach (['lighttpd' => $servers, 'mod_magnet.so' => $magnet, 'mod_authn_file.so' => $authn, 'curl' => $clients] as $name => $paths) {
+        foreach (['lighttpd' => $lighttpd, 'mod_magnet.so' => $magnet, 'mod_authn_file.so' => $authn, 'curl' => $client] as $name => $paths) {
             if (!$paths) $missing[] = $name;
         }
         if ($missing) throw new SkipTest('Panel session live handoff needs: '.implode(', ', $missing));
@@ -68,8 +68,8 @@ class PanelSessionLiveHandoffTest extends WebServerTestCase
             if ($variant !== 'generated') $this->assertTrue($content !== $config, 'Control must alter the generated config: '.$variant);
             [$port] = $this->pmssWebServerFixturePorts();
             $this->pmssWriteFile($dir.'/lighttpd.conf', $content.'server.port = '.$port."\n");
-            $fixture = compact('dir', 'home', 'port', 'password') + ['curl' => $clients[0]];
-            $command = $this->pmssBuildArgvCommand([$servers[0], '-D', '-m', dirname($magnet[0]), '-f', $dir.'/lighttpd.conf']);
+            $fixture = compact('dir', 'home', 'port', 'password') + ['curl' => $client];
+            $command = $this->pmssBuildArgvCommand([$lighttpd, '-D', '-m', dirname($magnet[0]), '-f', $dir.'/lighttpd.conf']);
             $this->pmssWebServerFixtureRun($command, $dir, 'Could not start fixture lighttpd', function () use ($fixture, $variant, $marker): void {
                 $this->pmssWebServerFixtureWaitForPorts([$fixture['port']]);
                 // A random served marker rules out another process winning the port race.

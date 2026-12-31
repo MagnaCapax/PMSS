@@ -13,7 +13,7 @@ final class PikkumiesSocketLiveTest extends WebServerTestCase
 
     public function testSocketCookieOrBasicUpgradeAndNeighbouringZoneIsolation(): void
     {
-        $lighttpd = $this->binary(['/usr/sbin/lighttpd', '/usr/local/sbin/lighttpd', '/usr/bin/lighttpd']);
+        $lighttpd = $this->binary(self::LIGHTTPD_PATHS);
         if ($lighttpd === null || !\pmssLighttpdPanelSessionMagnetModuleLoadable()) {
             throw new SkipTest('Pikkumies socket loopback requires lighttpd and loadable mod_magnet');
         }

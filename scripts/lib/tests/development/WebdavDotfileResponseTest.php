@@ -10,10 +10,10 @@ class WebdavDotfileResponseTest extends WebServerTestCase
     /** Optional loopback fixture; all writes stay in a tracked private temporary directory. */
     public function testDotfileRequestsAndDestinationsAreDeniedByTheServer(): void
     {
-        $servers = array_values(array_filter(['/usr/sbin/lighttpd', '/usr/local/sbin/lighttpd', '/usr/bin/lighttpd'], 'is_executable'));
-        $clients = array_values(array_filter(['/usr/bin/curl', '/usr/local/bin/curl'], 'is_executable'));
+        $lighttpd = $this->binary(self::LIGHTTPD_PATHS);
+        $client = $this->binary(self::CURL_PATHS);
         $modules = array_merge(glob('/usr/lib/lighttpd/mod_webdav.so') ?: [], glob('/usr/lib/*/lighttpd/mod_webdav.so') ?: []);
-        if (!$servers || !$clients || !$modules || !is_file(dirname($modules[0]).'/mod_authn_file.so')) {
+        if (!$lighttpd || !$client || !$modules || !is_file(dirname($modules[0]).'/mod_authn_file.so')) {
             throw new SkipTest('Needs lighttpd, mod_webdav, mod_authn_file and curl on the testing machine');
         }
 
@@ -47,17 +47,17 @@ class WebdavDotfileResponseTest extends WebServerTestCase
             .'auth.require = ( "/webdav-fixtur01/" => ( "method" => "basic", "realm" => "fixture", "require" => "user=fixtur01" ) )'."\n"
             .'alias.url = ( "/webdav-fixtur01/" => "'.$dir.'/home/" )'."\n".$policy;
         $this->pmssWriteFile($dir.'/lighttpd.conf', $config);
-        $this->pmssWebServerFixtureRun(escapeshellarg($servers[0]).' -D -m '.escapeshellarg(dirname($modules[0]))
+        $this->pmssWebServerFixtureRun(escapeshellarg($lighttpd).' -D -m '.escapeshellarg(dirname($modules[0]))
             .' -f '.escapeshellarg($dir.'/lighttpd.conf'), $dir, 'Could not start the fixture lighttpd',
-            function () use ($port, $dir, $clients, $files): void {
+            function () use ($port, $dir, $client, $files): void {
                 if (!$this->pmssWebServerFixtureWaitForPorts([$port])) {
                     $this->fail('Fixture lighttpd did not listen: '.substr((string) @file_get_contents($dir.'/stderr.log'), -800)
                         .substr((string) @file_get_contents($dir.'/error.log'), -800));
                 }
                 $base = 'http://127.0.0.1:'.$port.'/webdav-fixtur01/';
-                $curl = escapeshellarg($clients[0]).' -q -K '.escapeshellarg($dir.'/curl.cfg');
+                $curl = escapeshellarg($client).' -q -K '.escapeshellarg($dir.'/curl.cfg');
                 // Positive controls prove authentication and WebDAV mutations actually work.
-                $this->assertSame('401', $this->status(escapeshellarg($clients[0]).' -q', 'GET', $base.'data/control.txt'));
+                $this->assertSame('401', $this->status(escapeshellarg($client).' -q', 'GET', $base.'data/control.txt'));
                 foreach ([['GET', 'data/control.txt', '200'], ['PROPFIND', 'data/control.txt', '207'],
                     ['PUT', 'data/new.txt', '201'], ['GET', 'data/new.txt', '200'], ['DELETE', 'data/new.txt', '204'],
                     ['COPY', 'data/control.txt', '201', 'data/copy.txt'], ['MOVE', 'data/copy.txt', '201', 'data/moved.txt'],

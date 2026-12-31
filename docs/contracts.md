@@ -2645,6 +2645,8 @@ Automation often invokes these utilities; below are expected inputs and effects.
     Live web fixtures share port reservation and bounded readiness polling in
     `scripts/lib/testing/WebServerTestCase.php`. Paired ports stay reserved together;
     callers retain probe budgets, timeouts, failure diagnostics and HTTP controls.
+    Ordered executable selection and lighttpd/curl candidate paths also live there;
+    callers keep their PATH fallbacks, module checks and missing-tool diagnostics.
   - Side-effects: Writes under `/etc/nginx/` and reloads/restarts nginx via callers.
 
 - scripts/util/checkUserHtpasswd.php

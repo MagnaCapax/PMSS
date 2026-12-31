@@ -15,15 +15,15 @@ trait WebdavPublicFixture
     /** Run only on the testing machine; every server and file belongs to this fixture. */
     private function withPublicWebdav(string $mode, callable $probe)
     {
-        $servers = array_values(array_filter(['/usr/sbin/lighttpd', '/usr/local/sbin/lighttpd', '/usr/bin/lighttpd'], 'is_executable'));
-        $clients = array_values(array_filter(['/usr/bin/curl', '/usr/local/bin/curl'], 'is_executable'));
+        $lighttpd = $this->binary(self::LIGHTTPD_PATHS);
+        $client = $this->binary(self::CURL_PATHS);
         $this->webdavVersion = 'unavailable';
-        if ($servers) {
-            $version = $this->pmssExecShellCommand(escapeshellarg($servers[0]).' -v');
+        if ($lighttpd) {
+            $version = $this->pmssExecShellCommand(escapeshellarg($lighttpd).' -v');
             if (preg_match('~lighttpd/(\d+\.\d+\.\d+)~', $version['output'], $match)) $this->webdavVersion = $match[1];
         }
         $modules = array_merge(glob('/usr/lib/lighttpd/mod_webdav.so') ?: [], glob('/usr/lib/*/lighttpd/mod_webdav.so') ?: []);
-        if (!$servers || !$clients || !$modules || !is_file(dirname($modules[0]).'/mod_authn_file.so')
+        if (!$lighttpd || !$client || !$modules || !is_file(dirname($modules[0]).'/mod_authn_file.so')
             || !function_exists('simplexml_load_string')) {
             throw new SkipTest('lighttpd '.$this->webdavVersion.': needs WebDAV/auth modules, curl and SimpleXML');
         }
@@ -57,7 +57,7 @@ trait WebdavPublicFixture
         $block = str_replace(['##username', '/home/fixtur01/'], ['fixtur01', $home.'/'], $block);
         [$port] = $this->pmssWebServerFixturePorts();
         $this->webdavBase = 'http://127.0.0.1:'.$port.'/webdav-fixtur01/';
-        $this->webdavCurl = escapeshellarg($clients[0]).' -q -K '.escapeshellarg($dir.'/curl.cfg');
+        $this->webdavCurl = escapeshellarg($client).' -q -K '.escapeshellarg($dir.'/curl.cfg');
         $config = 'server.modules = ( "mod_access", "mod_auth", "mod_authn_file", "mod_alias", "mod_webdav" )'."\n"
             .'server.bind = "127.0.0.1"'."\n".'server.port = '.$port."\n"
             .'server.document-root = "'.$home.'/.local/share/pmss/public/"'."\n"
@@ -66,7 +66,7 @@ trait WebdavPublicFixture
             .'auth.require = ( "/webdav-fixtur01/" => ( "method" => "basic", "realm" => "fixture", "require" => "user=fixtur01" ) )'."\n"
             .'alias.url = ( "/webdav-fixtur01/" => "'.$home.'/" )'."\n".$block;
         $this->pmssWriteFile($dir.'/lighttpd.conf', $config);
-        $command = escapeshellarg($servers[0]).' -m '.escapeshellarg(dirname($modules[0])).' -f '.escapeshellarg($dir.'/lighttpd.conf');
+        $command = escapeshellarg($lighttpd).' -m '.escapeshellarg(dirname($modules[0])).' -f '.escapeshellarg($dir.'/lighttpd.conf');
         $check = $this->pmssExecShellCommand($command.' -tt');
         if (preg_match("/dlopen.*failed|(?:can't|cannot) load plugin|loading plugins finally failed/i", $check['output'])) {
             throw new SkipTest('lighttpd '.$this->webdavVersion.': missing fixture module: '.$check['output']);

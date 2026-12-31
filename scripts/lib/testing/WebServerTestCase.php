@@ -6,6 +6,16 @@ require_once __DIR__.'/../tests/common/TestCase.php';
 
 abstract class WebServerTestCase extends TestCase
 {
+    protected const LIGHTTPD_PATHS = ['/usr/sbin/lighttpd', '/usr/local/sbin/lighttpd', '/usr/bin/lighttpd'];
+    protected const CURL_PATHS = ['/usr/bin/curl', '/usr/local/bin/curl'];
+
+    /** Select the first executable candidate; PATH fallbacks and missing-tool policy belong to callers. */
+    protected function binary(array $paths): ?string
+    {
+        foreach ($paths as $path) if (is_executable($path)) return $path;
+        return null;
+    }
+
     /** Reserve all requested loopback ports together, then release them before launching children. */
     protected function pmssWebServerFixturePorts(int $count = 1, string $failure = 'No loopback port: '): array
     {

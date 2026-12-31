@@ -63,22 +63,22 @@ class PanelLoginAppRoutesLiveTest extends WebServerTestCase
      */
     private function runVariant(bool $withSession, array $rows, bool $appLogin = false): void
     {
-        $servers = array_values(array_filter(['/usr/sbin/lighttpd', '/usr/local/sbin/lighttpd', '/usr/bin/lighttpd'], 'is_executable'));
-        $clients = array_values(array_filter(['/usr/bin/curl', '/usr/local/bin/curl'], 'is_executable'));
+        $lighttpd = $this->binary(self::LIGHTTPD_PATHS);
+        $client = $this->binary(self::CURL_PATHS);
         $magnet = [];
         foreach (\PMSS_LIGHTTPD_PANEL_SESSION_MAGNET_MODULE_GLOBS as $pattern) {
             $magnet = array_merge($magnet, glob($pattern) ?: []);
         }
         $missing = [];
-        foreach (['lighttpd' => $servers, 'mod_magnet.so' => $magnet, 'curl' => $clients] as $name => $paths) {
+        foreach (['lighttpd' => $lighttpd, 'mod_magnet.so' => $magnet, 'curl' => $client] as $name => $paths) {
             if (!$paths) $missing[] = $name;
         }
         if ($missing) throw new SkipTest('Panel login app routes live test needs: '.implode(', ', $missing));
 
-        exec(escapeshellarg($servers[0]).' -v 2>&1', $versionLines);
+        exec(escapeshellarg($lighttpd).' -v 2>&1', $versionLines);
         echo '[live] '.implode(' ', array_slice($versionLines, 0, 1)).' session-gate='.(int) $withSession."\n";
         // From lighttpd 1.4.60 the gate takes the panel's cookie out of the request before an app sees it; before that it cannot write the header.
-        $cookieRemoved = version_compare($this->pmssLighttpdVersion($servers[0]), '1.4.60', '>=');
+        $cookieRemoved = version_compare($this->pmssLighttpdVersion($lighttpd), '1.4.60', '>=');
         $dir = $this->pmssMakeTempDir('pmss-app-routes-', 0700);
         $home = $dir.'/testuser';
         $other = $dir.'/otheruser';
@@ -124,8 +124,8 @@ class PanelLoginAppRoutesLiveTest extends WebServerTestCase
         if ($withSession) $this->assertTrue(strpos($config, "\"mod_magnet\",\n\"mod_auth\",") !== false, 'Gate must load before mod_auth as production renders it');
 
         $this->pmssWriteFile($dir.'/lighttpd.conf', $config.'server.port = '.$port."\n");
-        $fixture = compact('dir', 'home', 'other', 'port', 'password') + ['curl' => $clients[0]];
-        $command = $this->pmssBuildArgvCommand([$servers[0], '-D', '-m', dirname($magnet[0]), '-f', $dir.'/lighttpd.conf']);
+        $fixture = compact('dir', 'home', 'other', 'port', 'password') + ['curl' => $client];
+        $command = $this->pmssBuildArgvCommand([$lighttpd, '-D', '-m', dirname($magnet[0]), '-f', $dir.'/lighttpd.conf']);
         $app = proc_open('exec '.$this->pmssBuildArgvCommand([PHP_BINARY, '-S', '127.0.0.1:'.$backendPort, $dir.'/app.php']),
             [0 => ['file', '/dev/null', 'r'], 1 => ['file', $dir.'/app.stdout', 'w'], 2 => ['file', $dir.'/app.stderr', 'w']], $appPipes);
         $this->assertTrue(is_resource($app), 'Could not start the stand-in app');

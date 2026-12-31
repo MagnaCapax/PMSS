@@ -4,12 +4,6 @@ namespace PMSS\Tests;
 /** Private loopback transport for socket admission tests; never uses a host account. */
 trait PikkumiesSocketLiveFixture
 {
-    private function binary(array $paths): ?string
-    {
-        foreach ($paths as $path) if (is_executable($path)) return $path;
-        return null;
-    }
-
     /** A real HTTP upgrade, with a stub backend that validates the WebSocket handshake. */
     private function upgrade(int $port, string $path, string $cookie = '', string $basic = ''): string
     {
