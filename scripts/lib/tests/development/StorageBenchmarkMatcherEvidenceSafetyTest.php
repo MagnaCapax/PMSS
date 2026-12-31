@@ -15,14 +15,14 @@ class StorageBenchmarkMatcherEvidenceSafetyTest extends FunctionObservationTestC
     {
         $values = [false, null, true, '0', '1', 0.0, 1.0, -1, 2, [], [0]];
         $this->assertSame(array_fill(0, count($values) + 3, $this->refusals()),
-            $this->pmssRunInlinePhpJson($this->fixture().'$values = '.var_export($values, true).';'.$this->pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture().'$values = '.var_export($values, true).';', <<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate('0');
 $values = array_merge($values, [$stream, new \stdClass(),
     \pmssTestingStringableValue('0', new \RuntimeException('unexpected conversion'))]);
 foreach ($values as $evidence) $rows[] = paths();
 if (\ftell($stream) !== 0) throw new \RuntimeException('consumed evidence');
 \fclose($stream);
-PHP)));
+PHP));
     }
 
     public function testNativeNoMatchPreservesNormalizationAndPreparationOrder(): void

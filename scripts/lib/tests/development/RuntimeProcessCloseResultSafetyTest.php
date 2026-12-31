@@ -36,12 +36,11 @@ PHP);
     /** A close throwable still propagates unchanged after the shim releases its fake process stream. */
     public function testCloseFaultsPreserveThrowableIdentity(): void
     {
-        $this->assertSame(array_fill(0, 2, [null, true, false, ['close']]), $this->pmssRunInlinePhpJson(
-            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 2, [null, true, false, ['close']]), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $type) {
     $rows[] = closeObserve(null, ['exitcode' => 0], new $type('close fault'));
 }
-PHP)));
+PHP));
     }
 
     /** Reuse process-fixture ownership and fault capture; no native child is launched or signalled. */

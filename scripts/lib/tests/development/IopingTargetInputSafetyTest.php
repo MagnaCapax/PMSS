@@ -11,7 +11,7 @@ class IopingTargetInputSafetyTest extends InputObservationTestCase
     public function testMalformedTargetsStopBeforeAcquisitionAcrossAllWrappers(): void
     {
         $this->assertSame(array_fill(0, 20, [[null, null, null], []]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['-', '--', '--help', '-W', '-c1000000', '--interval=0', "-\npath",
     "\0/fixture", "/fixture\0", "/fix\0ture"] as $target) {
     foreach ([false, true] as $keep) {
@@ -20,15 +20,15 @@ foreach (['-', '--', '--help', '-W', '-c1000000', '--interval=0', "-\npath",
         });
     }
 }
-PHP)));
+PHP));
     }
 
     public function testMissingAndBlankTargetsStillReturnUnavailableWithoutCapture(): void
     {
         $this->assertSame(array_fill(0, 4, [null, [['lookup', 'ioping']]]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([null, '', ' ', "\t\n"] as $target) $rows[] = operationObserve(__NAMESPACE__.'\\pmssIopingProbeOutput', [$target]);
-PHP)));
+PHP));
     }
 
     public function testFailedLockNameReplacementStopsAllConsumersBeforeLockOrCapture(): void
@@ -96,13 +96,13 @@ PHP));
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().'$targets = '.var_export($targets, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture(
+            $this->fixture().'$targets = '.var_export($targets, true).';', <<<'PHP'
 foreach ([false, true] as $GLOBALS['flock'])
 foreach ($targets as $target) {
     foreach ([false, true] as $keep) $rows[] = operationObserve(__NAMESPACE__.'\\pmssIopingProbeOutput', [$target, $keep]);
 }
-PHP)));
+PHP));
     }
 
     /** Intercept scripts/lib/runtime/ioping.php acquisition while using real quoting helpers. */

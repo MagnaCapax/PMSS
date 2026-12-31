@@ -11,14 +11,14 @@ final class LogWritePathEvidenceSafetyTest extends InputObservationTestCase
     public function testMatcherFailureCannotAuthorizePathProbes(): void
     {
         $this->assertSame(array_fill(0, 3 * 13, [false, ['match']]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // Only integer zero proves absence of forbidden bytes, even for an otherwise valid path.
 foreach ([false, null, true, 1, 2, -1, '0', '1', 0.0, 1.0, [], [0], new \stdClass()] as $results['match'])
 foreach (\pmssTestingFaults('pending probe fault', true) as $pending) {
     $faults = array_fill_keys(['segments', 'target', 'directory', 'link'], $pending);
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);
 }
-PHP)));
+PHP));
     }
 
     public function testDirectoryAndLinkEvidenceRequireNativeBooleans(): void
@@ -26,7 +26,7 @@ PHP)));
         $directory = ['match', 'segments', 'target', 'directory'];
         $this->assertSame(array_merge(array_fill(0, 3 * 11, [false, $directory]),
             array_fill(0, 11, [false, array_merge($directory, ['link'])])),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['directory', 'link'] as $phase) {
     // Truthy directory values and falsey link values cannot replace native evidence.
     foreach ([null, 0, 1, '', '0', '1', 0.0, 1.0, [], [1], new \stdClass()] as $value)
@@ -37,7 +37,7 @@ foreach (['directory', 'link'] as $phase) {
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);
     }
 }
-PHP)));
+PHP));
     }
 
     public function testNativeRefusalsKeepTheirProbeOrder(): void
@@ -48,7 +48,7 @@ PHP)));
             array_push($expected, ...array_fill(0, 3, [false, $events]));
         }
         $this->assertSame($expected,
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $phases = ['match', 'segments', 'target', 'directory', 'link'];
 foreach ($phases as $index => $phase)
 foreach (\pmssTestingFaults('pending probe fault', true) as $pending) {
@@ -58,7 +58,7 @@ foreach (\pmssTestingFaults('pending probe fault', true) as $pending) {
     $results[$phase] = $phase === 'match' ? 1 : ($phase === 'link');
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);
 }
-PHP)));
+PHP));
     }
 
     public function testNativeMatchingRetainsRawByteChecksAndTrimmedPaths(): void
@@ -90,7 +90,7 @@ PHP);
             $events[] = $phase;
             array_push($expected, ...array_fill(0, 6, [null, true, $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $phases = ['match', 'segments', 'target', 'directory', 'link'];
 foreach ($phases as $index => $phase)
 foreach (\pmssTestingFaultPairs('path observation fault', 'pending probe fault') as [$failure, $pending]) {
@@ -98,7 +98,7 @@ foreach (\pmssTestingFaultPairs('path observation fault', 'pending probe fault')
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);
     $rows[] = [$result, $caught === $failure, $events];
 }
-PHP)));
+PHP));
     }
 
     /** Intercept scripts/lib/log/append.php checks; the real path guard owns their ordering. */

@@ -12,26 +12,26 @@ final class RuntimeColonRecordMatcherSafetyTest extends InputObservationTestCase
     {
         // Matching fixture records cannot hide a failed selector check behind a missing-row result.
         $this->assertSame(array_fill(0, 20, [null, ['match']]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $GLOBALS['matching'] = false;
 foreach (['fixtur01', 'fixtur02', 'missing', 'name.with.dot', 'name-with-dash'] as $name) {
     foreach ([1, 7] as $minimum) {
         foreach ([false, true] as $skip) $rows[] = lookupObserve($name, $minimum, $skip);
     }
 }
-PHP)));
+PHP));
     }
 
     public function testInvalidSelectorsRetainTheirEarlyRefusalOrder(): void
     {
         // Empty names, colons and invalid minima short-circuit before the forbidden-byte matcher.
         $this->assertSame(array_merge(array_fill(0, 4, [null, []]), array_fill(0, 5, [null, ['match']])),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([['', 2], ['bad:name', 2], ['fixtur01', 0], ['fixtur01', -1],
     ["bad\rname", 2], ["bad\nname", 2], ["\0fixtur01", 2], ["fixtur01\0", 2], ['bad/name', 2]] as [$name, $minimum]) {
     $rows[] = lookupObserve($name, $minimum);
 }
-PHP)));
+PHP));
     }
 
     public function testNativeMatchingPreservesFieldsPrefixAndFirstRecordPrecedence(): void
@@ -59,13 +59,13 @@ PHP);
         // Failed path evidence skips acquisition; failed acquisition retains its null fallback.
         $this->assertSame([[null, ['match', 'probe']], [null, ['match', 'probe',
             ['read', '/fixture/records', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES]]]],
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $GLOBALS['readable'] = false;
 $rows = [lookupObserve()];
 $GLOBALS['readable'] = true;
 $GLOBALS['records'] = false;
 $rows[] = lookupObserve();
-PHP)));
+PHP));
     }
 
     public function testObservationThrowablesKeepTheirIdentityAndStopLaterReads(): void

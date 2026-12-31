@@ -44,22 +44,22 @@ PHP));
     public function testMalformedUnitsLeaveIndependentMetricsAndFindingsAvailable(): void
     {
         $this->assertSame(array_fill(0, 9, [null, 1, ['nvme_critical_warning']]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([false, true, 0, 1, 1.5, INF, [], new \stdClass, new \ArrayObject] as $unit) {
     $capture = [1 => '343', 2 => $unit];
     $rows[] = parseObserve('nvme');
 }
-PHP)));
+PHP));
     }
 
     /** A rejected primary capture must not hide an intact alternate health declaration. */
     public function testAlternateHealthLineRecoversAfterMissingOrMalformedPrimaryCapture(): void
     {
         $this->assertSame(array_fill(0, 5, ['OK', 2, ['pending_sectors']]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $firstOnly = true;
 foreach ([null, [], [1 => null], [1 => false], [1 => new \stdClass]] as $capture) $rows[] = parseObserve('smart');
-PHP)));
+PHP));
     }
 
     /** Successful parsing keeps first-match precedence, overflow rejection and optional-unit defaults. */

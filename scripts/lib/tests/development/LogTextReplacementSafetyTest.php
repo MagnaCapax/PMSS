@@ -11,7 +11,7 @@ final class LogTextReplacementSafetyTest extends LibraryFixtureTestCase
     use TextContainerEvidenceTestTrait;
     public function testMalformedScalarResultsKeepExistingFallbacks(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 $native = false;
 foreach ([null, false, true, 0, 1, -1, 0.0, 1.5, INF, -INF, NAN] as $replacement) {
     if ([pmssLogWhitespaceCollapse('raw'), pmssLogControlCharactersReplace('raw'),
@@ -20,7 +20,7 @@ foreach ([null, false, true, 0, 1, -1, 0.0, 1.5, INF, -INF, NAN] as $replacement
         $rows[] = gettype($replacement);
     }
 }
-PHP)));
+PHP);
     }
 
     public function testContainersAreNeitherConvertedNorConsumed(): void
@@ -59,13 +59,13 @@ PHP)));
     public function testNativeFailuresAndEmptyTextKeepCustomFallbackTruncation(): void
     {
         $this->assertSame(array_fill(0, 3, ['', '', '', str_repeat('f', 64)]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $native = false;
 foreach ([null, false, ''] as $replacement) {
     $rows[] = [pmssLogWhitespaceCollapse('raw'), pmssLogControlCharactersReplace('raw'),
         pmssLogLineCompact('raw'), pmssSnapshotWarnToken('raw', str_repeat('f', 65))];
 }
-PHP)));
+PHP));
     }
 
     public function testReplacementThrowablesPropagateUnchanged(): void
@@ -81,13 +81,13 @@ PHP);
     public function testWarningCompositionRetainsNativeBytesAndFailureFallbacks(): void
     {
         $this->assertSame(["stamp WARN bad_code key_name=a b msg=one two\n", "stamp WARN warn\n"],
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([true, false] as $native) {
     $replacement = null;
     [, $rows[]] = \pmssTestingMemoryStreamCapture(__NAMESPACE__.'\\pmssSnapshotWriteWarn',
         ['stamp', 'bad code', ['key name' => " a\nb "], ['one', 'two']]);
 }
-PHP)));
+PHP));
     }
 
     /** Intercept only replacement; load real formatting and memory-stream writers in isolation. */

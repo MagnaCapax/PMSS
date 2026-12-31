@@ -12,12 +12,12 @@ final class RuntimeHostnameMatcherSafetyTest extends InputObservationTestCase
     {
         // Even IPv4 must not bypass an unavailable whitespace check.
         $this->assertSame(array_fill(0, 12, [false, ['space']]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $GLOBALS['results']['space'] = false;
 foreach (['node', 'node.example.test', 'Node-01.Example.Test', '192.0.2.1', "node\n", 'node..test'] as $hostname) {
     foreach ([true, false] as $allow) $rows[] = hostnameObserve($hostname, $allow);
 }
-PHP)));
+PHP));
     }
 
     public function testOnlyNativeMatcherResultsAuthorizeFurtherValidation(): void
@@ -25,7 +25,7 @@ PHP)));
         // Truthy and falsey malformed observations cannot stand in for PCRE's integer results.
         $this->assertSame(array_merge(array_fill(0, 7, [false, ['space']]),
             array_fill(0, 10, [false, ['space', 'ipv4', 'shape']])),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([null, true, '0', '1', [], new \stdClass(), 0.0] as $result) {
     $GLOBALS['results'] = ['space' => $result];
     $rows[] = hostnameObserve();
@@ -34,7 +34,7 @@ foreach ([false, null, 0, true, '1', 2, [], new \stdClass(), 1.0, -1] as $result
     $GLOBALS['results'] = ['shape' => $result];
     $rows[] = hostnameObserve();
 }
-PHP)));
+PHP));
     }
 
     public function testNativeResultsRetainHostnameGrammarAndIpv4Policy(): void
@@ -62,14 +62,14 @@ PHP);
     {
         // Failed IPv4 observations must not certify either an address or an invalid DNS name.
         $this->assertSame(array_fill(0, 48, [false, ['space', 'ipv4']]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([null, true, 0, 1, -1, 0.0, 1.0, '', '192.0.2.2', [], ['192.0.2.1'], new \stdClass()] as $result) {
     $GLOBALS['results'] = ['ipv4' => $result];
     foreach (['192.0.2.1', 'node/example.test'] as $hostname) {
         foreach ([true, false] as $allow) $rows[] = hostnameObserve($hostname, $allow);
     }
 }
-PHP)));
+PHP));
     }
 
     public function testShortCircuitOrderAndNativeMatchesStayUnchanged(): void

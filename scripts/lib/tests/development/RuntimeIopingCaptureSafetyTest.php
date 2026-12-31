@@ -52,7 +52,7 @@ PHP, '[$containers, $rows], JSON_PRESERVE_ZERO_FRACTION')));
     public function testUnusableTextCapturesCannotPublishLatency(): void
     {
         $this->assertSame(array_fill(0, 18, [null, true]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $override = true;
 $invalid = [];
 foreach (['', 'bad', '1ms', '1.2.3', '-1', 'INF', 'NaN', "1\0", str_repeat('9', 400)] as $value) {
@@ -67,7 +67,7 @@ foreach ($invalid as $capture) {
     $captures = [[1 => '125', 2 => 'us'], $capture, [1 => '3', 2 => 'MS']];
     $rows[] = [$average, pmssIopingSamplesMsFromOutput('time=1 ms') === [0.125, 3.0]];
 }
-PHP)));
+PHP));
     }
 
     public function testCaptureContainersAreNeverConvertedOrConsumed(): void

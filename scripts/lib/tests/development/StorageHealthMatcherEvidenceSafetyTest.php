@@ -10,34 +10,34 @@ class StorageHealthMatcherEvidenceSafetyTest extends InputObservationTestCase
     use TextContainerEvidenceTestTrait;
     public function testMalformedStatusesCannotCertifyCapturedMeasurementsOrArrays(): void
     {
-        $this->assertSame(array_fill(0, 30, [null, [], null]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 30, [null, [], null]), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['native', 'empty', 'missing'] as $captures) {
     foreach ([false, null, true, '1', 1.0, 2, -1, [], [1], 'matched'] as $status) {
         $rows[] = [parseObserve('temperature'), parseObserve('array'), parseObserve('bitmap')];
     }
 }
-PHP)));
+PHP));
     }
 
     public function testNativeNoMatchIgnoresCapturesAndAloneCertifiesBitmapAbsence(): void
     {
         // Even plausible leftover captures cannot replace the native no-match result.
-        $this->assertSame(array_fill(0, 3, [null, [], false]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 3, [null, [], false]), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $status = 0;
 foreach (['native', 'empty', 'missing'] as $captures) {
     $rows[] = [parseObserve('temperature'), parseObserve('array'), parseObserve('bitmap')];
 }
-PHP)));
+PHP));
     }
 
     public function testNativeTemperatureMatchingRetainsUnitsZeroAndFirstSample(): void
     {
-        $this->assertSame([0, 70, 69, 27, null], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame([0, 70, 69, 27, null], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['temperature : 0', 'temperature : 343 K', 'temperature : 69 C',
     "temperature : 300 K\r\ntemperature : 90 C", 'unrecognized'] as $nvme) {
     $rows[] = parseObserve('temperature');
 }
-PHP)));
+PHP));
     }
 
     public function testFailedTemperatureMatchingRetainsIndependentMetricsAndFindings(): void
@@ -52,14 +52,14 @@ PHP));
 
     public function testNativeBitmapMatchingRetainsPresentAbsentAndUnknownStates(): void
     {
-        $this->assertSame([true, true, false, null, null, null], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame([true, true, false, null, null, null], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (["Raid Level : raid1\nState : clean\nIntent Bitmap : Internal",
     "Raid Level : raid5\r\nState : clean\r\nIntent Bitmap : /fixture/bitmap",
     "Raid Level : raid1\nState : clean", "Raid Level : raid1\nState : clean\nIntent Bitmap : ",
     'unrecognized', "Raid Level : raid1\nState : clean\0"] as $detail) {
     $rows[] = parseObserve('bitmap');
 }
-PHP)));
+PHP));
     }
 
     public function testNativeArrayMatchingRetainsPayloadBytesAndRepeatedActivityFlags(): void
