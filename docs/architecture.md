@@ -151,6 +151,18 @@ Keep the canonical installer/update details under `docs/install.md` and
   wrappers already have shared primitives; no substantial additional extraction
   was established. Four general fixture bases have 105–268 direct development
   test-file references, still exceeding the lane's selection limit.
+  A further devbox pass inventoried 5,841 tracked paths and compared 2,671
+  PHP, shell, JavaScript and CSS/shebang candidates outside selected bundled
+  and protected harness trees. Four/six-line windows, literal-normalized token
+  windows, 3,721 nontrivial runtime function bodies and 2,024 embedded fixture
+  blocks broadened the comparison beyond recent files. Reviewed process scans
+  retain different executable, mount-namespace and config-visibility policies;
+  recursive walks retain ownership, manifest and standalone-bootstrap duties.
+  Fixture reports also retain observable boundaries: restart-audit matcher tests
+  explicitly call the global JSON encoder to bypass their local encoder shim,
+  while stream-lifetime reports observe ownership before cleanup. The existing
+  report assembler emits an unqualified encoder call after its scenario, so
+  replacing these envelopes mechanically would not preserve their behavior.
   No safe, substantial consolidation was established; the safety-uncertainty
   stop applies. Runtime LOC and concepts deltas: 0; consolidation remains unmet.
   Only this record changed; diff/whitespace review applies, with tests left to CI/the testing VM.
