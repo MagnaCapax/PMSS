@@ -14,19 +14,19 @@ only private memory streams reach native I/O. Runtime LOC and concepts deltas
 are zero; runtime behavior is unchanged. Devbox checks changed-file PHP syntax;
 test execution stays on the testing VM/CI.
 
-The 2026-12-30 DRY survey inventoried 5,824 tracked paths and compared 2,693
-PHP, shell and JavaScript files outside selected bundled trees. Eight significant
-lines with normalized variables found four overlapping three-file windows, all
-in the customer facade fallbacks. Shorter windows, normalized literals and
-function-body comparisons also selected fixture catalogs and iterator setup;
-these fingerprints do not establish equivalent behavior or exclude other duplication.
-Source review reconfirmed [ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md):
-the facades must retain complete-group preflight with the older single-file loader.
-`PanelFacadeLoaderCompatibilityTest::testLegacyLoaderLoadsCompleteGroupsInOrder()`
-also requires the batch API to remain absent. The architectural stop applies;
-no safe, substantial consolidation was established. Runtime LOC delta: 0;
-concepts delta: 0; the DRY goal remains unmet. Only this record changed;
-diff/whitespace review applies, with test execution left to the testing VM/CI.
+The 2026-12-31 DRY survey inventoried 5,839 tracked paths and compared 2,672
+PHP, shell, JavaScript, CSS, Lua and extensionless sources outside selected bundled
+and protected trees. Five-significant-line windows with normalized variables
+found 21 overlapping three-file groups, including dependency declarations and
+test expectations. Token and shorter-line comparisons with normalized literals
+also selected profile setup, traversal and process cleanup, without establishing
+interchangeable behavior. Process fixtures already share launch, pipe and release
+primitives; runtime cleanup retains distinct termination, close-retry and competing-fault policies.
+[ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md) still requires
+local complete-group preflight with older loaders. No safe, substantial extraction
+was established; the uncertainty stop applies. Runtime LOC and concepts deltas: 0;
+the DRY goal remains unmet. Only this record changed; diff/whitespace review
+applies, with test execution left to the testing VM/CI.
 
 Eight parser, logging, diagnostic and probe suites share the existing
 `ProcessFixture\operationFaultRows()` / `operationFaultArgumentRows()` helpers
