@@ -463,6 +463,12 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   failure result; empty payloads still perform no I/O and return `true`.
   `RuntimeStreamWriteLifetimeSafetyTest` covers retirement, throwable identity,
   exact suffixes and caller ownership using intercepted memory-stream writes.
+  `SupportStreamWriteFailureSafetyTest` loads the real support wrapper and local
+  writer together, covering committed bytes before refused progress, timeout
+  wording, retirement before diagnostics and exact write/metadata fault identity.
+  Surviving streams accept a later binary write at the existing cursor; successful
+  writes leave diagnostic faults pending. Runtime behavior, runtime LOC and
+  concepts are unchanged. Devbox checks PHP syntax; execution stays on the testing VM/CI.
 
 - `pmssWriteManagedPathFileWithBackup()` leaves an existing managed file intact
   when its timestamped backup cannot be created. The backup helper accepts a
