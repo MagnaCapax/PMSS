@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 
 /** Path and mode guards in scripts/lib/runtime/filesystemStream.php precede stream acquisition. */
 class RegularFileAcquisitionSafetyTest extends CaseRowsTestCase
@@ -39,15 +40,12 @@ class RegularFileAcquisitionSafetyTest extends CaseRowsTestCase
         // Exercise the real path predicate and inode matcher through the existing facade.
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('RegularFileAcquisitionFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
-use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
+use function pmssTestingStreamLeaksClose;
 function clearstatcache($clear, $path) { observe(['cache', $clear, $path], null, 'cache'); }
 function lstat($path) { return observe(['lstat', $path], $GLOBALS['snapshot'], 'lstat'); }
-function fopen($path, $mode) {
-    observe(['open', $path, $mode], null, 'open');
-    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
-}
 function fstat($handle) { return observe(['fstat'], $GLOBALS['snapshot'], 'fstat'); }
-PHP, ['observe', 'operationObserve'], ['filesystemStream.php'])
+PHP
+                .\pmssTestingMemoryStreamOpenSource('observe(["open", $path, $mode], null, "open");'), ['observe', 'operationObserve'], ['filesystemStream.php'])
             .'$snapshots = '.var_export($snapshots, true).';', $paths, <<<'PHP'
     foreach ($snapshots as $snapshot) {
         foreach ([false, true] as $supplied) {

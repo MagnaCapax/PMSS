@@ -5,6 +5,7 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 
 class RegularFileSnapshotIdentitySafetyTest extends TextContainerTestCase
 {
@@ -87,16 +88,13 @@ PHP
         // Keep the real matcher so identical malformed observations expose the original gap.
         return $this->pmssObservationLibraryFixture('RegularFileSnapshotIdentityFixture',
             $prefix === 'pmss' ? 'scripts/lib/runtime/filesystem.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', <<<'PHP'
-use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
+use function pmssTestingStreamLeaksClose;
 function clearstatcache($clear, $path) { observe('cache'); }
 function lstat($path) { return observe('lstat', $GLOBALS['snapshot']); }
-function fopen($path, $mode) {
-    observe(['open', $path, $mode], null, 'open');
-    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
-}
 function fstat($handle) { return observe('fstat', $GLOBALS['snapshot']); }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('observe(["open", $path, $mode], null, "open");')
             , ['observe', 'operationCaptureObserve', 'releaseThenObserve'], $prefix === 'pmss' ? ['filesystemStream.php'] : []);
     }
 

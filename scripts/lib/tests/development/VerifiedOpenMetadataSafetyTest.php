@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 /** Verify rejected regular-file acquisition clears metadata before cleanup in both filesystem copies. */
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../runtime/filesystem.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
 
@@ -22,13 +23,10 @@ class VerifiedOpenMetadataSafetyTest extends FunctionObservationTestCase
                     'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.str_replace('__PREFIX__', $prefix, <<<'PHP'
 function clearstatcache($clear, $path) { observe('cache'); }
 function lstat($path) { return observe('lstat', $GLOBALS['snapshot']); }
-function fopen($path, $mode) {
-    observe('open');
-    return $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate();
-}
 function __PREFIX__LockFileHandleMatchesPath($handle, $path, $entry, &$metadata) { return observe('match', true); }
 function fclose($handle) { observe('close'); return \fclose($handle); }
 PHP
+                        .\pmssTestingMemoryStreamOpenSource('observe("open");', '$GLOBALS["stream"]')
                     ), ['observe', 'operationCaptureObserve', 'warningsThrow'])
                 .$this->pmssObservationRowsSource(str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
 warningsThrow();
@@ -77,13 +75,9 @@ PHP
             $this->assertSame($expected, $this->pmssRunInlinePhpJson(
                 $this->pmssObservationFunctionsFixture('VerifiedOpenMetadataFixture', [$prefix.'RegularFileOpenVerified', $prefix.'StreamHandleIsOpen', 'pmssFilesystemStatHasIdentity'],
                     str_replace('__PREFIX__', $prefix, <<<'PHP'
-use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
+use function pmssTestingStreamLeaksClose;
 function clearstatcache($clear, $path) { observe('cache'); }
 function lstat($path) { return observe('lstat', $GLOBALS['snapshot']); }
-function fopen($path, $mode) {
-    observe(['open', $path, $mode], null, 'open');
-    return $GLOBALS['stream'] = pmssTestingMemoryStreamCreate();
-}
 function fclose($handle) {
     observe(['close', $GLOBALS['metadata']], null, 'close');
     if ($GLOBALS['cleanup'] === 'false') return false;
@@ -104,6 +98,7 @@ function __PREFIX__LockFileHandleMatchesPath($handle, $path, $entry, &$metadata)
     return $GLOBALS['match'];
 }
 PHP
+                        .\pmssTestingMemoryStreamOpenSource('observe(["open", $path, $mode], null, "open");', '$GLOBALS["stream"]')
                     ), ['observe', 'operationCaptureObserve'])
                 .CaseRowsTestCase::pmssObservationCasesSource($cases, str_replace('__OPENER__', $prefix.'RegularFileOpenVerified', <<<'PHP'
 $GLOBALS['snapshot'] = ['mode' => 0100644, 'dev' => 1, 'ino' => 2];

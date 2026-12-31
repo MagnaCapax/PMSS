@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 
 class RegularFileOpenCleanupSafetyTest extends CaseRowsTestCase
 {
@@ -82,11 +83,6 @@ class RegularFileOpenCleanupSafetyTest extends CaseRowsTestCase
             $prefix === 'pmss' ? 'scripts/lib/runtime/filesystem.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', <<<'PHP'
 function clearstatcache($clear, $path) { observe('cache'); }
 function lstat($path) { return observe('lstat', $GLOBALS['stat']); }
-function fopen($path, $mode) {
-    observe(['open', $path, $mode], null, 'open');
-    if ($GLOBALS['scenario'] === 'open-false') return false;
-    return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate();
-}
 function fstat($handle) {
     \fstat($handle);
     if ($GLOBALS['scenario'] === 'retired') \fclose($handle);
@@ -101,6 +97,7 @@ function fclose($handle) {
     return releaseThenObserve('close', $handle, $GLOBALS['closeResult']);
 }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('observe(["open", $path, $mode], null, "open"); if ($GLOBALS["scenario"] === "open-false") return false;')
             , ['observe', 'releaseThenObserve', 'operationCaptureObserve'], $prefix === 'pmss' ? ['filesystemStream.php'] : [])
             .'$opener = '.var_export('RegularFileOpenCleanupFixture\\'.$prefix.'RegularFileOpenVerified', true).';',
             $cases, <<<'PHP'

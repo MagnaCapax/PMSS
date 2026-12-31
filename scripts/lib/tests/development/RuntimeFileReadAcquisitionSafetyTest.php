@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 
 class RuntimeFileReadAcquisitionSafetyTest extends CaseRowsTestCase
 {
@@ -100,11 +101,6 @@ class RuntimeFileReadAcquisitionSafetyTest extends CaseRowsTestCase
             'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function clearstatcache($clear, $path) { observe('cache'); }
 function lstat($path) { return observe('lstat', $GLOBALS['stat']); }
-function fopen($path, $mode) {
-    observe(['open', $path, $mode], null, 'open');
-    if ($GLOBALS['observation'] === 'open-false') return false;
-    return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate($GLOBALS['bytes']);
-}
 function fstat($handle) {
     if ($GLOBALS['observation'] === 'fstat-retired') \fclose($handle);
     observe('fstat');
@@ -127,6 +123,8 @@ function stream_get_contents($handle, $length = -1) {
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['observation'] !== 'close-false'); }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('observe(["open", $path, $mode], null, "open"); if ($GLOBALS["observation"] === "open-false") return false;',
+                '$GLOBALS["handles"][]', '$GLOBALS["bytes"]')
             , ['observe', 'releaseThenObserve'], ['filesystemStream.php', 'filesystemRead.php']), $cases, <<<'PHP'
     $case += [0 => null, 1 => null, 2 => null, 3 => null, 4 => 'normal', 5 => 'data'];
     [$limit, $phase, $kind, $closeKind, $observation, $bytes] = $case;

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 
 class AccountIntegrityTailMetadataSafetyTest extends CaseRowsTestCase
 {
@@ -90,10 +91,6 @@ PHP)));
         return $this->pmssObservationFixture('AccountIntegrityTailMetadataFixture', 'scripts/lib/accountIntegrity/logs.php', 'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function is_link($path) { return observe('link', false); }
 function is_file($path) { return observe('file', true); }
-function fopen($path, $mode) {
-    observe('open');
-    return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate($GLOBALS['content']);
-}
 function fstat($handle) { return observe('stat', $GLOBALS['metadata']); }
 function fseek($handle, $offset) {
     $GLOBALS['offsets'][] = $offset;
@@ -117,6 +114,7 @@ function runTail($metadata, string $content, int $limit, bool $closed = true, $f
     return [$result, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['offsets'], $GLOBALS['lengths']];
 }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('observe("open");', '$GLOBALS["handles"][]', '$GLOBALS["content"]')
             , ['caseStart', 'observe', 'releaseThenObserve']);
     }
 }

@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 require_once __DIR__.'/../../testing/booleanFixture.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 
 class QuotaBoundaryInputSafetyTest extends InputObservationTestCase
 {
@@ -60,18 +61,15 @@ PHP, '[$refusals, $valid]', '$invalid = [];')));
         // Exercise scripts/lib/quota/recovery.php without opening host paths.
         $this->assertSame([array_fill(0, 12, [false, []]), $expected], $this->pmssRunInlinePhpJson(
             $this->pmssObservationLibraryFixture('QuotaHeaderPathInputFixture', 'scripts/lib/quota/recovery.php', <<<'PHP'
-use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
+use function pmssTestingStreamLeaksClose;
 function is_file($path) { return observe(['is_file', $path], true, 'is_file'); }
-function fopen($path, $mode) {
-    observe(['open', $path, $mode], null, 'open');
-    return $GLOBALS['handle'] = pmssTestingMemoryStreamCreate();
-}
 function fread($handle, $length) {
     return observe(['read', $length],
         hex2bin($GLOBALS['type'] === 'user' ? '111fc0d900000000' : '2719c0d900000000'), 'read');
 }
 function fclose($handle) { observe(['close'], null, 'close'); return \fclose($handle); }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('observe(["open", $path, $mode], null, "open");')
             , ['observe', 'operationObserve'])
             .'$paths = '.var_export($paths, true).';'.\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['user', 'group'] as $type) {

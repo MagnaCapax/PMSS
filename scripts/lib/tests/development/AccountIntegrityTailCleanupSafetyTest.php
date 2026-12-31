@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 
 class AccountIntegrityTailCleanupSafetyTest extends CaseRowsTestCase
 {
@@ -12,17 +13,14 @@ class AccountIntegrityTailCleanupSafetyTest extends CaseRowsTestCase
         return $this->pmssObservationLibraryFixture('AccountIntegrityTailCleanupFixture', 'scripts/lib/accountIntegrity/logs.php', <<<'PHP'
 function is_link($path) { return observe('link', $GLOBALS['case'] === 'link'); }
 function is_file($path) { return observe('file', $GLOBALS['case'] !== 'missing'); }
-function fopen($path, $mode) {
-    $GLOBALS['modes'][] = [$path, $mode];
-    if (!caseObserve('open')) return false;
-    return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate($GLOBALS['content']);
-}
 function fstat($handle) { return caseObserve('stat', ['size' => strlen($GLOBALS['content'])]); }
 function fseek($handle, $offset) { return observe('seek', $GLOBALS['case'] === 'seek-false' ? -1 : \fseek($handle, $offset)); }
 function stream_get_contents($handle, $length) { return caseObserve('read', \stream_get_contents($handle, $length)); }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-false'); }
 function filemtime($path) { return observe('mtime', 123); }
-PHP, ['caseStart', 'caseKinds', 'caseObserve', 'observe', 'releaseThenObserve']);
+PHP
+            .\pmssTestingMemoryStreamOpenSource('$GLOBALS["modes"][] = [$path, $mode]; if (!caseObserve("open")) return false;',
+                '$GLOBALS["handles"][]', '$GLOBALS["content"]'), ['caseStart', 'caseKinds', 'caseObserve', 'observe', 'releaseThenObserve']);
     }
 
     public function testObservationFaultsCloseBeforePropagatingAndCleanupFaultsKeepPrecedence(): void

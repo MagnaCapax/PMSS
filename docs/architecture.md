@@ -1437,6 +1437,13 @@ Keep the canonical installer/update details under `docs/install.md` and
 - Tests that touch package logic should remain hermetic—seed inputs via temp files and environment overrides (e.g., `PMSS_OS_RELEASE_PATH`, `PMSS_APT_SOURCES_PATH`).
 
 ## Testing Layout
+Fifteen acquisition, cleanup, quota and tail suites share sixteen memory-stream
+open shims through `testing/streamFixture.php`. The builder retains pre-open
+observations and refusals before allocation, then evaluates seed and registry
+expressions inside the child shim. Existing cases retain exact events, fault
+identity, bytes and ownership checks; test names and runtime behavior are unchanged.
+Devbox verification checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
 RPC forwarding, CA-bundle, published-config, moved-account, media-refresh and
 kernel-pin fixtures reuse `testing/booleanFixture.php`'s JSON report builder at
 eleven sites. Initialization order, scenario statements and test names stay local;

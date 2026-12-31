@@ -79,10 +79,6 @@ PHP)));
 function pmssLockFilePathIsSafe($path) { return observe('safe', true); }
 function pmssDirEnsureExists($path, $mode) { return observe(['parent', $path, $mode], true, 'parent'); }
 function pmssLockFileHandleMatchesPath($handle, $path) { return observe('match', true); }
-function fopen($path, $mode) {
-    observe(['open', $path, $mode], null, 'open');
-    return $GLOBALS['acquired'] = \pmssTestingMemoryStreamCreate('state');
-}
 function flock($handle, $flags) { return observe(['lock', $flags], $GLOBALS['status'], 'lock'); }
 function acquisitionObserve($status, $nonBlocking, $closeOnBusy, $parent = false, $mode = 'c+', $failure = null) {
     $GLOBALS['status'] = $status;
@@ -98,6 +94,7 @@ function acquisitionObserve($status, $nonBlocking, $closeOnBusy, $parent = false
     }
 }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('observe(["open", $path, $mode], null, "open");', '$GLOBALS["acquired"]', '"state"')
             .\pmssTestingMemoryStreamCloseSource('null', 'true', '"close"')
             , ['observe', 'operationCaptureObserve'], ['locks.php']);
     }

@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 
 class StreamCloseEvidenceSafetyTest extends TextContainerTestCase
 {
@@ -63,7 +64,6 @@ function is_file($path) { return true; }
 function pmssUserFilePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
 function lstat($path) { return ['mode' => 0100600]; }
-function fopen($path, $mode) { observe('open'); return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate(); }
 function pmssRegularFileOpenVerified($path) { return fopen($path, 'r'); }
 function fstat($handle) { return observe('stat', ['dev' => 7, 'ino' => 19, 'size' => 128]); }
 function fseek($handle, $offset) { return observe(['seek', $offset], 0, 'seek'); }
@@ -85,6 +85,7 @@ $operations = [
     [__NAMESPACE__.'\\pmssLighttpdAccessLogTrimFile', ['/fixture/access.log', 64, null]],
 ];
 PHP
+            .\pmssTestingMemoryStreamOpenSource('observe("open");')
             , ['observe', 'operationCaptureObserve', 'caseKinds', 'releaseThenObserve'], ['../liveStats.php', '../lighttpd/accessLog.php']);
     }
 }

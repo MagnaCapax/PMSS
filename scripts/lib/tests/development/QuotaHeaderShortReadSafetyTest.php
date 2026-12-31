@@ -55,13 +55,9 @@ class QuotaHeaderShortReadSafetyTest extends CaseRowsTestCase
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->pmssObservationLibraryFixture('QuotaHeaderShortReadFixture', 'scripts/lib/quota/recovery.php', <<<'PHP'
-use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
+use function pmssTestingStreamOperationCapture;
 // Only private memory streams are acquired; quota commands and live files are never used.
 function is_file($path) { return true; }
-function fopen($path, $mode) {
-    observe(['open', $path, $mode], null, 'open');
-    return $GLOBALS['stream'] = $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate();
-}
 function fread($handle, $length) {
     return observe(['read', $handle === $GLOBALS['stream'], $length],
         $GLOBALS['header'] === null ? false : hex2bin($GLOBALS['header']), 'read');
@@ -74,6 +70,7 @@ function pmssQuotaCommandRun($command, $runner) {
     return ['rc' => 0, 'output' => $GLOBALS['type'].' quota on /home (/dev/fixture0) is off'];
 }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('observe(["open", $path, $mode], null, "open");', '$GLOBALS["stream"] = $GLOBALS["handles"][]')
             .\pmssTestingMemoryStreamCloseSource('$GLOBALS["closeFailure"]', '$GLOBALS["closed"]', '["close", $handle === $GLOBALS["stream"]]')
             , ['observe']), $cases, <<<'PHP'
     [$type, $header, $stat, $statFault, $closeFault, $closed] = $case;

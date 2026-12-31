@@ -117,7 +117,6 @@ function invalidSnapshots() {
 function pmssLockFilePathIsSafe($path) { return observe('safe', true); }
 function fstat($handle) { return observe('fstat', $GLOBALS['opened']); }
 function stat($path) { return observe('stat', $GLOBALS['named']); }
-function fopen($path, $mode) { observe('open'); return $GLOBALS['acquired'] = \pmssTestingMemoryStreamCreate(); }
 function flock($handle, $operation) { return observe('lock', true); }
 function matchObserve($supplied = false) {
     $metadata = ['stale' => true];
@@ -128,6 +127,7 @@ function matchObserve($supplied = false) {
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
+            .\pmssTestingMemoryStreamOpenSource('observe("open");', '$GLOBALS["acquired"]')
             .\pmssTestingMemoryStreamCloseSource('$GLOBALS["faults"]["close"] ?? null', 'true', '"close"'),
             ['observe', 'operationObserve', 'operationCaptureObserve'], [$prefix => 'pmss'])
             .\pmssTestingFunctionExport('pmssLockFileAcquire', $namespace);

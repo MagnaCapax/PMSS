@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 
 class AccountIntegrityTailInputSafetyTest extends CaseRowsTestCase
 {
@@ -12,11 +13,6 @@ class AccountIntegrityTailInputSafetyTest extends CaseRowsTestCase
         return $this->pmssObservationLibraryFixture('AccountIntegrityTailInputFixture', 'scripts/lib/accountIntegrity/logs.php', <<<'PHP'
 function is_link($path) { return observe('link', false); }
 function is_file($path) { return observe('file', true); }
-function fopen($path, $mode) {
-    $GLOBALS['opened'][] = [$path, $mode];
-    observe('open');
-    return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate($GLOBALS['content']);
-}
 function fstat($handle) { return observe('stat', ['size' => strlen($GLOBALS['content'])]); }
 function fseek($handle, $offset) { $GLOBALS['offsets'][] = $offset; return observe('seek', \fseek($handle, $offset)); }
 function stream_get_contents($handle, $length) {
@@ -25,7 +21,8 @@ function stream_get_contents($handle, $length) {
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 function filemtime($path) { return observe('mtime', 123); }
-PHP, ['caseStart', 'observe', 'releaseThenObserve']);
+PHP
+            .\pmssTestingMemoryStreamOpenSource('$GLOBALS["opened"][] = [$path, $mode]; observe("open");', '$GLOBALS["handles"][]', '$GLOBALS["content"]'), ['caseStart', 'observe', 'releaseThenObserve']);
     }
 
     public function testInvalidCapsAndPathsReturnNullBeforeFilesystemAccess(): void

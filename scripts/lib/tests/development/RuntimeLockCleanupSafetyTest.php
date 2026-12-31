@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 
 class RuntimeLockCleanupSafetyTest extends CaseRowsTestCase
 {
@@ -90,10 +91,6 @@ function pmssLockFilePathIsSafe($path) { return true; }
 function pmssLockFileHandleMatchesPath($handle, $path) {
     return observe('match', $GLOBALS['scenario'] !== 'mismatch');
 }
-function fopen($path, $mode) {
-    observe('open');
-    return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate('state');
-}
 function flock($handle, $flags) {
     \stream_get_meta_data($handle);
     return observe($flags === LOCK_UN ? 'unlock' : 'lock',
@@ -106,6 +103,7 @@ function fclose($handle) {
     return releaseThenObserve('close', $handle, $GLOBALS['closeResult']);
 }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('observe("open");', '$GLOBALS["handle"]', '"state"')
             , ['observe', 'releaseThenObserve'], ['locks.php']), $cases, <<<'PHP'
     $case += [2 => null, 3 => null, 4 => null, 5 => false];
     [$scenario, $closeResult, $phase, $kind, $closeKind, $before] = $case;

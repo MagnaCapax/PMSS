@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 
 class RuntimeLockLifecycleLifetimeSafetyTest extends InputObservationTestCase
 {
@@ -82,10 +83,6 @@ function probe($phase, $handle) {
 }
 function pmssLockFilePathIsSafe($path) { return true; }
 function pmssLockFileHandleMatchesPath($handle, $path) { return probe('match', $handle); }
-function fopen($path, $mode) {
-    observe('open');
-    return $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate('state');
-}
 function flock($handle, $flags) { return probe($flags === LOCK_UN ? 'unlock' : 'lock', $handle); }
 function fclose($handle) { observe('close'); return \fclose($handle); }
 function check($phase, $retire, $status, $failure = null, $closeOnBusy = true, $unlock = true) {
@@ -105,6 +102,7 @@ function check($phase, $retire, $status, $failure = null, $closeOnBusy = true, $
     }
 }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('observe("open");', '$GLOBALS["stream"]', '"state"')
             , ['observe'], ['locks.php']).$script);
     }
 }
