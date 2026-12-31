@@ -2,12 +2,12 @@
 /** Verify native command-pipe setup evidence with memory streams and intercepted process operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../runtime/commandPipes.php';
 
 class RuntimeCommandSetupEvidenceSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Unknown setup results cannot authorize draining, even when truthy or returned after closing stdin. */
     public function testMalformedSetupResultsRetainFailureAndCleanupContracts(): void
     {
@@ -41,9 +41,9 @@ PHP)));
             ['rc' => 7, 'stdout' => "out\0bytes\n", 'stderr' => "err\0bytes\n",
                 'timed_out' => false, 'launch_failed' => false, 'pipe_failed' => false], true, false,
             ['open', 'close-0', ['blocking', 1, false], ['blocking', 2, false], 'clock', 'drain', 'close-1', 'close-2', 'reap'],
-        ]), $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        ]), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['stdin', 'blocking-1', 'blocking-2'] as $stage) $rows[] = setupObserve($stage, true, false);
-PHP)));
+PHP));
     }
 
     /** Inline scripts/lib/runtime/commandProcess.php beside fake OS operations and the real pipe cleanup. */

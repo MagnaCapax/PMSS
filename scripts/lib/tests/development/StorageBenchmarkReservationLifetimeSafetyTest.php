@@ -3,10 +3,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
-require_once __DIR__.'/../../testing/booleanFixture.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class StorageBenchmarkReservationLifetimeSafetyTest extends CaseRowsTestCase
 {
+    use TextContainerEvidenceTestTrait;
     private const OPEN = ['open', '/fixture/reserved.dat', 'x'];
     private const CLOSES = [true, false, null, 0, 1, 0.0, 1.0, '', '1', 'true', [], [true]];
 
@@ -40,7 +41,7 @@ PHP
     public function testMalformedOpensCannotReachMetadataOrClosure(): void
     {
         $this->assertSame([array_fill(0, 45, [null, true, [self::OPEN]]), true, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $values = \pmssTestingInvalidStreamValues($context, [null, false, true, 0, 1, -1, 0.0, 1.0, '', '1']);
 $values[] = $text = \pmssTestingStringableValue('stream');
 foreach ($values as $openResult)
@@ -50,7 +51,7 @@ foreach (\pmssTestingFaults('pending metadata fault', true) as $pending) {
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
     $rows[] = [$result, $caught === null, $events];
 }
-PHP, '[$rows, is_resource($context), $text->calls]')));
+PHP, '[$rows, is_resource($context), $text->calls]'));
     }
 
     /** Retirement refuses even valid metadata and never replaces an observation fault with a stale close. */
@@ -71,25 +72,25 @@ PHP));
     public function testLiveMetadataFaultsStillCloseBeforePropagation(): void
     {
         $this->assertSame(array_fill(0, 2, [null, true, [self::OPEN, 'stat', 'close'], false]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (caseKinds(['stat' => 'metadata fault']) as $type) {
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
     $rows[] = [$result, $caught === $GLOBALS['faults']['stat'], $events, is_resource($GLOBALS['handle'])];
 }
-PHP)));
+PHP));
     }
 
     /** Failed acquisition owns no stream and must preserve the original failure without later I/O. */
     public function testOpenFaultsCannotReachMetadataOrClosure(): void
     {
         $this->assertSame(array_fill(0, 2, [null, true, [self::OPEN], null]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (caseKinds(['open' => 'acquisition fault']) as $type) {
     $GLOBALS['handle'] = null;
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileReserve', ['/fixture/reserved.dat']);
     $rows[] = [$result, $caught === $GLOBALS['faults']['open'], $events, $GLOBALS['handle']];
 }
-PHP)));
+PHP));
     }
 
     /** Cleanup faults take finally precedence; unsuccessful closure cannot hide an earlier metadata fault. */

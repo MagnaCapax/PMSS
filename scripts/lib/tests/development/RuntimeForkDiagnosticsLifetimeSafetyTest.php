@@ -3,9 +3,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class RuntimeForkDiagnosticsLifetimeSafetyTest extends CaseRowsTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testRetiredDirectoriesDiscardCountsWithoutAnotherReadOrClose(): void
     {
         $cases = [
@@ -28,15 +30,14 @@ PHP);
     public function testReadFaultsKeepTheirIdentityAndCloseOnlySurvivingHandles(): void
     {
         $this->assertSame(array_merge(...array_fill(0, 2, [[true, ['open', 'read', 'close'], ['99'], false],
-            [true, ['open', 'read'], ['99'], false]])), $this->pmssRunInlinePhpJson($this->observe().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            [true, ['open', 'read'], ['99'], false]])), $this->pmssRunObservationRowsFixture($this->observe(), <<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $kind) foreach ([null, 1] as $retireAt) {
     $GLOBALS['failure'] = new $kind('directory read fault');
     [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\scan', [['17', '99']]);
     $rows[] = [$caught === $GLOBALS['failure'], $GLOBALS['events'], $GLOBALS['entries'],
         is_resource($GLOBALS['directory'])];
 }
-PHP)
-        ));
+PHP));
     }
 
     public function testLiveDirectoryCountsAndNativeEofKeepTheirCleanupOrder(): void
