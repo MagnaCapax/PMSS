@@ -129,6 +129,16 @@ Keep the canonical installer/update details under `docs/install.md` and
   distinct stream registration, callback timing and closure observations.
   Direct name searches find 111–280 development test files per fixture base
   for four existing bases, exceeding the lane's 100-selected-test limit.
+  The 2026-12-31 follow-up inventoried 5,838 tracked paths and compared 2,661
+  PHP, shell, JavaScript and CSS candidates outside selected bundled/harness
+  trees. Five-significant-line windows found five overlapping three-file
+  groups; shorter windows, literal normalization and function-body comparisons
+  (including embedded nowdoc fixtures) broadened the search. Source review
+  retained older-loader group preflights, iterator traversal policies and
+  distinct stream-retirement observations. Remaining fault and row-execution
+  wrappers already have shared primitives; no substantial additional extraction
+  was established. Four general fixture bases have 105–268 direct development
+  test-file references, still exceeding the lane's selection limit.
   No safe, substantial consolidation was established; the safety-uncertainty
   stop applies. Runtime LOC and concepts deltas: 0; consolidation remains unmet.
   Only this record changed; diff/whitespace review applies, with tests left to CI/the testing VM.
