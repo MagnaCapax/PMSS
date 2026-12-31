@@ -2,16 +2,16 @@
 /** Verify discovery path evidence in scripts/lib/rootCleanup/collect.php without host filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class RootCleanupGlobEvidenceSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** A failed or malformed glob cannot trigger even a read-only path probe. */
     public function testMalformedDiscoveryContainersStopBeforeFilesystemProbes(): void
     {
         $this->assertSame(array_merge(array_fill(0, 8, [[], [['glob', '/var/log/atop/atop_*']]]),
-            array_fill(0, 8, [[], [['glob', '/var/tmp/mkinitramfs_*']]])), $this->fixture(<<<'PHP'
+            array_fill(0, 8, [[], [['glob', '/var/tmp/mkinitramfs_*']]])), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['atop', 'scratch'] as $kind) {
     $path = $paths[$kind];
     foreach ([null, false, true, 0, 1.5, $path, new \stdClass(), new \ArrayIterator([$path])] as $value) {
@@ -24,7 +24,7 @@ PHP));
     /** Skip only the corrupt entry, keeping the surrounding paths and probe sequence. */
     public function testMalformedRowsDoNotHideValidNeighboursOrInvokeConversionHooks(): void
     {
-        $this->assertSame(array_fill(0, 54, true), $this->fixture(<<<'PHP'
+        $this->assertSame(array_fill(0, 54, true), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['atop', 'scratch'] as $kind) {
     $first = $paths[$kind].'2'; $second = $paths[$kind].'1';
     $object = \pmssTestingStringableValue($first, new \Error('conversion'));
@@ -47,7 +47,7 @@ PHP));
     public function testEmptyAndNulSelectorsStopBeforeFilesystemProbes(): void
     {
         $this->assertSame(array_fill(0, strlen('/var/log/atop/atop_fixture') + strlen('/var/tmp/mkinitramfs_fixture') + 4, true),
-            $this->fixture(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['atop', 'scratch'] as $kind) {
     foreach (array_merge([''], iterator_to_array(\pmssTestingNulInsertions($paths[$kind]))) as $path) {
         [$result, $events] = collect($kind, [$path]);
@@ -62,7 +62,7 @@ PHP));
     {
         $path = '/var/log/atop/atop_fixture';
         $this->assertSame(array_merge(array_fill(0, 12, [[], [['glob', '/var/log/atop/atop_*'], ['file', $path],
-            ['mtime', $path], ['realpath', $path]]]), [0]), $this->fixture(<<<'PHP'
+            ['mtime', $path], ['realpath', $path]]]), [0]), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $path = $paths['atop'];
 $object = \pmssTestingStringableValue($path, new \Error('conversion'));
 foreach ([null, false, true, 0, 1.5, [], [$path], new \stdClass(), $object, '', $path."\0", "\0".$path] as $real) {
@@ -75,7 +75,7 @@ PHP));
     /** Native paths keep zero sizes, first-insertion order and existing refusals. */
     public function testValidDiscoveryRetainsOrderDuplicatesMetadataAndPathGuards(): void
     {
-        $this->assertSame(array_fill(0, 10, true), $this->fixture(<<<'PHP'
+        $this->assertSame(array_fill(0, 10, true), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['atop', 'scratch'] as $kind) {
     $first = $paths[$kind].'2'; $second = $paths[$kind].'1';
     $rows[] = collect($kind, [$first, $second, $first])[0] === [$first => 9, $second => 9];
@@ -92,7 +92,7 @@ PHP));
     /** Both throwable families still propagate from each reachable filesystem phase. */
     public function testProbeThrowablesKeepTheirIdentity(): void
     {
-        $this->assertSame(array_fill(0, 18, true), $this->fixture(<<<'PHP'
+        $this->assertSame(array_fill(0, 18, true), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['atop' => ['glob', 'file', 'mtime', 'realpath', 'size'], 'scratch' => ['glob', 'realpath', 'file', 'size']] as $kind => $phases) {
     foreach ($phases as $phase) {
         foreach ([new \RuntimeException('probe'), new \Error('probe')] as $fault) {
@@ -105,9 +105,9 @@ PHP));
     }
 
     /** Exercise both collectors and the existing scratch policy with all filesystem calls intercepted. */
-    private function fixture(string $body): array
+    private function fixture(): string
     {
-        return $this->pmssRunInlinePhpJson($this->pmssInputObservationFixture('RootCleanupGlobEvidenceFixture',
+        return $this->pmssInputObservationFixture('RootCleanupGlobEvidenceFixture',
             'scripts/lib/rootCleanup/collect.php', <<<'PHP'
 // Native observations are supplied in memory, including malformed return types.
 function glob($pattern) { return observe(['glob', $pattern], $GLOBALS['listing'], 'glob'); }
@@ -129,6 +129,6 @@ function collect($kind, $listing, array $options = []) {
 }
 $paths = ['atop' => '/var/log/atop/atop_fixture', 'scratch' => '/var/tmp/mkinitramfs_fixture'];
 PHP
-            , ['observe', 'operationObserve'], ['policy.php']).FunctionObservationTestCase::pmssObservationRowsSource($body));
+            , ['observe', 'operationObserve'], ['policy.php']);
     }
 }

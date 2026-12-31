@@ -2,11 +2,11 @@
 /** Verify root-cleanup apply faults stop subsequent destructive work without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class RootCleanupApplyFaultSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     // ADR 0224 retains apt, journal, rotated, atop and scratch order, including paired measurements.
     private const EVENTS = [
         ['bytes', '/var/cache/apt/archives'], ['command', 'apt-get clean 2>/dev/null'],
@@ -48,13 +48,12 @@ class RootCleanupApplyFaultSafetyTest extends InputObservationTestCase
     {
         $this->assertSame(array_fill(0, 4, [['apt_cache' => 0, 'journald' => 0,
             'rotated_logs' => 9, 'atop_logs' => 11, 'distupgrade_tmp' => 13], self::EVENTS]),
-            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([null, false, '', 'fixture command output'] as $output) {
     $GLOBALS['commandOutput'] = $output;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApply', [$candidates, 200]);
 }
-PHP
-        )));
+PHP));
     }
 
     /** Exercise each boundary with both throwable families, comparing exact execution prefixes. */
@@ -66,19 +65,19 @@ PHP
                 $expected[] = [null, true, array_slice(self::EVENTS, 0, $position)];
             }
         }
-        $this->assertSame($expected, $this->fixture('$positions = '.var_export($positions, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture(
+            $this->fixture().'$positions = '.var_export($positions, true).';', <<<'PHP'
 foreach ($positions as $position) foreach (caseKinds([$position]) as $kind) {
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApply', [$candidates, 200]);
     $rows[] = [$result, $caught === $GLOBALS['faults'][$position], $events];
 }
-PHP
-        )));
+PHP));
     }
 
-    /** Execute scripts/lib/rootCleanup/apply.php with every reachable system boundary intercepted. */
-    private function fixture(string $body): array
+    /** Assemble scripts/lib/rootCleanup/apply.php with every reachable system boundary intercepted. */
+    private function fixture(): string
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationFixture('RootCleanupApplyFaultFixture',
+        return $this->pmssObservationFixture('RootCleanupApplyFaultFixture',
             'scripts/lib/rootCleanup/apply.php', <<<'PHP'
 function pmssSafeRootCleanupPathBytes($path) { return observeNumbered(['bytes', $path], 0); }
 function shell_exec($command) { return observeNumbered(['command', $command], $GLOBALS['commandOutput'] ?? null); }
@@ -89,6 +88,6 @@ function file_exists($path) { return observeNumbered(['exists', $path], false); 
 $candidates = ['rotated_logs' => ['/var/log/fixture.log.1' => 9],
     'atop_logs' => ['/var/log/atop/atop_fixture' => 11],
     'distupgrade_tmp' => ['/var/tmp/mkinitramfs_fixture' => 13]];
-PHP, ['observeNumbered', 'operationObserve', 'operationCaptureObserve', 'caseKinds']).$body);
+PHP, ['observeNumbered', 'operationObserve', 'operationCaptureObserve', 'caseKinds']);
     }
 }

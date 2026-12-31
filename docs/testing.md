@@ -1,5 +1,8 @@
 # Testing Orchestration
 
+Six root-cleanup suites return fixture source and reuse the observation runner; scenarios and assertions stay local.
+Devbox checks changed-file PHP syntax; test execution stays on the testing VM/CI.
+
 `RuntimeSnapshotCompletionSafetyTest` crosses refused mode/lock results with
 pending collection/flush exceptions and errors, plus successful, failed and
 throwing cleanup. `RuntimeSnapshotResultSafetyTest` checks the same cleanup

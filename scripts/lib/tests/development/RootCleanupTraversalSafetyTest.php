@@ -2,12 +2,12 @@
 /** Verify root-cleanup traversal failures retain only validated candidates without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
 class RootCleanupTraversalSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Both filesystem exception families stop traversal without losing earlier safe entries. */
     public function testTraversalFailuresKeepOnlyCompletedCandidates(): void
     {
@@ -18,11 +18,11 @@ class RootCleanupTraversalSafetyTest extends InputObservationTestCase
             [$first, false, ['rewind', 'first', 'advance']], [$first, false, ['rewind', 'first', 'advance']],
             [$both, false, ['rewind', 'first', 'advance', 'second', 'finish']],
             [$both, false, ['rewind', 'first', 'advance', 'second', 'finish']],
-        ], $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        ], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['rewind', 'advance', 'finish'] as $phase) {
     foreach (['\RuntimeException', '\UnexpectedValueException'] as $kind) $rows[] = collect($phase, $kind);
 }
-PHP)));
+PHP));
     }
 
     /** Successful traversal retains discovery order, candidate bytes and iterator flags. */
@@ -33,7 +33,7 @@ PHP)));
                 ['rewind', 'first', 'advance', 'second', 'finish']],
             [['/var/log', \FilesystemIterator::SKIP_DOTS],
                 [\RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD]],
-        ], $this->fixture('echo json_encode([collect(), $GLOBALS["arguments"]]);'));
+        ], $this->pmssRunInlinePhpJson($this->fixture().'echo json_encode([collect(), $GLOBALS["arguments"]]);'));
     }
 
     /** Unrelated exceptions and programming errors still propagate as the original object. */
@@ -42,21 +42,20 @@ PHP)));
         $this->assertSame([[null, true, 'rewind'], [null, true, 'rewind'],
             [null, true, 'advance'], [null, true, 'advance'],
             [null, true, 'finish'], [null, true, 'finish']],
-            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['rewind', 'advance', 'finish'] as $phase) {
     foreach (['\LogicException', '\Error'] as $kind) {
         [$result, $caught, $events] = collect($phase, $kind);
         $rows[] = [$result, $caught, end($events)];
     }
 }
-PHP
-        )));
+PHP));
     }
 
-    /** Execute scripts/lib/rootCleanup/collect.php with an observed in-memory traversal. */
-    private function fixture(string $body): array
+    /** Assemble scripts/lib/rootCleanup/collect.php with an observed in-memory traversal. */
+    private function fixture(): string
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture(
+        return $this->pmssObservationLibraryFixture(
             'RootCleanupTraversalFixture', 'scripts/lib/rootCleanup/collect.php',
             \pmssTestingDirectoryIteratorSource('[]',
                 '$GLOBALS["arguments"][] = [$path, $flags];',
@@ -86,6 +85,6 @@ function collect($phase = '', $kind = '\RuntimeException') {
     [$result, $error] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssSafeRootCleanupCollectRotatedLogs', [1, 100000]);
     return [$result, $error === $failure, $GLOBALS['events']];
 }
-PHP, ['observe']).$body);
+PHP, ['observe']);
     }
 }

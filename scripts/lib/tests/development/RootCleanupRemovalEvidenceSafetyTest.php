@@ -2,15 +2,15 @@
 /** Verify root-cleanup removal evidence without host filesystem access or commands. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class RootCleanupRemovalEvidenceSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Truthy substitutes cannot certify an unlink or generate a security-log warning. */
     public function testUnlinksRequireNativeSuccess(): void
     {
-        $this->assertSame(array_fill(0, 20, true), $this->fixture(<<<'PHP'
+        $this->assertSame(array_fill(0, 20, true), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([false, null, 0, 1, 1.5, '', 'true', [], [true], new \stdClass()] as $value) {
     [$freed, $events] = removal('logs', $value);
     $rows[] = $freed['rotated_logs'] === 0 && $freed['atop_logs'] === 0
@@ -24,7 +24,7 @@ PHP));
     /** Unknown existence observations do not earn scratch-removal bytes. */
     public function testScratchAccountingRequiresNativeAbsence(): void
     {
-        $this->assertSame(array_fill(0, 10, true), $this->fixture(<<<'PHP'
+        $this->assertSame(array_fill(0, 10, true), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([null, true, 0, 1, 1.5, '', 'false', [], [false], new \stdClass()] as $value) {
     [$freed, $events] = removal('scratch', $value);
     $rows[] = $freed['distupgrade_tmp'] === 0 && array_slice($events, 2) === [
@@ -38,7 +38,7 @@ PHP));
     public function testMissingSecurityTimestampsStopBeforeTheDeletionGate(): void
     {
         $this->assertSame(array_merge(array_fill(0, 11, [[], [['space', '/'], ['mtime', '/var/log/auth.log.1']]]), [0]),
-            $this->fixture(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $object = \pmssTestingStringableValue('10', new \Error('conversion'));
 foreach ([false, null, true, 0.0, 10.5, '', '10', [], [10], new \stdClass(), $object] as $mtime) {
     $rows[] = removal('security', true, $mtime);
@@ -51,7 +51,7 @@ PHP));
     public function testFailedTimestampDoesNotHideTheNextSecurityLog(): void
     {
         $this->assertSame(array_merge(array_fill(0, 26, [['/var/log/wtmp.1' => [19, 20]], [['unlink', '/var/log/wtmp.1']]]), [0]),
-            $this->fixture(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $GLOBALS['value'] = true; $GLOBALS['allowed'] = true;
 $object = \pmssTestingStringableValue('10', new \Error('conversion'));
 $security = ['/var/log/auth.log.1' => 17, '/var/log/wtmp.1' => 19];
@@ -71,7 +71,7 @@ PHP));
     public function testValidResultsAndPathRefusalsKeepTheirBehavior(): void
     {
         $this->assertSame([['apt_cache' => 0, 'journald' => 0, 'rotated_logs' => 9, 'atop_logs' => 11,
-            'distupgrade_tmp' => 0], 13, true, true, true, true, true, true, true, true], $this->fixture(<<<'PHP'
+            'distupgrade_tmp' => 0], 13, true, true, true, true, true, true, true, true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $rows[] = removal('logs', true)[0];
 $rows[] = removal('scratch', false)[0]['distupgrade_tmp'];
 foreach ([PHP_INT_MIN, -1, 0, 10, PHP_INT_MAX] as $mtime) {
@@ -90,7 +90,7 @@ PHP));
     /** Observation failures still propagate as the original exception or error. */
     public function testObservationThrowablesKeepTheirIdentity(): void
     {
-        $this->assertSame(array_fill(0, 8, true), $this->fixture(<<<'PHP'
+        $this->assertSame(array_fill(0, 8, true), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['logs' => ['unlink'], 'scratch' => ['exists'], 'security' => ['mtime', 'unlink']] as $kind => $phases) {
     array_push($rows, ...array_column(operationFaultRows(array_fill_keys($phases, 'probe'),
         __NAMESPACE__.'\\removal', [$kind, $kind !== 'scratch']), 1));
@@ -99,9 +99,9 @@ PHP));
     }
 
     /** Intercept every external effect while executing both functions in scripts/lib/rootCleanup/apply.php. */
-    private function fixture(string $body): array
+    private function fixture(): string
     {
-        return $this->pmssRunInlinePhpJson($this->pmssInputObservationFixture('RootCleanupRemovalEvidenceFixture',
+        return $this->pmssInputObservationFixture('RootCleanupRemovalEvidenceFixture',
             'scripts/lib/rootCleanup/apply.php', <<<'PHP'
 function pmssSafeRootCleanupPathBytes($path) { return 0; }
 function pmssSafeRootCleanupRootUsePct($free, $total) { return 95; }
@@ -124,6 +124,6 @@ function removal($kind, $value, $mtime = 10, $allowed = true) {
             'distupgrade_tmp' => $kind === 'scratch' ? ['/var/tmp/mkinitramfs_fixture' => 13] : []], 200]);
 }
 PHP
-            , ['observe', 'operationObserve', 'operationFaultRows']).FunctionObservationTestCase::pmssObservationRowsSource($body));
+            , ['observe', 'operationObserve', 'operationFaultRows']);
     }
 }
