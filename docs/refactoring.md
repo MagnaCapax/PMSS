@@ -35,6 +35,19 @@ Private builders return source; scenarios, assertions and child scope stay local
 Runtime LOC/concepts: 0; test/support LOC: -6; execution wrappers: -4.
 Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
 
+The next 2026-12-31 mode-3 review ranked operator libraries and customer commands
+across the tree, then inspected statistics, quota snapshots, cgroup planning,
+systemd publication, iostat, RAID checks and session rewriting. Resource log reads
+bound tail execution and validate paths/counts; traffic reads retain a separate
+legacy tail contract. Resource daily buckets omit the first observed day, while
+traffic daily buckets use the month threshold. The shared processor also retains
+the public detached-worker contract described in [the statistics contracts](contracts.md#resource-statistics).
+These inspected paths did not establish a safe, substantial net-negative arc
+within 20 files/2,000 changed lines. The uncertainty stop applies: cumulative
+runtime LOC delta 0; concepts delta 0; no behavior lock added; the objective remains
+unmet. Only this review record changed. Diff/whitespace checks apply; tests remain
+on the testing VM/CI, and cooling-period files and protected harness paths stay unchanged.
+
 Three root-cleanup and two fork-diagnostic suites return fixture source separately
 from execution, replacing five custom execution wrappers with the existing case,
 observation and text-container runners at ten sites. Seven redundant includes are
