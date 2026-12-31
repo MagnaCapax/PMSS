@@ -46,6 +46,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   Only this audit changed; whitespace review applies, with tests left to CI/the VM.
 
 - [ ] Establish a concrete concept reduction before consolidating presentation data.
+  A further 2026-12-31 mode-3 review ranked runtime PHP across the tree and
+  inspected installer, diagnostics, SCGI, MOTD, traffic-throttle, torrent-store,
+  resource-listing and dynamic-IOPS owners beyond the supplied recent files.
+  Allocation already shares proposed/counterfactual projection; explicit caps
+  retain different floor charges. Demand-only observations retain their baseline
+  age and persistence-before-write requirements, while full observations advance
+  steering ([allocation contracts](contracts.md#utilities-script-contracts)). Traffic
+  recovery handles missing usage, lost markers and cleared limits with different
+  cooldown and removal behavior. No safe, substantial
+  net-negative arc was established within 20 files/2,000 changed lines; the
+  uncertainty stop applies. Runtime LOC delta 0; concepts delta 0; no behavior
+  lock added; the objective remains unmet. Only this review record changed;
+  diff/whitespace review applies, with test execution left to CI/the testing VM.
   The 2026-12-20 mode-3 devbox review surveyed tracked runtime sizes beyond recent
   commits and inspected statistics, rTorrent configuration, MOTD, diagnostics,
   tracker cleanup, installers and the delivered application catalog. Resource
