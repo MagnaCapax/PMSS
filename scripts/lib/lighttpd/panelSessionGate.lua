@@ -255,6 +255,22 @@ if valid_hex(session_id or "", 64) then
     end
 end
 
+-- A dead session on a Bearer app must recover through the panel form, even with cached Basic credentials.
+local app = relative:match("^/([^/]+)")
+if app == "slskd" or app == "scryer" or app == "openclaw" then
+    if request_header("Authorization"):sub(1, 7) == "Bearer " then
+        lighty.header["WWW-Authenticate"] = "Bearer"
+        log_event(user, "bearer", "session-required")
+        return 401
+    end
+    local method = (lighty.env or {})["request.method"]
+    if (method == "GET" or method == "HEAD") and accepts_html() then
+        lighty.header["Location"] = prefix .. "/" .. LOGIN_SCRIPT .. "?return=" .. escape_url(path)
+        log_event(user, "redirect", "login")
+        return 302
+    end
+end
+
 local authorization = request_header("Authorization")
 if authorization ~= "" then
     log_event(user, "basic", "delegated")

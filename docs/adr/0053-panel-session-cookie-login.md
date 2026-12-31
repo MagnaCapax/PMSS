@@ -4,7 +4,7 @@ Date: 2026-09-04
 Category: security
 
 ## Status
-Accepted
+Proposed (session-expiry amendment, Refs #1259; earlier decisions remain in force).
 
 ## Context
 The per-user panel is currently protected by lighttpd Basic auth against the
@@ -33,8 +33,12 @@ The full panel-session block is emitted only when all three gates pass:
 When active, the `/user-<user>/` block loads `mod_magnet`, enables
 `auth.extern-authn`, and runs the Lua gate. A valid session cookie sets
 `REMOTE_USER=<user>` so the existing `auth.require` rule accepts the request.
-Without a valid cookie, Basic auth remains authoritative. Browser HTML requests
-without credentials are redirected to the customer-tree login page; non-browser
+Without a valid cookie, Basic auth remains authoritative except for the exact
+`slskd`, `scryer` and `openclaw` app segments (ADR 0111, session-expiry amendment):
+Bearer requests receive 401 with a Bearer challenge; otherwise GET/HEAD HTML
+requests go to the panel sign-in form even with cached Basic credentials.
+Neither branch authenticates the request. Elsewhere browser HTML requests
+without credentials are redirected to the customer-tree login page; other
 requests continue into the current Basic challenge path. `/webdav-<user>/`
 remains a separate Basic-only `auth.require` zone and is never routed through Lua.
 
@@ -137,6 +141,7 @@ absolute and idle lifetimes, no password/session-id logging, and the cookie-OR-
 Basic spine that preserves the existing htpasswd `auth.require` rule. If the Lua
 gate cannot read the session file, it falls back to Basic instead of failing the
 request pipeline.
+The two session-read-error exits precede app recovery and retain that fallback.
 
 ## Legacy htpasswd verification (2026-10-31, GH #1093)
 

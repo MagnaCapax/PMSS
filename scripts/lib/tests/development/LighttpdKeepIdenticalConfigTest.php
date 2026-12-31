@@ -48,4 +48,29 @@ class LighttpdKeepIdenticalConfigTest extends EntrypointFixtureTestCase
             .'echo json_encode([pmssLighttpdWatchdogConfigRefresh("fixtur01")["command"], pmssLighttpdWatchdogConfigRefresh("fixtur01", true)["command"],'
             .' pmssLighttpdWatchdogConfigRefresh("fixtur01", false, true)["command"], pmssLighttpdWatchdogConfigRefresh("fixtur01", true, true)["command"]]);'));
     }
+
+    /** Exercise the toggle stage's default callback and the real bounded refresh command, without launching a renderer. */
+    public function testToggleStageDefaultRefreshCarriesBothStrictAndKeepIdentical(): void
+    {
+        $dir = $this->pmssMakeTempDir('pmss-toggle-render-');
+        $setup = <<<'PHP'
+function pmssLighttpdPanelSessionMagnetModuleLoadable($paths) { return true; }
+function pmssUserWatchdogCommandRun($command, $seconds, $user, $service) {
+    $GLOBALS['commands'][] = [$command, $seconds, $user, $service];
+    return ['rc' => $GLOBALS['rc'], 'timed_out' => false];
+}
+PHP;
+        $script = $this->pmssLibraryFixture('ToggleRenderCommandFixture',
+            ['scripts/lib/user/toggleApp.php', 'scripts/lib/lighttpd/watchdogConfig.php'], $setup);
+        $script .= '$store = new \\UserConfigStore('.var_export($dir.'/config', true).');'
+            .'$store->set("fixtur01", ["ramMiB" => 512, "rtorrentPort" => 5000, "quota" => 5, "quotaBurst" => 6]);'
+            .'$GLOBALS["commands"] = []; $out = [];'
+            .'foreach ([0, 1] as $rc) { $GLOBALS["rc"] = $rc; $store->setValue("fixtur01", "panelSessionLogin", false);'
+            .' $out[] = [pmssToggleAppSessionLoginEnsure("fixtur01", ["bearerAuthorization" => true], $store),'
+            .' \\pmssUserPanelSessionLoginEnabled("fixtur01", $store)]; }'
+            .'echo json_encode([$out, $GLOBALS["commands"]]);';
+        $command = ["/scripts/util/userConfigLighttpd.php '--strict' '--keep-identical' 'fixtur01'", 60, 'fixtur01', 'lighttpd'];
+        $this->assertSame([[[true, true], [false, false]], [$command, $command]],
+            $this->pmssRunInlinePhpJson($script, ['PMSS_RUNTIME_LOCK_DIR' => $dir.'/locks']));
+    }
 }

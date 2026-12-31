@@ -5,7 +5,7 @@ Category: security
 
 ## Status
 
-Accepted.
+Proposed (session-expiry amendment, Refs #1259; earlier decisions remain in force).
 
 ## Context
 
@@ -310,14 +310,13 @@ the zone's `auth.require` and renders the shape of the ADR 0087 amendment
   refused with 403 by mod_access, before mod_auth, so the browser gets no Basic
   challenge and no password prompt. The cookie only skips that refusal; the gate
   still verifies the session, and a forged, expired or other account's cookie
-  meets the zone's 401.
+  receives 401 with a Bearer challenge from the gate (session-expiry amendment below).
 - A browser navigation (`Accept: text/html`) without the cookie gets a 302 to
   `/user-<user>/panelSessionLogin.php?return=/user-<user>/<app>/`. The gate
-  redirects only a request that carries no `Authorization` header, so a browser
-  that cached the panel Basic credential would reach the app and then have every
-  Bearer call refused, with no way to a session. The target is fixed; no part of
-  the request URL is copied into it. The code is 302 because a 301 would stay in
-  the browser's cache after the sign-in.
+  also redirects GET/HEAD HTML requests with no live session on these app paths,
+  including cached Basic credentials. The gate's return target is the escaped
+  path without its query; the fragment's cookie-less redirect has a fixed target.
+  The code is 302 because a 301 would stay in the browser's cache after sign-in.
 - The app's own login stays behind the panel login as a second gate.
 
 Account path. A default account has no session cookie, and nothing in the panel
@@ -331,11 +330,13 @@ nothing: the account's lighttpd config carries the session gate only once it is 
 with the key, and no watchdog pass renders it for this change (`checkLighttpdInstances`
 renders only for a missing config, the Docker proxy marker and persistent nginx 502s).
 The stage therefore renders it right after the write, through
-`pmssLighttpdWatchdogConfigRefresh` in strict mode (`userConfigLighttpd.php --strict`, the
-only mode that reports a config that was not written), and the lighttpd
+`pmssLighttpdWatchdogConfigRefresh` with `--strict --keep-identical` (ADR 0407), and the lighttpd
 watchdog's "config newer than process" restart then loads it within the minute. When
 the render fails the key is put back, so the store never says on while the config says
-off, and the next stage run does both again. ADR 0213, Decision 4: the account's own enable marker only switches on
+off, and the next stage run does both again. A failed gate copy is an incomplete
+render after main-config and php.ini work. Keeping identical configs prevents
+these retries from republishing unchanged bytes and restarting the web server.
+ADR 0213, Decision 4: the account's own enable marker only switches on
 its own app and, with it, its own panel's sign-in form; the value written is a
 constant and the store sits outside the home. ADR 0053 is unchanged: cookie OR
 Basic, API clients keep Basic, the setting stays on when the app is turned off,
@@ -348,8 +349,10 @@ the `Basic ` header to it unchanged (measured below), and nothing changes for a
 user who types the password. The 2026-03-23 change (#363) that dropped the gate
 for rclone assumed lighttpd consumes the header; the measurement says it does not.
 Deluge keeps `auth.require = ()` for now (its own web login, and the legacy
-`/deluge-<user>/` path lies outside the panel zone altogether); it is recorded
-on #1259 with its evidence and moves separately.
+`/deluge-<user>/` path lies outside the panel zone altogether). This ADR holds
+the record of that exception: no open Deluge move issue was found in the
+2026-12-30 verdict's search. Moving it behind the panel login is separate work
+and is outside this build.
 
 Consequences, stated plainly:
 
@@ -359,15 +362,9 @@ Consequences, stated plainly:
   tunnel to the app's loopback port remains. Both apps were in this state
   before 2026-11-08 (#1089, #1241, #1259).
 - A session ends after 30 minutes without a request (ADR 0053) while the
-  browser keeps its cookie for up to 8 hours. The app's Bearer calls then meet
-  the zone's 401 with a Basic challenge, and the page keeps showing its error
-  state until it is reloaded. A reload (a navigation, `Accept: text/html`) is
-  sent by the gate to the sign-in page, `/user-<user>/panelSessionLogin.php`
-  (measured on a testing machine: stale `seen`, navigation answered 302, API call
-  answered 401, the second reload 302 again, so nothing sticks). A new sign-in
-  replaces the account's one session file, so an older cookie of the same
-  account stops working. Only the gate knows whether a session is live, so
-  the API-call side is not changed here; it is tracked on #1259.
+  browser keeps its cookie for up to 8 hours. Recovery follows the amendment
+  below. A new sign-in replaces the account's one session file, so an older
+  cookie of the same account stops working; explaining this is tracked on #1460.
 - On a host without `mod_magnet` the account stays on the Basic-only config and
   the Bearer apps answer 403 until the package is installed; the stage retries
   every cycle. The route is never opened to make up for it. Turning such an app
@@ -382,6 +379,42 @@ Consequences, stated plainly:
 - ADR 0336, Decision 1: the Bearer rows sit inside the zone gate again, so the
   conflict #1452 describes does not arise for them.
 - The hub's `access_token` query string is unchanged (#1451).
+
+### Session-expiry recovery (2026-12-31, Refs #1259)
+
+After the live-session check, only the exact first app segment `slskd`, `scryer`
+or `openclaw` gets these decisions, in order: `Authorization` starting with
+`Bearer ` receives 401 with `WWW-Authenticate: Bearer`; otherwise GET/HEAD with
+`Accept: text/html` gets a 302 to the panel form with the escaped request path
+as `return`. Query parameters are omitted. Cached Basic credentials do not
+skip this redirect. Other requests retain their existing handling, including
+Basic API clients, panel files such as `/slskd.php`, and both session-read-error
+fallbacks. No recovery branch sets the user or removes `auth.require`.
+
+Limits recorded by the approved 2026-12-30 verdict and earlier review evidence:
+
+- Chromium drops cached Basic credentials on a 401 and asks for the panel
+  password before the sign-in form appears; recovery can then need the app login.
+- After the 8-hour cookie lifetime the browser drops the cookie, token calls
+  get the route's 403, and manual reload recovers. Cookie lifetime is unchanged.
+- An account unable to write its session file cannot open these apps until
+  space is freed. Other panel pages still open with the password.
+- A failed gate copy during a call setting both `--lighttpd-min-threads` and
+  a larger disk quota stops the call before the quota increase. Raising the
+  quota alone is unaffected.
+- An already-open hub socket outliving the cookie is source-derived, unmeasured.
+  This build does not claim a browser acceptance run through nginx, a real quota
+  failure, or lighttpd 1.4.53 compatibility measurement. Those remain testing-host
+  acceptance, including working slskd/Scryer and OpenClaw's recovery dialog.
+
+Regression coverage executes the gate's request table and discovers the app
+set from Bearer catalog rows plus installers rendering the session-cookie
+refusal. The live route test covers stale sessions, cookie-less 403, exact
+segments and Bearer challenges. Render tests cover failed-copy exit 1 with
+identical config unpublished, continued php.ini work, and both toggle flags.
+Devbox verification is changed-file PHP syntax only; execution stays on CI/the
+testing machine. Rollback restores the earlier gate at the next successful
+copy; a refused copy also delays rollback until the account can write again.
 
 Verification. `scripts/lib/tests/development/PanelLoginAppRoutesLiveTest.php`
 starts a private lighttpd 1.4.59 with the production per-user config for the

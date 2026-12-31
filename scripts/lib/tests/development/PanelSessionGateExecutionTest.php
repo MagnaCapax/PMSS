@@ -73,9 +73,9 @@ class PanelSessionGateExecutionTest extends TestCase
      *
      * @param array<string,string> $headers
      * @param string $session content of fixtur01's session record; '' = no record
-     * @param array{now?:int,during?:string,replacement?:string,readonly?:bool,legacy?:bool,status?:bool,runs?:int} $options status: the server offers lighty.status counters; runs: requests served by the same process; during: 'unlink' (the record is
+     * @param array{now?:int,during?:string,replacement?:string,readonly?:bool,legacy?:bool,status?:bool,runs?:int,method?:string,unreadable?:bool} $options status: the server offers lighty.status counters; runs: requests served by the same process; during: 'unlink' (the record is
      *        signed out) or 'replace' (another request publishes $replacement under the same path)
-     * @return array{rc:string,remote_user:string,auth:string,location:string,final:?string,err:string,cookie:?string,header_writes:int}
+     * @return array{rc:string,remote_user:string,auth:string,location:string,challenge:string,final:?string,err:string,cookie:?string,header_writes:int}
      *         cookie is the Cookie header as the app behind the panel would get it after the gate (null: none left)
      */
     private function runGate(string $luaBinary, string $path, array $headers, string $session = '', array $options = []): array
@@ -108,6 +108,7 @@ class PanelSessionGateExecutionTest extends TestCase
             ."end\n"
             ."io.open = function(path, mode)\n"
             ."  mode = mode or \"r\"\n"
+            .(!empty($options['unreadable']) ? "  if true then return nil, \"denied\" end\n" : '')
             ."  if path ~= RECORD then return nil, \"absent\" end\n"
             ."  local inode = files[path]\n"
             ."  if mode == \"w\" then\n"
@@ -152,10 +153,11 @@ class PanelSessionGateExecutionTest extends TestCase
             ."  req_env = reqEnv,\n"
             ."  request = legacy and store or reqHeader,\n"
             ."  r = (not legacy) and { req_header = reqHeader, req_env = reqEnv } or nil,\n"
-            ."  env = { [\"uri.path\"] = ".$this->luaQuote($path)." },\n"
+            ."  env = { [\"uri.path\"] = ".$this->luaQuote($path).", [\"request.method\"] = ".$this->luaQuote($options['method'] ?? 'GET')." },\n"
             ."  header = {},\n"
             ."}\n"
             .(!empty($options['status']) ? "lighty.status = {}\n" : '')
+            .(!empty($options['unreadable']) ? "lighty.stat = function() return {} end\n" : '')
             // One request is two runs of the same file when the first lets it go on: the raw-url hook decides, the physical-path hook
             // then takes the cookie pair out. The request environment is fresh for every request; the process (and lighty.status) is not.
             ."local ok, rc\n"
@@ -172,6 +174,7 @@ class PanelSessionGateExecutionTest extends TestCase
             ."io.write(\"REMOTE_USER=\"..tostring(reqEnv[\"REMOTE_USER\"])..\"\\n\")\n"
             ."io.write(\"AUTH=\"..tostring(reqEnv[\"PMSS_PANEL_AUTH\"])..\"\\n\")\n"
             ."io.write(\"LOCATION=\"..tostring(lighty.header[\"Location\"])..\"\\n\")\n"
+            ."io.write(\"CHALLENGE=\"..tostring(lighty.header[\"WWW-Authenticate\"])..\"\\n\")\n"
             // The Cookie header the app behind the panel would receive, hex-encoded, and how often the gate wrote a header.
             ."local cookieName = storedName(\"Cookie\")\n"
             ."io.write(\"COOKIE=\"..(cookieName and (store[cookieName]:gsub(\".\", function(c) return string.format(\"%02x\", c:byte()) end)) or \"ABSENT\")..\"\\n\")\n"
@@ -188,7 +191,7 @@ class PanelSessionGateExecutionTest extends TestCase
         // options['limit'] bounds the run in seconds: a gate that does not finish leaves no output, so its result stays empty.
         $limit = !empty($options['limit']) ? 'timeout '.(int) $options['limit'].' ' : '';
         $output = (string) @shell_exec($limit.$luaBinary.' '.escapeshellarg($driverPath).' 2>&1');
-        $result = ['rc' => '', 'remote_user' => '', 'auth' => '', 'location' => '', 'final' => null, 'err' => '', 'cookie' => null, 'header_writes' => 0, 'notices' => 0];
+        $result = ['rc' => '', 'remote_user' => '', 'auth' => '', 'location' => '', 'challenge' => '', 'final' => null, 'err' => '', 'cookie' => null, 'header_writes' => 0, 'notices' => 0];
         foreach (preg_split('/\r?\n/', $output) ?: [] as $line) {
             if (strpos($line, 'RC=') === 0) {
                 $result['rc'] = substr($line, 3);
@@ -198,6 +201,8 @@ class PanelSessionGateExecutionTest extends TestCase
                 $result['auth'] = substr($line, 5);
             } elseif (strpos($line, 'LOCATION=') === 0) {
                 $result['location'] = substr($line, 9);
+            } elseif (strpos($line, 'CHALLENGE=') === 0) {
+                $result['challenge'] = substr($line, 10);
             } elseif (strpos($line, 'FINAL=') === 0 && substr($line, 6) !== 'ABSENT') {
                 $result['final'] = (string) hex2bin(substr($line, 6));
             } elseif (strpos($line, 'COOKIE=') === 0 && substr($line, 7) !== 'ABSENT') {
@@ -229,6 +234,61 @@ class PanelSessionGateExecutionTest extends TestCase
         return (string) $lua;
     }
 
+    /** Dead-session app requests refuse tokens before redirecting HTML, while live sessions and API Basic still work. */
+    public function testBearerAppSessionRecoveryRequestTable(): void
+    {
+        $lua = $this->luaOrSkip();
+        $id = str_repeat('a1', 32);
+        $now = 1700000000;
+        $stale = $this->record($id, $now - 7200, $now - 3600);
+        $cookie = ['Cookie' => 'pmss_panel_session='.$id];
+        foreach (['slskd', 'scryer', 'openclaw'] as $app) {
+            foreach ([['GET', 'Basic fixture', 'text/html', '302'], ['HEAD', 'Basic fixture', 'TEXT/HTML', '302'],
+                ['GET', '', 'text/html', '302'], ['GET', 'Bearer fixture', '', '401'],
+                ['GET', 'Bearer fixture', 'text/html', '401'], ['POST', 'Bearer fixture', '', '401'],
+                ['POST', 'Basic fixture', 'text/html', 'nil'], ['GET', 'Basic fixture', 'application/json', 'nil'],
+                ['GET', 'bearer fixture', '', 'nil'], ['GET', 'Negotiate fixture', '', 'nil']] as [$method, $auth, $accept, $rc]) {
+                foreach (['', '/'] as $suffix) {
+                    $path = '/user-fixtur01/'.$app.$suffix;
+                    $headers = $cookie + ['Authorization' => $auth, 'Accept' => $accept];
+                    $result = $this->runGate($lua, $path, $headers, $stale, ['now' => $now, 'method' => $method]);
+                    $this->assertSame(['', $rc, 'nil', $rc === '401' ? 'Bearer' : 'nil'],
+                        [$result['err'], $result['rc'], $result['remote_user'], $result['challenge']], "$app $method $auth $accept");
+                    if ($rc === '302') $this->assertSame('/user-fixtur01/panelSessionLogin.php?return='.$path, $result['location']);
+                    $live = $this->runGate($lua, $path, $headers, $this->record($id, $now - 10, $now - 5), ['now' => $now, 'method' => $method]);
+                    $this->assertSame(['nil', 'fixtur01', 'cookie'], [$live['rc'], $live['remote_user'], $live['auth']]);
+                }
+            }
+        }
+        // A query is never copied into the recovery URL; path bytes are escaped once.
+        $path = '/user-fixtur01/scryer/login with space?redirect=private';
+        $result = $this->runGate($lua, $path, ['Authorization' => 'Basic fixture', 'Accept' => 'text/html']);
+        $this->assertSame('/user-fixtur01/panelSessionLogin.php?return=/user-fixtur01/scryer/login%20with%20space', $result['location']);
+        // Both existing read-error exits keep delegating, even for an app token accepting HTML.
+        foreach ([['unreadable' => true], []] as $options) {
+            $result = $this->runGate($lua, '/user-fixtur01/slskd/', $cookie + ['Authorization' => 'Bearer fixture', 'Accept' => 'text/html'],
+                str_repeat('x', 4097), $options);
+            $this->assertSame(['nil', 'nil', 'nil'], [$result['rc'], $result['remote_user'], $result['challenge']]);
+        }
+    }
+
+    /** Discover Bearer clients from catalog data and installer refusals, then exercise the gate for each exact segment. */
+    public function testRecoveryAppListMatchesCatalogAndInstallerClients(): void
+    {
+        require_once $this->pmssRepoPath('scripts/lib/toggleAppCatalog.php');
+        $catalog = \pmssToggleAppCatalogRead();
+        $apps = array_keys(array_filter($catalog, static function (array $row): bool { return !empty($row['bearerAuthorization']); }));
+        foreach (glob($this->pmssRepoPath('etc/skel/bin/install-*')) ?: [] as $installer) {
+            if (strpos((string) file_get_contents($installer), 'pmss_panel_session=') !== false) $apps[] = substr(basename($installer), 8);
+        }
+        $lua = $this->luaOrSkip();
+        foreach (array_unique(array_merge($apps, array_keys($catalog), ['slskd.php', 'slskd-extra', 'Slskd', 'nested/slskd', ''])) as $app) {
+            $result = $this->runGate($lua, '/user-fixtur01/'.$app, ['Accept' => 'text/html', 'Authorization' => 'Basic fixture']);
+            $this->assertSame(in_array($app, $apps, true) ? '302' : 'nil', $result['rc'], $app);
+            $this->assertSame('nil', $result['remote_user'], $app.': recovery never authenticates');
+        }
+    }
+
     public function testGateResolvesPanelUserAndReachesTheLoginHandler(): void
     {
         $lua = $this->luaBinary();
@@ -239,9 +299,9 @@ class PanelSessionGateExecutionTest extends TestCase
         // The public login handler under a matched user: the gate resolves the
         // user and hands the request on. Under the old pattern panel_user() was
         // nil here and REMOTE_USER was never set.
-        $result = $this->runGate($lua, '/user-bob/panelSessionLogin.php', []);
+        $result = $this->runGate($lua, '/user-fixtur01/panelSessionLogin.php', []);
         $this->assertSame('', $result['err'], 'gate raised a Lua error: '.$result['err']);
-        $this->assertSame('bob', $result['remote_user'], 'login handler must resolve the panel user');
+        $this->assertSame('fixtur01', $result['remote_user'], 'login handler must resolve the panel user');
         $this->assertSame('login', $result['auth']);
     }
 
@@ -253,13 +313,13 @@ class PanelSessionGateExecutionTest extends TestCase
         }
 
         // No cookie, no Authorization, Accept: text/html -> redirect to login (302).
-        $result = $this->runGate($lua, '/user-bob/', ['Accept' => 'text/html']);
+        $result = $this->runGate($lua, '/user-fixtur01/', ['Accept' => 'text/html']);
         $this->assertSame('302', $result['rc'], 'html visitor with no session must be redirected to login');
-        $this->assertSame('/user-bob/panelSessionLogin.php?return=/user-bob/', $result['location']);
+        $this->assertSame('/user-fixtur01/panelSessionLogin.php?return=/user-fixtur01/', $result['location']);
 
-        // The bare "/user-bob" form (no trailing slash) must match too — this is the
+        // The bare "/user-fixtur01" form (no trailing slash) must match too — this is the
         // end-of-string case the original "$" anchor was meant to cover.
-        $result = $this->runGate($lua, '/user-bob', ['Accept' => 'text/html']);
+        $result = $this->runGate($lua, '/user-fixtur01', ['Accept' => 'text/html']);
         $this->assertSame('302', $result['rc'], 'bare /user-<name> must also be recognised');
     }
 
@@ -546,7 +606,7 @@ class PanelSessionGateExecutionTest extends TestCase
 
         // A request already carrying Basic credentials is handed to the htpasswd
         // path (return nil), not redirected.
-        $result = $this->runGate($lua, '/user-bob/', ['Authorization' => 'Basic Zm9vOmJhcg==']);
+        $result = $this->runGate($lua, '/user-fixtur01/', ['Authorization' => 'Basic Zm9vOmJhcg==']);
         $this->assertSame('nil', $result['rc'], 'a request with Basic credentials must delegate');
     }
 
@@ -559,11 +619,11 @@ class PanelSessionGateExecutionTest extends TestCase
 
         // A path that is not /user-<name> must delegate untouched and never set
         // REMOTE_USER, so the gate cannot authenticate the wrong account.
-        $result = $this->runGate($lua, '/webdav-bob/file', ['Accept' => 'text/html']);
+        $result = $this->runGate($lua, '/webdav-fixtur01/file', ['Accept' => 'text/html']);
         $this->assertSame('nil', $result['rc']);
         $this->assertSame('nil', $result['remote_user'], 'non-panel paths must not set REMOTE_USER');
 
-        foreach (['/user-', '/user-Bob/'] as $path) {
+        foreach (['/user-', '/user-Fixtur01/'] as $path) {
             $result = $this->runGate($lua, $path, ['Accept' => 'text/html']);
             $this->assertSame('nil', $result['rc'], 'invalid panel user must delegate: '.$path);
             $this->assertSame('nil', $result['remote_user'], 'invalid panel user must not set REMOTE_USER: '.$path);

@@ -52,8 +52,8 @@ function pmssToggleAppSessionLoginEnsure(string $user, array $row, ?\UserConfigS
         fwrite(STDERR, "[user:{$user}] could not turn on panel session login for a Bearer app\n");
         return false;
     }
-    // Strict, so that an incomplete render (config not written) is reported as a failure; the default result is always success.
-    $refresh = $refresh ?? static function (string $name): array { return pmssLighttpdWatchdogConfigRefresh($name, true); };
+    // Report incomplete renders, but keep identical configs so a refused gate copy never causes a restart every retry.
+    $refresh = $refresh ?? static function (string $name): array { return pmssLighttpdWatchdogConfigRefresh($name, true, true); };
     $result = $refresh($user);
     if (!empty($result['timed_out']) || (int) ($result['rc'] ?? 1) !== 0) {
         $store->setValue($user, 'panelSessionLogin', false);

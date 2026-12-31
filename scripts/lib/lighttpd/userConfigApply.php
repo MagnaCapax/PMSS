@@ -138,7 +138,9 @@ function pmssUserConfigLighttpdConfigureUser(
     $userConfig = pmssLighttpdUserConfigLoad($thisUser);
     $resources = pmssLighttpdResourcePlan($props, $policyDefaults, $userConfig);
     $panelSessionLoginEnabled = pmssUserPanelSessionLoginEnabledFromPayload($userConfig);
+    $panelSessionGateReady = true;
     if ($directoriesReady && $panelSessionLoginEnabled && !pmssLighttpdPanelSessionGateDeploy($thisUser, $homeDir)) {
+        $panelSessionGateReady = false;
         fwrite(STDERR, "[user:{$thisUser}] panelSessionLogin enabled but Lua gate deployment failed; using Basic-only config\n");
     }
     $panelSessionLogin = pmssLighttpdPanelSessionLoginOptions($thisUser, $homeDir, $panelSessionLoginEnabled);
@@ -176,7 +178,7 @@ function pmssUserConfigLighttpdConfigureUser(
         && pmssLighttpdSyncPhpIni($homeDir.'/.lighttpd/php.ini', $thisUser, $resources['memoryLimit'], $phpIniFailure);
 
     // Leave refused paths untouched and keep this account eligible for retry.
-    if (!$directoriesReady) {
+    if (!$directoriesReady || !$panelSessionGateReady) {
         return false;
     }
 

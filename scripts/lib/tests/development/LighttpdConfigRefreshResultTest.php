@@ -33,6 +33,22 @@ class LighttpdConfigRefreshResultTest extends EntrypointFixtureTestCase
         }
     }
 
+    /** A refused gate copy is retried after config/php.ini work, without republishing identical config bytes. */
+    public function testFailedPanelGateCopyReportsFailureWithoutPublishingAnIdenticalConfig(): void
+    {
+        $rendered = $this->refreshFixture('ready')['config'];
+        foreach ([[], ['--strict'], ['--strict', '--keep-identical']] as $arguments) {
+            foreach (['panel-ready' => 0, 'panel-failed' => in_array('--strict', $arguments, true) ? 1 : 0] as $kind => $rc) {
+                $result = $this->refreshFixture($kind, $arguments, 'missing', $rendered);
+                $this->pmssAssertArraySubsetSame(['rc' => $rc, 'attempted' => ['fixtur01', 'fixtur02'], 'config' => $rendered,
+                    'writes' => in_array('--keep-identical', $arguments, true) ? [] : [['root', 0644]]], $result, $kind);
+                $this->assertTrue(in_array('panel-gate', $result['auxiliary'], true), 'the copy was attempted');
+                $this->assertTrue(in_array('php.ini', $result['auxiliary'], true), 'php.ini still converges after a copy failure');
+                $this->assertSame($kind === 'panel-ready', strpos($result['output'], 'lighttpd configured') !== false);
+            }
+        }
+    }
+
     public function testConfigGenerationDeploysTheSocketGateAndFallsBackWhenDeploymentFails(): void
     {
         foreach (['socket-ready' => true, 'socket-failed' => false] as $kind => $emits) {
@@ -244,7 +260,12 @@ function pmssReadUserSlicePropertiesByUsername($user, $keys) { return []; }
 function pmssLighttpdResourcePlan($props, $defaults, $config) {
     return ['memoryLimit' => 256, 'maxProcs' => 1, 'children' => 6, 'cpuQuotaPercent' => 100];
 }
-function pmssUserPanelSessionLoginEnabledFromPayload($config) { return false; }
+function pmssUserPanelSessionLoginEnabledFromPayload($config) { return strpos($GLOBALS['kind'], 'panel-') === 0; }
+function pmssLighttpdPanelSessionGateDeploy($user, $home) {
+    if ($user === 'fixtur02') return true;
+    $GLOBALS['auxiliary'][] = 'panel-gate';
+    return $GLOBALS['kind'] !== 'panel-failed';
+}
 function pmssLighttpdPanelSessionLoginOptions(...$args) { return []; }
 function pmssLighttpdPikkumiesSocketPrepare($user, $home, $ready) {
     // Keep the new dependency inside the private home; other cases model an unavailable module.
