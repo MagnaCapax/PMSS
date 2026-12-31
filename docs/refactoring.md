@@ -1,5 +1,13 @@
 # Refactoring Guidelines
 
+Three filesystem suites pair unusable paths and malformed early probes with pending
+exceptions and errors. Directory creation and file-path predicates check exact
+first-fault identity and event prefixes with later probes armed; directory scans
+also verify a fresh successful observation after a fault. Existing test names and
+runtime behavior remain intact. Cumulative runtime LOC delta: 0; runtime concepts
+delta: 0. Devbox verification checks changed-file PHP syntax; execution stays on
+the testing VM/CI. Cooling-period files and the protected harness remain unchanged.
+
 Five metric, size, tail and device suites reuse the case-row runner at eight sites.
 Case order, trap ownership, assertions and test names remain. Runtime LOC and behavior
 concepts deltas: 0; test PHP delta: -8; local execution envelopes: -8. Devbox checks

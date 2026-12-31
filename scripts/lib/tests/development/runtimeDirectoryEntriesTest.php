@@ -85,9 +85,14 @@ PHP));
     public function testInvalidContainersAndPathsKeepScanFailureAndIoOrder(): void
     {
         $this->assertSame(array_merge(array_fill(0, 7, [false, [['scan', '/fixture/directory']]]),
-            array_fill(0, 5, [false, []])), $this->pmssRunInlinePhpJson($this->scanFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            array_fill(0, 15, [false, []])), $this->pmssRunInlinePhpJson($this->scanFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([false, null, true, 0, 1.0, 'entry', new \stdClass()] as $entries) $rows[] = scanObserve($entries);
-foreach (['', "\0", "\0/fixture", "/fixture\0", "/fix\0ture"] as $path) $rows[] = scanObserve(['entry'], $path);
+foreach (['', "\0", "\0/fixture", "/fixture\0", "/fix\0ture"] as $path) {
+    foreach (\pmssTestingFaults('pending scan fault', true) as $pending) {
+        $GLOBALS['faults'] = ['scan' => $pending];
+        $rows[] = scanObserve(['entry'], $path);
+    }
+}
 PHP)));
     }
 
@@ -107,12 +112,16 @@ PHP
 
     public function testScanFaultsPropagateUnchanged(): void
     {
-        $this->assertSame(array_fill(0, 2, [null, true, [['scan', '/fixture/directory']]]),
+        $scan = [['scan', '/fixture/directory']];
+        $this->assertSame(array_fill(0, 2, [[null, true, $scan], [['entry'], $scan]]),
             $this->pmssRunInlinePhpJson($this->scanFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $kind) {
     caseStart(['scan'], $kind);
     [$value, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\scanObserve', [['entry']]);
-    $rows[] = [$value, $caught === $GLOBALS['faults']['scan'], $GLOBALS['events']];
+    $failed = [$value, $caught === $GLOBALS['faults']['scan'], $GLOBALS['events']];
+    // A later call must scan afresh after the injected failure is removed.
+    $GLOBALS['faults'] = [];
+    $rows[] = [$failed, scanObserve(['entry'])];
 }
 PHP)));
     }
@@ -121,7 +130,8 @@ PHP)));
     private function scanFixture(): string
     {
         return $this->pmssInputObservationFixture('RuntimeDirectoryScanFixture',
-            'scripts/lib/runtime/filesystem.php', <<<'PHP'
+            'scripts/lib/runtime/filesystem.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/processFailureFixture.php'), true).';'.<<<'PHP'
 function scandir($path) { return observe(['scan', $path], $GLOBALS['entries'] ?? null, 'scan'); }
 function scanObserve($entries, $path = '/fixture/directory') {
     $GLOBALS['entries'] = $entries;

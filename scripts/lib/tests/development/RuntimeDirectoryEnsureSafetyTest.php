@@ -99,23 +99,29 @@ PHP));
     /** Reject unusable paths before either intercepted filesystem operation. */
     public function testEmptyAndNulPathsDoNotProbeOrCreate(): void
     {
-        $this->assertSame(array_fill(0, 5, [false, []]), $this->pmssRunCaseRowsFixture($this->fixture(),
+        $this->assertSame(array_fill(0, 15, [false, []]), $this->pmssRunCaseRowsFixture($this->fixture(),
             ['', "\0", "\0/fixture", "/fixture\0", "/fix\0ture"], <<<'PHP'
-    $rows[] = ensureObserve([true], true, $case);
+    foreach (\pmssTestingFaults('pending directory probe', true) as $pending) {
+        $GLOBALS['faults'] = array_fill_keys(['probe1', 'mkdir', 'probe2'], $pending);
+        $rows[] = ensureObserve([true], true, $case);
+    }
 PHP));
     }
 
-    /** Exceptions and errors keep their identity and stop later operations. */
+    /** Exceptions and errors keep their identity even with later creation/recovery faults armed. */
     public function testProbeAndCreationFaultsPropagateUnchanged(): void
     {
         $probe = ['probe', '/fixture/directory'];
         $mkdir = ['mkdir', '/fixture/directory', 0755, true];
-        $this->assertSame(array_merge(array_fill(0, 2, [null, true, [$probe]]),
-            array_fill(0, 2, [null, true, [$probe, $mkdir]]), array_fill(0, 2, [null, true, [$probe, $mkdir, $probe]])),
+        $this->assertSame(array_merge(array_fill(0, 6, [null, true, [$probe]]),
+            array_fill(0, 6, [null, true, [$probe, $mkdir]]), array_fill(0, 6, [null, true, [$probe, $mkdir, $probe]])),
             $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (operationFaultRows(array_combine(['probe1', 'mkdir', 'probe2'], ['probe1', 'mkdir', 'probe2']),
-    __NAMESPACE__.'\\ensureObserve', [[false, true], false]) as [$result, $identity, $events]) {
-    $rows[] = [$result, $identity, $events];
+foreach (['probe1', 'mkdir', 'probe2'] as $index => $phase) {
+    foreach (\pmssTestingFaultPairs('first directory fault', 'pending directory fault') as [$failure, $pending]) {
+        $GLOBALS['faults'] = [$phase => $failure] + array_fill_keys(array_slice(['probe1', 'mkdir', 'probe2'], $index + 1), $pending);
+        [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\ensureObserve', [[false, true], false]);
+        $rows[] = [$result, $caught === $failure, $GLOBALS['events']];
+    }
 }
 PHP)));
     }
@@ -123,7 +129,8 @@ PHP)));
     /** Load scripts/lib/runtime/filesystem.php beside fully intercepted directory I/O. */
     private function fixture(): string
     {
-        return $this->pmssInputObservationFixture('RuntimeDirectoryEnsureFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
+        return $this->pmssInputObservationFixture('RuntimeDirectoryEnsureFixture', 'scripts/lib/runtime/filesystem.php',
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/processFailureFixture.php'), true).';'.<<<'PHP'
 function is_dir($path) {
     $phase = 'probe'.++$GLOBALS['probes'];
     return observe(['probe', $path], array_shift($GLOBALS['presence']), $phase);
@@ -138,6 +145,6 @@ function invalidValues() {
         new \stdClass(), \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'))];
 }
 PHP
-            , ['observe', 'operationObserve', 'operationFaultRows']);
+            , ['observe', 'operationObserve']);
     }
 }
