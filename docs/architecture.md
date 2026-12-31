@@ -182,6 +182,16 @@ Keep the canonical installer/update details under `docs/install.md` and
   established, so the uncertainty stop applies. Runtime LOC delta: 0; concepts
   delta: 0; no behavior lock added; the simplification objective remains unmet.
   This record changes documentation only; tests remain on the testing VM/CI.
+  The 2026-12-31 follow-up ranked tracked runtime sizes across the tree and
+  reviewed storage reports, host statistics, root cleanup, panel actions and
+  per-account statistics. Root cleanup's recursive rotated-log scan retains
+  partial results on traversal failure, excludes atop paths and checks the
+  deletion policy; the atop glob instead checks its resolved dated-log prefix.
+  Their common age and size checks alone do not establish one discovery policy.
+  Panel action extraction also retains the external delivery prerequisite
+  documented below. No safe, substantial arc was established within 20 files
+  and 2,000 changed lines; the uncertainty stop applies again. Runtime LOC and
+  concepts deltas remain 0, with no new behavior lock or runtime changes.
 - The next mode-3 devbox survey ranked tracked operator PHP sizes beyond the
   supplied candidates and inspected installer orchestration, diagnostics, CLI
   parsing, customer rendering, storage health, iostat and resource aggregation.
