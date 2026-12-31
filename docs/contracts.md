@@ -540,6 +540,10 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
     the last status to certify them. `RuntimeProcessCloseResultSafetyTest`
     intercepts process closure with memory streams and covers native precedence,
     malformed results, unconsumed input resources and original throwable identity.
+    Rejected handles also skip pending close faults while retaining cached integer
+    fallbacks. Resource-type probe faults preserve exact identity ahead of pending
+    close faults; malformed cached status containers remain unconsumed. Recovery
+    calls verify that subsequent valid closes retain their result and ownership.
     Tests run on the testing machine; devbox checks changed-file PHP syntax only.
 
 - Command-timeout group discovery requires a native child PID greater than 1.

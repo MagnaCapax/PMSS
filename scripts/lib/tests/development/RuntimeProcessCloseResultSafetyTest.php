@@ -43,12 +43,69 @@ foreach ([\RuntimeException::class, \Error::class] as $type) {
 PHP));
     }
 
+    /** Rejected handles skip pending close faults and retain cached integer codes without taking stream ownership. */
+    public function testRejectedHandlesSkipPendingCloseFaultsAndPermitRecovery(): void
+    {
+        $this->pmssAssertTextContainerEvidence($this->fixture(), 'process', <<<'PHP'
+    foreach (array_merge([null, false, true, 0, 7, 0.0, INF, NAN, '', 'process', "\0"],
+        array_values($containers)) as $index => $handle) {
+        foreach ([[null, -1], [[], -1], [['exitcode' => 0], 0], [['exitcode' => 7], 7],
+            [['exitcode' => '0'], -1], [['exitcode' => false], -1], [['exitcode' => -1], -1]] as [$status, $expected]) {
+            foreach ([\RuntimeException::class, \Error::class] as $kind) {
+                caseStart([], null);
+                $GLOBALS['faults']['close'] = new $kind('pending close');
+                [$code, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssProcessCloseExitCode', [$handle, $status]);
+                if ([$code, $caught, $GLOBALS['events']] !== [$expected, null, []]) $rows[] = [$index, $expected];
+                if (closeObserve(7, null) !== [7, true, false, ['close']]) $rows[] = ['recovery', $index];
+            }
+        }
+    }
+PHP);
+    }
+
+    /** Cached status containers cannot be converted into exit codes or consume caller-owned streams. */
+    public function testMalformedCachedStatusesRetainUnknownCodeAndNativePrecedence(): void
+    {
+        $this->pmssAssertTextContainerEvidence($this->fixture(), '0', <<<'PHP'
+    foreach (array_merge([null, false, true, -1, PHP_INT_MIN, 0.0, INF, NAN, '', '0', "\0"],
+        array_values($containers)) as $index => $value) {
+        foreach ([$value, ['exitcode' => $value]] as $status) foreach ([[-1, -1], [0, 0], [7, 7]] as [$code, $expected]) {
+            if (closeObserve($code, $status) !== [$expected, true, false, ['close']]) $rows[] = [$index, $code];
+        }
+    }
+PHP);
+    }
+
+    /** Probe faults win over armed close faults; fixture cleanup observes the unreaped handle before releasing it. */
+    public function testResourceTypeFaultsRetainIdentityAndPermitRecovery(): void
+    {
+        $this->assertSame(array_fill(0, 18, [[null, true, true, ['type']], [7, true, false, ['close']]]),
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
+foreach ([\RuntimeException::class, \Error::class] as $kind) {
+    foreach ([null, new \RuntimeException('pending close'), new \Error('pending close')] as $pending) {
+        foreach ([null, ['exitcode' => 0], ['exitcode' => 7]] as $status) {
+            caseStart([], null);
+            $failure = $GLOBALS['faults']['type'] = new $kind('type fault');
+            $GLOBALS['faults']['close'] = $pending;
+            $GLOBALS['observeType'] = true;
+            [$code, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssProcessCloseExitCode',
+                [processOpen($pipes, []), $status]);
+            $failed = [$code, $caught === $failure, $live, $GLOBALS['events']];
+            $GLOBALS['observeType'] = false;
+            $rows[] = [$failed, closeObserve(7, null)];
+        }
+    }
+}
+PHP));
+    }
+
     /** Reuse process-fixture ownership and fault capture; no native child is launched or signalled. */
     private function fixture(): string
     {
         return $this->pmssInputObservationFixture('ProcessCloseResultFixture', 'scripts/lib/runtime/commandProcess.php', <<<'PHP'
 function get_resource_type($handle) {
-    return $handle === $GLOBALS['process'] ? 'process' : \get_resource_type($handle);
+    $type = $handle === $GLOBALS['process'] ? 'process' : \get_resource_type($handle);
+    return ($GLOBALS['observeType'] ?? false) ? observe('type', $type) : $type;
 }
 function proc_close($handle) { return releaseThenObserve('close', $handle, $GLOBALS['closeResult']); }
 function closeObserve($result, $status, $failure = null) {
@@ -59,6 +116,6 @@ function closeObserve($result, $status, $failure = null) {
     return [$code, $caught === $failure, $live, $GLOBALS['events']];
 }
 PHP
-            , ['caseStart', 'processOpen', 'operationCaptureAndClose', 'releaseThenObserve']);
+            , ['caseStart', 'processOpen', 'operationCaptureAndClose', 'releaseThenObserve', 'observe']);
     }
 }
