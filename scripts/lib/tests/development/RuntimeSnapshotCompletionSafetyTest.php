@@ -15,6 +15,29 @@ class RuntimeSnapshotCompletionSafetyTest extends CaseRowsTestCase
         $this->assertRejectedStatuses(['mode', 'lock'], ['open', 'close'], '');
     }
 
+    /** Rejected setup skips armed collection/flush faults; cleanup and the next call retain their contracts. */
+    public function testRejectedSetupSkipsPendingFaultsAndPermitsRecovery(): void
+    {
+        $expected = [];
+        foreach (['mode', 'lock'] as $phase) foreach ([false, null, 0, 1, '1', []] as $invalid) {
+            foreach ([0, 1] as $pending) foreach ([1, 1, null, null] as $status) {
+                $expected[] = [$this->row($status, ['open', 'close'], ''),
+                    $this->row(0, ['open', 'callback', 'flush', 'close'])];
+            }
+        }
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), ['mode', 'lock'], <<<'PHP'
+foreach ([false, null, 0, 1, '1', []] as $invalid) foreach ([\RuntimeException::class, \Error::class] as $kind) {
+    foreach ([true, false, new \RuntimeException('cleanup'), new \Error('cleanup')] as $closed) {
+        $cleanup = is_bool($closed) ? null : $closed;
+        $failed = snapshotObserve(0, false, [$case => $invalid, 'close' => is_bool($closed) ? $closed : true],
+            ['callback' => new $kind('pending collection'), 'flush' => new $kind('pending flush'), 'close' => $cleanup],
+            ['close' => $cleanup]);
+        $rows[] = [$failed, snapshotObserve()];
+    }
+}
+PHP));
+    }
+
     /** Neither failed nor malformed completion observations can certify success. */
     public function testInvalidFlushAndCloseResultsReturnFailure(): void
     {
@@ -100,11 +123,13 @@ function fclose($handle) {
     $GLOBALS['bytes'] = \stream_get_contents($handle);
     return releaseThenObserve('close', $handle, array_key_exists('close', $GLOBALS['statuses']) ? $GLOBALS['statuses']['close'] : true);
 }
-function snapshotObserve($status = 0, $closeEarly = false, $statuses = [], $faults = []) {
+function snapshotObserve($status = 0, $closeEarly = false, $statuses = [], $faults = [], $expectedFaults = null) {
     caseStart([], null);
     $GLOBALS['mask'] = 0027; $GLOBALS['bytes'] = '';
     $GLOBALS['statuses'] = $statuses; $GLOBALS['faults'] = $faults;
-    return snapshotCapture($status, $closeEarly, "snapshot\n", $faults['close'] ?? $faults['flush'] ?? $faults['callback'] ?? null);
+    // Armed faults at skipped stages are independent of the expected cleanup throwable.
+    $expectedFaults = $expectedFaults ?? $faults;
+    return snapshotCapture($status, $closeEarly, "snapshot\n", $expectedFaults['close'] ?? $expectedFaults['flush'] ?? $expectedFaults['callback'] ?? null);
 }
 PHP
         );

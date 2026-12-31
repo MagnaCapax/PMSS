@@ -57,6 +57,30 @@ foreach ([\RuntimeException::class, \Error::class] as $type) {
 PHP)));
     }
 
+    /** Failed callback results never flush; cleanup faults keep their identity and a fresh call still works. */
+    public function testFailedStatusesSkipPendingFlushFaultsAndPermitRecovery(): void
+    {
+        $expected = [];
+        foreach ([-1, 1, 7, 255, null, false, '0'] as $status) foreach ([false, true] as $closeEarly) {
+            foreach ([0, 1] as $pending) foreach ([false, false, true, true] as $throws) {
+                $expected[] = [[$throws ? null : (is_int($status) ? $status : 1), true, 0, 0027,
+                    ['callback', 'close'], "snapshot\n"], [0, true, 0, 0027, ['callback', 'flush', 'close'], "snapshot\n"]];
+            }
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach ([-1, 1, 7, 255, null, false, '0'] as $status) foreach ([false, true] as $closeEarly) {
+    foreach ([\RuntimeException::class, \Error::class] as $kind) {
+        foreach ([true, false, new \RuntimeException('cleanup'), new \Error('cleanup')] as $closed) {
+            $failed = snapshotObserve($status, $closeEarly, true, is_bool($closed) ? $closed : true,
+                is_bool($closed) ? null : $closed, new $kind('pending flush'));
+            $rows[] = [$failed, snapshotObserve(0, false, true, true)];
+        }
+    }
+}
+PHP)));
+    }
+
     /** Intercept host state and pathname work; the callback writes only to a private memory stream. */
     private function fixture(): string
     {
@@ -72,10 +96,12 @@ function fclose($handle) {
     $GLOBALS['bytes'] = \stream_get_contents($handle);
     return releaseThenObserve('close', $handle, $GLOBALS['closed']);
 }
-function snapshotObserve($status, $closeEarly, $flushed, $closed, $failure = null) {
+function snapshotObserve($status, $closeEarly, $flushed, $closed, $failure = null, $pending = null) {
     caseStart([], null);
     $GLOBALS['mask'] = 0027; $GLOBALS['bytes'] = '';
     $GLOBALS['flushed'] = $flushed; $GLOBALS['closed'] = $closed;
+    // A pending flush fault must not replace the independently expected cleanup throwable.
+    $GLOBALS['faults']['flush'] = $pending;
     if ($failure !== null) $GLOBALS['faults']['close'] = $failure;
     return snapshotCapture($status, $closeEarly, "snapshot\n", $failure);
 }

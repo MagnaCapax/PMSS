@@ -1,5 +1,16 @@
 # Testing Orchestration
 
+`RuntimeSnapshotCompletionSafetyTest` crosses refused mode/lock results with
+pending collection/flush exceptions and errors, plus successful, failed and
+throwing cleanup. `RuntimeSnapshotResultSafetyTest` checks the same cleanup
+boundaries after nonzero or malformed callback results, including callback-owned
+closure with a pending flush fault. Each failing call is followed by a successful
+one; assertions retain exact throwable identity, event order, bytes, stream
+cleanup and umask restoration. All paths and process state are intercepted and
+only private memory streams reach native I/O. Runtime LOC and concepts deltas
+are zero; runtime behavior is unchanged. Devbox checks changed-file PHP syntax;
+test execution stays on the testing VM/CI.
+
 The 2026-12-30 DRY survey inventoried 5,824 tracked paths and compared 2,693
 PHP, shell and JavaScript files outside selected bundled trees. Eight significant
 lines with normalized variables found four overlapping three-file windows, all
