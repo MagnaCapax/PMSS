@@ -46,6 +46,18 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- A further 2026-12-31 mode-3 survey inspected older statistics, pinned-app,
+  cgroup cron, network shaping and storage-health modules beyond recent changes.
+  Traffic daily totals use the month threshold; resource daily totals omit
+  their first observed day. IOPS setting matches any exact device line, while
+  bandwidth convergence uses the first parsed device record and rejects unknown
+  state. Their acquisition and convergence policies must remain distinct.
+  FireQOS already separates acquisition, rendering, publication and reconciliation;
+  storage-health tables already share section traversal and row projection.
+  No safe, substantial net-negative restructuring was established within
+  20 files/2,000 changed lines, so the uncertainty stop applies. Runtime LOC
+  delta: 0; concepts delta: 0; no behavior lock added; the objective remains unmet.
+  Only this review record changed; test execution remains on the testing VM/CI.
 - Directory assurance and complete-write safety suites cover pending exceptions
   and errors beyond terminal directory observations and invalid write selectors.
   Directory probe/creation faults retain exact throwable identity and event
