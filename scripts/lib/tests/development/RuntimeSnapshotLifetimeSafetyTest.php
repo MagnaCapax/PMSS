@@ -42,6 +42,34 @@ PHP)
         ));
     }
 
+    /** Retired setup skips every armed later boundary; the original fault and next-call state survive. */
+    public function testRetiredSetupSkipsPendingFaultsAndPermitsRecovery(): void
+    {
+        $expected = [];
+        foreach ([false, true] as $unlocked) foreach (['open', 'match', 'mode', 'lock'] as $index => $phase) {
+            if ($unlocked && $phase === 'lock') continue;
+            $events = $unlocked ? ['open', 'match', 'mode'] : ['open', 'match', 'mode', 'lock'];
+            foreach ([1, null, null] as $status) foreach ([0, 1] as $pending) {
+                $expected[] = [[$status, true, 0, 0027, array_slice($events, 0, $index + 1), ''],
+                    [0, true, 0, 0027, array_merge($events, ['callback', 'flush', 'close']), "snapshot\0bytes\n"]];
+            }
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+foreach ([false, true] as $unlocked) foreach (['open', 'match', 'mode', 'lock'] as $index => $phase) {
+    if ($unlocked && $phase === 'lock') continue;
+    foreach ([null, new \RuntimeException('setup fault'), new \Error('setup fault')] as $failure) {
+        foreach ([\RuntimeException::class, \Error::class] as $kind) {
+            $pending = array_fill_keys(array_slice(['open', 'match', 'mode', 'lock', 'callback', 'flush', 'close'], $index + 1),
+                new $kind('pending stage'));
+            $failed = snapshotObserve($phase, $unlocked, $failure, 'stream', 0, false, $pending);
+            $rows[] = [$failed, snapshotObserve(null, $unlocked)];
+        }
+    }
+}
+PHP
+        )));
+    }
+
     /** Refuse invalid acquisition results before metadata, mode changes or locking. */
     public function testMalformedOpensDoNotReachMetadataOrConsumeOtherResources(): void
     {
@@ -97,9 +125,10 @@ function fclose($handle) {
     \rewind($handle); $GLOBALS['bytes'] = \stream_get_contents($handle); \fclose($handle);
     return stage('close');
 }
-function snapshotObserve($retire = null, $unlocked = false, $failure = null, $opened = 'stream', $status = 0, $closeEarly = false) {
+function snapshotObserve($retire = null, $unlocked = false, $failure = null, $opened = 'stream', $status = 0, $closeEarly = false, $pending = []) {
     caseStart([], null);
     $GLOBALS['mask'] = 0027; $GLOBALS['bytes'] = ''; $GLOBALS['retire'] = $retire; $GLOBALS['unlocked'] = $unlocked;
+    $GLOBALS['faults'] = $pending;
     if ($failure !== null) $GLOBALS['faults'][$retire] = $failure;
     $GLOBALS['stream'] = $opened === 'stream' ? \pmssTestingMemoryStreamCreate() : $opened;
     // Non-stream resources stay caller-owned and must not enter the fixture's stream cleanup registry.

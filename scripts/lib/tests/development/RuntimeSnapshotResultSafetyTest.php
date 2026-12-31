@@ -81,6 +81,26 @@ foreach ([-1, 1, 7, 255, null, false, '0'] as $status) foreach ([false, true] as
 PHP)));
     }
 
+    /** Successful callback-owned closure skips flush faults too, retaining cleanup results and next-call state. */
+    public function testSuccessfulCallbackClosureSkipsPendingFlushFaultsAndPermitsRecovery(): void
+    {
+        $expected = [];
+        foreach ([0, 1] as $pending) foreach ([0, 0, null, null] as $status) {
+            $expected[] = [[$status, true, 0, 0027, ['callback', 'close'], "snapshot\n"],
+                [0, true, 0, 0027, ['callback', 'flush', 'close'], "snapshot\n"]];
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+foreach ([\RuntimeException::class, \Error::class] as $kind) {
+    foreach ([true, false, new \RuntimeException('cleanup'), new \Error('cleanup')] as $closed) {
+        $failed = snapshotObserve(0, true, true, is_bool($closed) ? $closed : true,
+            is_bool($closed) ? null : $closed, new $kind('pending flush'));
+        $rows[] = [$failed, snapshotObserve(0, false, true, true)];
+    }
+}
+PHP)));
+    }
+
     /** Intercept host state and pathname work; the callback writes only to a private memory stream. */
     private function fixture(): string
     {

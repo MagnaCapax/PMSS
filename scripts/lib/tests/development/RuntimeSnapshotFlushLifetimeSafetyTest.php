@@ -29,6 +29,42 @@ foreach ([\RuntimeException::class, \Error::class] as $kind) {
 PHP));
     }
 
+    /** Flush retirement skips armed close faults while preserving the first fault and allowing a fresh task. */
+    public function testRetiredFlushSkipsPendingCloseFaultsAndPermitsRecovery(): void
+    {
+        $expected = [];
+        foreach ([true, false, null, 0, 1, '1'] as $flushed) foreach ([1, null, null] as $status) {
+            foreach ([0, 1] as $pending) $expected[] = [
+                [$status, true, 0, 0027, ['callback', 'flush'], "snapshot\0bytes\n"],
+                [0, true, 0, 0027, ['callback', 'flush', 'close'], "snapshot\0bytes\n"]];
+        }
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
+foreach ([true, false, null, 0, 1, '1'] as $flushed) {
+    foreach ([null, new \RuntimeException('flush fault'), new \Error('flush fault')] as $failure) {
+        foreach ([\RuntimeException::class, \Error::class] as $kind) {
+            $failed = snapshotObserve(true, $flushed, 0, false, $failure, new $kind('pending close'));
+            $rows[] = [$failed, snapshotObserve(false, true)];
+        }
+    }
+}
+PHP));
+    }
+
+    /** A live flush fault still closes; a later close fault takes precedence and cannot prevent umask restoration. */
+    public function testLiveFlushFaultsRetainCleanupPrecedenceAndPermitRecovery(): void
+    {
+        $this->assertSame(array_fill(0, 6, [[null, true, 0, 0027, ['callback', 'flush', 'close'], "snapshot\0bytes\n"],
+            [0, true, 0, 0027, ['callback', 'flush', 'close'], "snapshot\0bytes\n"]]),
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
+foreach ([\RuntimeException::class, \Error::class] as $kind) {
+    foreach ([null, new \RuntimeException('close fault'), new \Error('close fault')] as $cleanup) {
+        $failed = snapshotObserve(false, true, 0, false, new $kind('flush fault'), $cleanup);
+        $rows[] = [$failed, snapshotObserve(false, true)];
+    }
+}
+PHP));
+    }
+
     /** Live completion and callback-owned closure retain bytes and integer status precedence. */
     public function testOrdinaryCompletionAndCallbackClosureRetainTheirContracts(): void
     {
@@ -62,12 +98,14 @@ function fflush($handle) {
     return observe('flush', $GLOBALS['flushed']);
 }
 function fclose($handle) { retire($handle); return observe('close', true); }
-function snapshotObserve($retire, $flushed, $status = 0, $closeEarly = false, $failure = null) {
+function snapshotObserve($retire, $flushed, $status = 0, $closeEarly = false, $failure = null, $pending = null) {
     caseStart([], null);
     $GLOBALS['mask'] = 0027; $GLOBALS['bytes'] = '';
     $GLOBALS['retire'] = $retire; $GLOBALS['flushed'] = $flushed;
+    $GLOBALS['faults']['close'] = $pending;
     if ($failure !== null) $GLOBALS['faults']['flush'] = $failure;
-    return snapshotCapture($status, $closeEarly, "snapshot\0bytes\n", $failure);
+    // A retired flush skips close; a still-live stream retains normal finally fault precedence.
+    return snapshotCapture($status, $closeEarly, "snapshot\0bytes\n", !$retire && $pending !== null ? $pending : $failure);
 }
 PHP
         );

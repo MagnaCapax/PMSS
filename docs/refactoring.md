@@ -1,5 +1,14 @@
 # Refactoring Guidelines
 
+Snapshot stream-lifetime suites arm later setup, collection, flush and close
+boundaries after retirement, covering both lock-availability paths and both
+throwable families. They check exact fault identity, event prefixes, binary bytes,
+zero leaked streams, umask restoration and fresh-call recovery. Live flush faults
+also cover later close-fault precedence; successful callback-owned closure skips
+pending flush faults. Runtime LOC and behavior concepts deltas: 0. Existing test
+names, runtime code, cooling-period files and the protected harness are unchanged.
+Devbox verification checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
 The next 2026-12-31 mode-3 review ranked tracked operator PHP, customer commands
 and first-party panel files beyond recent commits. Service-port allocation already
 shares assignment transactions and reservation scans. Preferred-port replacement
