@@ -2,7 +2,6 @@
 /** Verify benchmark inode identity types before reservation or removal, without filesystem mutations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
@@ -35,7 +34,7 @@ PHP
     {
         $this->assertSame([array_fill(0, 28, [null, false,
             [['open', '/fixture/reserved.dat', 'x'], 'inspect', 'close', 'clear', 'current'], false]), true],
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate();
 $closed = \pmssTestingClosedMemoryStreamCreate();
 $snapshots = [false, [], ['dev' => 7], ['ino' => 19]];
@@ -55,13 +54,13 @@ try {
 } finally {
     \fclose($stream);
 }
-PHP, '[$rows, $stillOpen]')));
+PHP, '[$rows, $stillOpen]'));
     }
 
     public function testEitherMalformedSnapshotRefusesComparisonAndRemoval(): void
     {
         $this->assertSame(array_fill(0, 84, [false, ['clear', 'current']]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $valid = ['dev' => 7, 'ino' => 19];
 foreach (\pmssTestingFieldMutations($valid, ['dev', 'ino'],
     [null, false, true, '7', 7.0, [], new \stdClass()]) as [, $malformed]) {
@@ -73,7 +72,7 @@ foreach (\pmssTestingFieldMutations($valid, ['dev', 'ino'],
         }
     }
 }
-PHP)));
+PHP));
     }
 
     /** Malformed raw paths must win over every armed filesystem callback at both lifecycle boundaries. */

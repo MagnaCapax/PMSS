@@ -2,7 +2,6 @@
 /** Verify free-space capture completeness without commands or host observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -11,17 +10,17 @@ class StorageHealthSpaceCaptureSafetyTest extends TextContainerTestCase
     use TextContainerEvidenceTestTrait;
     public function testMalformedCaptureContainersRetainUnavailableResult(): void
     {
-        $this->assertSame(array_fill(0, 9, null), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 9, null), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $override = true;
 foreach ([null, false, true, 0, 1.5, '4096', [], [0 => 'unused'], new \stdClass()] as $captures) {
     $rows[] = pmssStorageHealthSpaceParse('4096 1000 200 100 1000 900');
 }
-PHP)));
+PHP));
     }
 
     public function testEveryRequiredCounterRejectsMissingOrNonTextCaptures(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame([], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $override = true;
 $base = [0 => 'unused', 1 => '4096', 2 => '1000', 3 => '200', 4 => '100', 5 => '1000', 6 => '900'];
 foreach (range(1, 6) as $field) {
@@ -32,7 +31,7 @@ foreach (range(1, 6) as $field) {
 foreach (\pmssTestingFieldMutations($base, range(1, 6), [null, false, true, 0, 1.5, [], ['900']]) as [$field, $captures]) {
     if (pmssStorageHealthSpaceParse('4096 1000 200 100 1000 900') !== null) $rows[] = $field;
 }
-PHP)));
+PHP));
     }
 
     public function testContainersAndCounterValuesAreNeverConvertedOrConsumed(): void
@@ -53,11 +52,11 @@ PHP);
             ['total_bytes' => 3686400, 'free_bytes' => 409600, 'free_percent' => 11.1, 'inode_free_percent' => 90.0],
             ['total_bytes' => 3276800, 'free_bytes' => 0, 'free_percent' => 0.0, 'inode_free_percent' => null],
             ['total_bytes' => 2, 'free_bytes' => 1, 'free_percent' => 50.0, 'inode_free_percent' => 100.0],
-        ], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        ], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (["0004096 001000 000200 000100 001000 000900\r\n", "4096 1000 200 0 0 0\t\n", '1 2 1 1 1 1'] as $output) {
     $rows[] = pmssStorageHealthSpaceParse($output);
 }
-PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
+PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION'));
     }
 
     public function testIncompleteCaptureWarnsAndLaterMountIsStillCollected(): void
@@ -68,7 +67,7 @@ PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
             ['timestamp' => 'fixture', 'kind' => 'fs', 'device' => '/',
                 'severity' => 'ok', 'flags' => [], 'metrics' => ['total_bytes' => 3686400,
                     'free_bytes' => 409600, 'free_percent' => 11.1, 'inode_free_percent' => 90.0]],
-        ], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        ], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // Missing the inode-free capture must not produce partial free-space metrics.
 $captures = [0 => 'unused', 1 => '4096', 2 => '1000', 3 => '200', 4 => '100', 5 => '1000'];
 $calls = 0;
@@ -76,7 +75,7 @@ $capture = static function ($command, $timeout) use (&$calls) {
     $GLOBALS['override'] = ++$calls === 1;
     return ['rc' => 0, 'stdout' => '4096 1000 200 100 1000 900'];
 };
-PHP, 'pmssStorageHealthSnapshotSpace(\'fixture\', [\'/fixture/mount\', \'/\'], $capture), JSON_PRESERVE_ZERO_FRACTION', '')));
+PHP, 'pmssStorageHealthSnapshotSpace(\'fixture\', [\'/fixture/mount\', \'/\'], $capture), JSON_PRESERVE_ZERO_FRACTION', ''));
     }
 
     public function testMatcherThrowablesRetainTheirIdentity(): void

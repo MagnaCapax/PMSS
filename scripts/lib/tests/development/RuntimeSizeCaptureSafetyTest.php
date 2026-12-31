@@ -2,7 +2,6 @@
 /** Verify size capture shapes in scripts/lib/runtime/values.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
@@ -12,14 +11,14 @@ class RuntimeSizeCaptureSafetyTest extends CaseRowsTestCase
     use TextContainerEvidenceTestTrait;
     public function testMalformedCaptureContainersAndMissingFieldsRemainUnavailable(): void
     {
-        $this->assertSame(array_fill(0, 12, null), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 12, null), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $override = true;
 $offsets = new \PmssTestingOffsetTrap(new \RuntimeException('Unexpected offset inspection'));
 foreach ([null, false, true, 1, 1.5, '1M', [], [1 => '1'], [2 => 'M'],
     new \ArrayObject([1 => '1', 2 => 'M']), $offsets, new \stdClass()] as $captures) {
     $rows[] = pmssParseSizeToBytes('1M');
 }
-PHP)));
+PHP));
     }
 
     public function testMalformedMagnitudeAndUnitFieldsCannotBecomeSizes(): void
@@ -56,26 +55,26 @@ PHP));
     {
         $this->assertSame([2.0, 2048.0, 2097152.0, 2147483648.0, 2199023255552.0,
             2251799813685248.0, 2305843009213693952.0],
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['', 'k', 'M', 'g', 'T', 'p', 'E'] as $unit) {
     $captures = [1 => '2', 2 => $unit];
     $rows[] = pmssParseSizeToBytes('2M');
 }
 PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION', '$override = true;
-$rows = [];')));
+$rows = [];'));
     }
 
     public function testNativeCapturesKeepUnitsOptionsZeroAndMiBProjection(): void
     {
         $this->assertSame([[0.0, 12.0, 1572864.0, 2048.0, 1024.0, 1073741824.0,
             1152921504606846976.0, null, null, null, null], [500, 1, 1, -1]],
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([['0', false, false], ['00012', true, true], [" \t1.5 MiB\r\n", false, false],
     ['2 kb', false, false], ['1Ki', false, true], ['1G', true, true], ['1 EiB', false, false],
     ['1.5M', true, true], ['1Ki', false, false], [str_repeat('9', 400).' MiB', false, false],
     ["1M\0", false, false]] as [$raw, $whole, $bare]) $rows[] = pmssParseSizeToBytes($raw, $whole, $bare);
 PHP, '[$rows, array_map(__NAMESPACE__.\'\\\\pmssParseSizeToMiB\',
-    [\'500M\', \'1024K\', \'0.5M\', \'-1048576\'])], JSON_PRESERVE_ZERO_FRACTION')));
+    [\'500M\', \'1024K\', \'0.5M\', \'-1048576\'])], JSON_PRESERVE_ZERO_FRACTION'));
     }
 
     public function testMatcherThrowablesRetainTheirIdentity(): void

@@ -2,7 +2,6 @@
 /** Verify RAID capture shapes without commands, devices or host observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
@@ -11,7 +10,7 @@ class StorageHealthRaidCaptureSafetyTest extends InputObservationTestCase
     use TextContainerEvidenceTestTrait;
     public function testMalformedContainersCannotInspectOffsetsOrCertifyFindings(): void
     {
-        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame([true, true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $stream = fopen('php://memory', 'w+');
 $object = new class(new \Error('unexpected offset inspection')) extends \PmssTestingOffsetTrap {
     public function __toString(): string { throw new \Error('unexpected conversion'); }
@@ -23,7 +22,7 @@ foreach ([null, false, true, 0, 1, 1.5, '', 'capture', [], [0 => 'unused'], $obj
 }
 $untouched = is_resource($stream) && ftell($stream) === 0;
 fclose($stream);
-PHP, '[$valid, $untouched]', '$valid = true;')));
+PHP, '[$valid, $untouched]', '$valid = true;'));
     }
 
     public function testMissingAndNonTextRequiredFieldsRetainUnavailableResults(): void
@@ -64,14 +63,14 @@ PHP)));
     public function testNativeCapturesKeepBitmapAndMemberBoundaryPolicy(): void
     {
         $this->assertSame([[true, true, false, null, null], [false, true, true, false, null, true]],
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['Internal', '/fixture/bitmap', null, '', ' '] as $value) {
     $detail = "Raid Level : raid1\r\nState : clean\r\n".($value === null ? '' : 'Intent Bitmap : '.$value);
     $bitmaps[] = parseObserve('bitmap');
 }
 foreach (['[2/2] [UU]', '[2/1] [UU]', '[2/2] [U_]', '[0002/02] [UU]',
     '['.PHP_INT_MAX.'0/1] [UU]', '['.PHP_INT_MAX.'0/1] [U_]'] as $membersText) $members[] = parseObserve('members');
-PHP, '[$bitmaps, $members]', '$bitmaps = $members = [];')));
+PHP, '[$bitmaps, $members]', '$bitmaps = $members = [];'));
     }
 
     public function testNativeArraysKeepPayloadBytesOrderAndRepeatedActivityFlags(): void
@@ -80,10 +79,10 @@ PHP, '[$bitmaps, $members]', '$bitmaps = $members = [];')));
             'state' => 'active', 'detail' => 'sda1[0] [2/1] [U_]', 'ok' => false, 'severity' => 'fail',
             'flags' => ['degraded', 'rebuild_in_progress', 'rebuild_in_progress'],
             'operation' => 'recovery', 'resync' => 'recovery = 7.5%'];
-        $this->assertSame([[$entry], json_encode([$entry])], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame([[$entry], json_encode([$entry])], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $mdstat .= "\r\n recovery = 7.5%\r\n recovery = 7.5%\r\n";
 $entries = parseObserve('array');
-PHP, '[$entries, json_encode($entries)]', '')));
+PHP, '[$entries, json_encode($entries)]', ''));
     }
 
     public function testMatcherThrowablesRetainTheirIdentity(): void

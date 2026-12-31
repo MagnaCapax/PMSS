@@ -2,7 +2,6 @@
 /** Verify capture shapes in scripts/lib/runtime/ioping.php without running probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once dirname(__DIR__, 2).'/testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once dirname(__DIR__, 2).'/testing/matcherFixture.php';
@@ -33,7 +32,7 @@ PHP));
     public function testMalformedSampleContainersAndRowsAreSkipped(): void
     {
         $this->assertSame([array_fill(0, 7, []), array_fill(0, 23, [0.125, 3.0])],
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $override = true; $containers = [];
 $invalid = [null, false, true, 1, 1.5, '125', []];
 foreach ($invalid as $captures) $containers[] = pmssIopingSamplesMsFromOutput('time=1 ms');
@@ -46,7 +45,7 @@ foreach ($invalid as $row) {
     $captures = [[1 => '125', 2 => 'us'], $row, [1 => '3', 2 => 'MS']];
     $rows[] = pmssIopingSamplesMsFromOutput('time=1 ms');
 }
-PHP, '[$containers, $rows], JSON_PRESERVE_ZERO_FRACTION')));
+PHP, '[$containers, $rows], JSON_PRESERVE_ZERO_FRACTION'));
     }
 
     public function testUnusableTextCapturesCannotPublishLatency(): void
@@ -86,12 +85,12 @@ PHP);
     public function testNativeCapturesKeepUnitsOrderZeroAndOverflowFallbacks(): void
     {
         $this->assertSame([[0.0, 0.125, 2.5, 500.0, null], [0.125, 0.0, 500.0, 3.0]],
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['0 ms', '125 us', '2.5 MS', '.5 S', str_repeat('9', 400).' s'] as $value) {
     $averages[] = pmssIopingAverageMsFromOutput('min/avg/max/mdev = 0 ms / '.$value.' / 3 ms / 0 ms');
 }
 PHP, '[$averages, pmssIopingSamplesMsFromOutput("time=125 us\\ntime=0 ms\\ntime=.5 S\\n"
-    .\'time=\'.str_repeat(\'9\', 400)." s\\ntime=3 MS")], JSON_PRESERVE_ZERO_FRACTION', '$averages = [];')));
+    .\'time=\'.str_repeat(\'9\', 400)." s\\ntime=3 MS")], JSON_PRESERVE_ZERO_FRACTION', '$averages = [];'));
     }
 
     /** Replace captures after successful native matching; keep status and warning behavior observable. */

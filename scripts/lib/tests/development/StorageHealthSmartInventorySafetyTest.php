@@ -69,7 +69,7 @@ PHP, [], 'Unexpected conversion', '[$rows, $untouched]')[0]);
 
     public function testScalarConversionsAndNullDefaultsKeepCommandsAndPayloads(): void
     {
-        $this->assertSame(array_fill(0, 24, [true, true]), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 24, [true, true]), $this->pmssRunObservationRowsFixture($this->fixtureScript(), <<<'PHP'
 $disks = [['path' => '/fixture/device']];
 foreach ([null, false, true, 0, 1, 1.5, NAN, INF, -INF, '', 'fixture'] as $value) {
     $disks[] = ['path' => '/fixture/device'] + array_fill_keys(['kname', 'model', 'serial', 'rota', 'size'], $value);
@@ -95,7 +95,7 @@ foreach ($disks as $disk) {
     }
     $rows[] = [$entry === $expected, $observed === $events];
 }
-PHP)));
+PHP));
     }
 
     /** Intercept scripts/lib/storageHealth/deviceProbe.php filesystem and probe boundaries. */

@@ -4,7 +4,6 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
-require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../runtime/filesystem.php';
 
 class PrivateTempRemovalStatusSafetyTest extends FunctionObservationTestCase
@@ -25,7 +24,7 @@ PHP)));
 
     public function testMalformedStatusesCannotCertifySuccessfulCleanup(): void
     {
-        $this->assertSame([array_fill(0, 15, [1, $this->events('custom')]), true, 0], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame([array_fill(0, 15, [1, $this->events('custom')]), true, 0], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate('fixture');
 try {
     foreach ([null, false, true, 0.0, 1.5, INF, NAN, '', '0', '23', 'failure', [], [0],
@@ -35,7 +34,7 @@ try {
 } finally {
     \fclose($stream);
 }
-PHP, '[$rows, $live, $position]')));
+PHP, '[$rows, $live, $position]'));
     }
 
     public function testIntegerStatusesKeepTheirValuesAndCommandBytes(): void

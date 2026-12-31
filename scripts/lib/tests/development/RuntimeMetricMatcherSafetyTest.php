@@ -2,7 +2,6 @@
 /** Verify runtime metric matcher failures without commands or host observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
@@ -22,11 +21,11 @@ PHP));
 
     public function testNativeSummaryMatchingKeepsUnitsZeroAndNoMatch(): void
     {
-        $this->assertSame([0.0, 0.125, 2.5, 500.0, null], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame([0.0, 0.125, 2.5, 500.0, null], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['0 ms', '125 us', '2.5 MS', '.5 S', 'invalid'] as $average) {
     $rows[] = pmssIopingAverageMsFromOutput('min/avg/max/mdev = 0 ms / '.$average.' / 3 ms / 0 ms');
 }
-PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
+PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION'));
     }
 
     public function testFailedIopingExtractionCannotPublishPartialSamples(): void

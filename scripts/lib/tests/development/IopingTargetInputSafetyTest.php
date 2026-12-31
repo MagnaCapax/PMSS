@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
-require_once __DIR__.'/../../testing/booleanFixture.php';
 
 class IopingTargetInputSafetyTest extends InputObservationTestCase
 {
@@ -35,7 +34,7 @@ PHP));
     {
         $events = array_merge(...array_fill(0, 3, ['lookup', 'quote', 'lookup', 'replace']));
         $this->assertSame([array_fill(0, 100, [[null, null, null], $events]), 0, true],
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $GLOBALS['flock'] = $GLOBALS['replacementFailed'] = true;
 $stream = \fopen('php://memory', 'w+');
 $text = \pmssTestingStringableValue('', new \RuntimeException('unexpected lock conversion'));
@@ -52,7 +51,7 @@ foreach (['/', '/0', '/fixture/data', './-name', "/fixture/space 'path"] as $tar
 }
 $observation = [$rows, \ftell($stream), \is_resource($stream)];
 \fclose($stream);
-PHP, '$observation')));
+PHP, '$observation'));
     }
 
     public function testMissingFlockDoesNotNeedLockNameReplacement(): void

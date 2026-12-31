@@ -35,11 +35,13 @@ checks, warning policy and test names remain intact. Eight local fault matrices
 are removed; runtime LOC and behavior concepts deltas are zero, test PHP delta
 is -20. Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
 
-Use `testing/booleanFixture.php`'s `pmssTestingJsonReportSource()` for isolated
-scenarios with caller-specific initializers and JSON report expressions. Its
-initializer, scenario and report run in child top-level scope, preserving shim
-globals and caller-selected JSON flags. Keep preceding setup outside the envelope
-and expected outcomes in the calling suite.
+Suites using `TextContainerEvidenceTestTrait` execute isolated reports through
+`pmssRunObservationRowsFixture($setup, $scenario, $arguments, $initial)`; the
+last two arguments default to `$rows` and `$rows = [];`. Other fixture bases
+can assemble reports with `testing/booleanFixture.php`'s `pmssTestingJsonReportSource()`.
+Initializers, scenarios and report expressions run in child top-level scope,
+preserving shim globals and caller-selected JSON flags. Keep preceding setup
+outside the envelope and expected outcomes in the calling suite.
 Keep resource observations and cleanup in the scenario, before the final report.
 Move an initializer ahead of setup only when that setup neither observes nor
 modifies the accumulator.

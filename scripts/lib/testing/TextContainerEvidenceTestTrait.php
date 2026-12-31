@@ -4,13 +4,15 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/FunctionObservationTestCase.php';
 require_once __DIR__.'/TextContainerTestCase.php';
+require_once __DIR__.'/booleanFixture.php';
 
 trait TextContainerEvidenceTestTrait
 {
-    /** Execute caller-owned scenarios at child top level, preserving JSON decoding and stderr policy. */
-    protected function pmssRunObservationRowsFixture(string $setup, string $scenario): array
+    /** Keep scenarios, initializers and report expressions at child top level, with strict JSON/exit checks. */
+    protected function pmssRunObservationRowsFixture(string $setup, string $scenario,
+        string $arguments = '$rows', string $initial = '$rows = [];'): array
     {
-        return $this->pmssRunInlinePhpJson($setup.FunctionObservationTestCase::pmssObservationRowsSource($scenario));
+        return $this->pmssRunInlinePhpJson($setup.\pmssTestingJsonReportSource($scenario, $arguments, $initial));
     }
 
     /** Require the caller's predicate before non-consumption, ownership and conversion-hook checks. */
