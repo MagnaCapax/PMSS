@@ -2,10 +2,9 @@
 /** Verify restart audit completion and cleanup using memory streams without account operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RestartUserLogCloseSafetyTest extends InputObservationTestCase
+class RestartUserLogCloseSafetyTest extends CaseRowsTestCase
 {
     /** Lock refusal skips output; flush refusal cannot certify a completed audit record. */
     public function testMalformedLockAndFlushResultsCannotReportSuccess(): void
@@ -62,12 +61,10 @@ PHP));
             foreach ([false, true] as $closed) $expected[] = [false, true, false, array_merge($prefix, ['close'])];
         }
         $this->assertSame($expected,
-            array_map(static function ($row) { return array_slice($row, 0, 4); }, $this->pmssRunInlinePhpJson(
-                $this->fixture().'$phases = '.var_export($phases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($phases as $phase) {
-    foreach ([false, true] as $closed) $rows[] = auditObserve($closed, true, $phase);
-}
-PHP))));
+            array_map(static function ($row) { return array_slice($row, 0, 4); }, $this->pmssRunCaseRowsFixture(
+                $this->fixture(), $phases, <<<'PHP'
+    foreach ([false, true] as $closed) $rows[] = auditObserve($closed, true, $case);
+PHP)));
     }
 
     /** Original throwables propagate; close throwables retain PHP's normal finally precedence. */

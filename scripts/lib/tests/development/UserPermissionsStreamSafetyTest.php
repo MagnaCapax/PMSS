@@ -2,12 +2,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/processFailureFixture.php';
 
 /** Isolate metadata inspection and mutation; no account files or permissions change. */
-class UserPermissionsStreamSafetyTest extends InputObservationTestCase
+class UserPermissionsStreamSafetyTest extends CaseRowsTestCase
 {
     public function testOpenedMetadataRepairsCloseStreamsAcrossEveryInspectionBoundary(): void
     {
@@ -33,16 +32,16 @@ function pmssUserPermissionsFailed($command) { $GLOBALS['events'][] = ['failed']
 PHP
             .\pmssTestingMemoryStreamCloseSource()
             , ['caseFailures']);
-        $observe = FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ($inputs as $repair => $cases) {
+        $observe = <<<'PHP'
+foreach ($cases as $repair => $repairCases) {
     $operation = __NAMESPACE__.'\\'.($repair === 'mode' ? 'pmssUserPermissionsOpenedModeSet' : 'pmssUserPermissionsOpenedGroupSet');
     $arguments = ['fixtur01', '/home/fixtur01', '/fixture/state', $repair === 'mode' ? 0640 : 'fixture-group', 7];
 PHP
-            .\pmssTestingProcessFailuresSource('$cases', <<<'PHP'
+            .\pmssTestingProcessFailuresSource('$repairCases', <<<'PHP'
             [$result, $caught, $live] = \pmssTestingStreamOperationCapture($operation, $GLOBALS['handles'], $arguments);
             $rows[] = [$phase === null ? $result : $caught === $failure, !$live, $GLOBALS['events']];
 PHP
-            )."\n}");
+            )."\n}";
         $inputs = $expected = [];
         foreach (['mode', 'group'] as $repair) {
             $action = $repair === 'mode' ? 'chmod' : 'chgrp';
@@ -67,6 +66,6 @@ PHP
                 $expected[] = [$case === 'success', true, $trace];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($script.'$inputs = '.var_export($inputs, true).';'.$observe));
+        $this->assertSame($expected, $this->pmssRunObservationCasesFixture($script, $inputs, $observe));
     }
 }

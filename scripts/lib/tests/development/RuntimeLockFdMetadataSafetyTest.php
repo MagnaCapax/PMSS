@@ -2,10 +2,9 @@
 /** Verify lock descriptor identity metadata before exporting child closures. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
-class RuntimeLockFdMetadataSafetyTest extends InputObservationTestCase
+class RuntimeLockFdMetadataSafetyTest extends CaseRowsTestCase
 {
     public function testMalformedHandleMetadataClearsStaleClosuresBeforeScanning(): void
     {
@@ -31,15 +30,14 @@ PHP)));
             array_push($expected, ...array_fill(0, 6, [null, true,
                 array_slice($phases, 0, $index + 1), '41', true]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .'$phases = '.var_export($phases, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationCasesFixture($this->fixture(), $phases, <<<'PHP'
 $GLOBALS['handleStat'] = ['dev' => 7, 'ino' => 19];
 $GLOBALS['candidateStat'] = ['dev' => 7, 'ino' => 20];
 $GLOBALS['entries'] = ['9', '5', '3', '03'];
 try {
-    foreach ($phases as $index => $phase)
+    foreach ($cases as $index => $phase)
     foreach (\pmssTestingFaultPairs('probe fault', 'pending probe fault') as [$failure, $pending]) {
-        $GLOBALS['faults'] = [$phase => $failure] + array_fill_keys(array_slice($phases, $index + 1), $pending);
+        $GLOBALS['faults'] = [$phase => $failure] + array_fill_keys(array_slice($cases, $index + 1), $pending);
         putenv('PMSS_UPDATE_LOCK_FDS=41');
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssLockHandleExportChildCloseFds', [$GLOBALS['stream']]);
         $rows[] = [$result, $caught === $failure, $events, getenv('PMSS_UPDATE_LOCK_FDS'), is_resource($GLOBALS['stream'])];
@@ -47,7 +45,7 @@ try {
 } finally {
     \fclose($GLOBALS['stream']);
 }
-PHP)));
+PHP));
     }
 
     public function testMalformedDescriptorsCannotSelectClosuresOrHideLaterMatches(): void

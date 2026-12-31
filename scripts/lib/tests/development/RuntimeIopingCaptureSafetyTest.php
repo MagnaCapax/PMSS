@@ -22,13 +22,12 @@ PHP));
 
     public function testMalformedSummaryFieldsCannotBecomeZeroLatency(): void
     {
-        $this->assertSame(array_fill(0, 14, null), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-$override = true;
-foreach (\pmssTestingFieldMutations([1 => '1', 2 => 'ms'], [1, 2],
-    [null, false, true, 0, 1.5, [], ['1']]) as [, $captures]) {
+        $this->assertSame(array_fill(0, 14, null), $this->pmssRunObservationCasesFixture($this->fixture().'$override = true;',
+            [null, false, true, 0, 1.5, [], ['1']], <<<'PHP'
+foreach (\pmssTestingFieldMutations([1 => '1', 2 => 'ms'], [1, 2], $cases) as [, $captures]) {
     $rows[] = pmssIopingAverageMsFromOutput('min/avg/max/mdev = 0 ms / 1 ms / 2 ms / 0 ms');
 }
-PHP)));
+PHP));
     }
 
     public function testMalformedSampleContainersAndRowsAreSkipped(): void

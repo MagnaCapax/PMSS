@@ -24,13 +24,12 @@ PHP)));
 
     public function testMalformedMagnitudeAndUnitFieldsCannotBecomeSizes(): void
     {
-        $this->assertSame(array_fill(0, 18, null), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
-$override = true;
-foreach (\pmssTestingFieldMutations([1 => '1', 2 => 'M'], [1, 2],
-    [null, false, true, 0, 1, 1.5, [], ['1'], ['unit' => 'M']]) as [, $captures]) {
+        $this->assertSame(array_fill(0, 18, null), $this->pmssRunObservationCasesFixture($this->fixture().'$override = true;',
+            [null, false, true, 0, 1, 1.5, [], ['1'], ['unit' => 'M']], <<<'PHP'
+foreach (\pmssTestingFieldMutations([1 => '1', 2 => 'M'], [1, 2], $cases) as [, $captures]) {
     $rows[] = pmssParseSizeToBytes('1M');
 }
-PHP)));
+PHP));
     }
 
     public function testCaptureContainersAreNeverConvertedOrConsumed(): void
