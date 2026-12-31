@@ -78,8 +78,8 @@ PHP)));
     public function testIncompleteCleanupPreventsPendingParsingFaults(): void
     {
         $this->assertSame(array_fill(0, 54, $this->expected('fio failed')),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([false, null, 0, 1, '1', 'true', [], [true], new \stdClass()] as $removed) {
+            $this->pmssRunObservationCasesFixture($this->fixture(), [false, null, 0, 1, '1', 'true', [], [true]], <<<'PHP'
+foreach (array_merge($cases, [new \stdClass()]) as $removed) {
     foreach ([$valid, '{', false] as $payload) {
         // Failed or unknown removal evidence must win even when later parsers would throw.
         foreach (caseKinds(['trim' => 'normalization fault', 'decode' => 'decoding fault']) as $kind) {
@@ -87,7 +87,7 @@ foreach ([false, null, 0, 1, '1', 'true', [], [true], new \stdClass()] as $remov
         }
     }
 }
-PHP)));
+PHP));
     }
 
     public function testFailedStatusesPreventPendingParsingFaultsAfterCleanup(): void

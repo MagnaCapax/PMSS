@@ -55,8 +55,8 @@ PHP));
         foreach ([18, 6, 2] as $index => $count) {
             $expected = array_merge($expected, array_fill(0, $count, [null, true, array_slice($events, 0, $index + 1)]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['read', 'canonical', 'match'] as $phase) foreach (caseKinds([$phase => 'observation fault']) as $kind) {
+        $this->assertSame($expected, $this->pmssRunObservationCasesFixture($this->fixture(), ['read', 'canonical', 'match'], <<<'PHP'
+foreach ($cases as $phase) foreach (caseKinds([$phase => 'observation fault']) as $kind) {
     $original = $GLOBALS['faults'][$phase];
     $pending = [null, new \RuntimeException('pending fault'), new \Error('pending fault')];
     // Arm later boundaries independently, including mixed throwable families.
@@ -67,7 +67,7 @@ foreach (['read', 'canonical', 'match'] as $phase) foreach (caseKinds([$phase =>
         $rows[] = [$result, $caught === $original, $events];
     }
 }
-PHP)));
+PHP));
     }
 
     public function testRejectedObservationsStopBeforePendingLaterFaults(): void

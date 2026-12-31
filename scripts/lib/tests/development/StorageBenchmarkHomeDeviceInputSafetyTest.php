@@ -39,23 +39,20 @@ PHP
             array_push($expected, ...array_fill(0, 6,
                 [array_replace(self::REFUSED_DEVICE, ['device' => $mountDevice]), []]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([null, '/dev/fixture'] as $mountDevice) {
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixtureScript(), [null, '/dev/fixture'], <<<'PHP'
     foreach (["\0", "\0/fixture/sys", "/fixture/sys\0", "/fixture/\0sys",
         "/fixture/sys\0suffix", " \0/fixture/sys\0\n"] as $root) {
-        $rows[] = $resolve(['/home', $mountDevice, $root]);
+        $rows[] = $resolve(['/home', $case, $root]);
     }
-}
-PHP)));
+PHP));
     }
 
     public function testNulTargetsAreRefusedBeforeShellQuoting(): void
     {
-        $this->assertSame(array_fill(0, 6, [self::REFUSED_DEVICE, []]), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (["\0", "\0/home", "/home\0", "/ho\0me", "/home\0suffix", " \0/home\0\n"] as $target) {
-    $rows[] = $resolve([$target, null, '/fixture/sys']);
-}
-PHP)));
+        $this->assertSame(array_fill(0, 6, [self::REFUSED_DEVICE, []]), $this->pmssRunCaseRowsFixture($this->fixtureScript(),
+            ["\0", "\0/home", "/home\0", "/ho\0me", "/home\0suffix", " \0/home\0\n"], <<<'PHP'
+    $rows[] = $resolve([$case, null, '/fixture/sys']);
+PHP));
     }
 
     public function testValidPathsKeepProbeOrderAndExplicitDeviceIgnoresTarget(): void
@@ -71,14 +68,12 @@ PHP)));
             }
             $expected[] = [$result, $events];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([["/fixture/home's data", null, '/fixture/sys///'],
-    ["/unused\0target", '/dev/fixture', '/fixture/sys'],
-    ['', '/dev/fixture', ''], ['/home', '/dev/fixture', 'relative/sys'],
-    ['-a', '/dev/fixture', '/fixture/sys'], ['--help', '/dev/fixture', '/fixture/sys']] as $args) {
-    $rows[] = $resolve($args);
-}
-PHP)));
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixtureScript(), [["/fixture/home's data", null, '/fixture/sys///'],
+            ["/unused\0target", '/dev/fixture', '/fixture/sys'],
+            ['', '/dev/fixture', ''], ['/home', '/dev/fixture', 'relative/sys'],
+            ['-a', '/dev/fixture', '/fixture/sys'], ['--help', '/dev/fixture', '/fixture/sys']], <<<'PHP'
+    $rows[] = $resolve($case);
+PHP));
     }
 
     public function testEmptyDiscoveryTargetCannotLaunchDf(): void
@@ -92,12 +87,10 @@ PHP));
     public function testOptionShapedDiscoveryTargetsCannotLaunchDf(): void
     {
         $this->assertSame(array_fill(0, 10, [self::REFUSED_DEVICE, []]),
-            $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['-', '--', '-a', '--all', '--help', '--version', '--output=source', '-t',
-    '--type=ext4', '-fixture mount'] as $target) {
-    $rows[] = $resolve([$target, null, '/fixture/sys']);
-}
-PHP)));
+            $this->pmssRunCaseRowsFixture($this->fixtureScript(), ['-', '--', '-a', '--all', '--help', '--version', '--output=source', '-t',
+                '--type=ext4', '-fixture mount'], <<<'PHP'
+    $rows[] = $resolve([$case, null, '/fixture/sys']);
+PHP));
     }
 
     public function testRelativeDiscoveryPathsKeepCommandBytes(): void

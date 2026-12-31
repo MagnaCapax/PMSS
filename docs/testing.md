@@ -279,6 +279,12 @@ Runtime LOC and behavior concepts deltas: 0; test PHP delta: -10;
 duplicated execution wrappers: -5. Devbox checks changed-file PHP syntax;
 execution stays on the testing VM/CI.
 
+Five benchmark, home-array and IOPS-tail suites reuse the case-row runners at eight
+more execution sites. Cases, assertions, test names and fault traversal stay local;
+the fio object case is still constructed in the child. Runtime LOC and behavior
+concepts deltas: 0; test PHP delta: -8; local execution assemblies: -8. Devbox checks
+changed-file PHP syntax; execution stays on the testing VM/CI.
+
 Eight more reader, directory, process-scan, cleanup and benchmark suites share
 the case-row assembler for ten exported case loops. Top-level destructuring keeps
 shim globals intact; catalogs, assertions, nested fault loops and resource cleanup

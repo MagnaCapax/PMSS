@@ -78,12 +78,11 @@ PHP));
     public function testCaptureThrowablesPropagateUnchanged(): void
     {
         $this->assertSame(array_fill(0, 4, [true, [['fixture command', 30]]]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (operationFaultArgumentRows(['capture' => 'capture fault'], __NAMESPACE__.'\\storageBenchmarkCommandFieldRead',
-    [['fixture command', false], ['fixture command', true]]) as [, $sameFault, $events]) {
+            $this->pmssRunObservationCasesFixture($this->fixture(), [['fixture command', false], ['fixture command', true]], <<<'PHP'
+foreach (operationFaultArgumentRows(['capture' => 'capture fault'], __NAMESPACE__.'\\storageBenchmarkCommandFieldRead', $cases) as [, $sameFault, $events]) {
     $rows[] = [$sameFault, $events];
 }
-PHP)));
+PHP));
     }
 
     /** Intercept scripts/lib/storageBenchmark.php captures and load its device-size consumer. */

@@ -66,8 +66,8 @@ PHP));
             $events[] = 'close';
             array_push($expected, [null, true, $events, 0], [null, true, $events, 0]);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([-1, false, '0'] as $status) {
+        $this->assertSame($expected, $this->pmssRunObservationCasesFixture($this->fixture(), [-1, false, '0'], <<<'PHP'
+foreach ($cases as $status) {
     $GLOBALS['opened'] = ['size' => PHP_INT_MAX];
     $GLOBALS['seekStatus'] = $status;
     $rows[] = runTail();
@@ -80,7 +80,7 @@ foreach (['seek', 'read', 'close'] as $phase) {
         $rows[] = runTail([$phase => $failure], $failure);
     }
 }
-PHP)));
+PHP));
     }
 
     /** Intercept acquisition and metadata; native I/O touches private memory streams only. */
