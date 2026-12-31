@@ -683,6 +683,14 @@ caller-selected failure status and successful captures retain their behavior.
 streams; tests run on the testing machine, with changed-file PHP syntax checks
 on the devbox. No live command or dry-run execution is performed here.
 
+`RuntimeCommandPipeRefusalSafetyTest` pairs refused EOF, readiness, selection,
+read and clock observations with pending exceptions/errors at later boundaries.
+It checks exact first-fault identity, event prefixes, retained binary bytes,
+tail limits, diagnostics, mirroring and caller ownership, then repeats capture
+on the same memory streams without faults. Valid controls reach the pending
+faults. Runtime behavior is unchanged; runtime LOC and concepts deltas are 0.
+Devbox verification checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
 Timeout cleanup in `runtime/commandTimeout.php` rechecks process-handle lifetime
 after status and group-signal callbacks and before polling or child fallback.
 Retired handles skip later native process calls and use the existing unavailable
