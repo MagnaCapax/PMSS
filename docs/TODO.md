@@ -30,6 +30,20 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   uncertainty stop applies. Runtime LOC delta 0; concepts delta 0; consolidation
   remains unmet. Only this audit changed; whitespace review applies, and tests
   remain on the testing VM/CI. Cooling and protected harness files are untouched.
+  A 2026-12-31 follow-up inventoried 5,838 tracked paths and compared five-line
+  windows across 4,076 sources, including bundled code. A focused four-line pass
+  covered 2,671 sources outside selected bundled and harness trees; named-function
+  comparisons covered 2,600 PHP files, and a 45-token pass covered 1,084 runtime PHP files.
+  Embedded fixture functions were compared separately. Matches do not establish
+  interchangeable behavior: restart-log fixtures retain different registration,
+  retirement and byte-capture observations; recursive iterators copy fixtures,
+  inspect ownership or validate manifests. The three facade fallbacks retain
+  [ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md)'s delivery
+  prerequisite. `CaseRowsTestCase` has 135 direct development-test references,
+  exceeding the lane's 100-file selection limit for shared-base changes.
+  No safe, substantial consolidation was established; the uncertainty stop
+  applies. Runtime LOC and concepts deltas: 0; consolidation remains unmet.
+  Only this audit changed; whitespace review applies, with tests left to CI/the VM.
 
 - [ ] Establish a concrete concept reduction before consolidating presentation data.
   The 2026-12-20 mode-3 devbox review surveyed tracked runtime sizes beyond recent
