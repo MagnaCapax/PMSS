@@ -64,7 +64,7 @@ PHP)));
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (responses() as $response) foreach (['first', 'second'] as $stop) {
-    foreach ([new \RuntimeException('consumer fault'), new \Error('consumer fault')] as $failure) {
+    foreach (\pmssTestingFaults('consumer fault') as $failure) {
         [$result, $caught, $events] = operationCaptureObserve(static function () use ($stop, $failure) {
             foreach (sequence() as $name => $result) {
                 if ($name === $stop) throw $failure;
@@ -81,7 +81,7 @@ PHP)));
     {
         $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (responses() as $response) foreach ([false, true] as $advance) {
-    foreach ([new \RuntimeException('suspended fault'), new \Error('suspended fault')] as $failure) {
+    foreach (\pmssTestingFaults('suspended fault') as $failure) {
         $GLOBALS['events'] = [];
         $sequence = sequence();
         $sequence->current();
@@ -103,7 +103,7 @@ PHP)));
 $names = ['first', 'second', 'third'];
 foreach (responses() as $response) foreach ($names as $index => $stop) {
     foreach (['run', 'append'] as $phase) {
-        foreach ([new \RuntimeException('producer fault'), new \Error('producer fault')] as $failure) {
+        foreach (\pmssTestingFaults('producer fault') as $failure) {
             $GLOBALS['events'] = []; $GLOBALS['faults'] = [$phase.':'.$stop => $failure];
             $sequence = sequence(); $seen = [];
             try {
@@ -128,7 +128,7 @@ PHP)));
     private function fixture(): string
     {
         return $this->pmssObservationFixture('BenchmarkJobLifetimeFixture', 'scripts/lib/storageBenchmark/jobs.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';'.<<<'PHP'
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageBenchmark.php'), true).';require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function storageBenchmarkAppendJsonLine($path, $entry) { observe(['append', $entry['test']], null, 'append:'.$entry['test']); }
 function responses() { return [['ok' => true, 'result' => []], ['ok' => false, 'error' => 'fixture failure']]; }
 function sequence($names = ['first', 'second', 'third']) {

@@ -23,7 +23,7 @@ class LogReaderLifetimeSafetyTest extends CaseRowsTestCase
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     [$payload, $retire] = $case;
-    foreach ([null, new \RuntimeException('retired'), new \Error('retired')] as $failure) {
+    foreach (\pmssTestingFaults('retired', true) as $failure) {
         $rows[] = readerObserve(['payload' => $payload, 'retire' => $retire, 'failure' => $failure]);
     }
 PHP));
@@ -90,7 +90,7 @@ PHP)));
     /** Intercept scripts/lib/log/jsonFiles.php without opening a host file or launching a command. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('LogReaderLifetimeFixture', 'scripts/lib/log/jsonFiles.php', <<<'PHP'
+        return $this->pmssObservationFixture('LogReaderLifetimeFixture', 'scripts/lib/log/jsonFiles.php', 'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function pmssLogWritePathIsSafe($path) { return true; }
 function pmssRegularFilePathIsReadable($path) { return true; }
 function pmssRegularFileOpenVerified($path) {

@@ -53,7 +53,7 @@ PHP));
             $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $matchResult = false;
 $rows = [];
-foreach ([null, new \RuntimeException('pending extraction'), new \Error('pending extraction')] as $pending) {
+foreach (\pmssTestingFaults('pending extraction', true) as $pending) {
     // Early refusals and bare durations must not reach an extraction that would throw.
     $GLOBALS['faults'] = ['extract' => $pending];
     $calls = 0;
@@ -83,7 +83,7 @@ PHP);
     {
         return $this->pmssObservationLibraryFixture('RuntimeMetricExtractionFixture', 'scripts/lib/runtime/ioping.php',
             \pmssTestingMatcherEvidenceSource('$GLOBALS[\'captureMode\']', '$GLOBALS[\'matchResult\']',
-                '++$GLOBALS[\'calls\']; fault(\'extract\');', true).<<<'PHP'
+                '++$GLOBALS[\'calls\']; fault(\'extract\');', true).'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 $matchResult = 'native';
 $captureMode = 'partial';
 $calls = 0;

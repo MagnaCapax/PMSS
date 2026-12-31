@@ -49,7 +49,7 @@ PHP)));
     {
         $this->assertSame([], $this->mirrorObservations(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach ([[2, 'write'], [1, 'flush'], [2, 'flush']] as [$slot, $phase]) {
-    foreach ([new \RuntimeException('mirror fault'), new \Error('mirror fault')] as $fault) {
+    foreach (\pmssTestingFaults('mirror fault') as $fault) {
         if (!check($slot, $phase, true, false, $fault, false)) $rows[] = [$slot, $phase];
     }
 }
@@ -68,7 +68,7 @@ PHP)));
     private function mirrorObservations(string $script): array
     {
         return $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('CommandMirrorFixture', 'scripts/lib/runtime/commandPipes.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';'.<<<'PHP'
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/outputFixture.php'), true).';require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function pmssStreamHandleIsOpen($handle) {
     // Virtual retirement leaves the test process's real standard streams untouched.
     return ($handle === STDOUT || $handle === STDERR) ? $GLOBALS['sinkLive'] : \pmssStreamHandleIsOpen($handle);

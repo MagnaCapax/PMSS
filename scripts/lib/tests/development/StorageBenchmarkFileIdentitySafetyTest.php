@@ -13,7 +13,7 @@ class StorageBenchmarkFileIdentitySafetyTest extends CaseRowsTestCase
     private function fixture(): string
     {
         return $this->pmssInputObservationFixture('BenchmarkFileIdentityFixture', 'scripts/lib/storageBenchmark/file.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function fopen($path, $mode) {
     observe(['open', $path, $mode], null, 'open');
     return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate();
@@ -66,7 +66,7 @@ $valid = ['dev' => 7, 'ino' => 19];
 foreach (\pmssTestingFieldMutations($valid, ['dev', 'ino'],
     [null, false, true, '7', 7.0, [], new \stdClass()]) as [, $malformed]) {
     foreach ([[$valid, $malformed], [$malformed, $valid]] as [$identity, $current]) {
-        foreach ([null, new \RuntimeException('pending mutation'), new \Error('pending mutation')] as $pending) {
+        foreach (\pmssTestingFaults('pending mutation', true) as $pending) {
             // Corrupt metadata must stop before comparison even when both later callbacks would throw.
             $GLOBALS['faults'] = ['compare' => $pending, 'unlink' => $pending];
             $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup', ['/fixture/reserved.dat', $identity]);
@@ -81,7 +81,7 @@ PHP)));
     {
         $this->assertSame(array_fill(0, 8, [[null, false], []]), $this->pmssRunCaseRowsFixture(
             $this->fixture(), ['', "\0", "/fixture/\0reserved.dat", "/fixture/reserved.dat\0"], <<<'PHP'
-foreach ([new \RuntimeException('pending I/O'), new \Error('pending I/O')] as $pending) {
+foreach (\pmssTestingFaults('pending I/O') as $pending) {
     $GLOBALS['faults'] = array_fill_keys(['open', 'inspect', 'close', 'clear', 'current', 'compare', 'unlink'], $pending);
     $rows[] = operationObserve(static function () use ($case) {
         return [storageBenchmarkFileReserve($case), storageBenchmarkFileCleanup($case, ['dev' => 7, 'ino' => 19])];

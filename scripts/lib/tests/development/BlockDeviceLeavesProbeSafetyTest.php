@@ -64,7 +64,7 @@ PHP
             array_push($expected, ...array_fill(0, 2, [true, $this->prefix($phase)]));
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), ['directory', 'partition', 'parent'], <<<'PHP'
-    foreach ([new \RuntimeException('probe'), new \Error('probe')] as $failure) {
+    foreach (\pmssTestingFaults('probe') as $failure) {
         [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\walkObserve', [$case, true, false, $failure]);
         $rows[] = [$caught === $failure, $GLOBALS['events']];
     }
@@ -82,7 +82,7 @@ PHP
             array_push($expected, ...array_fill(0, 2, [null, true, $events]));
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), ['directory', 'partition', 'parent'], <<<'PHP'
-    foreach ([new \RuntimeException('branch'), new \Error('branch')] as $failure) {
+    foreach (\pmssTestingFaults('branch') as $failure) {
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\walkObserve', [$case, true, true, $failure]);
         $rows[] = [$result, $caught === $failure, $GLOBALS['events']];
     }
@@ -108,7 +108,7 @@ PHP
     private function fixture(): string
     {
         return $this->pmssInputObservationFixture('BlockDeviceLeavesProbeFixture',
-            'scripts/lib/blockDeviceLeaves.php', <<<'PHP'
+            'scripts/lib/blockDeviceLeaves.php', 'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function is_dir($path) {
     $phase = $path === '/fixture/sys/sda1' ? 'directory' : ($path === '/fixture/sys/sda' ? 'parent' : 'other');
     return observe(['dir', $path], $GLOBALS['phase'] === $phase ? $GLOBALS['value'] : true, $phase);

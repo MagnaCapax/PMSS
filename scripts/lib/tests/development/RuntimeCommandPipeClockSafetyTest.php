@@ -61,7 +61,7 @@ PHP)));
     {
         $this->assertSame(array_fill(0, 2, [null, true, 2, array_merge(self::PREFIX, ['clock']), "out\0bytes\n", "err\0bytes\n"]),
             $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([new \RuntimeException('clock fault'), new \Error('clock fault')] as $fault) {
+foreach (\pmssTestingFaults('clock fault') as $fault) {
     $rows[] = clockObserve(100.0, 100.0, 10, 0, true, 'stream failed', $fault);
 }
 PHP)));
@@ -70,7 +70,7 @@ PHP)));
     /** Inline scripts/lib/runtime/commandPipes.php beside memory-only acquisition and clock shims. */
     private function fixture(): string
     {
-        return $this->pmssCommandPipeFixture('CommandPipeClockFixture', <<<'PHP'
+        return $this->pmssCommandPipeFixture('CommandPipeClockFixture', 'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function feof($stream) { observe(['eof', array_search($stream, $GLOBALS['pipes'], true)], null, 'eof'); return $GLOBALS['done']; }
 function stream_select(&$read, &$write, &$except, $seconds, $microseconds) {
     if (++$GLOBALS['polls'] > 1) throw new \RuntimeException('unexpected extra poll');

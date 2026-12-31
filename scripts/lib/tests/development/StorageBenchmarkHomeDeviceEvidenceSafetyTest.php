@@ -37,7 +37,7 @@ PHP, ['$resolve']));
 foreach (['device' => ['canonical', 'size', 'rotational', 'directory', 'array_state', 'level', 'degraded', 'exists'],
     'directory' => ['array_state', 'level', 'degraded', 'exists']] as $phase => $later) {
     foreach (array_merge([null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers, [false]) as $value) {
-        foreach ([new \RuntimeException('pending probe fault'), new \Error('pending probe fault')] as $pending) {
+        foreach (\pmssTestingFaults('pending probe fault') as $pending) {
             $GLOBALS['probes'] = array_replace(['device' => true, 'directory' => true, 'exists' => false], [$phase => $value]);
             // A plain disk remains successful when the directory probe returns native false.
             $GLOBALS['faults'] = array_fill_keys($later, $pending);
@@ -91,7 +91,7 @@ PHP));
     private function fixtureScript(): string
     {
         return $this->pmssInputObservationFixture('BenchmarkHomeDeviceEvidenceFixture',
-            'scripts/lib/storageBenchmark.php', <<<'PHP'
+            'scripts/lib/storageBenchmark.php', 'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['metadata'][basename($path)], basename($path)); }
 function is_dir($path) { return observe(['directory', $path], $GLOBALS['probes']['directory'], 'directory'); }
 function file_exists($path) { return observe(['exists', $path], $GLOBALS['probes']['exists'], 'exists'); }

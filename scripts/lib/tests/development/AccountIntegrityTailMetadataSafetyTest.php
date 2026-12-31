@@ -2,7 +2,6 @@
 /** Verify account-integrity tail metadata guards without opening host logs. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 class AccountIntegrityTailMetadataSafetyTest extends CaseRowsTestCase
@@ -55,7 +54,7 @@ PHP));
     {
         $this->assertSame(array_fill(0, 2, [null, true, 0, ['link', 'file', 'open', 'stat', 'close'], [], []]),
             $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([new \RuntimeException('close'), new \Error('close')] as $failure) {
+foreach (\pmssTestingFaults('close') as $failure) {
     $rows[] = runTail(['size' => -1], "keep\n", 5, true, $failure);
 }
 PHP)));
@@ -88,7 +87,7 @@ PHP)));
     /** Intercept scripts/lib/accountIntegrity/logs.php; only private memory streams perform native I/O. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('AccountIntegrityTailMetadataFixture', 'scripts/lib/accountIntegrity/logs.php', <<<'PHP'
+        return $this->pmssObservationFixture('AccountIntegrityTailMetadataFixture', 'scripts/lib/accountIntegrity/logs.php', 'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function is_link($path) { return observe('link', false); }
 function is_file($path) { return observe('file', true); }
 function fopen($path, $mode) {

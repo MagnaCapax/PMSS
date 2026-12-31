@@ -14,7 +14,7 @@ final class RuntimeLockDescriptorInputSafetyTest extends CaseRowsTestCase
 $handle = \pmssTestingMemoryStreamCreate();
 try {
     foreach (array_merge($cases, [new \stdClass(), $handle]) as $GLOBALS['directory'])
-    foreach ([null, new \RuntimeException('pending probe fault'), new \Error('pending probe fault')] as $pending) {
+    foreach (\pmssTestingFaults('pending probe fault', true) as $pending) {
         // Refused directory evidence must clear the old export before any later observation.
         $GLOBALS['faults'] = array_fill_keys(['handle', 'scan', '3'], $pending);
         $GLOBALS['events'] = [];
@@ -71,7 +71,7 @@ PHP));
     {
         return $this->pmssObservationFixture('LockDescriptorInputFixture', 'scripts/lib/runtime/lockDescriptors.php',
             'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
-            .<<<'PHP'
+            .'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function is_dir($path) { return observe('directory', $GLOBALS['directory']); }
 function fstat($handle) { return observe('handle', ['dev' => 7, 'ino' => 19]); }
 function pmssDirectoryEntriesRead($path) { return observe('scan', $GLOBALS['entries']); }

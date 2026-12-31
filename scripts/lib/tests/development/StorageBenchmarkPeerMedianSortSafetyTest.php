@@ -53,7 +53,7 @@ PHP));
     {
         $this->assertSame(array_fill(0, 6, [null, true, true, [['sort']]]),
             $this->pmssRunCaseRowsFixture($this->fixture(), ['unchanged', 'sorted', 'truncated'], <<<'PHP'
-    foreach ([new \RuntimeException('sort fault'), new \Error('sort fault')] as $fault) {
+    foreach (\pmssTestingFaults('sort fault') as $fault) {
         $GLOBALS['sortMode'] = $case;
         $GLOBALS['sortStatus'] = true;
         $GLOBALS['faults'] = ['sort' => $fault];
@@ -89,7 +89,7 @@ PHP)));
     private function fixture(): string
     {
         return $this->pmssInputObservationFixture('BenchmarkPeerMedianSortFixture', 'scripts/lib/storageBenchmark/report.php',
-            'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
+            'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function sort(&$values) {
     // Vary mutation independently of status, including a partially completed failed sort.
     if ($GLOBALS['sortMode'] === 'sorted') \sort($values);

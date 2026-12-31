@@ -47,7 +47,7 @@ PHP));
     {
         $this->assertSame(array_fill(0, 21, [null, true, []]), $this->pmssRunCaseRowsFixture(
             $this->fixture(), [[], [null], [true], ['bad', 1, 2], [1, INF], [1, 2, NAN], [1, [], 2]], <<<'PHP'
-    foreach ([null, new \RuntimeException('pending sort'), new \Error('pending sort')] as $pending) {
+    foreach (\pmssTestingFaults('pending sort', true) as $pending) {
         $GLOBALS['faults'] = ['sort' => $pending];
         $rows[] = medianObserve($case, true, 'sorted');
     }
@@ -58,7 +58,7 @@ PHP));
     {
         $this->assertSame(array_fill(0, 6, [null, true, true, [['sort', SORT_NUMERIC]]]),
             $this->pmssRunCaseRowsFixture($this->fixture(), ['unchanged', 'sorted', 'truncated'], <<<'PHP'
-    foreach ([new \RuntimeException('sort fault'), new \Error('sort fault')] as $fault) {
+    foreach (\pmssTestingFaults('sort fault') as $fault) {
         $GLOBALS['sortMode'] = $case;
         $GLOBALS['sortStatus'] = true;
         $GLOBALS['faults'] = ['sort' => $fault];
@@ -74,7 +74,7 @@ PHP));
     /** Intercept only sort; sample validation and median calculation use the real runtime helpers. */
     private function fixture(): string
     {
-        return $this->pmssInputObservationFixture('IopingMedianSortFixture', 'scripts/lib/runtime/ioping.php', <<<'PHP'
+        return $this->pmssInputObservationFixture('IopingMedianSortFixture', 'scripts/lib/runtime/ioping.php', 'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function sort(&$values, $flags) {
     // Model untouched, fully sorted and partially mutated arrays independently of the status.
     if ($GLOBALS['sortMode'] === 'sorted') \sort($values, $flags);

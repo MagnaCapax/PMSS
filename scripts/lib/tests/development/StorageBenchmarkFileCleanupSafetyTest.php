@@ -77,7 +77,7 @@ PHP));
     {
         $this->assertSame(array_fill(0, 36, [true, true, true, true]),
             $this->pmssRunCaseRowsFixture($this->fixture(), [null, 'signals', 'preallocate', 'after-yield'], <<<'PHP'
-foreach ([null, new \RuntimeException('cleanup fault'), new \Error('cleanup fault')] as $cleanupFault) {
+foreach (\pmssTestingFaults('cleanup fault', true) as $cleanupFault) {
     foreach (['owned', 'replacement', 'missing'] as $state) {
         $primary = $case === null ? null : new \RuntimeException('benchmark fault');
         $GLOBALS['faults'] = ['unlink' => $cleanupFault];
@@ -103,7 +103,7 @@ PHP));
     /** Intercept scripts/lib/storageBenchmark/file.php allocation, signals, jobs and removal in memory. */
     private function fixture(): string
     {
-        return $this->pmssObservationLibraryFixture('BenchmarkFileCleanupFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
+        return $this->pmssObservationLibraryFixture('BenchmarkFileCleanupFixture', 'scripts/lib/runtime/filesystem.php', 'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function storageBenchmarkRequireCommandField($command, $label, $digits) { return observe('free', 1000); }
 function random_bytes($length) { return observe('random', str_repeat('a', $length)); }
 function fopen($path, $mode) {

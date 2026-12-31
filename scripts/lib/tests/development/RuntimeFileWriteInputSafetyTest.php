@@ -2,7 +2,6 @@
 /** Verify complete-write path refusals and writer contracts without filesystem writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
@@ -14,7 +13,7 @@ class RuntimeFileWriteInputSafetyTest extends CaseRowsTestCase
 foreach (['', "\0", "\0/fixture/output", "/fixture/out\0put", "/fixture/output\0"] as $path) {
     foreach (['', 'payload'] as $bytes) {
         foreach ([null, $writer] as $callback)
-        foreach ([null, new \RuntimeException('pending writer fault'), new \Error('pending writer fault')] as $pending) {
+        foreach (\pmssTestingFaults('pending writer fault', true) as $pending) {
             // Invalid selectors must refuse before either writer can observe or throw.
             $GLOBALS['faults'] = ['write' => $pending];
             $GLOBALS['result'] = strlen($bytes);
@@ -99,7 +98,7 @@ PHP, '\\PMSS\\Testing\\ProcessFixture\\operationFaultArgumentRows([\'write\' => 
     private function writeFixture(): string
     {
         // Load the actual facade into the interception namespace; its includes stay library-relative.
-        return $this->pmssObservationLibraryFixture('RuntimeFileWriteFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
+        return $this->pmssObservationLibraryFixture('RuntimeFileWriteFixture', 'scripts/lib/runtime/filesystem.php', 'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function file_put_contents($path, $bytes, $flags) { return observe(['native', $path, $bytes, $flags], $GLOBALS['result'], 'write'); }
 $writer = static function ($path, $bytes) {
     return observe(['callback', $path, $bytes, func_num_args()], $GLOBALS['result'], 'write');

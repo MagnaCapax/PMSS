@@ -9,7 +9,7 @@ class ManagedPathVersionInputSafetyTest extends CaseRowsTestCase
     /** Keep every read and publication in memory, retaining the real marker controller. */
     private function fixture(): string
     {
-        return $this->pmssObservationLibraryFixture('ManagedVersionInputFixture', 'scripts/lib/update/managedPath.php', <<<'PHP'
+        return $this->pmssObservationLibraryFixture('ManagedVersionInputFixture', 'scripts/lib/update/managedPath.php', 'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function file_get_contents($path) { return observe(['read', $path], $GLOBALS['contents'], 'read'); }
 function pmssWriteManagedPathFile(...$args) { return observe(['write', $args], $GLOBALS['writeResult'], 'write'); }
 function collect($path, $contents, $writeResult = true, $readFailure = null, $writeFailure = null) {
@@ -67,7 +67,7 @@ PHP));
             [null, [['read', '/fixture/version'], $write('git/main')], [], true]])),
             $this->pmssRunObservationCasesFixture($this->fixture(), $cases, <<<'PHP'
 foreach ($cases as $case) $rows[] = collect(...$case);
-foreach ([new \RuntimeException('fixture'), new \Error('fixture')] as $failure) {
+foreach (\pmssTestingFaults('fixture') as $failure) {
     $rows[] = collect('/fixture/version', 'git/main', true, $failure);
     $rows[] = collect('/fixture/version', 'git/main', true, null, $failure);
 }
