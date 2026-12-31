@@ -2,18 +2,18 @@
 /** Verify log-directory preparation evidence without probing or creating host paths. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 final class LogDirectoryEvidenceSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testNativeOutcomesRetainCreationAndConcurrentRecovery(): void
     {
         foreach ([null, \RuntimeException::class, \Error::class] as $pendingKind)
         $this->assertSame([[true, null, ['segments', 'initial']],
             [true, null, ['segments', 'initial', 'create']],
             [true, null, ['segments', 'initial', 'create', 'recheck']],
-            [false, 'create', ['segments', 'initial', 'create', 'recheck']]], $this->runRows('$pendingKind = '.var_export($pendingKind, true).';'.<<<'PHP'
+            [false, 'create', ['segments', 'initial', 'create', 'recheck']]], $this->pmssRunObservationRowsFixture($this->fixture(), '$pendingKind = '.var_export($pendingKind, true).';'.<<<'PHP'
 foreach ([[true, false, false], [false, true, false], [false, false, true], [false, false, false]] as $signals) {
     $results = array_combine(['initial', 'create', 'recheck'], $signals);
     // A native success must skip every remaining directory observation.
@@ -28,7 +28,7 @@ PHP));
     public function testMalformedEvidenceCannotCertifyPreparation(): void
     {
         $this->assertSame(array_fill(0, 39, [false, 'create', ['segments', 'initial', 'create', 'recheck']]),
-            $this->runRows(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['initial', 'create', 'recheck'] as $phase) {
     foreach ([null, 0, 1, -1, 0.0, 1.0, '', '0', '1', 'true', [], [1], new \stdClass()] as $value) {
         $results = ['initial' => false, 'create' => false, 'recheck' => false];
@@ -42,7 +42,7 @@ PHP));
     public function testNativeRecoveryAfterUnknownEvidenceStillSucceeds(): void
     {
         $this->assertSame([[true, null, ['segments', 'initial', 'create']],
-            [true, null, ['segments', 'initial', 'create', 'recheck']]], $this->runRows(<<<'PHP'
+            [true, null, ['segments', 'initial', 'create', 'recheck']]], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([[1, true, false], [1, '1', true]] as $signals) {
     $results = array_combine(['initial', 'create', 'recheck'], $signals);
     $rows[] = prepareObserve();
@@ -56,7 +56,7 @@ PHP));
         $this->assertSame([[false, 'unsafe', []], [false, 'unsafe', ['segments']], [true, null, []],
             [true, null, ['segments', 'initial', 'create']],
             [['segments', '/fixture/log', true, true, false, true], ['initial', '/fixture/log'],
-                ['create', '/fixture/log', 0700, true]]], $this->runRows('$pendingKind = '.var_export($pendingKind, true).';'.<<<'PHP'
+                ['create', '/fixture/log', 0700, true]]], $this->pmssRunObservationRowsFixture($this->fixture(), '$pendingKind = '.var_export($pendingKind, true).';'.<<<'PHP'
 $pending = $pendingKind === null ? null : new $pendingKind('pending directory fault');
 $faults = array_fill_keys(['segments', 'initial', 'create', 'recheck'], $pending);
 $rows[] = prepareObserve('');
@@ -79,7 +79,7 @@ PHP));
             $events[] = $phase;
             array_push($expected, ...array_fill(0, 6, [null, true, $events, null]));
         }
-        $this->assertSame($expected, $this->runRows(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $phases = ['segments', 'initial', 'create', 'recheck'];
 foreach ($phases as $index => $phase)
 foreach (\pmssTestingFaultPairs('directory observation fault', 'pending directory fault') as [$failure, $pending]) {
@@ -90,12 +90,6 @@ foreach (\pmssTestingFaultPairs('directory observation fault', 'pending director
     $rows[] = [$result, $caught === $failure, $events, $error];
 }
 PHP));
-    }
-
-    /** Reuse the shared child row assembler; each probe is an in-memory observation. */
-    private function runRows(string $scenario): array
-    {
-        return $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource($scenario));
     }
 
     /** Intercept scripts/lib/log/append.php filesystem boundaries and retain error output by reference. */

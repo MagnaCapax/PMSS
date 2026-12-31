@@ -2,15 +2,15 @@
 /** Verify NUL-corrupted storage-history fields cannot replace usable records. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class StorageHealthHistoryNulSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Corrupt identity fields cannot publish new keys, including the RAID array fallback. */
     public function testNulIdentityCannotEnterHistory(): void
     {
-        $this->assertSame([], $this->runRows(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach ([['kind' => 'smart', 'device' => '/fixture/device'], ['kind' => 'raid', 'array' => 'md0']] as $first) {
     $key = $first['kind'].'::'.($first['device'] ?? $first['array']);
     foreach ($first as $field => $text) foreach (\pmssTestingNulInsertions($text) as $value) {
@@ -19,13 +19,13 @@ foreach ([['kind' => 'smart', 'device' => '/fixture/device'], ['kind' => 'raid',
         if ($history !== [$key => $first] || $events !== [['read', '/fixture/history.jsonl']]) $rows[] = $field;
     }
 }
-PHP));
+PHP);
     }
 
     /** Validate decoded strings: JSON permits escaped NULs even in otherwise usable rows. */
     public function testNulMetadataRetainsPriorHistoryAndContinuesTraversal(): void
     {
-        $this->assertSame([], $this->runRows(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 $first = ['kind' => 'smart', 'device' => '/fixture/device'];
 $later = ['kind' => 'raid', 'array' => 'md0'];
 foreach (['timestamp', 'severity', 'kname', 'size', 'model', 'array', 'level', 'state', 'detail', 'operation', 'message'] as $field) {
@@ -38,13 +38,13 @@ foreach (['timestamp', 'severity', 'kname', 'size', 'model', 'array', 'level', '
             'smart::/fixture/device' => $first, 'raid::md0' => $later]) $rows[] = $field;
     }
 }
-PHP));
+PHP);
     }
 
     /** Consumed flags and metric text reject leading, embedded and trailing corruption. */
     public function testNulNestedFieldsCannotReplaceHistory(): void
     {
-        $this->assertSame([], $this->runRows(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach (['smart' => ['flags', 'health'], 'nvme' => ['flags'],
     'fs' => ['flags', 'free_bytes', 'free_percent', 'inode_free_percent']] as $kind => $fields) {
     $first = ['kind' => $kind, 'device' => '/fixture/device'];
@@ -58,13 +58,13 @@ foreach (['smart' => ['flags', 'health'], 'nvme' => ['flags'],
         if (pmssStorageHealthReadLastEntries('/fixture/history.jsonl') !== [$kind.'::/fixture/device' => $last]) $rows[] = 'recovery';
     }
 }
-PHP));
+PHP);
     }
 
     /** Scalar conversions, null defaults, whitespace and encounter order remain intact. */
     public function testNulFreeScalarsRetainExactRecords(): void
     {
-        $this->assertSame([], $this->runRows(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach ([null, '', false, true, 0, 42, 1.5, 'fixture', " \tfixture\r\n", 'väylä'] as $value) {
     foreach (['smart', 'nvme', 'fs'] as $kind) {
         $first = ['kind' => $kind, 'device' => '/fixture/device'];
@@ -79,13 +79,13 @@ foreach ([false, true, 0, 42, 1.5, '', 'fixture'] as $value) {
     $GLOBALS['entries'] = [$entry];
     if (pmssStorageHealthReadLastEntries('/fixture/history.jsonl') !== [(string) $value.'::'.(string) $value => $entry]) $rows[] = 'identity';
 }
-PHP));
+PHP);
     }
 
     /** Unconsumed extension data and ignored containers keep their existing opaque handling. */
     public function testNulExtensionFieldsRemainOpaque(): void
     {
-        $this->assertSame([], $this->runRows(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 foreach (['smart', 'nvme', 'fs', 'raid', 'unknown'] as $kind) {
     $entry = ['kind' => $kind, 'device' => '/fixture/device', 'extension' => "kept\0text",
         'metrics' => ['extension' => "kept\0metric"]];
@@ -96,14 +96,13 @@ foreach (['smart', 'nvme', 'fs', 'raid', 'unknown'] as $kind) {
     $GLOBALS['entries'] = [$entry];
     if (pmssStorageHealthReadLastEntries('/fixture/history.jsonl') !== [$kind.'::/fixture/device' => $entry]) $rows[] = $kind;
 }
-PHP));
+PHP);
     }
 
-    /** Execute scripts/lib/storageHealth/common.php with in-memory JSONL traversal and no host probes. */
-    private function runRows(string $body): array
+    /** Assemble scripts/lib/storageHealth/common.php with in-memory JSONL traversal and no host probes. */
+    private function fixture(): string
     {
-        return $this->pmssRunInlinePhpJson($this->pmssInputObservationFixture('StorageHistoryNulFixture',
-            'scripts/lib/storageHealth/common.php', \PMSS\Testing\ProcessFixture\jsonLineEntriesSource())
-            .FunctionObservationTestCase::pmssObservationRowsSource($body));
+        return $this->pmssInputObservationFixture('StorageHistoryNulFixture',
+            'scripts/lib/storageHealth/common.php', \PMSS\Testing\ProcessFixture\jsonLineEntriesSource());
     }
 }

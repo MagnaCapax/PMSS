@@ -1,5 +1,10 @@
 # Refactoring Guidelines
 
+Five observation suites share row execution through the existing evidence trait.
+Private builders return source; scenarios, assertions and child scope stay local.
+Runtime LOC/concepts: 0; test/support LOC: -6; execution wrappers: -4.
+Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
 Three root-cleanup and two fork-diagnostic suites return fixture source separately
 from execution, replacing five custom execution wrappers with the existing case,
 observation and text-container runners at ten sites. Seven redundant includes are
