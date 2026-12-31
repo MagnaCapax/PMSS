@@ -2,14 +2,14 @@
 /** Verify dd job-result refusal and publication ordering without commands or filesystem writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class StorageBenchmarkDdJobResultSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedResultsStopBeforePublicationOrDisplay(): void
     {
-        $this->assertSame([true, true, true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame([true, true, true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $stream = fopen('php://memory', 'w+');
 $object = new class(new \Error('unexpected offset probe')) extends \PmssTestingOffsetTrap {
     public $conversions = 0;
@@ -40,12 +40,12 @@ foreach (\pmssTestingFaults('pending publication', true) as $pending) {
 $open = is_resource($stream);
 $position = ftell($stream);
 fclose($stream);
-PHP, '[$valid && $object->conversions === 0, $open, $position === 0]', '$valid = true;')));
+PHP, '[$valid && $object->conversions === 0, $open, $position === 0]', '$valid = true;'));
     }
 
     public function testValidResultsKeepPayloadTypesAndPublicationBeforeDisplay(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // Preserve null measurements, integer/float types, failed statuses and extension fields.
 foreach ([[0, 2.5, 0.5], [0, 0, 0], [0, 2, 1], [0, 0.0, 0.0],
     [0, PHP_INT_MAX, PHP_INT_MAX], [0, 1.0e100, 1.0e100], [0, null, null],
@@ -61,12 +61,12 @@ foreach ([[0, 2.5, 0.5], [0, 0, 0], [0, 2, 1], [0, 0.0, 0.0],
         && $events === [['run', '/fixture/data', 2, 0], ['append', '/fixture/log', $entry],
             ['output', '/fixture/data'."\t".($mbps === null ? 'n/a' : number_format($mbps, 2))."\n"]];
 }
-PHP)));
+PHP, '[$valid]', '$valid = true;'));
     }
 
     public function testRunnerAndPublicationThrowablesRetainIdentityWithoutDisplay(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([2097152, 6291457] as $size) foreach (['random', 'run', 'append'] as $phase) {
     if ($phase === 'random' && $size === 2097152) continue;
     foreach (\pmssTestingFaultPairs('job fault', $phase === 'append' ? null : 'pending fault') as [$failure, $pending]) {
@@ -86,12 +86,12 @@ foreach ([2097152, 6291457] as $size) foreach (['random', 'run', 'append'] as $p
         $valid = $valid && $result === null && $caught === $failure && $events === $expected;
     }
 }
-PHP)));
+PHP, '[$valid]', '$valid = true;'));
     }
 
     public function testOffsetBoundsAndSamplingFaultsPrecedeReadsPublicationAndDisplay(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // Below and at the four-MiB margin no sampling is needed; above it both endpoints are legal.
 foreach ([[2097152, null], [6291456, null], [6291457, 4], [7340032, 5], [10485761, 8]] as [$size, $maximum]) {
     foreach ($maximum === null ? [0] : [0, $maximum] as $skip) {
@@ -113,7 +113,7 @@ foreach ([[2097152, null], [6291456, null], [6291457, 4], [7340032, 5], [1048576
         }
     }
 }
-PHP)));
+PHP, '[$valid]', '$valid = true;'));
     }
 
     /** Load scripts/lib/storageBenchmark/jobs.php beside in-memory runner and log observations. */

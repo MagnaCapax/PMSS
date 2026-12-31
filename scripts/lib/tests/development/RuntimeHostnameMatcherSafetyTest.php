@@ -76,10 +76,10 @@ PHP));
     {
         $this->assertSame([[false, []], [false, ['space']], [false, ['space']],
             [true, ['space', 'ipv4']], [false, ['space', 'ipv4']],
-            [true, ['space', 'ipv4', 'shape']]], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode([hostnameObserve(''), hostnameObserve(str_repeat('a', 254)), hostnameObserve("node\n"),
-    hostnameObserve('192.0.2.1'), hostnameObserve('192.0.2.1', false), hostnameObserve()]);
-PHP));
+            [true, ['space', 'ipv4', 'shape']]], $this->pmssRunObservationRowsFixture($this->fixture(), '', <<<'PHP'
+[hostnameObserve(''), hostnameObserve(str_repeat('a', 254)), hostnameObserve("node\n"),
+    hostnameObserve('192.0.2.1'), hostnameObserve('192.0.2.1', false), hostnameObserve()]
+PHP, ''));
     }
 
     public function testObservationThrowablesRetainIdentityAndStopLaterProbes(): void
@@ -88,10 +88,10 @@ PHP));
         foreach ([['space'], ['space', 'ipv4'], ['space', 'ipv4', 'shape']] as $events) {
             foreach ([0, 1] as $kind) $expected[] = [null, true, $events];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(operationFaultRows(array_fill_keys(['space', 'ipv4', 'shape'], 'matcher fault'),
-    __NAMESPACE__.'\\pmssHostnameIsValid', ['node.example.test']));
-PHP));
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), '', <<<'PHP'
+operationFaultRows(array_fill_keys(['space', 'ipv4', 'shape'], 'matcher fault'),
+    __NAMESPACE__.'\\pmssHostnameIsValid', ['node.example.test'])
+PHP, ''));
     }
 
     /** Intercept scripts/lib/runtime/filesystemHost.php with child-local observation shims. */

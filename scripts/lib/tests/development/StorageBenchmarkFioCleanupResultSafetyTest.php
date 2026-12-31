@@ -2,30 +2,30 @@
 /** Verify fio cleanup completion and throwable precedence without file or process acquisition. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
-require_once __DIR__.'/../../testing/booleanFixture.php';
 
 class StorageBenchmarkFioCleanupResultSafetyTest extends StorageBenchmarkFioTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testAllocationFailureStopsBeforeQuotingExecutionAndCleanup(): void
     {
         $this->assertSame([
             [['ok' => false, 'error' => 'unable to allocate fio JSON temp file'], null, ['allocate']],
             [null, true, ['allocate']], [null, true, ['allocate']],
-        ], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        ], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $GLOBALS['allocated'] = null;
 $GLOBALS['quoteCount'] = 0;
 $rows = [fioObserve(true, 0, $valid)];
 foreach (caseKinds(['allocate' => 'allocation fault']) as $type) {
     $rows[] = fioObserve(true, 0, $valid, $GLOBALS['faults']['allocate']);
 }
-PHP)));
+PHP));
     }
 
     public function testEveryQuotingFaultReleasesOutputWithFinallyPrecedence(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // Name, target, mode, both optional block sizes, then output are quoted after acquisition.
 $values = ['fixture', '/fixture/data', 'read', '4k', '4k/100', '/fixture/fio.json'];
 foreach (range(1, 6) as $position) foreach (caseKinds(['quote:'.$position => 'quoting fault']) as $type) {
@@ -45,14 +45,14 @@ foreach (range(1, 6) as $position) foreach (caseKinds(['quote:'.$position => 'qu
             === [null, true, $expected] && $validCases;
     }
 }
-PHP, 'validCases')));
+PHP, '[$validCases]', '$validCases = true;'));
     }
 
     public function testFailedOrMalformedRemovalResultsCannotPublishMeasurements(): void
     {
         $this->assertSame(array_fill(0, 81, [
             ['ok' => false, 'error' => 'fio failed'], null, ['allocate', 'execute', 'read', 'unlink'],
-        ]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        ]), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([false, null, 0, 1, '1', 'true', [], [true], new \stdClass()] as $removed) {
     foreach ([0, 1, 124] as $rc) {
         foreach ([$valid, '{', false] as $payload) {
@@ -60,7 +60,7 @@ foreach ([false, null, 0, 1, '1', 'true', [], [true], new \stdClass()] as $remov
         }
     }
 }
-PHP)));
+PHP));
     }
 
     public function testNativeRemovalSuccessKeepsMetricsAndEarlierFailureShapes(): void
@@ -70,10 +70,10 @@ PHP)));
             ['ok' => false, 'error' => 'fio failed'], ['ok' => false, 'error' => 'invalid fio JSON']] as $result) {
             $expected[] = [$result, null, ['allocate', 'execute', 'read', 'unlink']];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode([fioObserve(true, 0, $valid), fioObserve(true, 1, $valid),
-    fioObserve(true, 0, false), fioObserve(true, 0, '{')]);
-PHP));
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), '', <<<'PHP'
+[fioObserve(true, 0, $valid), fioObserve(true, 1, $valid),
+    fioObserve(true, 0, false), fioObserve(true, 0, '{')]
+PHP, ''));
     }
 
     public function testFalseRemovalCannotSuppressExecutionOrReadThrowables(): void
@@ -83,7 +83,7 @@ PHP));
             $expected = array_merge($expected, array_fill(0, $stage === 'execute' ? 72 : 24, [null, true,
                 $stage === 'execute' ? ['allocate', 'execute', 'unlink'] : ['allocate', 'execute', 'read', 'unlink']]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['execute', 'read'] as $stage) {
     foreach (\pmssTestingFaultPairs('original', $stage === 'execute' ? 'pending read fault' : null) as [$failure, $pending]) {
         // Unknown cleanup evidence must not hide an earlier throwable; execution wins over a pending read fault.
@@ -94,7 +94,7 @@ foreach (['execute', 'read'] as $stage) {
         }
     }
 }
-PHP)));
+PHP));
     }
 
     public function testRemovalThrowablesKeepFinallyPrecedence(): void
@@ -104,7 +104,7 @@ PHP)));
             $expected = array_merge($expected, array_fill(0, $stage === null ? 2 : 4, [null, true,
                 $stage === 'execute' ? ['allocate', 'execute', 'unlink'] : ['allocate', 'execute', 'read', 'unlink']]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([null, 'execute', 'read'] as $stage) {
     // Cross both original throwable families with both cleanup families, including mixed pairs.
     foreach ($stage === null ? [null] : \pmssTestingFaults('original') as $original) {
@@ -114,7 +114,7 @@ foreach ([null, 'execute', 'read'] as $stage) {
         }
     }
 }
-PHP)));
+PHP));
     }
 
     /** Intercept scripts/lib/storageBenchmark/fio.php lifetime operations; native unlink never runs. */

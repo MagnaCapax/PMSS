@@ -27,7 +27,7 @@ PHP, '[$valid, $untouched]', '$valid = true;'));
 
     public function testMissingAndNonTextRequiredFieldsRetainUnavailableResults(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $object = \pmssTestingStringableValue('', new \Error('unexpected conversion'));
 foreach (['bitmap' => [1 => 'Internal'], 'members' => [1 => '2', 2 => '2', 3 => 'UU'],
     'array' => [1 => 'md1', 2 => 'active', 3 => 'raid1', 4 => '[2/1] [U_]'],
@@ -41,12 +41,12 @@ foreach (['bitmap' => [1 => 'Internal'], 'members' => [1 => '2', 2 => '2', 3 => 
             $valid = $valid && parseObserve($target) === $expected;
     }
 }
-PHP)));
+PHP, '[$valid]', '$valid = true;'));
     }
 
     public function testMissingMembersRemainDecisiveDespiteUnusableCounts(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([1, 2] as $field) {
     $cases = [[3 => 'UU']];
     foreach (\pmssTestingFieldMutations([1 => '2', 2 => '2', 3 => 'UU'], [$field],
@@ -57,7 +57,7 @@ foreach ([1, 2] as $field) {
         $valid = $valid && parseObserve('members') === true;
     }
 }
-PHP)));
+PHP, '[$valid]', '$valid = true;'));
     }
 
     public function testNativeCapturesKeepBitmapAndMemberBoundaryPolicy(): void

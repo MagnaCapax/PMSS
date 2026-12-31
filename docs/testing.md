@@ -39,6 +39,8 @@ Suites using `TextContainerEvidenceTestTrait` execute isolated reports through
 `pmssRunObservationRowsFixture($setup, $scenario, $arguments, $initial)`; the
 last two arguments default to `$rows` and `$rows = [];`. Other fixture bases
 can assemble reports with `testing/booleanFixture.php`'s `pmssTestingJsonReportSource()`.
+Boolean checks pass `'[$valid]'` and `'$valid = true;'`; direct reports pass
+an empty scenario and initializer so no accumulator is introduced.
 Initializers, scenarios and report expressions run in child top-level scope,
 preserving shim globals and caller-selected JSON flags. Keep preceding setup
 outside the envelope and expected outcomes in the calling suite.

@@ -42,12 +42,11 @@ PHP));
 
     public function testFailedTemperatureMatchingRetainsIndependentMetricsAndFindings(): void
     {
-        $this->assertSame([1, null, ['nvme_critical_warning']], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([1, null, ['nvme_critical_warning']], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $status = false;
 $target = 'temperature';
 $entry = pmssStorageHealthParseNvmeOutput("critical_warning : 1\ntemperature : 343 K", [], null, 'fixture');
-echo json_encode([$entry['metrics']['critical_warnings'], $entry['metrics']['temperature'], $entry['flags']]);
-PHP));
+PHP, '[$entry[\'metrics\'][\'critical_warnings\'], $entry[\'metrics\'][\'temperature\'], $entry[\'flags\']]', ''));
     }
 
     public function testNativeBitmapMatchingRetainsPresentAbsentAndUnknownStates(): void
@@ -68,11 +67,10 @@ PHP));
             'state' => 'active', 'detail' => 'sda1[0] [2/1] [U_]', 'ok' => false, 'severity' => 'fail',
             'flags' => ['degraded', 'rebuild_in_progress', 'rebuild_in_progress'],
             'operation' => 'recovery', 'resync' => 'recovery = 7.5%'];
-        $this->assertSame([[$entry], json_encode([$entry])], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([[$entry], json_encode([$entry])], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $mdstat = "md1 : active raid1 sda1[0] [2/1] [U_]\r\n recovery = 7.5%\r\n recovery = 7.5%\r\n";
 $entries = parseObserve('array');
-echo json_encode([$entries, json_encode($entries)]);
-PHP));
+PHP, '[$entries, json_encode($entries)]', ''));
     }
 
     public function testMatcherThrowablesRetainTheirIdentity(): void

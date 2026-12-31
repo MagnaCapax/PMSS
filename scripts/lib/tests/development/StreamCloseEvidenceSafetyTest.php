@@ -2,12 +2,12 @@
 /** Verify native closure evidence before reservation, tail or access-log completion. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/streamFixture.php';
 
 class StreamCloseEvidenceSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Pin destructive-work order independently of its result decoder. */
     private const TRIM_EVENTS = ['open', 'lock', 'identity', 'truncate', 'flush', 'close'];
 
@@ -44,7 +44,7 @@ PHP, ['$operations']));
         $expected = self::FAILURES;
         // A close throwable supersedes a result without becoming a synthesized close_failed record.
         $expected[2][0] = null;
-        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_merge($expected, $expected), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (caseKinds(['close' => 'close fault']) as $type) {
     $GLOBALS['closeResult'] = true;
     foreach ($operations as $operation) {
@@ -52,7 +52,7 @@ foreach (caseKinds(['close' => 'close fault']) as $type) {
         $rows[] = [$result, $caught === $GLOBALS['faults']['close'], $events, is_resource($GLOBALS['handle'])];
     }
 }
-PHP)));
+PHP));
     }
 
     /** Intercept all three modules' filesystem boundaries; only private memory streams open. */

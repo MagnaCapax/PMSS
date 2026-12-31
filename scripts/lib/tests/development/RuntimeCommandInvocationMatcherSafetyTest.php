@@ -74,11 +74,11 @@ PHP));
                 $phase === 'path' ? 5 : array_search($phase, ['apt', 'compound', 'assignment'], true) + 1);
             array_push($expected, ...array_fill(0, 2, [null, true, $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$GLOBALS['path'] = '/fixture/bin';
-echo json_encode(operationFaultRows(array_fill_keys(['apt', 'compound', 'assignment', 'path'], 'matcher fault'),
-    __NAMESPACE__.'\\pmssCommandBashInvocation', ['apt-get update']));
-PHP));
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture()
+            .'$GLOBALS[\'path\'] = \'/fixture/bin\';', '', <<<'PHP'
+operationFaultRows(array_fill_keys(['apt', 'compound', 'assignment', 'path'], 'matcher fault'),
+    __NAMESPACE__.'\\pmssCommandBashInvocation', ['apt-get update'])
+PHP, ''));
     }
 
     /** Expected exports are literal contract bytes, independent of production environment builders. */

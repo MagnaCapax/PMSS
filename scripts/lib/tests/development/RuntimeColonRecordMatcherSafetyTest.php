@@ -76,10 +76,10 @@ PHP));
             ['read', '/fixture/records', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES]]] as $events) {
             foreach ([0, 1] as $kind) $expected[] = [null, true, $events];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(operationFaultRows(array_fill_keys(['match', 'probe', 'read'], 'observation fault'),
-    __NAMESPACE__.'\\pmssColonRecordFieldsLookup', ['/fixture/records', 'fixtur01']));
-PHP));
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), '', <<<'PHP'
+operationFaultRows(array_fill_keys(['match', 'probe', 'read'], 'observation fault'),
+    __NAMESPACE__.'\\pmssColonRecordFieldsLookup', ['/fixture/records', 'fixtur01'])
+PHP, ''));
     }
 
     /** Intercept scripts/lib/runtime/filesystemRead.php matching, path probes and record acquisition. */
