@@ -1,5 +1,21 @@
 # Refactoring Guidelines
 
+The next 2026-12-31 mode-3 review ranked tracked operator PHP, customer commands
+and first-party panel files beyond recent commits. Service-port allocation already
+shares assignment transactions and reservation scans. Preferred-port replacement
+reacquires the lock and rereads the assignment; a rejected replacement retains
+the existing reservation. Legacy rTorrent reconciliation combines stored and
+configured ownership but refuses uncertain ownership before removing markers
+([ADR 0081](adr/0081-stop-reserving-rtorrent-dht-and-listen-ports.md)).
+Startup recovery distinguishes a failed launcher, an unseen process and an
+observed process that did not survive; only the last advances custom-config
+quarantine. These inspected boundaries did not establish a safe, substantial
+net-negative restructuring within 20 files/2,000 changed lines. The uncertainty
+stop applies: cumulative runtime LOC delta 0; concepts delta 0; no behavior lock
+added; the simplification objective remains unmet. This review changes only
+documentation; diff/whitespace checks apply, with test execution left to CI/the
+testing VM. Cooling-period files and the protected harness remain unchanged.
+
 The 2026-12-31 mode-3 devbox review ranked tracked operator PHP and customer
 commands beyond the recent-file list, then inspected configuration generation,
 media-stack boot planning, AI installers and torrent-client store convergence.
