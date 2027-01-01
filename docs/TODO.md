@@ -544,6 +544,15 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   persisted-report contract. No complete net-negative arc was established in
   this bounded survey. The uncertainty stop leaves runtime LOC delta 0 and
   concepts delta 0, with no new behavior lock; simplification remains unmet.
+  The 2027-01-01 devbox follow-up ranked tracked runtime PHP sizes and inspected
+  traffic reports, MOTD, CLI parsing, resource schemas/acquisition and the account
+  config store beyond recent candidates. Resource v1 acquisition already shares
+  source traversal; billing retains complete IO groups and hierarchical memory,
+  while telemetry retains partial IO and local memory. No safe, substantial
+  net-negative arc was established within 20 files/2,000 changed lines. Selection
+  stopped under the uncertainty rule: runtime LOC delta 0; concepts delta 0;
+  no new behavior lock; the objective remains unmet. This backlog record alone
+  changes; documentation diff/whitespace review applies, with tests left to CI.
   The 2026-12-20 devbox recheck inventoried tracked operator-library sizes and
   inspected older statistics, diagnostic, proxy, storage-report and rTorrent
   owners beyond the recent candidates. Resource v1 memory-stat acquisition
