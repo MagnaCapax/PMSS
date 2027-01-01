@@ -814,9 +814,17 @@ Pinned installers share artifact acquisition without sharing one replacement pol
 | `ttyd.php`, `syncthing.php` | `pmssPinnedRemoteBinaryPrepareInstall()` keeps a matching existing binary; an absent binary or unmatched guarded version probe requests installation. | Safe stale-binary removal precedes artifact acquisition; a failed download can leave the binary absent. |
 | `filebot.php` | An installed pinned dpkg version skips work; another installed version goes directly to dpkg replacement. Only the legacy/uninstalled package state uses the guarded binary probe. | Package upgrades keep their existing binary until dpkg runs; the legacy path retains stale-binary removal. |
 | `qui.php`, `scryer.php`, `slskd.php` | `pmssPinnedRemoteVersionMatches()` requires a regular binary and a complete, verified marker read matching the requested version. | Portable installation checks its destination paths after artifact acquisition and writes the marker only after a successful install step. |
+| `copyparty.php` | The installed binary's checksum decides whether installation is needed; its version marker is not an admission check. | Recheck the installed checksum before preparing the marker directory and publishing the version, including when installation was skipped. |
 
 These decisions belong to the callers and must survive any installer-controller
 consolidation.
+Within the portable controller, tar checks the binary and temporary destination
+as well as the root and marker; zip retains its root and marker checks. Both
+formats already share architecture/version gating, verified acquisition and
+marker publication through `pmssPinnedRemotePortableInstall()`
+([ADR 0180](adr/0180-pinned-artifact-installation-boundaries.md)). Replacing these
+entrypoints with a registry alone would not remove another lifecycle controller.
+
 The 2026-12-18 recheck also inspected older diagnostic catalogs, resource
 accumulation, terminal statistics and service-port transactions. These already
 separate acquisition, projection and execution responsibilities; the port
