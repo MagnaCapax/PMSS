@@ -46,6 +46,22 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   Only this audit changed; whitespace review applies, with tests left to CI/the VM.
 
 - [ ] Establish a concrete concept reduction before consolidating presentation data.
+  The next 2027-01-01 mode-3 review ranked operator-library and customer PHP
+  sizes beyond recent candidates, then inspected resource accumulation, storage
+  reporting, diagnostics, cgroup planning/allocation and the panel entrypoint.
+  In `etc/skel/www/index.php`, custom tabs stream through `SplFileObject` after
+  an existence check; priorities require a nonlinked file of at most 4096 bytes.
+  They also retain different key casing and URL requirements. A shared reader
+  must preserve both acceptance policies ([tab-order contract](contracts.md#customer-server-status--etcskelwwwwelcomephp-and-statsphp),
+  [ADR 0148](adr/0148-panel-tab-priority-openclaw-first-and-ai-credits-card.md)).
+  Allocation already shares projection-keyed floor charging and water filling;
+  resource accumulation already shares rolling-window and daily total projection.
+  No safe, substantial net-negative arc was established within 20 files/2,000
+  changed lines; the uncertainty stop applies. Runtime LOC delta 0; concepts
+  delta 0; no behavior lock added; the simplification objective remains unmet.
+  Only this review record changes; verification is documentation diff/whitespace
+  review, with test execution left to CI/the testing VM. Cooling and protected
+  harness files remain unchanged.
   The 2027-01-01 mode-3 review ranked first-party runtime PHP sizes beyond the
   supplied candidates and inspected statistics, CLI planning, diagnostics,
   installers, config backups, allocation, provisioning and tracker cleanup.
