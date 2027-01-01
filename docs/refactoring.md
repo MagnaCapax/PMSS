@@ -1900,23 +1900,23 @@ callers retain file guards, schema checks, and missing/malformed-data fallbacks.
 
 ## Helper Extraction Rules
 
-The 2027-01-01 mode-4 devbox sweep inventoried 5,842 tracked paths and selected
-4,079 source files by extension, PHP prefix or shebang. After excluding 1,447
-bundled/protected paths, six-significant-line windows found five overlapping
-three-file groups. Shorter runtime windows with normalized literals found 21
-groups; PHP function-body comparisons and embedded child-fixture comparisons
-broadened the survey. These fingerprints identify candidates, not equivalent behavior.
-The three panel preflights remain local under ADR 0322; socket probes cross
-customer/operator/test delivery boundaries. Recursive iterator setup serves
-ownership checks, content manifests and standalone snapshot-link validation,
-with different failure results. Five common fixture bases/traits have direct
-mentions in 102–191 development test files each, exceeding the lane's
-100-selected-test limit before transitive selection. No safe, substantial
-consolidation was established; the uncertainty stop applies and the DRY goal
-remains unmet. Cumulative runtime LOC delta: 0; concepts delta: 0. Only this
-survey record changes. Whitespace/diff review applies; no code or symbols
-change, and test execution remains on the testing VM/CI. Cooling-period and
-protected harness files remain unchanged.
+The follow-up 2027-01-01 mode-4 devbox sweep inventoried 5,843 tracked paths
+and selected 4,002 source paths by extension, PHP prefix or shebang. Across
+2,654 paths outside bundled/protected exclusions, variable-normalized six-line
+windows found two file sets spanning at least three files: panel preflights and
+proxy authorization text paired with test expectations. Four-line runtime
+windows with additional literal normalization found seven file sets, including
+dependency lists and recursive iterator setup. Fingerprints identify candidates,
+not equivalent behavior. The three preflights remain local under ADR 0322.
+Review also found repeated exception/error construction beside the existing
+`pmssTestingFaults()` factory. Caller-local reuse needs helper loading; widening
+the inspected fixture bases affects broad test selections:
+`TextContainerEvidenceTestTrait.php` and `FunctionObservationTestCase.php` have
+direct mentions in 140 and 144 development files, beyond the lane's 100-test cap.
+No safe, substantial net-negative arc was established; the uncertainty stop
+applies and the DRY goal remains unmet. Cumulative runtime LOC delta: 0;
+concepts delta: 0. No code or symbols change; test execution stays on the testing VM/CI.
+Whitespace/diff review applies. Cooling-period and protected harness files remain unchanged.
 
 The whole-tree DRY scan covered 5,810 tracked paths and 3,976 source files.
 Eleven reflected-function builders across ten suites reuse the existing
