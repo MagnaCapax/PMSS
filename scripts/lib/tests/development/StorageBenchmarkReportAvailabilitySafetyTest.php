@@ -13,8 +13,7 @@ class StorageBenchmarkReportAvailabilitySafetyTest extends CaseRowsTestCase
             ['error', "No log at /fixture/report.jsonl\n", 1]]]), true, false, 0, 0, 0],
             $this->pmssRunTextContainerRowsFixture($this->fixture(), 'available', <<<'PHP'
     foreach (array_merge([null, false, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1', 'true'],
-        $containers) as $value) {
-        $GLOBALS['available'] = $value;
+        $containers) as $GLOBALS['available']) {
         $rows[] = reportObserve('/fixture/report.jsonl');
     }
 PHP));

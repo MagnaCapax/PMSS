@@ -76,6 +76,9 @@ publications remain explicit. Devbox checks PHP syntax; tests stay on the testin
 Variables assigned at child top level already share storage with their `$GLOBALS`
 entries; cleanup scenarios need no copy back after case traversal or destructuring.
 Keep explicit publication inside functions and callbacks, which have local scope.
+Callback loops can bind `$GLOBALS` entries directly when no separate local value
+is needed. Retain a saved input when recovery overwrites the shim global before
+the next inner-loop iteration.
 
 Five descriptor, stream-write, systemd and device-probe suites also bind cases
 directly to shim globals, removing nine staging assignments in top-level and

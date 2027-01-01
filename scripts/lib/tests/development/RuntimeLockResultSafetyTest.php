@@ -16,10 +16,9 @@ final class RuntimeLockResultSafetyTest extends FunctionObservationTestCase
     $context = \stream_context_create();
     $skip = new \RuntimeException('skip');
     $onBusy = static function ($message) use ($skip): void { observe(['busy', $message], null, 'busy'); throw $skip; };
-    foreach (array_merge([false, null, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', 'held', $context], $containers) as $index => $value) {
+    foreach (array_merge([false, null, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', 'held', $context], $containers) as $index => $GLOBALS['lockResult']) {
         // A live stream is the valid case below; every other container must be refused.
-        if ($value === $stream) continue;
-        $GLOBALS['lockResult'] = $value;
+        if ($GLOBALS['lockResult'] === $stream) continue;
         foreach ([null, static function ($path) { return observe(['callback', $path], $GLOBALS['lockResult'], 'callback'); }] as $acquire) {
             [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssCronLockAcquire', ['fixture', $onBusy, $acquire]);
             $expected = [['path', 'pmss-fixture.lock'], $acquire === null
@@ -56,8 +55,8 @@ PHP);
         $this->pmssAssertTextContainerEvidence($this->fixture(), '123', <<<'PHP'
     $handle = \pmssTestingMemoryStreamCreate('previous pid');
     try {
-        foreach (array_merge([false, null, true, 0, -1, 0.0, 1.0, INF, NAN, '', '123'], $containers) as $index => $pid) {
-            $GLOBALS['pid'] = $pid; \fseek($handle, 4);
+        foreach (array_merge([false, null, true, 0, -1, 0.0, 1.0, INF, NAN, '', '123'], $containers) as $index => $GLOBALS['pid']) {
+            \fseek($handle, 4);
             if (operationObserve(__NAMESPACE__.'\\pmssLockHandleWritePid', [$handle]) !== [false, ['pid']]
                 || !is_resource($handle) || ftell($handle) !== 4) $rows[] = $index;
             \rewind($handle);

@@ -13,15 +13,13 @@ class StorageBenchmarkMdSyncValueSafetyTest extends CaseRowsTestCase
     public function testMdSyncRejectsNulRootsBeforeFilesystemDiscovery(): void
     {
         // No filesystem operation may receive a NUL-containing probe root.
-        $this->assertSame(array_fill(0, 6, null), $this->pmssRunObservationRowsFixture($this->pmssObservationLibraryFixture(
+        $this->assertSame(array_fill(0, 6, null), $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture(
             'BenchmarkMdSyncInputFixture', 'scripts/lib/storageBenchmark.php', <<<'PHP'
 function glob($pattern) { throw new \RuntimeException('unexpected discovery'); }
 PHP
-            ), <<<'PHP'
-foreach (["\0", "\0/fixture/sys/block", "/fixture/sys/block\0", "/fixture/sys/\0block",
-    "/fixture/sys/block\0suffix", "/fixture/sys/block/\0/"] as $root) {
-    $rows[] = storageBenchmarkMdSyncBusy($root);
-}
+            ), ["\0", "\0/fixture/sys/block", "/fixture/sys/block\0", "/fixture/sys/\0block",
+                "/fixture/sys/block\0suffix", "/fixture/sys/block/\0/"], <<<'PHP'
+    $rows[] = storageBenchmarkMdSyncBusy($case);
 PHP));
     }
 

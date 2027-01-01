@@ -24,16 +24,15 @@ PHP
         $this->assertSame([[array_fill(0, 66, true), 0], true, false, 0, 0, 0],
             $this->pmssRunTextContainerFixture($this->fixtureScript(), '1', <<<'PHP'
     $checks = [];
-    foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $evidence) {
-        $GLOBALS['evidence'] = $evidence;
+    foreach (array_merge([null, false, true, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1'], $containers) as $GLOBALS['evidence']) {
         // Successful discovery retains legacy trimming and the exact lookup command.
         $GLOBALS['resolved'] = " \t/fixture/bin/php\r\n";
         $checks[] = operationObserve(__NAMESPACE__.'\\pmssCommandPath', [' php ']) === [
-            $evidence === true ? '/fixture/bin/php' : '',
+            $GLOBALS['evidence'] === true ? '/fixture/bin/php' : '',
             [['lookup', "command -v 'php' 2>/dev/null"], ['executable', '/fixture/bin/php']],
         ];
         foreach ([null, '/fixture/systemd'] as $path) {
-            $checks[] = operationObserve(__NAMESPACE__.'\\pmssSystemdRuntimeAvailable', $path === null ? [] : [$path]) === [$evidence === true,
+            $checks[] = operationObserve(__NAMESPACE__.'\\pmssSystemdRuntimeAvailable', $path === null ? [] : [$path]) === [$GLOBALS['evidence'] === true,
                 [['directory', $path ?? '/run/systemd/system']]];
         }
     }

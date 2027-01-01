@@ -58,9 +58,8 @@ PHP
                 [$name, null, true, $events, array_merge($events, [$cleanup])]));
         }
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
-foreach ($GLOBALS['signals'] as $name => $signal) {
+foreach ($GLOBALS['signals'] as $name => $failedSignal) {
     foreach (\pmssTestingFaults('fixture', true) as $failure) {
-        $GLOBALS['failedSignal'] = $signal;
         $GLOBALS['shutdown'] = null;
         [$result, $caught, $before] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkRunFileTests',
                 ['/fixture', '/fixture/log', 'stamp', 'label', 'id', '/dev/fixture', 'ext4', 500, 30]);
