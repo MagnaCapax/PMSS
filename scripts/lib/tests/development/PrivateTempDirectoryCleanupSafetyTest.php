@@ -60,6 +60,22 @@ class PrivateTempDirectoryCleanupSafetyTest extends FunctionObservationTestCase
             $this->observe($cases));
     }
 
+    /** A failed finalizer cannot leak acquisition state into the next successful ownership transfer. */
+    public function testRefusalsAndCombinedCleanupFaultsPermitFreshAcquisition(): void
+    {
+        $cases = $expected = [];
+        foreach (['link', 'chmod', 'verify'] as $phase) {
+            foreach ([null, 'RuntimeException', 'Error'] as $primary) foreach ([false, true] as $removed) {
+                foreach ([null, 'RuntimeException', 'Error'] as $cleanup) {
+                    $cases[] = [$phase, $removed, $primary, $cleanup, true];
+                    $expected[] = [null, true, $cleanup === null && $removed ? null : 'directory', $this->events($phase)];
+                    $expected[] = ['/fixture/pmss-temp-token', true, 'directory', $this->events('success')];
+                }
+            }
+        }
+        $this->assertSame($expected, $this->observe($cases));
+    }
+
     /** Pin path, private modes and the bounded destructive operation, including short-circuit refusals. */
     private function events(string $phase): array
     {
@@ -108,6 +124,12 @@ PHP, ['observe', 'operationCaptureObserve']).\pmssTestingCaseRowsSource($cases, 
     // Success transfers the directory even with a cleanup fault armed; failures preserve exact objects.
     $expectedFault = $phase === 'success' ? null : ($GLOBALS['faults']['cleanup'] ?? $GLOBALS['faults'][$phase] ?? null);
     $rows[] = [$result, $caught === $expectedFault, $GLOBALS['node'], $events];
+    if ($case[4] ?? false) {
+        // Keep cleanup failures armed; successful ownership transfer must bypass finalization.
+        unset($GLOBALS['faults'][$phase]); $GLOBALS['phase'] = 'success';
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssCreatePrivateTempDir', ['pmss-temp-']);
+        $rows[] = [$result, $caught === null, $GLOBALS['node'], $events];
+    }
 PHP));
     }
 }

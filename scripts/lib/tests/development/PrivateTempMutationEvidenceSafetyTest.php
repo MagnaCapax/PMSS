@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
+require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../runtime/filesystem.php';
 
 class PrivateTempMutationEvidenceSafetyTest extends FunctionObservationTestCase
@@ -67,6 +68,43 @@ foreach (['unlink', 'mkdir', 'chmod'] as $phase) {
     }
 }
 PHP));
+    }
+
+    /** Refusals and live faults skip later mutation stages; fresh acquisition still transfers ownership. */
+    public function testPendingMutationFaultsRetainCleanupAndPermitFreshAcquisition(): void
+    {
+        $cases = [
+            ['unlink', ['mkdir', 'link', 'chmod', 'verify', 'rmdir'], 'file', 'file',
+                ['allocate', 'unlink', 'cleanup-check', 'unlink']],
+            ['mkdir', ['link', 'chmod', 'verify', 'rmdir'], 'foreign-directory', null,
+                ['allocate', 'unlink', ['mkdir', 0700], 'cleanup-check']],
+            ['chmod', ['verify'], null, null,
+                ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'rmdir']],
+        ];
+        $success = ['/fixture/pmss-temp-token', 'directory',
+            ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'verify']];
+        $expected = [];
+        foreach ($cases as [$phase, $later, $refusedNode, $faultNode, $events]) {
+            foreach ([null, 'RuntimeException', 'Error'] as $kind) foreach ([0, 1] as $pending) {
+                $expected[] = [[null, true, $kind === null ? $refusedNode : $faultNode, $events], $success];
+            }
+        }
+        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().
+            \pmssTestingCaseRowsSource($cases, <<<'PHP'
+    [$phase, $later] = $case;
+    foreach ([null, 'RuntimeException', 'Error'] as $kind) foreach (['RuntimeException', 'Error'] as $pendingKind) {
+        $GLOBALS['faults'] = array_fill_keys($later, new $pendingKind('pending mutation'));
+        $failure = $kind === null ? null : new $kind('mutation fault');
+        if ($failure !== null) $GLOBALS['faults'][$phase] = $failure;
+        $GLOBALS['phase'] = $phase; $GLOBALS['value'] = false; $GLOBALS['node'] = 'file';
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssCreatePrivateTempDir', ['pmss-temp-']);
+        $failed = [$result, $caught === $failure, $GLOBALS['node'], $events];
+        // Clear injected failures only; acquisition itself must rebuild and retain its next candidate.
+        $GLOBALS['faults'] = [];
+        $rows[] = [$failed, mutationObserve($phase, true)];
+    }
+PHP
+        )));
     }
 
     /** Intercept scripts/lib/runtime/filesystemTemp.php mutations without filesystem operations. */
