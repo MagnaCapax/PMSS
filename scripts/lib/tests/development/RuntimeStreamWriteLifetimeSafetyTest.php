@@ -32,12 +32,10 @@ final class RuntimeStreamWriteLifetimeSafetyTest extends InputObservationTestCas
         }
         $this->assertSame($expected, $this->observe(\pmssTestingCaseRowsSource($cases, <<<'PHP'
 [$payload, $chunk, $failAt] = $case;
-foreach (['RuntimeException', 'Error'] as $type) foreach ([null, 'RuntimeException', 'Error'] as $pending) {
+foreach (\pmssTestingFaultPairs('live write fault', 'pending write boundary') as [$failure, $pending]) {
     $handle = \pmssTestingMemoryStreamCreate();
     $GLOBALS['events'] = []; $GLOBALS['retireAt'] = 0;
-    $GLOBALS['failure'] = new $type('live write fault');
-    $GLOBALS['faults'] = array_fill_keys(['write', 'flush', 'close'],
-        $pending === null ? null : new $pending('pending write boundary'));
+    $GLOBALS['faults'] = array_fill_keys(['write', 'flush', 'close'], $pending);
     try {
         [$result, $caught] = \pmssTestingOperationCapture($writer, [$handle, $payload]);
         $open = is_resource($handle);
@@ -95,12 +93,11 @@ PHP));
 foreach ($types as $type) {
     // Include a later complete-write retirement after a successful partial prefix.
     foreach ([0, 1, (int) ceil(strlen($payload) / $chunk)] as $retireAt)
-    foreach ([null, 'RuntimeException', 'Error'] as $pending) {
+    foreach (\pmssTestingFaults('pending write boundary', true) as $pending) {
         $handle = \pmssTestingMemoryStreamCreate();
         $GLOBALS['events'] = []; $GLOBALS['bytes'] = '';
         $GLOBALS['failure'] = $type === null || $retireAt === 0 ? null : new $type('write retired');
-        $GLOBALS['faults'] = array_fill_keys(['write', 'flush', 'close'],
-            $pending === null ? null : new $pending('pending write boundary'));
+        $GLOBALS['faults'] = array_fill_keys(['write', 'flush', 'close'], $pending);
         try {
             [$result, $caught] = \pmssTestingOperationCapture($writer, [$handle, $payload]);
             $open = is_resource($handle);
@@ -127,7 +124,8 @@ PHP)));
     private function fixture(string $prefix): string
     {
         return $this->pmssObservationFixture('StreamWriteLifetimeFixture', $prefix === 'pmss'
-            ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', <<<'PHP'
+            ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function fwrite($handle, $payload) {
     $GLOBALS['events'][] = ['write', $payload];
     $stopAt = $GLOBALS['failAt'] ?? $GLOBALS['retireAt'];

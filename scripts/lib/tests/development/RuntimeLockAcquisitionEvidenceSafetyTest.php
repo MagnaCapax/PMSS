@@ -63,8 +63,8 @@ PHP));
         }
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([false, true] as $nonBlocking) foreach ([false, true] as $closeOnBusy) {
-    foreach ([\RuntimeException::class, \Error::class] as $type) {
-        $rows[] = acquisitionObserve(true, $nonBlocking, $closeOnBusy, false, 'c+', new $type('lock'));
+    foreach (\pmssTestingFaults('lock') as $failure) {
+        $rows[] = acquisitionObserve(true, $nonBlocking, $closeOnBusy, false, 'c+', $failure);
     }
 }
 PHP));
@@ -87,9 +87,9 @@ PHP));
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([false, true] as $nonBlocking) foreach ([false, true] as $closeOnBusy) {
     foreach (['safe' => ['parent', 'open', 'match', 'lock'], 'parent' => ['open', 'match', 'lock'], 'match' => ['lock']] as $phase => $later) {
-        foreach (['RuntimeException', 'Error'] as $kind) {
+        foreach (\pmssTestingFaults('pending acquisition') as $pending) {
             $failed = acquisitionObserve(true, $nonBlocking, $closeOnBusy, true, 'c+', null,
-                [$phase => false], array_fill_keys($later, new $kind('pending acquisition')));
+                [$phase => false], array_fill_keys($later, $pending));
             $rows[] = [$failed, acquisitionObserve(true, $nonBlocking, $closeOnBusy, true)];
         }
     }
@@ -100,7 +100,8 @@ PHP));
     /** Load scripts/lib/runtime/locks.php acquisition; no disk opens or real locks occur. */
     private function fixture(): string
     {
-        return $this->pmssInputObservationFixture('RuntimeLockAcquisitionFixture', 'scripts/lib/runtime/filesystemStream.php', <<<'PHP'
+        return $this->pmssInputObservationFixture('RuntimeLockAcquisitionFixture', 'scripts/lib/runtime/filesystemStream.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function pmssLockFilePathIsSafe($path) { return observe('safe', $GLOBALS['results']['safe']); }
 function pmssDirEnsureExists($path, $mode) { return observe(['parent', $path, $mode], $GLOBALS['results']['parent'], 'parent'); }
 function pmssLockFileHandleMatchesPath($handle, $path) { return observe('match', $GLOBALS['results']['match']); }

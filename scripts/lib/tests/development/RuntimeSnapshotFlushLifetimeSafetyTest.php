@@ -23,8 +23,8 @@ PHP));
     {
         $this->assertSame(array_fill(0, 2, [null, true, 0, 0027, ['callback', 'flush'], "snapshot\0bytes\n"]),
             $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
-foreach ([\RuntimeException::class, \Error::class] as $kind) {
-    $rows[] = snapshotObserve(true, true, 0, false, new $kind('flush fault'));
+foreach (\pmssTestingFaults('flush fault') as $failure) {
+    $rows[] = snapshotObserve(true, true, 0, false, $failure);
 }
 PHP));
     }
@@ -40,11 +40,9 @@ PHP));
         }
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([true, false, null, 0, 1, '1'] as $flushed) {
-    foreach ([null, new \RuntimeException('flush fault'), new \Error('flush fault')] as $failure) {
-        foreach ([\RuntimeException::class, \Error::class] as $kind) {
-            $failed = snapshotObserve(true, $flushed, 0, false, $failure, new $kind('pending close'));
-            $rows[] = [$failed, snapshotObserve(false, true)];
-        }
+    foreach (\pmssTestingFaults('flush fault', true) as $failure) foreach (\pmssTestingFaults('pending close') as $pending) {
+        $failed = snapshotObserve(true, $flushed, 0, false, $failure, $pending);
+        $rows[] = [$failed, snapshotObserve(false, true)];
     }
 }
 PHP));
@@ -56,11 +54,9 @@ PHP));
         $this->assertSame(array_fill(0, 6, [[null, true, 0, 0027, ['callback', 'flush', 'close'], "snapshot\0bytes\n"],
             [0, true, 0, 0027, ['callback', 'flush', 'close'], "snapshot\0bytes\n"]]),
             $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
-foreach ([\RuntimeException::class, \Error::class] as $kind) {
-    foreach ([null, new \RuntimeException('close fault'), new \Error('close fault')] as $cleanup) {
-        $failed = snapshotObserve(false, true, 0, false, new $kind('flush fault'), $cleanup);
-        $rows[] = [$failed, snapshotObserve(false, true)];
-    }
+foreach (\pmssTestingFaultPairs('flush fault', 'close fault') as [$failure, $cleanup]) {
+    $failed = snapshotObserve(false, true, 0, false, $failure, $cleanup);
+    $rows[] = [$failed, snapshotObserve(false, true)];
 }
 PHP));
     }

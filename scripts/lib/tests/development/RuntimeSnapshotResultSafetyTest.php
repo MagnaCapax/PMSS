@@ -48,8 +48,8 @@ PHP, '[$count, $failures]', '$failures = []; $count = 0;'));
     {
         $this->assertSame(array_fill(0, 2, [null, true, 0, 0027, ['callback', 'close'], "snapshot\n"]),
             $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
-foreach ([\RuntimeException::class, \Error::class] as $type) {
-    $rows[] = snapshotObserve(null, false, true, true, new $type('close fault'));
+foreach (\pmssTestingFaults('close fault') as $failure) {
+    $rows[] = snapshotObserve(null, false, true, true, $failure);
 }
 PHP));
     }
@@ -66,10 +66,10 @@ PHP));
         }
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([-1, 1, 7, 255, null, false, '0'] as $status) foreach ([false, true] as $closeEarly) {
-    foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        foreach ([true, false, new \RuntimeException('cleanup'), new \Error('cleanup')] as $closed) {
+    foreach (\pmssTestingFaults('pending flush') as $pending) {
+        foreach (array_merge([true, false], \pmssTestingFaults('cleanup')) as $closed) {
             $failed = snapshotObserve($status, $closeEarly, true, is_bool($closed) ? $closed : true,
-                is_bool($closed) ? null : $closed, new $kind('pending flush'));
+                is_bool($closed) ? null : $closed, $pending);
             $rows[] = [$failed, snapshotObserve(0, false, true, true)];
         }
     }
@@ -86,10 +86,10 @@ PHP));
                 [0, true, 0, 0027, ['callback', 'flush', 'close'], "snapshot\n"]];
         }
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
-foreach ([\RuntimeException::class, \Error::class] as $kind) {
-    foreach ([true, false, new \RuntimeException('cleanup'), new \Error('cleanup')] as $closed) {
+foreach (\pmssTestingFaults('pending flush') as $pending) {
+    foreach (array_merge([true, false], \pmssTestingFaults('cleanup')) as $closed) {
         $failed = snapshotObserve(0, true, true, is_bool($closed) ? $closed : true,
-            is_bool($closed) ? null : $closed, new $kind('pending flush'));
+            is_bool($closed) ? null : $closed, $pending);
         $rows[] = [$failed, snapshotObserve(0, false, true, true)];
     }
 }

@@ -34,8 +34,8 @@ PHP));
             array_push($expected, $row, $row);
         }
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
-foreach (['open', 'match', 'mode', 'lock'] as $phase) foreach ([\RuntimeException::class, \Error::class] as $kind) {
-    $rows[] = snapshotObserve($phase, false, new $kind('setup fault'));
+foreach (['open', 'match', 'mode', 'lock'] as $phase) foreach (\pmssTestingFaults('setup fault') as $failure) {
+    $rows[] = snapshotObserve($phase, false, $failure);
 }
 PHP));
     }
@@ -55,13 +55,10 @@ PHP));
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([false, true] as $unlocked) foreach (['open', 'match', 'mode', 'lock'] as $index => $phase) {
     if ($unlocked && $phase === 'lock') continue;
-    foreach ([null, new \RuntimeException('setup fault'), new \Error('setup fault')] as $failure) {
-        foreach ([\RuntimeException::class, \Error::class] as $kind) {
-            $pending = array_fill_keys(array_slice(['open', 'match', 'mode', 'lock', 'callback', 'flush', 'close'], $index + 1),
-                new $kind('pending stage'));
-            $failed = snapshotObserve($phase, $unlocked, $failure, 'stream', 0, false, $pending);
-            $rows[] = [$failed, snapshotObserve(null, $unlocked)];
-        }
+    foreach (\pmssTestingFaults('setup fault', true) as $failure) foreach (\pmssTestingFaults('pending stage') as $pending) {
+        $faults = array_fill_keys(array_slice(['open', 'match', 'mode', 'lock', 'callback', 'flush', 'close'], $index + 1), $pending);
+        $failed = snapshotObserve($phase, $unlocked, $failure, 'stream', 0, false, $faults);
+        $rows[] = [$failed, snapshotObserve(null, $unlocked)];
     }
 }
 PHP));

@@ -39,8 +39,8 @@ PHP));
         }
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->observe(), <<<'PHP'
 foreach (['match', 'lock', 'unlock'] as $phase) foreach ([true, false] as $retire) {
-    foreach ([\RuntimeException::class, \Error::class] as $kind) foreach ([true, false] as $closeOnBusy) {
-        $rows[] = check($phase, $retire, true, new $kind('callback failure'), $closeOnBusy);
+    foreach (\pmssTestingFaults('callback failure') as $failure) foreach ([true, false] as $closeOnBusy) {
+        $rows[] = check($phase, $retire, true, $failure, $closeOnBusy);
     }
 }
 PHP));
@@ -90,11 +90,10 @@ PHP));
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->observe(), <<<'PHP'
 // Recovery rewrites shim globals; keep matrix selectors independent of that state.
 foreach (['match', 'lock', 'unlock'] as $selectedPhase) foreach ([true, false] as $selectedStatus) {
-    foreach ([true, false] as $closeOnBusy) foreach ([null, 'RuntimeException', 'Error'] as $kind) {
-        foreach (['RuntimeException', 'Error'] as $pendingKind) {
-            $failure = $kind === null ? null : new $kind('retired operation');
-            $pending = array_fill_keys($selectedPhase === 'match' ? ['lock', 'close'] : ['close'], new $pendingKind('pending operation'));
-            $failed = check($selectedPhase, true, $selectedStatus, $failure, $closeOnBusy, true, $pending);
+    foreach ([true, false] as $closeOnBusy) foreach (\pmssTestingFaults('retired operation', true) as $failure) {
+        foreach (\pmssTestingFaults('pending operation') as $pending) {
+            $faults = array_fill_keys($selectedPhase === 'match' ? ['lock', 'close'] : ['close'], $pending);
+            $failed = check($selectedPhase, true, $selectedStatus, $failure, $closeOnBusy, true, $faults);
             $rows[] = [$failed, check('lock', false, true)];
         }
     }
@@ -105,7 +104,8 @@ PHP));
     /** Assemble lock-boundary shims; native memory-stream I/O detects stale-handle use. */
     private function observe(): string
     {
-        return $this->pmssObservationFixture('LockLifecycleLifetimeFixture', 'scripts/lib/runtime/filesystemStream.php', <<<'PHP'
+        return $this->pmssObservationFixture('LockLifecycleLifetimeFixture', 'scripts/lib/runtime/filesystemStream.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function probe($phase, $handle) {
     \stream_get_meta_data($handle);
     if ($GLOBALS['retire'] && $GLOBALS['phase'] === $phase) \fclose($handle);

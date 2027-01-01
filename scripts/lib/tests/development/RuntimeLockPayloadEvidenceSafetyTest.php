@@ -59,13 +59,11 @@ PHP));
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->fixture(), ['rewind', 'truncate', 'write', 'flush'], <<<'PHP'
-    foreach ([\RuntimeException::class, \Error::class] as $type) {
-        foreach ([null, new \RuntimeException('pending write'), new \Error('pending write')] as $pending) {
-            $phases = ['rewind', 'truncate', 'write', 'flush'];
-            $later = array_slice($phases, array_search($case, $phases, true) + 1);
-            $failed = payloadObserve([], 'fresh', [$case => new $type($case)], array_fill_keys($later, $pending));
-            $rows[] = [$failed, payloadObserve()];
-        }
+    foreach (\pmssTestingFaultPairs($case, 'pending write') as [$failure, $pending]) {
+        $phases = ['rewind', 'truncate', 'write', 'flush'];
+        $later = array_slice($phases, array_search($case, $phases, true) + 1);
+        $failed = payloadObserve([], 'fresh', [$case => $failure], array_fill_keys($later, $pending));
+        $rows[] = [$failed, payloadObserve()];
     }
 PHP));
     }
@@ -85,9 +83,9 @@ PHP));
                     [true, true, true, $events, 'fresh']]));
         }
         $this->assertSame($expected, $this->pmssRunObservationCasesFixture($this->fixture(), $cases, <<<'PHP'
-foreach ($cases as [$phase, $value, $bytes]) foreach (['RuntimeException', 'Error'] as $kind) {
+foreach ($cases as [$phase, $value, $bytes]) foreach (\pmssTestingFaults('pending write') as $failure) {
     $phases = ['rewind', 'truncate', 'write', 'flush'];
-    $pending = array_fill_keys(array_slice($phases, array_search($phase, $phases, true) + 1), new $kind('pending write'));
+    $pending = array_fill_keys(array_slice($phases, array_search($phase, $phases, true) + 1), $failure);
     $failed = payloadObserve([$phase => $value], 'fresh', [], $pending);
     $rows[] = [$failed, payloadObserve()];
 }
@@ -107,7 +105,8 @@ PHP, '[$rows, is_resource($context)]'));
     /** Load scripts/lib/runtime/locks.php beside intercepted memory-stream I/O only. */
     private function fixture(): string
     {
-        return $this->pmssInputObservationFixture('RuntimeLockPayloadFixture', 'scripts/lib/runtime/locks.php', <<<'PHP'
+        return $this->pmssInputObservationFixture('RuntimeLockPayloadFixture', 'scripts/lib/runtime/locks.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function rewind($handle) {
     $result = observe('rewind', $GLOBALS['results']['rewind']);
     if ($result === true) \rewind($handle);

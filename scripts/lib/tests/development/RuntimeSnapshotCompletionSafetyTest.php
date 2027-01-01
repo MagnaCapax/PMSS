@@ -27,7 +27,7 @@ class RuntimeSnapshotCompletionSafetyTest extends CaseRowsTestCase
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), ['mode', 'lock'], <<<'PHP'
 foreach ([false, null, 0, 1, '1', []] as $invalid) foreach ([\RuntimeException::class, \Error::class] as $kind) {
-    foreach ([true, false, new \RuntimeException('cleanup'), new \Error('cleanup')] as $closed) {
+    foreach (array_merge([true, false], \pmssTestingFaults('cleanup')) as $closed) {
         $cleanup = is_bool($closed) ? null : $closed;
         $failed = snapshotObserve(0, false, [$case => $invalid, 'close' => is_bool($closed) ? $closed : true],
             ['callback' => new $kind('pending collection'), 'flush' => new $kind('pending flush'), 'close' => $cleanup],

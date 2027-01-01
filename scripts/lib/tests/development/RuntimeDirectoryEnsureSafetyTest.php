@@ -50,7 +50,7 @@ PHP)));
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (array_merge(invalidValues(), [true]) as $value) {
     foreach (['probe1', 'mkdir'] as $stage)
-    foreach ([null, new \RuntimeException('pending directory fault'), new \Error('pending directory fault')] as $pending) {
+    foreach (\pmssTestingFaults('pending directory fault', true) as $pending) {
         $GLOBALS['faults'] = array_fill_keys($stage === 'probe1' ? ['mkdir', 'probe2'] : ['probe2'], $pending);
         $rows[] = $stage === 'probe1' ? ensureObserve([$value, true], true) : ensureObserve([false, true], $value);
     }

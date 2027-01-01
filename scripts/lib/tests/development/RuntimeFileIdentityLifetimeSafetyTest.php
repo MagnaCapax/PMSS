@@ -32,10 +32,10 @@ PHP)));
             }
         }
         $this->assertSame($expected, $this->observe($this->pmssObservationRowsSource(<<<'PHP'
-foreach ([\RuntimeException::class, \Error::class] as $kind) {
+foreach (\pmssTestingFaults('probe failure') as $primaryFault) {
     foreach ([[false, 'safe'], [false, 'fstat'], [false, 'stat'], [true, 'fstat']] as [$supplied, $phase]) {
         foreach ([null, $phase] as $retireAt) {
-            $GLOBALS['failure'] = new $kind('probe failure');
+            $GLOBALS['failure'] = $primaryFault;
             $GLOBALS['faults'] = [$phase => $GLOBALS['failure']];
             $rows[] = check($supplied);
         }
@@ -58,11 +58,11 @@ PHP)));
             }
         }
         $this->assertSame($expected, $this->observe($this->pmssObservationRowsSource(<<<'PHP'
-foreach ([\RuntimeException::class, \Error::class] as $kind) {
+foreach (\pmssTestingFaults('first probe') as $primaryFault) {
     foreach ([[false, 'safe'], [false, 'fstat'], [false, 'stat'], [true, 'fstat']] as [$supplied, $phase]) {
-        foreach ([null, new \RuntimeException('pending probe'), new \Error('pending probe')] as $pending) {
+        foreach (\pmssTestingFaults('pending probe', true) as $pending) {
             foreach ([null, $phase] as $retireAt) {
-                $GLOBALS['failure'] = new $kind('first probe');
+                $GLOBALS['failure'] = $primaryFault;
                 $GLOBALS['faults'] = [$phase => $GLOBALS['failure']] + array_fill_keys(
                     array_slice(['safe', 'fstat', 'stat'], array_search($phase, ['safe', 'fstat', 'stat'], true) + 1), $pending);
                 $failed = check($supplied);
@@ -112,7 +112,7 @@ PHP)));
     {
         return $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('FileIdentityLifetimeFixture', [$prefix.'StreamHandleIsOpen', $prefix.'FilesystemStatSameInode',
                 'pmssFilesystemStatHasIdentity', $prefix.'LockFileHandleMatchesPath'],
-            <<<'PHP'
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 $GLOBALS['opened'] = $GLOBALS['named'] = ['dev' => 7, 'ino' => 19];
 function probe($phase, $result) {
     if (($GLOBALS['retireAt'] ?? null) === $phase) \fclose($GLOBALS['stream']);

@@ -6,11 +6,12 @@ require_once __DIR__.'/../../testing/InputObservationTestCase.php';
 
 trait RuntimeSnapshotFixture
 {
-    /** Keep host-state stubs common while each caller owns its stream and fault boundaries. */
+    /** Share host-state stubs and fault factories while callers retain stream and fault boundaries. */
     private function snapshotFixtureSource(string $namespace, array $functions, string $shims): string
     {
         return $this->pmssObservationFixture($namespace, 'scripts/lib/runtime/snapshot.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'.<<<'PHP'
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/processFailureFixture.php'), true).';'.<<<'PHP'
 function posix_geteuid() { return 0; }
 function umask($mask) { $previous = $GLOBALS['mask']; $GLOBALS['mask'] = $mask; return $previous; }
 function pmssResolvePathFromEnv(...$args) { return '/fixture/snapshot.log'; }

@@ -24,17 +24,13 @@ final class RuntimeSnapshotSetupFaultSafetyTest extends CaseRowsTestCase
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), ['match', 'mode', 'lock'], <<<'PHP'
 foreach ([false, true] as $unlocked) {
     if ($unlocked && $case === 'lock') continue;
-    foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        foreach ([\RuntimeException::class, \Error::class] as $pendingKind) {
-            foreach ([true, false, new \RuntimeException('close fault'), new \Error('close fault')] as $closed) {
-                $phases = ['match', 'mode', 'lock', 'callback', 'flush'];
-                $faults = array_fill_keys(array_slice($phases, array_search($case, $phases, true) + 1),
-                    new $pendingKind('pending stage'));
-                $failure = $faults[$case] = new $kind('setup fault');
-                $cleanup = $faults['close'] = is_bool($closed) ? null : $closed;
-                $failed = snapshotObserve($unlocked, $faults, is_bool($closed) ? $closed : true, true, $cleanup ?? $failure);
-                $rows[] = [$failed, snapshotObserve($unlocked)];
-            }
+    foreach (\pmssTestingFaults('setup fault') as $failure) foreach (\pmssTestingFaults('pending stage') as $pending) {
+        foreach (array_merge([true, false], \pmssTestingFaults('close fault')) as $closed) {
+            $phases = ['match', 'mode', 'lock', 'callback', 'flush'];
+            $faults = array_fill_keys(array_slice($phases, array_search($case, $phases, true) + 1), $pending) + [$case => $failure];
+            $cleanup = $faults['close'] = is_bool($closed) ? null : $closed;
+            $failed = snapshotObserve($unlocked, $faults, is_bool($closed) ? $closed : true, true, $cleanup ?? $failure);
+            $rows[] = [$failed, snapshotObserve($unlocked)];
         }
     }
 }
@@ -51,9 +47,9 @@ PHP));
                 $this->row(0, array_merge($events, ['callback', 'flush', 'close']))];
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), [false, true], <<<'PHP'
-foreach ([\RuntimeException::class, \Error::class] as $kind) {
-    foreach ([true, false, new \RuntimeException('close fault'), new \Error('close fault')] as $closed) {
-        $faults = array_fill_keys(['mode', 'lock', 'callback', 'flush'], new $kind('pending stage'));
+foreach (\pmssTestingFaults('pending stage') as $pending) {
+    foreach (array_merge([true, false], \pmssTestingFaults('close fault')) as $closed) {
+        $faults = array_fill_keys(['mode', 'lock', 'callback', 'flush'], $pending);
         $cleanup = $faults['close'] = is_bool($closed) ? null : $closed;
         $failed = snapshotObserve($case, $faults, is_bool($closed) ? $closed : true, false, $cleanup);
         $rows[] = [$failed, snapshotObserve($case)];
