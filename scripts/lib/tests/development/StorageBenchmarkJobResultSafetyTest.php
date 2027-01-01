@@ -92,7 +92,7 @@ PHP, '[$valid, $identity]', '$valid = true;'));
 
     public function testPublicationFaultsStopBeforeYieldAndLaterJobs(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // Completed jobs remain published; runner, publication and consumer faults stop later jobs.
 foreach ([['ok' => true, 'result' => ['read_bw_MBps' => 12.5]],
     ['ok' => false, 'error' => 'fixture failure']] as $response) {
@@ -121,7 +121,7 @@ foreach ([['ok' => true, 'result' => ['read_bw_MBps' => 12.5]],
             && count($GLOBALS['responses']) === ($failedName === 'first' ? 1 : 0) + ($phase === 'run' ? 1 : 0);
     }
 }
-PHP)));
+PHP, '[$valid]', '$valid = true;'));
     }
 
     /** Load scripts/lib/storageBenchmark/jobs.php beside in-memory runner and log observations. */

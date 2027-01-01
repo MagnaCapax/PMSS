@@ -30,7 +30,7 @@ PHP, '[$valid, $untouched, $object->calls === 0]', '$valid = true;'));
 
     public function testOutOfRangeIntegersCannotReachReadsPublicationOrDisplay(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([[6291457, 4], [7340032, 5], [10485761, 8]] as [$size, $maximum]) {
     foreach ([PHP_INT_MIN, -1, $maximum + 1, PHP_INT_MAX] as $sample)
     foreach (\pmssTestingFaults('pending read fault', true) as $pending) {
@@ -41,12 +41,12 @@ foreach ([[6291457, 4], [7340032, 5], [10485761, 8]] as [$size, $maximum]) {
             && $events === [['random', 0, $maximum], ['output', '']];
     }
 }
-PHP)));
+PHP, '[$valid]', '$valid = true;'));
     }
 
     public function testLegalEndpointsAndInteriorSamplesKeepReadAndReportValues(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([[6291457, 4], [7340032, 5], [10485761, 8]] as [$size, $maximum]) {
     foreach ([0, 1, $maximum] as $sample) {
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume', [$size]);
@@ -54,12 +54,12 @@ foreach ([[6291457, 4], [7340032, 5], [10485761, 8]] as [$size, $maximum]) {
             && $events === array_merge([['random', 0, $maximum]], expectedCompletion($sample));
     }
 }
-PHP)));
+PHP, '[$valid]', '$valid = true;'));
     }
 
     public function testSmallDevicesKeepZeroOffsetWithoutSampling(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // Below and at the four-MiB margin, an unusable sample remains unobserved.
 $GLOBALS['sample'] = new \stdClass();
 foreach ([2097152, 6291455, 6291456] as $size) {
@@ -67,12 +67,12 @@ foreach ([2097152, 6291455, 6291456] as $size) {
     $valid = $valid && $caught === null && $result === ['rc' => 0, 'mbps' => 2.5, 'secs' => 0.5]
         && $events === expectedCompletion(0);
 }
-PHP)));
+PHP, '[$valid]', '$valid = true;'));
     }
 
     public function testSamplingThrowablesRetainIdentityAndStopTheRead(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (\pmssTestingFaultPairs('sampling fault', 'pending read fault') as [$failure, $pending]) {
     // The original sampling throwable wins; later I/O must remain unobserved.
     $GLOBALS['faults'] = ['random' => $failure, 'run' => $pending, 'append' => $pending];
@@ -80,7 +80,7 @@ foreach (\pmssTestingFaultPairs('sampling fault', 'pending read fault') as [$fai
     $valid = $valid && $result === null && $caught === $failure
         && $events === [['random', 0, 4], ['output', '']];
 }
-PHP)));
+PHP, '[$valid]', '$valid = true;'));
     }
 
     /** Intercept scripts/lib/storageBenchmark/jobs.php without block-device reads or filesystem writes. */

@@ -3839,8 +3839,8 @@ applying the [fixture compression guidance](refactoring.md).
 Top-level failure lists also use `FunctionObservationTestCase::pmssObservationRowsSource()`:
 only the accumulator uses the shared `$rows` name. Scenario inputs, failure details,
 assertions and shim publication from callbacks or functions remain caller-owned.
-`TextContainerEvidenceTestTrait::pmssAssertObservationEvidence()` shares execution
-and the empty-list assertion for ordinary evidence scenarios, preserving that envelope.
+`TextContainerEvidenceTestTrait::pmssAssertObservationEvidence()` shares empty-list assertions;
+`pmssRunObservationRowsFixture()` also runs boolean reports with caller-owned initializers.
 Keyed process-failure fixtures share `testing/processFailureFixture.php` for
 case/phase traversal and `pmssTestingPhaseFaults()`'s ordered primary/pending maps.
 Phase selection, assertions, cleanup and repair/probe nesting stay caller-owned.
