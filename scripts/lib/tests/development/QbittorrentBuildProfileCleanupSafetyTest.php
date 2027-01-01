@@ -38,8 +38,7 @@ class QbittorrentBuildProfileCleanupSafetyTest extends QbittorrentBuildProbeTest
                 [true, null, $events, $expectedRemoved, ['/fixture/profile', \FilesystemIterator::SKIP_DOTS],
                     $stage === 'directory-open' ? null : \RecursiveIteratorIterator::CHILD_FIRST]));
         }
-        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson(
-            $this->buildProbeFixtureSource('BuildProfileCleanupFixture', ['caseStart'], <<<'PHP'
+        $this->assertSame(array_merge($expected, $expected), $this->buildProbeRowsFixture('BuildProfileCleanupFixture', ['caseStart'], <<<'PHP'
 class UnexpectedValueException extends \UnexpectedValueException {}
 class FilesystemIterator { const SKIP_DOTS = 4096; }
 function observe($stage, $result = true) { return \PMSS\Testing\ProcessFixture\observe($stage, $GLOBALS['falseStage'] === $stage ? false : $result); }
@@ -71,8 +70,7 @@ function is_dir($path) { return observe('type:'.basename($path), basename($path)
 function unlink($path) { $GLOBALS['removed'][] = $path; return observe('unlink:'.basename($path)); }
 function rmdir($path) { $GLOBALS['removed'][] = $path; return observe('rmdir:'.basename($path)); }
 PHP
-            , true)
-            .$this->buildProbeRowsSource($cases, <<<'PHP'
+            , $cases, <<<'PHP'
     foreach ($cases as [$mode, $stage])
     foreach (in_array($mode, ['throw', 'combined'], true) ? [\RuntimeException::class, \Error::class, UnexpectedValueException::class] : [null] as $kind) {
         caseStart($stage === null ? [] : [$stage => 'fixture fault'], $kind);
@@ -90,6 +88,6 @@ PHP
         $rows[] = [$caught === $expectedFault, $result,
             $GLOBALS['events'], $GLOBALS['removed'], $GLOBALS['directory'], $GLOBALS['order']];
     }
-PHP, true)));
+PHP, true));
     }
 }

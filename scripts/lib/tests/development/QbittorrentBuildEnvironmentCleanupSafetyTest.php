@@ -32,8 +32,7 @@ class QbittorrentBuildEnvironmentCleanupSafetyTest extends QbittorrentBuildProbe
             }
             array_push($expected, ...array_fill(0, $environmentThrows ? 2 : 1, [null, true, $expectedEvents]));
         }
-        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson(
-            $this->buildProbeFixtureSource('BuildProbeEnvironmentFixture', ['caseKinds', 'observe'], <<<'PHP'
+        $this->assertSame(array_merge($expected, $expected), $this->buildProbeRowsFixture('BuildProbeEnvironmentFixture', ['caseKinds', 'observe'], <<<'PHP'
 function sys_get_temp_dir() { return '/fixture'; }
 function random_bytes($length) { return str_repeat('x', $length); }
 function mkdir($path, $mode) { return observe(['mkdir', $path, $mode], $GLOBALS['mkdirOk'], 'mkdir'); }
@@ -43,8 +42,7 @@ function proc_open($command, $descriptors, &$pipes, $cwd, $env) {
 }
 function profileClean($profile) { observe(['clean', $profile], null, 'cleanup'); }
 PHP
-            )
-            .$this->buildProbeRowsSource($cases, <<<'PHP'
+            , $cases, <<<'PHP'
     foreach ($cases as [$mkdirOk, $path, $environmentThrows, $cleanupThrows])
     foreach (caseKinds(['environment'], $environmentThrows) as $kind) {
         $cleanupKind = $kind === \RuntimeException::class ? \Error::class : \RuntimeException::class;
@@ -52,6 +50,6 @@ PHP
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\'.$probe, ['/fixture/qbittorrent-nox']);
         $rows[] = [$result, $caught === ($GLOBALS['faults']['cleanup'] ?? $GLOBALS['faults']['environment']), $GLOBALS['events']];
     }
-PHP)));
+PHP));
     }
 }

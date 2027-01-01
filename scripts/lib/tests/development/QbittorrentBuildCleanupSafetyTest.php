@@ -46,8 +46,7 @@ class QbittorrentBuildCleanupSafetyTest extends QbittorrentBuildProbeTestCase
                 [$expectedResult, true, $expectedEvents, $expectedSignals, $profile, $launch,
                     $knownPid ? false : null, $case === 'pipe-close', $case === 'reap']));
         }
-        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson(
-            $this->buildProbeFixtureSource('BuildProbeCleanupFixture', ['caseFailures', 'observe', 'processOpen', 'resourcesClose'], <<<'PHP'
+        $this->assertSame(array_merge($expected, $expected), $this->buildProbeRowsFixture('BuildProbeCleanupFixture', ['caseFailures', 'observe', 'processOpen', 'resourcesClose'], <<<'PHP'
 function sys_get_temp_dir() { return '/fixture'; }
 function random_bytes($length) { return str_repeat('x', $length); }
 function mkdir($path, $mode) { return true; }
@@ -96,8 +95,7 @@ function profileClean($profile) {
     observe('profile-clean');
 }
 PHP
-            )
-            .$this->buildProbeRowsSource($cases, \pmssTestingProcessFailuresSource('$cases', <<<'PHP'
+            , $cases, \pmssTestingProcessFailuresSource('$cases', <<<'PHP'
             $GLOBALS['signals'] = []; $GLOBALS['cleaned'] = null;
             $GLOBALS['process'] = $GLOBALS['blocking'] = null;
             $GLOBALS['statusCalls'] = 0;
@@ -113,6 +111,6 @@ PHP
                 is_resource($GLOBALS['handles'][1] ?? null), is_resource($GLOBALS['process'])];
             // A throwing close stub leaves only its own memory resource for the fixture to release.
             resourcesClose();
-PHP))));
+PHP)));
     }
 }

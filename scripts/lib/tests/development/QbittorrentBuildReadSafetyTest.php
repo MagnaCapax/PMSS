@@ -45,8 +45,7 @@ class QbittorrentBuildReadSafetyTest extends QbittorrentBuildProbeTestCase
             $expectedEvents = array_merge($expectedEvents, ['pipe-close', 'reap', 'profile-clean']);
             $expected[] = [$result, $expectedEvents, $expectedLimits, false, false];
         }
-        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson(
-            $this->buildProbeFixtureSource('BuildProbeReadFixture', ['observe'], <<<'PHP'
+        $this->assertSame(array_merge($expected, $expected), $this->buildProbeRowsFixture('BuildProbeReadFixture', ['observe'], <<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
 function sys_get_temp_dir() { return '/fixture'; }
 function random_bytes($length) { return str_repeat('x', $length); }
@@ -75,8 +74,7 @@ function fclose($pipe) { observe('pipe-close'); return \fclose($pipe); }
 function proc_close($process) { observe('reap'); \fclose($process); return 0; }
 function profileClean($profile) { observe('profile-clean'); }
 PHP
-            )
-            .$this->buildProbeRowsSource($cases, <<<'PHP'
+            , $cases, <<<'PHP'
     foreach ($cases as [$chunks, $exited]) {
         $GLOBALS['events'] = $GLOBALS['limits'] = [];
         $GLOBALS['readIndex'] = 0;
@@ -92,6 +90,6 @@ PHP
             pmssTestingStreamLeaksClose([$GLOBALS['pipe'], $GLOBALS['process']]);
         }
     }
-PHP)));
+PHP));
     }
 }

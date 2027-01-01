@@ -985,7 +985,8 @@ Space-result cases keep their fixed root entry in a constant, retaining exact
 payload comparisons independently of production parsing.
 Storage capture cases share ordered field/value catalogs; nginx cursor conversion
 traps reuse the input helper. Rebuild probe fault fixtures share paired exports and
-cleanup substitutions through `scripts/lib/testing/QbittorrentBuildProbeTestCase.php`; Hermes
+cleanup substitutions, case traversal and strict JSON execution through
+`scripts/lib/testing/QbittorrentBuildProbeTestCase.php`'s `buildProbeRowsFixture()`; Hermes
 launch observations use `operationMessageTrace()` with the expected injected fault.
 Case order, payload assertions and pre-cleanup resource observations stay explicit.
 History, pinned-artifact and version-marker acquisition cases compare result, throwable

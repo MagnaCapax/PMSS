@@ -1,5 +1,5 @@
 <?php
-/** Compose paired qBittorrent build-probe exports and case traversal beside caller-owned fault shims. @license GPL-3.0-only */
+/** Execute paired qBittorrent build-probe cases beside caller-owned fault shims. @license GPL-3.0-only */
 namespace PMSS\Tests;
 
 require_once __DIR__.'/CaseRowsTestCase.php';
@@ -11,18 +11,15 @@ abstract class QbittorrentBuildProbeTestCase extends FunctionObservationTestCase
     private const PROBES = ['pmssQbittorrentBuildProbe', 'pmssQbittorrentFrontendBuildProbe'];
     private const CLEANERS = ['pmssQbittorrentBuildProbeClean', 'pmssQbittorrentFrontendBuildProbeClean'];
 
-    /** Keep declaration order and substitutions identical for both probe implementations. */
-    protected function buildProbeFixtureSource(string $namespace, array $functions, string $shims, bool $cleaners = false): string
+    /** Preserve exports, cleanup substitutions and child top-level traversal before strict JSON/exit checks. */
+    protected function buildProbeRowsFixture(string $namespace, array $functions, string $shims,
+        array $cases, string $scenario, bool $cleaners = false): array
     {
-        return $this->pmssObservationFunctionsFixture($namespace, $cleaners ? self::CLEANERS : self::PROBES, $shims,
-            $functions, $cleaners ? [] : array_fill_keys(self::CLEANERS, 'profileClean'));
-    }
-
-    /** Visit both implementations in export order, keeping cases, shims and result rows at child top level. */
-    protected function buildProbeRowsSource(array $cases, string $scenario, bool $cleaners = false): string
-    {
-        return CaseRowsTestCase::pmssObservationCasesSource($cases,
-            'foreach ('.var_export($cleaners ? self::CLEANERS : self::PROBES, true).' as $probe) {'
-            ."\n".$scenario."\n}");
+        return $this->pmssRunInlinePhpJson(
+            $this->pmssObservationFunctionsFixture($namespace, $cleaners ? self::CLEANERS : self::PROBES, $shims,
+                $functions, $cleaners ? [] : array_fill_keys(self::CLEANERS, 'profileClean'))
+            .CaseRowsTestCase::pmssObservationCasesSource($cases,
+                'foreach ('.var_export($cleaners ? self::CLEANERS : self::PROBES, true).' as $probe) {'
+                ."\n".$scenario."\n}"));
     }
 }
