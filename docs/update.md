@@ -854,6 +854,14 @@ Billing and telemetry retain different completeness rules; traffic and resource
 daily buckets retain different inclusion rules. WireGuard guide decomposition
 still needs the derivation-failure behavior lock described in
 [the provisioning contract](contracts.md#wireguard-provisioning--scriptslibwireguardphp).
+A further pass inspected older diagnostic collection, dynamic IOPS allocation,
+terminal statistics, durable account configuration and resource CLI metadata.
+`dynamicIopsAllocation.php` already builds one cohort for both quota variants;
+proposed and counterfactual pools retain separate floor charges for explicit caps.
+`userConfigResourceSpecs.php` already supplies parsing, persisted-field selection
+and cgroup flags. `agentDiagnostics/collect.php` already shares recursive
+acquisition while preserving raw file bytes and format-specific command results.
+Relocating these paths alone would retain their concepts.
 No safe, substantial net-negative arc was established within 20 files/2,000
 changed lines; the safety-uncertainty stop applies. Cumulative runtime LOC delta:
 0; concepts delta: 0; no behavior lock added; the simplification objective remains
