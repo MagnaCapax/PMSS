@@ -9,8 +9,9 @@ class RuntimeFileWriteInputSafetyTest extends CaseRowsTestCase
 {
     public function testUnusablePathsNeverReachEitherWriter(): void
     {
-        $this->assertSame(array_fill(0, 60, [false, []]), $this->pmssRunInlinePhpJson($this->writeFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['', "\0", "\0/fixture/output", "/fixture/out\0put", "/fixture/output\0"] as $path) {
+        $this->assertSame(array_fill(0, 60, [false, []]), $this->pmssRunCaseRowsFixture($this->writeFixture(),
+            ['', "\0", "\0/fixture/output", "/fixture/out\0put", "/fixture/output\0"], <<<'PHP'
+    $path = $case;
     foreach (['', 'payload'] as $bytes) {
         foreach ([null, $writer] as $callback)
         foreach (\pmssTestingFaults('pending writer fault', true) as $pending) {
@@ -20,9 +21,7 @@ foreach (['', "\0", "\0/fixture/output", "/fixture/out\0put", "/fixture/output\0
             $rows[] = operationObserve(__NAMESPACE__.'\\pmssFileWriteComplete', [$path, $bytes, LOCK_EX, $callback]);
         }
     }
-}
-PHP)
-        ));
+PHP));
     }
 
     public function testValidWritesKeepExactByteCountsFlagsAndCallbackArguments(): void

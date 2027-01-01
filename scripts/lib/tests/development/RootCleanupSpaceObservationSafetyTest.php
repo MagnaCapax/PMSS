@@ -66,13 +66,11 @@ PHP));
     {
         $events = array_merge([['space', '/']], $this->removalEvents('/var/log/wtmp.1', 20, 95), [['space', '/']]);
         $this->assertSame(array_fill(0, 5, [['/var/log/wtmp.1' => [20, 10]], $events, 1]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([false, -1, INF, NAN, (float) PHP_INT_MAX] as $sample) {
-    $GLOBALS['samples'] = [500, $sample, 0];
+            $this->pmssRunCaseRowsFixture($this->fixture(), [false, -1, INF, NAN, (float) PHP_INT_MAX], <<<'PHP'
+    $GLOBALS['samples'] = [500, $case, 0];
     [$removed, $events] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [$security, 90, 10000]);
     $rows[] = [$removed, $events, count($GLOBALS['samples'])];
-}
-PHP)));
+PHP));
     }
 
     /** Space pressure cannot bypass the path gate or turn failed unlinks into removals. */

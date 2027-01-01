@@ -54,16 +54,16 @@ PHP));
 
     public function testValidRuntimePathsRetainExactBytesAndNativeEvidencePolicy(): void
     {
-        $this->assertSame(array_fill(0, 36, true), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([true, false, null, 0, 1, '1'] as $evidence) {
+        $this->assertSame(array_fill(0, 36, true), $this->pmssRunCaseRowsFixture($this->fixtureScript(),
+            [true, false, null, 0, 1, '1'], <<<'PHP'
+    $evidence = $case;
     // Preserve relative paths, separators and whitespace rather than normalizing the caller's path.
     foreach (['/fixture/systemd', 'relative/systemd', '/', '/fixture/systemd/', ' /fixture/systemd ', "\t/fixture/systemd\n"] as $path) {
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssSystemdRuntimeAvailable', [$path]) === [
             $evidence === true, [['directory', $path]],
         ];
     }
-}
-PHP)));
+PHP));
     }
 
     public function testInvalidLookupInputsAndCapturesNeverReachTheExecutableProbe(): void

@@ -26,12 +26,10 @@ PHP, ['observe', 'operationObserve', 'operationFaultRows']);
     public function testCorruptPathsSkipAllProbes(): void
     {
         $this->assertSame(array_fill(0, 11, [0, []]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['', "\0", "\0/var/tmp/fixture", "/var/tmp/fixt\0ure", "/var/tmp/fixture\0",
-    '-', '--', '-s', '--help', '--files0-from=fixture', '-fixture'] as $path) {
-    $rows[] = measure($path, true, true, 42, "42\tfixture\n");
-}
-PHP)));
+            $this->pmssRunCaseRowsFixture($this->fixture(), ['', "\0", "\0/var/tmp/fixture", "/var/tmp/fixt\0ure", "/var/tmp/fixture\0",
+                '-', '--', '-s', '--help', '--files0-from=fixture', '-fixture'], <<<'PHP'
+    $rows[] = measure($case, true, true, 42, "42\tfixture\n");
+PHP));
     }
 
     /** Explicit relative paths remain usable even when the final component starts with a dash. */

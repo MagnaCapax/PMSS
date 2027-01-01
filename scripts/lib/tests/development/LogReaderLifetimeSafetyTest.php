@@ -65,15 +65,15 @@ PHP, '[$valid, $retained]', '$valid = true;')));
     /** A stalled read must preserve delivered rows without consuming a later record. */
     public function testZeroLengthReadsStopBeforeDecodingOrRetrying(): void
     {
-        $this->assertSame(array_fill(0, 6, [true, true, true]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([
-    [[], [], []],
-    [["{\"id\":1}\n"], [['id' => 1]], ['read', 'decode', 'handler']],
-    [["invalid\n"], [], ['read', 'decode']],
-    [["\n"], [], ['read', 'decode']],
-    [["\r\n"], [], ['read', 'decode']],
-    [["{\"id\":1}\n", "invalid\n"], [['id' => 1]], ['read', 'decode', 'handler', 'read', 'decode']],
-] as [$prefix, $seen, $expectedEvents]) {
+        $this->assertSame(array_fill(0, 6, [true, true, true]), $this->pmssRunCaseRowsFixture($this->fixture(), [
+            [[], [], []],
+            [["{\"id\":1}\n"], [['id' => 1]], ['read', 'decode', 'handler']],
+            [["invalid\n"], [], ['read', 'decode']],
+            [["\n"], [], ['read', 'decode']],
+            [["\r\n"], [], ['read', 'decode']],
+            [["{\"id\":1}\n", "invalid\n"], [['id' => 1]], ['read', 'decode', 'handler', 'read', 'decode']],
+        ], <<<'PHP'
+    [$prefix, $seen, $expectedEvents] = $case;
     // Queue EOF after a later valid record so regressions fail without hanging the test.
     $scenario = ['payload' => '', 'reads' => array_merge($prefix, ['', "{\"id\":2}\n", false])];
     $observed = readerObserve($scenario);
@@ -83,8 +83,7 @@ foreach ([
     $last = pmssJsonLineFileLast('/fixture/events.jsonl');
     $rows[] = [$observed === [false, true, false, array_merge(['open'], $expectedEvents, ['read', 'close']), $seen],
         $all === $seen, $last === ($seen === [] ? null : end($seen))];
-}
-PHP)));
+PHP));
     }
 
     /** Intercept scripts/lib/log/jsonFiles.php without opening a host file or launching a command. */

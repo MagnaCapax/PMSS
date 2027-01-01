@@ -12,16 +12,15 @@ class RestartUserLogCloseSafetyTest extends CaseRowsTestCase
         $this->assertSame(array_merge(
             array_fill(0, 32, [false, true, false, ['lock', 'close'], 0]),
             array_fill(0, 32, [false, true, false, ['lock', 'write', 'flush', 'close'], 1])
-        ), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['lock', 'flush'] as $phase) {
+        ), $this->pmssRunCaseRowsFixture($this->fixture(), ['lock', 'flush'], <<<'PHP'
+    $phase = $case;
     foreach ([false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '1', 'true', [], [true], new \stdClass()] as $status) {
         foreach ([false, true] as $created) {
             [$result, $identity, $live, $events, $payloads] = auditObserve(true, $created, '', true, [$phase => $status]);
             $rows[] = [$result, $identity, $live, array_slice($events, $created ? 4 : 2), count($payloads)];
         }
     }
-}
-PHP)));
+PHP));
     }
 
     /** Truthy substitutes for a native close result cannot certify audit completion. */
@@ -73,15 +72,14 @@ PHP)));
         $this->assertSame(array_fill(0, 28, [null, true, false, 'close']), array_map(static function ($row) {
             [$result, $identity, $live, $events] = $row;
             return [$result, $identity, $live, end($events)];
-        }, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['stat', 'chmod', 'chgrp', 'lock', 'write', 'flush', 'close'] as $phase) {
+        }, $this->pmssRunCaseRowsFixture($this->fixture(), ['stat', 'chmod', 'chgrp', 'lock', 'write', 'flush', 'close'], <<<'PHP'
+    $phase = $case;
     foreach ([[$phase], [$phase, 'close']] as $faults) {
         foreach (caseKinds($faults) as $kind) {
             $rows[] = auditObserve(true, true, '', false);
         }
     }
-}
-PHP))));
+PHP)));
     }
 
     /** Intercept scripts/lib/user/restartLog.php; native close releases only fixture-owned memory. */
