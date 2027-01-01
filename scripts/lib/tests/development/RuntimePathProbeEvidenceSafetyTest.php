@@ -10,11 +10,14 @@ class RuntimePathProbeEvidenceSafetyTest extends InputObservationTestCase
     /** A corrupt file-type result must bypass even a faulting later symlink probe. */
     public function testMalformedRegularFileProbesRefuseBeforeSymlinkInspection(): void
     {
-        $this->assertSame(array_fill(0, 57, [false, [['file', '/fixture/target']]]),
+        $this->assertSame(array_merge(...array_fill(0, 57, [
+            [false, [['file', '/fixture/target']]], [true, [['file', '/fixture/target'], ['link', '/fixture/target']]]])),
             $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (invalidValues() as $value) foreach (\pmssTestingFaults('pending symlink fault', true) as $pending) {
     $GLOBALS['faults'] = ['link' => $pending];
     $rows[] = pathObserve('read', ['file' => $value]);
+    $GLOBALS['faults'] = [];
+    $rows[] = pathObserve('read');
 }
 PHP));
     }
@@ -24,12 +27,16 @@ PHP));
     {
         $this->assertSame(array_merge(...array_fill(0, 57, [
             [false, [['file', '/fixture/target'], ['link', '/fixture/target']]],
-            [false, [['link', '/fixture/target']]]])),
+            [true, [['file', '/fixture/target'], ['link', '/fixture/target']]],
+            [false, [['link', '/fixture/target']]],
+            [true, [['link', '/fixture/target'], ['exists', '/fixture/target'], ['file', '/fixture/target']]]])),
             $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (invalidValues() as $value) foreach (\pmssTestingFaults('pending lock probe', true) as $pending) {
     foreach (['read', 'lock'] as $kind) {
         $GLOBALS['faults'] = $kind === 'lock' ? array_fill_keys(['exists', 'file'], $pending) : [];
         $rows[] = pathObserve($kind, ['link' => $value]);
+        $GLOBALS['faults'] = [];
+        $rows[] = pathObserve($kind);
     }
 }
 PHP));
@@ -40,13 +47,17 @@ PHP));
     {
         $this->assertSame(array_merge(...array_fill(0, 57, [
             [false, [['link', '/fixture/target'], ['exists', '/fixture/target']]],
-            [false, [['link', '/fixture/target'], ['exists', '/fixture/target'], ['file', '/fixture/target']]]])),
+            [true, [['link', '/fixture/target'], ['exists', '/fixture/target'], ['file', '/fixture/target']]],
+            [false, [['link', '/fixture/target'], ['exists', '/fixture/target'], ['file', '/fixture/target']]],
+            [true, [['link', '/fixture/target'], ['exists', '/fixture/target'], ['file', '/fixture/target']]]])),
             $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (invalidValues() as $value) foreach (\pmssTestingFaults('pending file probe', true) as $pending) {
     $GLOBALS['faults'] = ['file' => $pending];
     $rows[] = pathObserve('lock', ['exists' => $value]);
     $GLOBALS['faults'] = [];
+    $rows[] = pathObserve('lock');
     $rows[] = pathObserve('lock', ['exists' => true, 'file' => $value]);
+    $rows[] = pathObserve('lock');
 }
 PHP));
     }
@@ -74,11 +85,15 @@ PHP));
     /** Invalid raw paths must not reach any probe, even with favorable observations. */
     public function testEmptyAndNulPathsRefuseWithoutFilesystemAccess(): void
     {
-        $this->assertSame(array_fill(0, 30, [false, []]), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
+        $this->assertSame(array_fill(0, 30, [false, [],
+            [true, [['file', '/fixture/target'], ['link', '/fixture/target']]],
+            [true, [['link', '/fixture/target'], ['exists', '/fixture/target'], ['file', '/fixture/target']]]]),
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['', "\0", "\0/fixture", "/fixture\0", "/fix\0ture"] as $path) {
     foreach (['read', 'lock'] as $kind) foreach (\pmssTestingFaults('pending path fault', true) as $pending) {
         $GLOBALS['faults'] = array_fill_keys(['file', 'link', 'exists'], $pending);
-        $rows[] = pathObserve($kind, [], $path);
+        $refused = pathObserve($kind, [], $path); $GLOBALS['faults'] = [];
+        $rows[] = array_merge($refused, [pathObserve('read'), pathObserve('lock')]);
     }
 }
 PHP));
@@ -91,14 +106,17 @@ PHP));
         foreach ([['file', 'link'], ['link', 'exists', 'file']] as $phases) {
             foreach ($phases as $index => $phase) {
                 $events = array_map(static function ($name) { return [$name, '/fixture/target']; }, array_slice($phases, 0, $index + 1));
-                array_push($expected, ...array_fill(0, 6, [null, true, $events]));
+                $recovery = array_map(static function ($name) { return [$name, '/fixture/target']; }, $phases);
+                array_push($expected, ...array_fill(0, 6, [null, true, $events, [true, $recovery]]));
             }
         }
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['read' => ['file', 'link'], 'lock' => ['link', 'exists', 'file']] as $kind => $phases) {
     foreach (\pmssTestingPhaseFaults($phases, 'first path fault', 'pending path fault') as [$phase, $failure, $GLOBALS['faults']]) {
         [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pathObserve', [$kind]);
-        $rows[] = [$result, $caught === $failure, $GLOBALS['events']];
+        $failed = [$result, $caught === $failure, $GLOBALS['events']]; $GLOBALS['faults'] = [];
+        // A fresh successful call must not inherit the earlier refusal, fault or trace.
+        $rows[] = array_merge($failed, [pathObserve($kind)]);
     }
 }
 PHP));

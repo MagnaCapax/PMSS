@@ -1,5 +1,13 @@
 # Testing Orchestration
 
+`RuntimePathProbeEvidenceSafetyTest`, `LogWritePathEvidenceSafetyTest` and
+`LogDirectoryEvidenceSafetyTest` follow rejected path/probe evidence and injected
+exceptions/errors with successful fresh calls. They retain exact first-fault
+identity and event prefixes while checking fresh probe order and cleared
+directory-error output. Filesystem operations remain intercepted; runtime code,
+behavior, LOC and concepts are unchanged (ADRs 0167 and 0266). Devbox verification
+checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
 `RuntimeCommandTimeoutCleanupSafetyTest` arms pending reap, clock and logging
 exceptions/errors beyond failed finalization boundaries. It checks exact primary
 fault identity, event prefixes and child ownership before fixture-only cleanup,

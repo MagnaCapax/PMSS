@@ -10,12 +10,16 @@ final class LogWritePathEvidenceSafetyTest extends InputObservationTestCase
     use TextContainerEvidenceTestTrait;
     public function testMatcherFailureCannotAuthorizePathProbes(): void
     {
-        $this->assertSame(array_fill(0, 3 * 13, [false, ['match']]),
+        $this->assertSame(array_merge(...array_fill(0, 3 * 13, [[false, ['match']],
+            [true, ['match', 'segments', 'target', 'directory', 'link']]])),
             $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // Only integer zero proves absence of forbidden bytes, even for an otherwise valid path.
-foreach ([false, null, true, 1, 2, -1, '0', '1', 0.0, 1.0, [], [0], new \stdClass()] as $results['match'])
+foreach ([false, null, true, 1, 2, -1, '0', '1', 0.0, 1.0, [], [0], new \stdClass()] as $matchResult)
 foreach (\pmssTestingFaults('pending probe fault', true) as $pending) {
+    $results['match'] = $matchResult;
     $faults = array_fill_keys(['segments', 'target', 'directory', 'link'], $pending);
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);
+    $faults = []; $results = $validResults;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);
 }
 PHP));
@@ -24,8 +28,9 @@ PHP));
     public function testDirectoryAndLinkEvidenceRequireNativeBooleans(): void
     {
         $directory = ['match', 'segments', 'target', 'directory'];
-        $this->assertSame(array_merge(array_fill(0, 3 * 11, [false, $directory]),
-            array_fill(0, 11, [false, array_merge($directory, ['link'])])),
+        $success = [true, array_merge($directory, ['link'])];
+        $this->assertSame(array_merge(array_merge(...array_fill(0, 3 * 11, [[false, $directory], $success])),
+            array_merge(...array_fill(0, 11, [[false, $success[1]], $success]))),
             $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['directory', 'link'] as $phase) {
     // Truthy directory values and falsey link values cannot replace native evidence.
@@ -34,6 +39,8 @@ foreach (['directory', 'link'] as $phase) {
         $faults = ['link' => $pending];
         $results['directory'] = true; $results['link'] = false;
         $results[$phase] = $value;
+        $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);
+        $faults = []; $results = $validResults;
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);
     }
 }
@@ -45,7 +52,8 @@ PHP));
         $expected = $events = [];
         foreach (['match', 'segments', 'target', 'directory', 'link'] as $phase) {
             $events[] = $phase;
-            array_push($expected, ...array_fill(0, 3, [false, $events]));
+            array_push($expected, ...array_merge(...array_fill(0, 3, [[false, $events],
+                [true, ['match', 'segments', 'target', 'directory', 'link']]])));
         }
         $this->assertSame($expected,
             $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
@@ -56,6 +64,8 @@ foreach (\pmssTestingFaults('pending probe fault', true) as $pending) {
     $faults = array_fill_keys(array_slice($phases, $index + 1), $pending);
     $results = ['match' => 0, 'segments' => true, 'target' => true, 'directory' => true, 'link' => false];
     $results[$phase] = $phase === 'match' ? 1 : ($phase === 'link');
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);
+    $faults = []; $results = $validResults;
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);
 }
 PHP));
@@ -70,6 +80,9 @@ foreach (['', '  ', "\t", "/fixture/a\n", "/fixture/a\r", "\0/fixture/a", "/fixt
 foreach (\pmssTestingFaults('pending probe fault', true) as $pending) {
     $faults = array_fill_keys(['segments', 'target', 'directory', 'link'], $pending);
     if (operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', [$path]) !== [false, ['match']]) $rows[] = 'refusal';
+    $faults = [];
+    if (operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']) !==
+        [true, ['match', 'segments', 'target', 'directory', 'link']]) $rows[] = 'recovery';
 }
 $faults = [];
 foreach ([['/fixture/events.log', '/fixture/events.log', '/fixture'],
@@ -88,13 +101,17 @@ PHP);
         $expected = $events = [];
         foreach (['match', 'segments', 'target', 'directory', 'link'] as $phase) {
             $events[] = $phase;
-            array_push($expected, ...array_fill(0, 6, [null, true, $events]));
+            array_push($expected, ...array_fill(0, 6, [null, true, $events,
+                [true, ['match', 'segments', 'target', 'directory', 'link']]]));
         }
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (\pmssTestingPhaseFaults(['match', 'segments', 'target', 'directory', 'link'],
     'path observation fault', 'pending probe fault') as [$phase, $failure, $faults]) {
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);
-    $rows[] = [$result, $caught === $failure, $events];
+    $failed = [$result, $caught === $failure, $events];
+    $faults = []; $results = $validResults;
+    // Keep the first fault's evidence while independently observing the next call.
+    $rows[] = array_merge($failed, [operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log'])]);
 }
 PHP));
     }
@@ -106,7 +123,7 @@ PHP));
             'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.
             \pmssTestingMatcherResultSource('$GLOBALS[\'results\'][\'match\'] !== \'native\'', '$GLOBALS[\'results\'][\'match\']',
                 '$GLOBALS[\'matched\'] = $subject; observe(\'match\');').<<<'PHP'
-$results = ['match' => 0, 'segments' => true, 'target' => true, 'directory' => true, 'link' => false];
+$validResults = $results = ['match' => 0, 'segments' => true, 'target' => true, 'directory' => true, 'link' => false];
 $paths = $faults = [];
 function pmssPathSegmentsAreSafe($path, $absolute) { $GLOBALS['paths'][] = $path; return observe('segments', $GLOBALS['results']['segments']); }
 function pmssLockFilePathIsSafe($path) { $GLOBALS['paths'][] = $path; return observe('target', $GLOBALS['results']['target']); }

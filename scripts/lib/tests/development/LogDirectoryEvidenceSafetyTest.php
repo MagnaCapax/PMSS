@@ -10,10 +10,11 @@ final class LogDirectoryEvidenceSafetyTest extends InputObservationTestCase
     public function testNativeOutcomesRetainCreationAndConcurrentRecovery(): void
     {
         foreach ([null, \RuntimeException::class, \Error::class] as $pendingKind)
-        $this->assertSame([[true, null, ['segments', 'initial']],
-            [true, null, ['segments', 'initial', 'create']],
+        $this->assertSame(array_merge(...array_map(static function ($outcome) {
+            return [$outcome, [true, null, ['segments', 'initial']]];
+        }, [[true, null, ['segments', 'initial']], [true, null, ['segments', 'initial', 'create']],
             [true, null, ['segments', 'initial', 'create', 'recheck']],
-            [false, 'create', ['segments', 'initial', 'create', 'recheck']]], $this->pmssRunObservationRowsFixture($this->fixture(), '$pendingKind = '.var_export($pendingKind, true).';'.<<<'PHP'
+            [false, 'create', ['segments', 'initial', 'create', 'recheck']]])), $this->pmssRunObservationRowsFixture($this->fixture(), '$pendingKind = '.var_export($pendingKind, true).';'.<<<'PHP'
 foreach ([[true, false, false], [false, true, false], [false, false, true], [false, false, false]] as $signals) {
     $results = array_combine(['initial', 'create', 'recheck'], $signals);
     // A native success must skip every remaining directory observation.
@@ -21,18 +22,24 @@ foreach ([[true, false, false], [false, true, false], [false, false, true], [fal
     $pending = $pendingKind === null ? null : new $pendingKind('pending directory fault');
     $faults = $first === false ? [] : array_fill_keys(array_slice(['initial', 'create', 'recheck'], $first + 1), $pending);
     $rows[] = prepareObserve();
+    $faults = []; $results = ['initial' => true, 'create' => false, 'recheck' => false];
+    $rows[] = prepareObserve();
 }
 PHP));
     }
 
     public function testMalformedEvidenceCannotCertifyPreparation(): void
     {
-        $this->assertSame(array_fill(0, 39, [false, 'create', ['segments', 'initial', 'create', 'recheck']]),
+        $this->assertSame(array_merge(...array_fill(0, 39, [
+            [false, 'create', ['segments', 'initial', 'create', 'recheck']],
+            [true, null, ['segments', 'initial']]])),
             $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['initial', 'create', 'recheck'] as $phase) {
     foreach ([null, 0, 1, -1, 0.0, 1.0, '', '0', '1', 'true', [], [1], new \stdClass()] as $value) {
         $results = ['initial' => false, 'create' => false, 'recheck' => false];
         $results[$phase] = $value;
+        $rows[] = prepareObserve();
+        $results = ['initial' => true, 'create' => false, 'recheck' => false];
         $rows[] = prepareObserve();
     }
 }
@@ -56,7 +63,8 @@ PHP));
         $this->assertSame([[false, 'unsafe', []], [false, 'unsafe', ['segments']], [true, null, []],
             [true, null, ['segments', 'initial', 'create']],
             [['segments', '/fixture/log', true, true, false, true], ['initial', '/fixture/log'],
-                ['create', '/fixture/log', 0700, true]]], $this->pmssRunObservationRowsFixture($this->fixture(), '$pendingKind = '.var_export($pendingKind, true).';'.<<<'PHP'
+                ['create', '/fixture/log', 0700, true]], [true, null, ['segments', 'initial']]],
+            $this->pmssRunObservationRowsFixture($this->fixture(), '$pendingKind = '.var_export($pendingKind, true).';'.<<<'PHP'
 $pending = $pendingKind === null ? null : new $pendingKind('pending directory fault');
 $faults = array_fill_keys(['segments', 'initial', 'create', 'recheck'], $pending);
 $rows[] = prepareObserve('');
@@ -69,6 +77,8 @@ $faults = ['recheck' => $pending];
 $results = ['initial' => false, 'create' => true, 'recheck' => false];
 $rows[] = prepareObserve('/fixture/log', 0700, true);
 $rows[] = $probes;
+$faults = []; $results = ['initial' => true, 'create' => false, 'recheck' => false];
+$rows[] = prepareObserve();
 PHP));
     }
 
@@ -77,15 +87,19 @@ PHP));
         $expected = $events = [];
         foreach (['segments', 'initial', 'create', 'recheck'] as $phase) {
             $events[] = $phase;
-            array_push($expected, ...array_fill(0, 6, [null, true, $events, null]));
+            array_push($expected, ...array_fill(0, 6, [null, true, $events, null,
+                [true, null, ['segments', 'initial']]]));
         }
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (\pmssTestingPhaseFaults(['segments', 'initial', 'create', 'recheck'],
     'directory observation fault', 'pending directory fault') as [$phase, $failure, $faults]) {
-    $directoryReads = 0;
+    $directoryReads = 0; $results = ['initial' => false, 'create' => false, 'recheck' => false];
     $error = 'stale';
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssLogWriteDirectoryPrepare', ['/fixture/log', 0755, &$error]);
-    $rows[] = [$result, $caught === $failure, $events, $error];
+    $failed = [$result, $caught === $failure, $events, $error];
+    $faults = []; $results = ['initial' => true, 'create' => false, 'recheck' => false];
+    // The failed call clears its error output; the fresh call must also clear its own stale error.
+    $rows[] = array_merge($failed, [prepareObserve()]);
 }
 PHP));
     }
