@@ -51,9 +51,7 @@ foreach ([0, 10] as $timeout) {
                         [$pipes, $timeout, 100.0, $limit, $mirror, $diagnostic], 'pmssTestingOperationCapture');
                     if ($result !== $expectedResult || $caught !== $expectedFault
                         || $events !== array_merge($initial, array_slice($later, 0, $terminal + 1))
-                        || $mirrored !== ($mirror ? $text[1] : '')
-                        || $GLOBALS['mirroredError'] !== ($mirror ? $text[2] : '')
-                        || !is_resource($pipes[1]) || !is_resource($pipes[2])
+                        || !pipesStateMatches($mirrored, $text, $mirror)
                         || ftell($pipes[1]) !== 0 || ftell($pipes[2]) !== 0) {
                         $rows[] = [$timeout, $case, $pendingEvent, gettype($primary), gettype($pending),
                             $limit, $diagnostic, $mirror, $recovery];

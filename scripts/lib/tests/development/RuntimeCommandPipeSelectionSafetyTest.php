@@ -33,7 +33,7 @@ function fread($stream, $length) {
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP
         ), '1', <<<'PHP'
-    $pipes = $GLOBALS['pipes'] = [1 => \pmssTestingMemoryStreamCreate(), 2 => \pmssTestingMemoryStreamCreate()];
+    $pipes = pipesStart();
     $foreign = \pmssTestingMemoryStreamCreate('foreign bytes');
     $GLOBALS['prefix'] = [1 => "out\0bytes\n", 2 => "err\0bytes\n"];
     $GLOBALS['suffix'] = [1 => '+out', 2 => '+err'];
@@ -60,8 +60,7 @@ PHP
             [$actual, $mirrored] = pipesDrainCapture([$pipes, 10, 100.0, $limit, $mirror, $diagnostic]);
             if ($actual !== pmssTestingCommandPipeExpected($text[1], $text[2], $limit, $accepted === null ? $diagnostic : '')
                 || $GLOBALS['reads'] !== $reads || $GLOBALS['phase'] !== 3
-                || $mirrored !== ($mirror ? $text[1] : '') || $GLOBALS['mirroredError'] !== ($mirror ? $text[2] : '')
-                || !is_resource($pipes[1]) || !is_resource($pipes[2]) || ftell($foreign) !== 0 || ftell($stream) !== 0) {
+                || !pipesStateMatches($mirrored, $text, $mirror) || ftell($foreign) !== 0 || ftell($stream) !== 0) {
                 $rows[] = [$index, $limit, $diagnostic, $mirror];
             }
         }

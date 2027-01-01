@@ -48,9 +48,7 @@ PHP
                     [$result, $mirrored] = pipesDrainCapture([$pipes, 10, 100.0, $limit, $mirror, $diagnostic]);
                     if ($result !== pmssTestingCommandPipeExpected($full[1], $full[2], $limit, $malformed ? $diagnostic : '')
                         || $GLOBALS['polls'] !== $polls || $GLOBALS['reads'] !== $reads
-                        || $mirrored !== ($mirror ? $full[1] : '')
-                        || $GLOBALS['mirroredError'] !== ($mirror ? $full[2] : '')
-                        || !is_resource($pipes[1]) || !is_resource($pipes[2]) || ftell($stream) !== 0) {
+                        || !pipesStateMatches($mirrored, $full, $mirror) || ftell($stream) !== 0) {
                         $rows[] = [gettype($value), $slot, $other, $limit, $diagnostic, $mirror, $text];
                     }
                 } finally {

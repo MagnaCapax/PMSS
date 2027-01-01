@@ -45,9 +45,7 @@ PHP
                     [$actual, $mirrored] = pipesDrainCapture([$pipes, 10, 100.0, $limit, $mirror, $diagnostic],
                         'PMSS\\Testing\\ProcessFixture\\operationObserve');
                     if ($actual !== [pmssTestingCommandPipeExpected($GLOBALS['text'][1], $GLOBALS['text'][2], $limit, $diagnostic), $events]
-                        || $mirrored !== ($mirror ? $GLOBALS['text'][1] : '')
-                        || $GLOBALS['mirroredError'] !== ($mirror ? $GLOBALS['text'][2] : '')
-                        || !is_resource($pipes[1]) || !is_resource($pipes[2]) || ftell($stream) !== 0) {
+                        || !pipesStateMatches($mirrored, $GLOBALS['text'], $mirror) || ftell($stream) !== 0) {
                         $failures[] = [$field, gettype($value), $slot, $limit, $diagnostic, $mirror];
                     }
                     ++$count;
@@ -82,12 +80,11 @@ foreach ([0, 3] as $limit) foreach ([false, true] as $mirror) {
     $chunk = substr(str_repeat("x\0", 4096), 0, $size);
     $pipes = pipesStart();
     try {
+        $text = [1 => $slot === 1 ? $chunk : '', 2 => $slot === 2 ? $chunk : ''];
         [$actual, $mirrored] = pipesDrainCapture([$pipes, 0, 100.0, $limit, $mirror, 'stream failed']);
-        if ($actual !== pmssTestingCommandPipeExpected($slot === 1 ? $chunk : '', $slot === 2 ? $chunk : '', $limit)
+        if ($actual !== pmssTestingCommandPipeExpected($text[1], $text[2], $limit)
             || $GLOBALS['reads'] !== [[$slot, 8192]] || $GLOBALS['polls'] !== 1
-            || $mirrored !== ($mirror && $slot === 1 ? $chunk : '')
-            || $GLOBALS['mirroredError'] !== ($mirror && $slot === 2 ? $chunk : '')
-            || !is_resource($pipes[1]) || !is_resource($pipes[2])) $failures[] = [$size, $slot, $limit, $mirror];
+            || !pipesStateMatches($mirrored, $text, $mirror)) $failures[] = [$size, $slot, $limit, $mirror];
         ++$count;
     } finally { \pmssTestingStreamLeaksClose($pipes); }
 }

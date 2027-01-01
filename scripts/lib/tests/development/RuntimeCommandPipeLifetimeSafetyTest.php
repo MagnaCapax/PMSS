@@ -94,10 +94,7 @@ foreach ($cases as $case) foreach ([0, 3] as $limit) foreach (['', 'stream faile
             if ($result !== pmssTestingCommandPipeExpected($text[1], $text[2], $limit, $case[0] !== 'none' ? $diagnostic : '')
                 || $GLOBALS['polls'] !== $case[4]
                 || $GLOBALS['reads'] !== array_merge([1, 2], $case[3])
-                || $mirrored !== ($mirror ? $text[1] : '')
-                || $GLOBALS['mirroredError'] !== ($mirror ? $text[2] : '')
-                || is_resource($pipes[1]) !== ($case[2] !== 1)
-                || is_resource($pipes[2]) !== ($case[2] !== 2)) {
+                || !pipesStateMatches($mirrored, $text, $mirror, [$case[2] !== 1, $case[2] !== 2])) {
                 $rows[] = [$case, $limit, $diagnostic, $mirror, $timeout, $suffix, $expired];
             }
         } finally {

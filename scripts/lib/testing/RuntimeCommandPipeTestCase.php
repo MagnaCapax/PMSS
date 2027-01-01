@@ -36,6 +36,11 @@ function pipesDrainCapture(array $arguments, ?callable $capture = null): array {
     $operation = __NAMESPACE__.'\\pmssCommandOutputPipesDrain';
     return \pmssTestingStdoutCapture($capture ?? $operation, $capture === null ? $arguments : [$operation, $arguments]);
 }
+/** Mirrors retain full bytes despite tail limits; callers independently declare each borrowed stream's lifetime. */
+function pipesStateMatches($mirrored, array $text, bool $mirror, array $open = [true, true]): bool {
+    return $mirrored === ($mirror ? $text[1] : '') && $GLOBALS['mirroredError'] === ($mirror ? $text[2] : '')
+        && is_resource($GLOBALS['pipes'][1]) === $open[0] && is_resource($GLOBALS['pipes'][2]) === $open[1];
+}
 PHP
             .\pmssTestingFunctionExport(__NAMESPACE__.'\\pmssTestingCommandPipeExpected', $namespace)
             .$shims.$this->pmssInlinePhpLibraryInNamespace('scripts/lib/runtime/commandPipes.php', $namespace);
