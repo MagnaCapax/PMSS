@@ -31,14 +31,13 @@ PHP, ['observe', 'operationObserve'], ['apply.php']);
     public function testUnusableReadingsStopBeforeAnyRemovalGate(): void
     {
         $this->assertSame(array_fill(0, 15, [[], [['space', '/']], 1]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([false, null, true, '', '0', '500', [], new \stdClass(), -1, -1.0,
-    INF, -INF, NAN, (float) PHP_INT_MAX, PHP_INT_MAX] as $sample) {
-    $GLOBALS['samples'] = [$sample, 0];
+            $this->pmssRunCaseRowsFixture($this->fixture(),
+                [false, null, true, '', '0', '500', [], new \stdClass(), -1, -1.0,
+                    INF, -INF, NAN, (float) PHP_INT_MAX, PHP_INT_MAX], <<<'PHP'
+    $GLOBALS['samples'] = [$case, 0];
     [$removed, $events] = operationObserve(__NAMESPACE__.'\\pmssSafeRootCleanupApplySecurityLogs', [$security, 90, 10000]);
     $rows[] = [$removed, $events, count($GLOBALS['samples'])];
-}
-PHP)));
+PHP));
     }
 
     /** Preserve numeric zero, float truncation, percentage rounding and unknown-capacity fallback. */

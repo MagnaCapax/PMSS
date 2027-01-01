@@ -73,16 +73,16 @@ PHP));
         $expected[] = [[null, "WARN: /dev/fixture0 seqread < 60% median\n"
             ."WARN: /dev/fixture0 ioping > 2x median\n"
             ."WARN: /dev/fixture0 4k randread < 50% median\n"], [['sort'], ['sort'], ['sort']]];
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture().<<<'PHP'
 $peer = ['/dev/fixture0' => ['dd_mb' => 1.0, 'iop_ms' => 200.0, 'fio4k_mb' => 1.0],
     '/dev/fixture1' => ['dd_mb' => 100.0, 'iop_ms' => 10.0, 'fio4k_mb' => 100.0],
     '/dev/fixture2' => ['dd_mb' => 100.0, 'iop_ms' => 10.0, 'fio4k_mb' => 100.0]];
-foreach ([[false, 'unchanged'], [false, 'sorted'], [false, 'truncated'], [true, 'sorted']] as [$sortStatus, $sortMode]) {
+PHP
+            , [[false, 'unchanged'], [false, 'sorted'], [false, 'truncated'], [true, 'sorted']], <<<'PHP'
+    [$sortStatus, $sortMode] = $case;
     $rows[] = operationObserve('pmssTestingStdoutCapture',
         [__NAMESPACE__.'\\storageBenchmarkPrintPeerWarnings', [$peer]]);
-}
-PHP)));
+PHP));
     }
 
     /** Intercept sorting only; run the report's real median arithmetic and warning decisions. */

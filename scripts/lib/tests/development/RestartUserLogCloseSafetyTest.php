@@ -30,11 +30,10 @@ PHP));
             ["{\"user\":\"fixtur01\",\"outcome\":\"success\"}\n"]]), array_map(static function ($row) {
                 [$result, $identity, $live, $events, $payloads] = $row;
                 return [$result, $identity, $live, array_slice($events, -4), $payloads];
-            }, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([false, null, 0, 1, 0.0, 1.0, '', '1', 'true', [], [true], new \stdClass()] as $closed) {
-    foreach ([false, true] as $created) $rows[] = auditObserve($closed, $created);
-}
-PHP))));
+            }, $this->pmssRunCaseRowsFixture($this->fixture(),
+                [false, null, 0, 1, 0.0, 1.0, '', '1', 'true', [], [true], new \stdClass()], <<<'PHP'
+    foreach ([false, true] as $created) $rows[] = auditObserve($case, $created);
+PHP)));
     }
 
     /** Successful existing/new logs retain exact JSON bytes and the creation-only permission work. */

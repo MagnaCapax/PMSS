@@ -3367,3 +3367,10 @@ concepts delta 0; no behavior lock added; the simplification objective remains
 unmet. Only this review record changes. Whitespace/diff review applies; no PHP,
 shell or symbols changed. Tests remain on the testing VM/CI; cooling-period and
 protected harness files remain unchanged.
+
+Five cleanup, audit, inode-density and peer-report suites reuse the case-row
+runner at eight more sites. Exported catalogs retain order, malformed values and
+binary bytes; peer setup stays outside traversal and shim inputs stay at child
+top level. Test names and expected results remain intact. Runtime LOC/concepts
+delta: 0; test LOC delta: -12; local traversal envelopes: -8. Devbox checks
+changed-file PHP syntax; test execution stays on the testing VM/CI.

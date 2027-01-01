@@ -2,8 +2,8 @@
 /** Verify inode-density capture validation without commands or filesystem observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 
 class HomeInodeDensityCaptureSafetyTest extends CaseRowsTestCase
 {
@@ -31,12 +31,9 @@ PHP
     {
         $raw = "4096 1024 128\nignored output";
         $this->assertSame(array_fill(0, strlen($raw) + 1, [null, array_merge(self::PROBE_EVENTS, self::PARSE_FAILURE_EVENTS)]),
-            $this->pmssRunInlinePhpJson($this->fixture().'$raw = '.var_export($raw, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (\pmssTestingNulInsertions($raw) as $value) {
-    $rows[] = [pmssFilesystemStatLineParse($value), check(['stdout' => $value])];
-}
-PHP)
-        ));
+            $this->pmssRunCaseRowsFixture($this->fixture(), iterator_to_array(\pmssTestingNulInsertions($raw)), <<<'PHP'
+    $rows[] = [pmssFilesystemStatLineParse($case), check(['stdout' => $case])];
+PHP));
     }
 
     public function testValidCapturesRetainNormalizationFirstLineAndPayload(): void
@@ -49,8 +46,7 @@ PHP)
                 'bytes_per_inode' => 32768, 'threshold_bytes' => 262144]],
             ['log', '[OK] Home inode density is 32.0 KiB per inode on /fixture/home (threshold 256.0 KiB per inode)'],
         ])), $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
-    $value = $case;
-    $rows[] = check(['stdout' => $value]);
+    $rows[] = check(['stdout' => $case]);
 PHP
         ));
     }

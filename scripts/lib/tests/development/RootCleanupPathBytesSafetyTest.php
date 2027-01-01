@@ -46,11 +46,10 @@ PHP));
     public function testUnusableFileSizesReturnZeroWithoutFurtherProbes(): void
     {
         $this->assertSame(array_fill(0, 11, [0, [['file', '/var/tmp/fixture'], ['size', '/var/tmp/fixture']]]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([false, null, true, '', '42', 42.0, -1, [], new \stdClass(), INF, NAN] as $size) {
-    $rows[] = measure('/var/tmp/fixture', true, true, $size);
-}
-PHP)));
+            $this->pmssRunCaseRowsFixture($this->fixture(),
+                [false, null, true, '', '42', 42.0, -1, [], new \stdClass(), INF, NAN], <<<'PHP'
+    $rows[] = measure('/var/tmp/fixture', true, true, $case);
+PHP));
     }
 
     /** Integer zero and the platform limit remain valid native file-size observations. */
@@ -59,24 +58,21 @@ PHP)));
         $sizes = [0, 42, PHP_INT_MAX];
         $this->assertSame(array_map(static function ($size) {
             return [$size, [['file', '/var/tmp/fixture'], ['size', '/var/tmp/fixture']]];
-        }, $sizes), $this->pmssRunInlinePhpJson($this->fixture().'$sizes = '.var_export($sizes, true).';'.<<<'PHP'
-echo json_encode(array_map(static function ($size) { return measure('/var/tmp/fixture', true, false, $size); },
-    $sizes));
-PHP
-        ));
+        }, $sizes), $this->pmssRunCaseRowsFixture($this->fixture(), $sizes, <<<'PHP'
+    $rows[] = measure('/var/tmp/fixture', true, false, $case);
+PHP));
     }
 
     /** Corruption anywhere in the observation and unrepresentable counts cannot certify bytes. */
     public function testMalformedDirectoryCountsReturnZero(): void
     {
         $this->assertSame(array_fill(0, 15, [0, $this->directoryEvents('/var/tmp/fixture')]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([null, false, true, [], new \stdClass(), '', "\tfixture\n", "-1\tfixture\n", "1.5\tfixture\n",
-    "1e3\tfixture\n", "42junk\tfixture\n", PHP_INT_MAX."0\tfixture\n", "\00042\tfixture\n",
-    "42\0\tfixture\n", "42\tfixt\0ure\n"] as $output) {
-    $rows[] = measure('/var/tmp/fixture', false, true, false, $output);
-}
-PHP)));
+            $this->pmssRunCaseRowsFixture($this->fixture(),
+                [null, false, true, [], new \stdClass(), '', "\tfixture\n", "-1\tfixture\n", "1.5\tfixture\n",
+                    "1e3\tfixture\n", "42junk\tfixture\n", PHP_INT_MAX."0\tfixture\n", "\00042\tfixture\n",
+                    "42\0\tfixture\n", "42\tfixt\0ure\n"], <<<'PHP'
+    $rows[] = measure('/var/tmp/fixture', false, true, false, $case);
+PHP));
     }
 
     /** Preserve whitespace normalization, zero padding, bounds and quoting for usable counts. */
@@ -104,12 +100,10 @@ PHP));
         $this->assertSame(array_merge(...array_fill(0, 9, [
             [0, [['file', '/var/tmp/fixture']]],
             [0, [['file', '/var/tmp/fixture'], ['directory', '/var/tmp/fixture']]]])),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([null, 0, 1, 1.5, '', 'true', [], [true], new \stdClass()] as $value) {
-    $rows[] = measure('/var/tmp/fixture', $value, true, 42, "42\tfixture\n");
-    $rows[] = measure('/var/tmp/fixture', false, $value, 42, "42\tfixture\n");
-}
-PHP)));
+            $this->pmssRunCaseRowsFixture($this->fixture(), [null, 0, 1, 1.5, '', 'true', [], [true], new \stdClass()], <<<'PHP'
+    $rows[] = measure('/var/tmp/fixture', $case, true, 42, "42\tfixture\n");
+    $rows[] = measure('/var/tmp/fixture', false, $case, 42, "42\tfixture\n");
+PHP));
     }
 
     /** Classification exceptions and errors still propagate as the original object. */
