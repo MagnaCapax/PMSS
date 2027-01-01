@@ -58,6 +58,16 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   delta 0; no behavior lock added; the simplification objective remains unmet.
   Only this review record changed; whitespace/diff review applies, and behavioral
   execution remains on the testing VM/CI. Cooling and harness files are untouched.
+  A focused 2027-01-01 installer follow-up found distinct workspace lifetimes:
+  `arr/activation.php` uses guarded recursive removal through `runCommand()`;
+  `rclone.php` skips workspace allocation and cleanup in dry runs;
+  `aiTools/codexInstall.php` separately attempts binary unlink and directory removal;
+  `opensslSsh2Compat/debInstall.php` unholds packages before its guarded transaction.
+  [ADR 0180](adr/0180-pinned-artifact-installation-boundaries.md) already shares
+  verified artifact lifetimes. No safe, substantial reduction was established by
+  sharing these remaining workspace paths; the uncertainty stop applies. Runtime
+  LOC delta 0; concepts delta 0; no behavior lock added; simplification remains unmet.
+  Only this review record changed; execution remains on the testing VM/CI.
   A further 2026-12-31 mode-3 review ranked runtime PHP across the tree and
   inspected installer, diagnostics, SCGI, MOTD, traffic-throttle, torrent-store,
   resource-listing and dynamic-IOPS owners beyond the supplied recent files.
