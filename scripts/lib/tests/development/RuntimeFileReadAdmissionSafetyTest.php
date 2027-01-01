@@ -64,8 +64,32 @@ class RuntimeFileReadAdmissionSafetyTest extends CaseRowsTestCase
         $this->assertSame($expected, $this->runCases($cases));
     }
 
+    /** Refusals skip armed later operations and leave the next read's ownership and metadata intact. */
+    public function testRefusalsSkipPendingFaultsAndPermitFreshReads(): void
+    {
+        $cases = $expected = [];
+        foreach ([null, 4] as $limit) {
+            $recovered = ['x', ['mode' => 0100600, 'nlink' => 1, 'size' => 1],
+                ['cache', 'lstat', 'open', ['read', ($limit ?? 33554432) + 1], 'close'], 0, true];
+            foreach ([['', true, true, true, []], ["/fixture/re\0cord", true, true, true, []],
+                ['/fixture/record', false, true, true, ['cache', 'lstat']],
+                ['/fixture/record', ['mode' => 0040700, 'nlink' => 1], true, true, ['cache', 'lstat']],
+                ['/fixture/record', true, true, false, ['cache', 'lstat', 'open']],
+                ['/fixture/record', true, false, true, ['cache', 'lstat', 'open', 'close']]]
+                as [$path, $entry, $opened, $acquired, $events]) {
+                foreach ([null, 'RuntimeException', 'Error'] as $kind) {
+                    // Required cleanup stays live; only operations beyond the refusal are armed.
+                    $pending = array_values(array_diff(['cache', 'lstat', 'open', 'read', 'close'], $events));
+                    $cases[] = [$path, $limit, $entry, $opened, $acquired, $kind, $pending];
+                    $expected[] = [[null, null, $events, 0, true], $recovered];
+                }
+            }
+        }
+        $this->assertSame($expected, $this->runCases($cases, true));
+    }
+
     /** Run the real reader beside intercepted probes, recording leaks before fixture cleanup. */
-    private function runCases(array $cases): array
+    private function runCases(array $cases, bool $recovery = false): array
     {
         return $this->pmssRunCaseRowsFixture($this->pmssObservationFixture('RuntimeReadAdmissionFixture', 'scripts/lib/runtime/filesystemRead.php',
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).';'.<<<'PHP'
@@ -85,12 +109,13 @@ function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 function pathCheck($path) {
     if ($path !== $GLOBALS['path']) throw new \RuntimeException('changed path bytes');
 }
-function readObserve($path, $limit, $entry = true, $opened = true, $acquired = true) {
+function readObserve($path, $limit, $entry = true, $opened = true, $acquired = true, $kind = null, $pending = []) {
     $stat = ['mode' => 0100600, 'nlink' => 1, 'size' => 1];
     $GLOBALS['path'] = $path;
     $GLOBALS['entry'] = $entry === true ? $stat : $entry;
     $GLOBALS['opened'] = $opened === true ? $stat : $opened;
     $GLOBALS['acquired'] = $acquired;
+    $GLOBALS['faults'] = array_fill_keys($pending, $kind === null ? null : new $kind('pending read operation'));
     $GLOBALS['events'] = $GLOBALS['handles'] = [];
     $metadata = ['stale' => true];
     [$value, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRegularFileRead',
@@ -98,8 +123,9 @@ function readObserve($path, $limit, $entry = true, $opened = true, $acquired = t
     return [$value, $metadata, $GLOBALS['events'], $live, $caught === null];
 }
 PHP
-            , ['observe', 'releaseThenObserve']), $cases, <<<'PHP'
-    $rows[] = readObserve(...$case);
+            , ['observe', 'releaseThenObserve']).'$recovery = '.var_export($recovery, true).';', $cases, <<<'PHP'
+    $failed = readObserve(...$case);
+    $rows[] = $recovery ? [$failed, readObserve('/fixture/record', $case[1])] : $failed;
 PHP);
     }
 }

@@ -82,8 +82,8 @@ class RuntimeFileReadAcquisitionSafetyTest extends CaseRowsTestCase
         $cases = $expected = [];
         foreach ([null, 16] as $limit) foreach (['fstat', 'read'] as $phase) {
             foreach ([null, 'RuntimeException', 'Error'] as $kind) {
-                foreach (['', "raw\0bytes\n"] as $bytes) {
-                    $cases[] = [$limit, $kind === null ? null : $phase, $kind, null, $phase.'-retired', $bytes];
+                foreach (['', "raw\0bytes\n"] as $bytes) foreach ([null, 'RuntimeException', 'Error'] as $pending) {
+                    $cases[] = [$limit, $kind === null ? null : $phase, $kind, null, $phase.'-retired', $bytes, $pending];
                     $events = ['cache', 'lstat', ['open', '/fixture/record', 'rbn'], 'fstat'];
                     if ($phase === 'read') $events[] = 'read';
                     // Closed acquisition cannot reach reading; neither path may close a retired stream.
@@ -126,10 +126,13 @@ PHP
             .\pmssTestingMemoryStreamOpenSource('observe(["open", $path, $mode], null, "open"); if ($GLOBALS["observation"] === "open-false") return false;',
                 '$GLOBALS["handles"][]', '$GLOBALS["bytes"]')
             , ['observe', 'releaseThenObserve'], ['filesystemStream.php', 'filesystemRead.php']), $cases, <<<'PHP'
-    $case += [0 => null, 1 => null, 2 => null, 3 => null, 4 => 'normal', 5 => 'data'];
-    [$limit, $phase, $kind, $closeKind, $observation, $bytes] = $case;
+    $case += [0 => null, 1 => null, 2 => null, 3 => null, 4 => 'normal', 5 => 'data', 6 => null];
+    [$limit, $phase, $kind, $closeKind, $observation, $bytes, $pending] = $case;
     $stat = ['mode' => 0100600, 'nlink' => 1, 'dev' => 7, 'ino' => 19, 'size' => strlen($bytes)];
     $GLOBALS['events'] = $GLOBALS['handles'] = $GLOBALS['faults'] = [];
+    // Retirement must bypass later reads and cleanup even when those boundaries would throw.
+    $GLOBALS['faults'] = array_fill_keys($observation === 'fstat-retired' ? ['read', 'close'] : ['close'],
+        $pending === null ? null : new $pending('pending retired-stream operation'));
     $expectedFault = null;
     if ($phase !== null) $GLOBALS['faults'][$phase] = $expectedFault = new $kind('boundary fault');
     if ($closeKind !== null) $GLOBALS['faults']['close'] = $expectedFault = new $closeKind('cleanup fault');

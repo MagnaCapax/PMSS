@@ -78,6 +78,13 @@ Keep the canonical installer/update details under `docs/install.md` and
   Directory probe/creation faults retain exact throwable identity and event
   prefixes. Runtime LOC and concepts deltas are 0; runtime behavior is unchanged
   (ADR 0167). Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
+- Regular-file admission and acquisition suites arm pending exceptions and errors
+  beyond refused paths, snapshots, failed opens and retired streams. Refusals
+  retain null metadata, exact event prefixes and zero leaked streams; each admission
+  refusal is followed by a fresh successful read. Retired acquisition/read faults
+  retain their exact throwable identity without reaching later reads or closure.
+  Runtime LOC and concepts deltas are 0; runtime behavior is unchanged (ADR 0167).
+  Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
 - `RuntimeLockPathMetadataSafetyTest` exercises acquisition with the real inode
   matcher under metadata and close faults, including both contention policies
   and blocking modes. It checks exact throwable precedence, `busy=false`,
