@@ -23,7 +23,8 @@ class RuntimeCommandPipeCloseRetrySafetyTest extends LibraryFixtureTestCase
                 }
                 foreach ([false, true] as $errorFirst) {
                     $cases[] = [$mode, $slots, $errorFirst];
-                    $expected[] = [true, $mode === 'always-throw' ? count($slots) : 0, $events, null, true];
+                    $expected[] = [[true, $mode === 'always-throw' ? count($slots) : 0, $events, null, true],
+                        [null, null, 0, [0, 1, 2], true]];
                 }
             }
         }
@@ -62,9 +63,16 @@ PHP).\pmssTestingCaseRowsSource($cases, <<<'PHP'
     $context = stream_context_create();
     [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssProcessPipesClose',
         $GLOBALS['handles'], [[null, $GLOBALS['handles'][0], $closed, $GLOBALS['handles'][1], $context, false, $GLOBALS['handles'][2]]]);
-    $rows[] = [$caught === ($slots === [] || in_array($mode, ['closed-false', 'live-false'], true)
+    $failed = [$caught === ($slots === [] || in_array($mode, ['closed-false', 'live-false'], true)
         ? null : $GLOBALS['failures'][$slots[0]][$mode === 'false-then-throw' ? 1 : 0]),
         $live, $GLOBALS['events'], $result, is_resource($context)];
+    // Fixture cleanup has retired any exhausted streams; fresh descriptors must not inherit retry state.
+    $GLOBALS['handles'] = $GLOBALS['events'] = $GLOBALS['slots'] = [];
+    $GLOBALS['attempts'] = [0, 0, 0];
+    foreach (range(0, 2) as $slot) $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate();
+    [$result, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssProcessPipesClose',
+        $GLOBALS['handles'], [$GLOBALS['handles']]);
+    $rows[] = [$failed, [$result, $caught, $live, $GLOBALS['events'], is_resource($context)]];
 PHP)));
     }
 
@@ -89,11 +97,11 @@ foreach ([false, true] as $errorFirst) {
     if (in_array($faultSlot, $slots, true)) continue;
     $GLOBALS['handles'] = $GLOBALS['events'] = [];
     $GLOBALS['fault'] = $errorFirst ? new \Error('close fault') : new \RuntimeException('close fault');
-    $events = [];
+    $expectedEvents = [];
     foreach (range(0, 2) as $slot) {
         $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate();
-        $events[] = $slot;
-        if (in_array($slot, $slots, true)) $events[] = $slot;
+        $expectedEvents[] = $slot;
+        if (in_array($slot, $slots, true)) $expectedEvents[] = $slot;
     }
     $closed = \pmssTestingClosedMemoryStreamCreate();
     $context = stream_context_create();
@@ -109,8 +117,20 @@ foreach ([false, true] as $errorFirst) {
         $expected = $caught === null;
     }
     // Observe still-live streams before the fixture closes them with native fclose().
-    if (!$expected || $result !== null || $live !== count($slots) || $GLOBALS['events'] !== $events
+    if (!$expected || $result !== null || $live !== count($slots) || $GLOBALS['events'] !== $expectedEvents
         || !is_resource($context)) $rows[] = [$valueIndex, $slots, $faultSlot, $errorFirst];
+    // Exhaustion or a close fault on one call must not prevent a later clean descriptor set from closing.
+    $recoveryCase = [$valueIndex, $slots, $faultSlot, $errorFirst];
+    $GLOBALS['slots'] = $GLOBALS['handles'] = $GLOBALS['events'] = [];
+    $GLOBALS['faultSlot'] = null;
+    foreach (range(0, 2) as $slot) $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate();
+    [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssProcessPipesClose',
+        $GLOBALS['handles'], [$GLOBALS['handles']]);
+    if ([$result, $caught, $live, $GLOBALS['events'], is_resource($context)] !== [null, null, 0, [0, 1, 2], true]) {
+        $rows[] = ['recovery', $recoveryCase];
+    }
+    // Case variables are globals in this child; restore the surrounding traversal after the clean call.
+    [$valueIndex, $slots, $faultSlot, $errorFirst] = $recoveryCase;
 }
 PHP)));
     }

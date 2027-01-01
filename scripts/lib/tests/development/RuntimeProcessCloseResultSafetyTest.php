@@ -33,12 +33,15 @@ foreach ([-1, 0, 7, 255, PHP_INT_MAX] as $code) foreach ([null, false, 'status',
 PHP);
     }
 
-    /** A close throwable still propagates unchanged after the shim releases its fake process stream. */
+    /** Close faults override cached status after release; a fresh child still returns its native exit code. */
     public function testCloseFaultsPreserveThrowableIdentity(): void
     {
-        $this->assertSame(array_fill(0, 2, [null, true, false, ['close']]), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
-foreach (\pmssTestingFaults('close fault') as $failure) {
-    $rows[] = closeObserve(null, ['exitcode' => 0], $failure);
+        $this->assertSame(array_fill(0, 24, [[null, true, false, ['close']], [7, true, false, ['close']]]),
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
+foreach (\pmssTestingFaults('close fault') as $failure) foreach ([null, -1, 0, 7] as $code) {
+    foreach ([null, ['exitcode' => 0], ['exitcode' => 7]] as $status) {
+        $rows[] = [closeObserve($code, $status, $failure), closeObserve(7, null)];
+    }
 }
 PHP));
     }

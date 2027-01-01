@@ -66,6 +66,26 @@ final class RuntimeCommandTimeoutLifetimeSafetyTest extends CaseRowsTestCase
         $this->assertSame($expected, $this->runCases($cases));
     }
 
+    /** Retired children cannot reach armed later signals or probes; the next child keeps normal escalation. */
+    public function testPendingFaultsAfterRetirementStayUnreachedAndFreshChildrenRecover(): void
+    {
+        $cases = $expected = [];
+        $all = ['status', 'pgid', 'group-15', 'child-15', 'poll', 'sleep', 'group-9', 'child-9'];
+        foreach (['status', 'pgid', 'group', 'child', 'poll', 'sleep'] as $index => $stage) {
+            $trace = array_slice($all, 0, $index + 1);
+            foreach ([null, 'RuntimeException', 'Error'] as $kind) {
+                foreach (['RuntimeException', 'Error'] as $laterKind) {
+                    $cases[] = ['timeout', $stage, true, false, $kind, array_slice($all, $index + 1), $laterKind];
+                    $expected[] = [$kind === null ? ($stage === 'sleep' ? 'SIGKILL' : 'SIGTERM') : null,
+                        $trace, false, true];
+                    $cases[] = ['timeout', '', true, false];
+                    $expected[] = ['SIGKILL', $all, true, true];
+                }
+            }
+        }
+        $this->assertSame($expected, $this->runCases($cases));
+    }
+
     /** Memory streams model process ownership; every OS operation is intercepted. */
     private function runCases(array $cases): array
     {
@@ -77,6 +97,7 @@ function get_resource_type($handle) {
 function function_exists($name) { return true; }
 function step($stage, $result, $event = null) {
     $GLOBALS['events'][] = $event ?? $stage;
+    if (isset($GLOBALS['pending'][$event ?? $stage])) throw $GLOBALS['pending'][$event ?? $stage];
     if ($stage === $GLOBALS['retire']) {
         \fclose($GLOBALS['process']);
         if ($GLOBALS['failure'] !== null) throw $GLOBALS['failure'];
@@ -102,6 +123,8 @@ PHP
     $running = $case[2] ?? true; $success = $case[3] ?? true;
     $kind = $case[4] ?? null;
     $failure = $kind === null ? null : new $kind('fixture fault');
+    $laterKind = $case[6] ?? 'RuntimeException';
+    $pending = array_fill_keys($case[5] ?? [], new $laterKind('pending boundary fault'));
     $events = []; $statuses = $ticks = 0;
     $process = \fopen('php://memory', 'w+'); $result = $caught = null;
     try {
