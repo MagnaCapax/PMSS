@@ -3697,6 +3697,28 @@ This supersedes the OpenClaw provisioning bullet's Pikkumies exclusion above
   configure products or alter moves, recreates, credentials, bind addresses,
   panel routes, public names, DNS records or certificates.
 
+## Torrent Client Store Artifact Dispatch
+
+`scripts/lib/torrentClients/catalog.php` accepts `system`, `static` and `venv`
+artifact kinds. Transmission requires `static` with `rpcUnixSocket=true`;
+non-system Deluge requires `venv` with pinned local wheels. Other non-system
+entries use the HTTPS URL-list and SHA-256 contract, including non-Deluge
+`venv` entries. The generic archive installer is therefore a reachable catalog
+path, not an unused predecessor of the Deluge wheel installer.
+
+`scripts/lib/torrentClients/storeInstall.php` dispatches Deluge virtualenvs to
+the wheel installer and other virtualenvs to the pinned archive installer.
+The archive path requires an absent version directory, validates members before
+extraction, checks the staged daemon and sets modes before publishing by rename.
+Its `finally` block attempts staging cleanup unless installation succeeded.
+Static entries instead try their URLs in order and verify the installed hash.
+
+`scripts/lib/torrentClients/store.php` skips system and disabled entries, retains
+existing versions and creates a version directory before installation only for
+non-`venv` entries. Merging these installation paths must preserve directory
+ownership, artifact validation, publication and cleanup ordering; dropping the
+generic archive branch would remove currently accepted catalog behavior.
+
 ## Notes for Agentic Coding
 
 The 2026-12-20 DRY survey inventoried 5,640 tracked paths and compared 2,556
