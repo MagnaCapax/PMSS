@@ -2,13 +2,13 @@
 /** Cover raw inventory rejection in scripts/lib/storageHealth/common.php without device probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/storageHealth/common.php';
 
 class StorageHealthInventoryInputSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     private const ROW = 'sda disk 1 FixtureModel FIXTURESER 1T';
     private const DISK = ['path' => '/dev/sda', 'kname' => 'sda', 'rota' => 1,
         'model' => 'FixtureModel', 'serial' => 'FIXTURESER', 'size' => '1T'];
@@ -65,7 +65,7 @@ class StorageHealthInventoryInputSafetyTest extends InputObservationTestCase
     public function testCommandReaderRejectsMalformedCaptureFieldsWithoutConversions(): void
     {
         $this->assertSame(array_merge(array_fill(0, 31, [[], self::EVENTS]), array_fill(0, 9, [[self::DISK], self::EVENTS])),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $object = \pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
 $stream = \pmssTestingMemoryStreamCreate();
@@ -82,20 +82,20 @@ foreach ($cases as $result) {
 }
 fclose($stream);
 restore_error_handler();
-PHP)));
+PHP));
     }
 
     public function testCommandReaderKeepsFailureResultsAndExactCaptureArguments(): void
     {
         $this->assertSame(array_merge([[[self::DISK], self::EVENTS]], array_fill(0, 6, [[], self::EVENTS])),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // A successful process can still return corrupt data; failed partial data stays unavailable.
 foreach ([[0, $row], [0, "\0".$row], [0, $row."\0"], [0, ''],
     [1, $row], [75, $row], [124, $row]] as [$rc, $stdout]) {
     $GLOBALS['result'] = ['rc' => $rc, 'stdout' => $stdout, 'stderr' => 'fixture diagnostic'];
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthDiskInventoryRead');
 }
-PHP)));
+PHP));
     }
 
     /** Share scripts/lib/storageHealth/common.php capture interception without device or command access. */

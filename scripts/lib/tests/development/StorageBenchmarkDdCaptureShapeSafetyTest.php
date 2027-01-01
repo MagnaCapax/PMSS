@@ -2,15 +2,15 @@
 /** Verify dd summary capture shapes before numeric decoding without storage probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 class StorageBenchmarkDdCaptureShapeSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedCapturesCannotDecodeEitherMeasurementOrInvokeHooks(): void
     {
-        $this->assertSame([true, true, true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame([true, true, true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $stream = fopen('php://memory', 'w+');
 $object = new class(new \Error('unexpected offset probe')) extends \PmssTestingOffsetTrap {
     public function __toString(): string { throw new \Error('unexpected conversion'); }
@@ -34,12 +34,12 @@ foreach ($cases as $captures) {
 $open = is_resource($stream);
 $position = ftell($stream);
 fclose($stream);
-PHP, '[$valid, $open, $position === 0]', '$valid = true;')));
+PHP, '[$valid, $open, $position === 0]', '$valid = true;'));
     }
 
     public function testNativeTextCapturesKeepCommandsMeasurementValuesAndDecodeOrder(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['copied, 0.5 s, 2.1 MB/s', 'copied, 0 s, 0 MB/s',
     "copied, 00.50\ts,\t002.10 MB/s\n", 'copied, .5 s, 2.1 MB/s'] as $summary) {
     \preg_match('/[ \t]([0-9.]+)[ \t]+s,[ \t]+([0-9.]+)[ \t]+MB\/s/', $summary, $expected);
@@ -47,12 +47,12 @@ foreach (['copied, 0.5 s, 2.1 MB/s', 'copied, 0 s, 0 MB/s',
     $valid = $valid && $result === ['rc' => 0, 'mbps' => (float) $expected[2], 'secs' => (float) $expected[1]]
         && $events === ['execute', 'match', ['decode', $expected[1]], ['decode', $expected[2]]];
 }
-PHP)));
+PHP, '[$valid]', '$valid = true;'));
     }
 
     public function testMalformedNumericTextRetainsTheUnavailableResult(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['', '.', '1.2.3', 'invalid', str_repeat('9', 400), "2\0"] as $text) {
     foreach (\pmssTestingFieldMutations([1 => '0.5', 2 => '2.1'], [1, 2], [$text]) as [, $captures]) {
         [$result, $events] = operationObserve(__NAMESPACE__.'\measurement', [$captures]);
@@ -60,7 +60,7 @@ foreach (['', '.', '1.2.3', 'invalid', str_repeat('9', 400), "2\0"] as $text) {
             && $events === ['execute', 'match', ['decode', $captures[1]], ['decode', $captures[2]]];
     }
 }
-PHP)));
+PHP, '[$valid]', '$valid = true;'));
     }
 
     /** Intercept scripts/lib/storageBenchmark/device.php execution, matching and numeric decoding. */

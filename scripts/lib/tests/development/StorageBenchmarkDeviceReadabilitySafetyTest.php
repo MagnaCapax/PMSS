@@ -2,11 +2,11 @@
 /** Verify block-device readability evidence and probe ordering without host filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class StorageBenchmarkDeviceReadabilitySafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedReadabilityCannotReachTheFileTypeProbe(): void
     {
         $this->assertSame([array_fill(0, 22, [false, $this->events('readable')]), true, false, 0, 0, 0],
@@ -31,25 +31,25 @@ PHP));
     {
         $this->assertSame(array_merge([[true, $this->events('type')], [false, $this->events('readable')]],
             array_fill(0, 6, [false, $this->events('type')])),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([[true, 'block'], [false, 'block'], [true, 'file'], [true, 'link'],
     [true, 'dir'], [true, 'fifo'], [true, 'char'], [true, false]] as [$readable, $type]) {
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDeviceIsReadableBlock', ['/dev/fixture']);
 }
-PHP)));
+PHP));
     }
 
     public function testUnsafePathsAndRefusedSegmentsStopBeforeReadability(): void
     {
         $this->assertSame(array_merge(array_fill(0, 8, [false, []]), [[false, $this->events('segments')]]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['', '/', '/tmp/fixture', 'dev/fixture', '-fixture', "/dev/fixt\0ure",
     "/dev/fixture\n", "/dev/\rfixture"] as $path) {
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDeviceIsReadableBlock', [$path]);
 }
 $GLOBALS['segments'] = false;
 $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkDeviceIsReadableBlock', ['/dev/fixture']);
-PHP)));
+PHP));
     }
 
     public function testProbeThrowablesRetainTheirIdentityAndStopLaterProbes(): void

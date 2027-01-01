@@ -2,12 +2,11 @@
 /** Verify supplied home-RAID activity records in both delivery trees without host observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
-require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class StorageHealthHomeActivityInputSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Keep operator and customer readers independent while running the same boundary cases. */
     private const SOURCES = ['scripts/lib/storageHealth/raidHome.php', 'etc/skel/www/storageHealthRaid.php'];
 
@@ -35,7 +34,7 @@ PHP, [], 'conversion fault', '[count($rows), count(array_filter($rows, static fu
     public function testNulActivityCannotBecomeARecoveryNoticeAfterTrimming(): void
     {
         foreach (self::SOURCES as $path) {
-            $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture($path).\pmssTestingJsonReportSource(<<<'PHP'
+            $this->assertSame([true, true], $this->pmssRunObservationRowsFixture($this->fixture($path), <<<'PHP'
 foreach (\pmssTestingNulInsertions('recovery = 7.5% finish=60.0min speed=2000K/sec') as $bad) {
     $entry = ['array' => 'md1', 'resync' => $bad];
     $results[] = pmssStorageHealthHomeRaidActivity('/fixture/mounts', [$entry]) === null;
@@ -46,7 +45,7 @@ foreach (\pmssTestingNulInsertions('recovery = 7.5% finish=60.0min speed=2000K/s
         ['array' => 'md1', 'flags' => ['degraded']], $entry,
     ]) === ['array' => 'md1', 'flags' => ['degraded']];
 }
-PHP, '[count($results) > 0, !in_array(false, $results, true)]', '$results = [];')), $path);
+PHP, '[count($results) > 0, !in_array(false, $results, true)]', '$results = [];'), $path);
         }
     }
 
@@ -54,7 +53,7 @@ PHP, '[count($results) > 0, !in_array(false, $results, true)]', '$results = [];'
     {
         foreach (self::SOURCES as $path) {
             $this->assertSame(array_fill(0, 12, true),
-                $this->pmssRunInlinePhpJson($this->fixture($path).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+                $this->pmssRunObservationRowsFixture($this->fixture($path), <<<'PHP'
 $degraded = ['array' => 'md1', 'flags' => ['degraded']];
 $activity = ['array' => 'md1', 'resync' => " \trecovery = 7.5% finish=60.0min speed=2000K/sec\r\n"];
 $summary = ['operation' => 'recovery', 'progress' => '7.5%', 'eta' => '60.0min', 'speed' => '2000K/sec', 'array' => 'md1'];
@@ -67,7 +66,7 @@ foreach ([[[], null], [[['array' => 'md1']], null], [[['array' => 'md1', 'resync
     [[$activity, ['array' => 'md1', 'resync' => 'check = 50%']], $summary]] as [$entries, $expected]) {
     $rows[] = pmssStorageHealthHomeRaidActivity('/fixture/mounts', $entries) === $expected;
 }
-PHP)), $path);
+PHP), $path);
         }
     }
 

@@ -2,11 +2,11 @@
 /** Guard consumed nested report values in scripts/lib/storageHealth/common.php before history replacement. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class StorageHealthHistoryNestedSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedNestedValuesRetainHistoryWithoutConversionOrConsumption(): void
     {
         $this->assertSame([array_merge(...array_fill(0, 63, [[true, true], true])), true, false, 0, 0, 0],
@@ -36,20 +36,20 @@ PHP));
 
     public function testNonnumericFilesystemBytesCannotReplaceUsableHistory(): void
     {
-        $this->assertSame(array_fill(0, 6, true), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 6, true), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $first = ['kind' => 'fs', 'device' => '/fixture/mount'];
 foreach (['', 'not-a-number', '1GB', '12suffix', '0x10', '1 2'] as $value) {
     $GLOBALS['entries'] = [$first, $first + ['metrics' => ['free_bytes' => $value]]];
     $rows[] = pmssStorageHealthReadLastEntries('/fixture/history.jsonl') === ['fs::/fixture/mount' => $first];
 }
-PHP)));
+PHP));
     }
 
     public function testCompatibleNestedValuesKeepRecordsOrderAndTableCells(): void
     {
         $this->assertSame([array_fill(0, 34, true), ['/fixture/mount', '1 GB', '10%', '90%', 'kept,0'],
             ['/dev/fixture0', '', '', '1', '-', '-', '-', '-', ',,,1,0,1.5,fixture']],
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['smart', 'nvme', 'fs'] as $kind) {
     foreach ([[], ['flags' => null], ['flags' => 'ignored'], ['metrics' => null], ['metrics' => 'ignored'],
         ['flags' => [null, '', false, true, 0, 1.5, 'fixture']],
@@ -83,7 +83,7 @@ $entry = ['kind' => 'smart', 'device' => '/dev/fixture0', 'metrics' => ['health'
     'flags' => [null, '', false, true, 0, 1.5, 'fixture']];
 $GLOBALS['entries'] = [$entry];
 PHP, '[$rows, $cells,
-    \\pmssStorageHealthReportRow(pmssStorageHealthReadLastEntries(\'/fixture/history.jsonl\')[\'smart::/dev/fixture0\'], \'smart\', 12)]')));
+    \\pmssStorageHealthReportRow(pmssStorageHealthReadLastEntries(\'/fixture/history.jsonl\')[\'smart::/dev/fixture0\'], \'smart\', 12)]'));
     }
 
     /** Intercept JSONL traversal and promote warnings; report projections remain the real implementation. */

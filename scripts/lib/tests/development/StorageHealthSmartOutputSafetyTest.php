@@ -1,17 +1,17 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 /** Corrupt text at scripts/lib/storageHealth/deviceProbe.php must never prove device health. */
 class StorageHealthSmartOutputSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testCorruptOutputUsesUnavailableResultAndValidTextKeepsItsContract(): void
     {
         // No real device, command lookup, lock or process is used by this fixture.
         $this->assertSame(array_fill(0, 242, ['snapshot contract' => true,
-            'command and timeout contract' => true]), array_values($this->pmssRunInlinePhpJson(
+            'command and timeout contract' => true]), array_values($this->pmssRunObservationRowsFixture(
             $this->pmssObservationLibraryFixture('SmartOutputSafetyFixture', 'scripts/lib/storageHealth/deviceProbe.php', 'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';'.<<<'PHP'
 function is_readable($path) { return observe(['readable', $path], true, 'readable'); }
@@ -21,7 +21,7 @@ function pmssStorageHealthProbeCommand($kind, $name, $command) {
 }
 function pmssCommandCapture($command, $timeout) { return observe(['capture', $command, $timeout], $GLOBALS['response'], 'capture'); }
 PHP
-            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            ), <<<'PHP'
 $disk = ['path' => "/dev/fixture disk's data", 'kname' => 'sdq', 'model' => 'Fixture', 'rota' => 1];
 $stamp = '2025-01-01T00:00:00+00:00';
 $last = ['smart::'.$disk['path'] => ['metrics' => ['udma_crc' => 2, 'pending' => 0]]];
@@ -62,6 +62,6 @@ foreach ($cases as $index => [$stdout, $stderr]) {
             'command and timeout contract' => $observed === $events];
     }
 }
-PHP))));
+PHP)));
     }
 }

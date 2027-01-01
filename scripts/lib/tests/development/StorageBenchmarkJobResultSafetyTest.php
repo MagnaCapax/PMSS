@@ -2,14 +2,14 @@
 /** Verify fio job-result refusal and publication ordering without commands or filesystem writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class StorageBenchmarkJobResultSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedResultsStopBeforePublicationYieldOrTheNextJob(): void
     {
-        $this->assertSame([true, true, true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame([true, true, true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $stream = fopen('php://memory', 'w+');
 $object = new class(new \Error('unexpected offset probe')) extends \PmssTestingOffsetTrap {
     public $conversions = 0;
@@ -51,12 +51,12 @@ foreach ($cases as $response) {
 $open = is_resource($stream);
 $position = ftell($stream);
 fclose($stream);
-PHP, '[$valid && $object->conversions === 0, $open, $position === 0]', '$valid = true;')));
+PHP, '[$valid && $object->conversions === 0, $open, $position === 0]', '$valid = true;'));
     }
 
     public function testValidResultsKeepExactPayloadsDefaultsAndPublicationBeforeYield(): void
     {
-        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame([true, true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $cases = [['ok' => true, 'result' => []],
     ['ok' => true, 'result' => ['read_bw_MBps' => 12.5], 'extension' => 'kept'],
     ['ok' => false], ['ok' => false, 'error' => null], ['ok' => false, 'error' => ''],
@@ -87,12 +87,12 @@ foreach (\pmssTestingFaults('runner fault') as $failure) {
     [, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\consume');
     $identity = $identity && $caught === $failure && $events === [['run', 'first']];
 }
-PHP, '[$valid, $identity]', '$valid = true;')));
+PHP, '[$valid, $identity]', '$valid = true;'));
     }
 
     public function testPublicationFaultsStopBeforeYieldAndLaterJobs(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // Completed jobs remain published; runner, publication and consumer faults stop later jobs.
 foreach ([['ok' => true, 'result' => ['read_bw_MBps' => 12.5]],
     ['ok' => false, 'error' => 'fixture failure']] as $response) {
@@ -121,7 +121,7 @@ foreach ([['ok' => true, 'result' => ['read_bw_MBps' => 12.5]],
             && count($GLOBALS['responses']) === ($failedName === 'first' ? 1 : 0) + ($phase === 'run' ? 1 : 0);
     }
 }
-PHP)));
+PHP, '[$valid]', '$valid = true;'));
     }
 
     /** Load scripts/lib/storageBenchmark/jobs.php beside in-memory runner and log observations. */

@@ -2,12 +2,12 @@
 /** Verify storage-health report path refusal and valid/default path contracts without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 
 class StorageHealthReportPathSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testCorruptPathsCannotReachFileProbesOrHistoryReads(): void
     {
         $paths = ["\0", "\0\0"];
@@ -56,7 +56,7 @@ class StorageHealthReportPathSafetyTest extends InputObservationTestCase
     /** Intercept scripts/lib/storageHealth/report.php reads and diagnostics through existing fixtures. */
     private function observe(array $arguments, bool $exists): array
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationFixture('StorageHealthReportPathFixture',
+        return $this->pmssRunObservationRowsFixture($this->pmssObservationFixture('StorageHealthReportPathFixture',
             'scripts/lib/storageHealth/report.php', 'require_once '
             .var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function is_file($path) { return observe(['file', $path], $GLOBALS['exists'], 'file'); }
@@ -64,7 +64,7 @@ function pmssStorageHealthReadLastEntries($path) { return observe(['read', $path
 function pmssCliReturnWithStderr($message, $exitCode = 1) { return observe(['error', $message, $exitCode], $exitCode, 'error'); }
 PHP
         )
-            .'$arguments = '.var_export($arguments, true).'; $GLOBALS["exists"] = '.var_export($exists, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            .'$arguments = '.var_export($arguments, true).'; $GLOBALS["exists"] = '.var_export($exists, true).';', <<<'PHP'
 try {
     foreach ($arguments as $options) {
         [$captured, $events] = operationObserve('pmssTestingStdoutCapture',
@@ -74,6 +74,6 @@ try {
 } finally {
     restore_error_handler();
 }
-PHP));
+PHP);
     }
 }

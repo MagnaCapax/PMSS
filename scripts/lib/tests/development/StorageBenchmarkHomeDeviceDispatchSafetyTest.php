@@ -2,11 +2,11 @@
 /** Verify mounted-device dispatch fault boundaries without commands or filesystem writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class StorageBenchmarkHomeDeviceDispatchSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     private const NAMES = ['home-device-randread-4k', 'home-device-seqread-1M'];
     private const NOTE = "/dev/fixture0\thome-device-randread-4k\tnot measured (fio unavailable)\n";
 
@@ -19,11 +19,11 @@ class StorageBenchmarkHomeDeviceDispatchSafetyTest extends InputObservationTestC
                 array_slice($this->fioTrace(true), 0, $phase),
                 $phase <= 5 ? '' : $this->fioLine(self::NAMES[0], true), true]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (range(1, 10) as $phase) foreach (\pmssTestingFaultPairs('dispatch fault', 'pending fault') as [$fault, $pending]) {
     $rows[] = dispatch(true, $phase, $fault, true, 0, $pending);
 }
-PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
+PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION'));
     }
 
     /** The fallback's unmeasured record and text precede dd; neither permits progress after a fault. */
@@ -34,11 +34,11 @@ PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
             array_push($expected, ...array_fill(0, 6, [null, true,
                 array_slice($this->ddTrace(true), 0, $phase), $phase <= 2 ? '' : self::NOTE, true]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (range(1, 6) as $phase) foreach (\pmssTestingFaultPairs('fallback fault', 'pending fault') as [$fault, $pending]) {
     $rows[] = dispatch(false, $phase, $fault, true, 0, $pending);
 }
-PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
+PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION'));
     }
 
     /** A reported fio failure remains a result: skip formatting and continue with the other read job. */
@@ -54,9 +54,9 @@ PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
     {
         $this->assertSame(array_fill(0, 4, [null, true, $this->ddTrace(false),
             self::NOTE."/dev/fixture0\thome-device-seqread-dd\tdd_seqread_MB/s=n/a\n", true]),
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([0, 1, 124, -1] as $rc) $rows[] = dispatch(false, 0, null, false, $rc);
-PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION')));
+PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION'));
     }
 
     /** Control runs lock read-only runner inputs, publication-before-display and complete terminal text. */

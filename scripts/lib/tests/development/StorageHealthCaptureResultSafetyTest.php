@@ -2,13 +2,12 @@
 /** Verify SMART, NVMe and RAID capture-result guards without device or command access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../storageHealth.php';
 
 class StorageHealthCaptureResultSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testRaidInventoryRequiresTextBeforeParsingOrProbing(): void
     {
         $row = "md1 : active raid1 sda1[0] [2/2] [UU]\n";
@@ -20,7 +19,7 @@ class StorageHealthCaptureResultSafetyTest extends InputObservationTestCase
             $texts[] = [[], array_merge($read, [['parse', $raw, 'fixture']])];
         }
         $this->assertSame([[array_fill(0, 18, [[], $read]), true, false, 0, 0, 0], $texts],
-            $this->pmssRunInlinePhpJson(
+            $this->pmssRunObservationRowsFixture(
             \PMSS\Testing\ProcessFixture\source('StorageHealthRaidReadFixture', ['observe', 'operationObserve'])
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
@@ -38,18 +37,18 @@ PHP
     foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $raw) {
         $rows[] = snapshotObserve($raw);
     }
-PHP).';'.\pmssTestingJsonReportSource(<<<'PHP'
+PHP).';', <<<'PHP'
 foreach ($inputs as $raw) {
     $texts[] = snapshotObserve($raw);
 }
-PHP, '[$malformed, $texts]', '$texts = [];')));
+PHP, '[$malformed, $texts]', '$texts = [];'));
     }
 
     public function testMalformedResultsStayUnavailableAndValidResultsKeepTheirContracts(): void
     {
         // Pin the 52 full probe records and five SMART-only empty captures independently.
         $this->assertSame(array_merge(array_fill(0, 52, [true, true, true, true]), array_fill(0, 5, [true])),
-            array_values($this->pmssRunInlinePhpJson(
+            array_values($this->pmssRunObservationRowsFixture(
             $this->pmssObservationLibraryFixture('StorageHealthCaptureResultFixture', 'scripts/lib/storageHealth/deviceProbe.php', 'require_once '.
             var_export($this->pmssRepoPath('scripts/lib/storageHealth.php'), true).';require_once '.
             var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
@@ -69,7 +68,7 @@ function snapshots($disk) {
         pmssStorageHealthSnapshotRaid('fixture', '/fixture/mdstat')];
 }
 PHP
-            , ['observe', 'operationObserve'], ['raid.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            , ['observe', 'operationObserve'], ['raid.php']), <<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $disk = ['path' => '/dev/nvme0n1', 'kname' => 'nvme0n1'];
 $mdstat = "md1 : active raid1 sda1[0] [2/2] [UU]\nmd2 : active raid1 sdb1[0] [2/2] [UU]\n".
@@ -131,6 +130,6 @@ foreach ([0, 75, 124, '75', null] as $rc) {
 }
 fclose($stream);
 restore_error_handler();
-PHP))));
+PHP)));
     }
 }

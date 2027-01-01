@@ -2,11 +2,11 @@
 /** Verify top-level storage-health report metadata cannot corrupt retained history. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class StorageHealthHistoryMetadataSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     private const FIELDS = ['severity', 'kname', 'size', 'model', 'array', 'level', 'state', 'detail', 'operation', 'message'];
 
     public function testMalformedMetadataCannotReplaceHistoryOrEnterTheReport(): void
@@ -31,7 +31,7 @@ PHP, ['$fields']));
     public function testMissingNullAndScalarMetadataKeepExactRecordsAndOrder(): void
     {
         $this->assertSame(array_fill(0, count(self::FIELDS) * 8, [true, true]),
-            $this->pmssRunInlinePhpJson($this->fixture().'$fields = '.var_export(self::FIELDS, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture().'$fields = '.var_export(self::FIELDS, true).';', <<<'PHP'
 foreach ($fields as $field) {
     foreach ([[], [$field => null], [$field => ''], [$field => 'fixture'],
         [$field => false], [$field => true], [$field => 42], [$field => 1.5]] as $metadata) {
@@ -45,20 +45,20 @@ foreach ($fields as $field) {
             $events === [['read', '/fixture/history.jsonl']]];
     }
 }
-PHP)));
+PHP));
     }
 
     public function testLaterValidRaidRecordReplacesHistoryAfterMalformedMetadata(): void
     {
         $this->assertSame(array_fill(0, count(self::FIELDS), true),
-            $this->pmssRunInlinePhpJson($this->fixture().'$fields = '.var_export(self::FIELDS, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture().'$fields = '.var_export(self::FIELDS, true).';', <<<'PHP'
 $first = ['kind' => 'raid', 'array' => 'md0', 'timestamp' => '2025-01-01'];
 $last = $first + ['severity' => 'warn', 'detail' => 'fixture detail'];
 foreach (\pmssTestingFieldMutations($first, $fields, [[]]) as [, $bad]) {
     $GLOBALS['entries'] = [$first, $bad, $last];
     $rows[] = pmssStorageHealthReadLastEntries('/fixture/history.jsonl') === ['raid::md0' => $last];
 }
-PHP)));
+PHP));
     }
 
     /** Intercept scripts/lib/storageHealth/common.php traversal with in-memory records. */
