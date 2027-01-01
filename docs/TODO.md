@@ -46,6 +46,18 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   Only this audit changed; whitespace review applies, with tests left to CI/the VM.
 
 - [ ] Establish a concrete concept reduction before consolidating presentation data.
+  The 2027-01-01 mode-3 review ranked first-party runtime PHP sizes beyond the
+  supplied candidates and inspected statistics, CLI planning, diagnostics,
+  installers, config backups, allocation, provisioning and tracker cleanup.
+  AI artifact comparison already shares traversal ([ADR 0241](adr/0241-ai-tool-launcher-artifact-publication.md));
+  backup count expiry already uses sorted position ([ADR 0201](adr/0201-critical-config-backup-responsibility-boundaries.md)).
+  Provisioning keeps credential stdin diagnostics separate from ordinary command
+  logging; termination retains route retirement before port release and purge.
+  No safe, substantial net-negative arc was established within 20 files/2,000
+  changed lines, so the uncertainty stop applies. Runtime LOC delta 0; concepts
+  delta 0; no behavior lock added; the simplification objective remains unmet.
+  Only this review record changed; whitespace/diff review applies, and behavioral
+  execution remains on the testing VM/CI. Cooling and harness files are untouched.
   A further 2026-12-31 mode-3 review ranked runtime PHP across the tree and
   inspected installer, diagnostics, SCGI, MOTD, traffic-throttle, torrent-store,
   resource-listing and dynamic-IOPS owners beyond the supplied recent files.
