@@ -46,7 +46,7 @@ PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION'));
     {
         $this->assertSame([null, true, $this->fioTrace(false),
             $this->fioLine(self::NAMES[0], false).$this->fioLine(self::NAMES[1], false), true],
-            $this->pmssRunInlinePhpJson($this->fixture().'echo json_encode(dispatch(true, 0, null, false), JSON_PRESERVE_ZERO_FRACTION);'));
+            $this->pmssRunObservationRowsFixture($this->fixture(), '', 'dispatch(true, 0, null, false), JSON_PRESERVE_ZERO_FRACTION', ''));
     }
 
     /** Missing dd measurements must keep n/a and never reach numeric formatting, regardless of status. */
@@ -66,7 +66,7 @@ PHP, '$rows, JSON_PRESERVE_ZERO_FRACTION'));
             $this->fioLine(self::NAMES[0], true).$this->fioLine(self::NAMES[1], true), true],
             [null, true, $this->ddTrace(true),
                 self::NOTE."/dev/fixture0\thome-device-seqread-dd\tdd_seqread_MB/s=12.50\n", true]],
-            $this->pmssRunInlinePhpJson($this->fixture().'echo json_encode([dispatch(true), dispatch(false)], JSON_PRESERVE_ZERO_FRACTION);'));
+            $this->pmssRunObservationRowsFixture($this->fixture(), '', '[dispatch(true), dispatch(false)], JSON_PRESERVE_ZERO_FRACTION', ''));
     }
 
     /** Expected event prefixes come from the dispatch contract, independently of observed execution. */

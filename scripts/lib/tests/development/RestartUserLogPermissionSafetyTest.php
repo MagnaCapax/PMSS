@@ -65,9 +65,8 @@ PHP));
     public function testCustomPathsRetainTheirOwnDirectoryPolicy(): void
     {
         $this->assertSame([true, true, false, ['open', 'stat', 'lock', 'write', 'flush', 'close'],
-            ["{\"outcome\":\"test\"}\n"]], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(auditObserve(['owner' => false, 'perms' => false], false, false, '/fixture/restart.log'));
-PHP));
+            ["{\"outcome\":\"test\"}\n"]], $this->pmssRunObservationRowsFixture($this->fixture(), '',
+                "auditObserve(['owner' => false, 'perms' => false], false, false, '/fixture/restart.log')", ''));
     }
 
     /** Permission faults propagate unchanged and release the stream when one has been opened. */

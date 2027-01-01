@@ -2,12 +2,13 @@
 /** Verify complete binary-name validation and guarded watchdog command construction. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime/commandLookup.php';
 
 class RuntimeBinaryNameBoundarySafetyTest extends LibraryFixtureTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testValidNamesKeepTheirExistingGrammar(): void
     {
         foreach (['php', 'python3.11', 'rtorrent', 'helper_test+1', 'A-Z_09.+-', '.', '0'] as $name) {
@@ -38,7 +39,7 @@ class RuntimeBinaryNameBoundarySafetyTest extends LibraryFixtureTestCase
             ];
         }
         // Both normal signals and the legacy fallback retain command bytes and ordering.
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([9, 15, 0] as $signal) {
     $GLOBALS['commands'] = [];
     pmssUserWatchdogTerminateProcesses('fixtur01', [
@@ -48,32 +49,32 @@ foreach ([9, 15, 0] as $signal) {
     ], $signal);
     $rows[] = $GLOBALS['commands'];
 }
-PHP)));
+PHP));
     }
 
     public function testLookupRetainsSurroundingWhitespaceNormalization(): void
     {
         $this->assertSame(array_fill(0, 4, ['/fixture/bin/php',
             ["command -v 'php' 2>/dev/null"], ['/fixture/bin/php']]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['php', ' php ', "php\n", "\tphp\r\n"] as $name) {
     $GLOBALS['commands'] = $GLOBALS['probes'] = [];
     $path = pmssCommandPath($name);
     $rows[] = [$path, $GLOBALS['commands'], $GLOBALS['probes']];
 }
-PHP)));
+PHP));
     }
 
     public function testInvalidLookupNamesStillStopBeforeShellAndExecutableProbes(): void
     {
         $this->assertSame(array_fill(0, 6, ['', [], []]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['', '../php', 'php;id', "ph\np", "php\0", "\0php\n"] as $name) {
     $GLOBALS['commands'] = $GLOBALS['probes'] = [];
     $path = pmssCommandPath($name);
     $rows[] = [$path, $GLOBALS['commands'], $GLOBALS['probes']];
 }
-PHP)));
+PHP));
     }
 
     /** Intercept every command; no lookup, account probe or signal runs on the host. */

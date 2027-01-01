@@ -2,11 +2,12 @@
 /** Verify deleted-executable ownership and link evidence without host process access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 final class RuntimeProcessExeEvidenceSafetyTest extends LibraryFixtureTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Intercept the default readers so both ownership snapshots exercise the production closure. */
     private function fixtureScript(): string
     {
@@ -30,7 +31,7 @@ PHP);
 
     public function testMalformedOwnerSnapshotsCannotBecomeRootAtEitherCheckpoint(): void
     {
-        $this->assertSame(array_fill(0, 40, true), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 40, true), $this->pmssRunObservationRowsFixture($this->fixtureScript(), <<<'PHP'
 $snapshots = [false, null, [], ['uid' => null]];
 foreach ([false, true, '', '0', '0suffix', "0\0", 0.0, 0.5, -1, [], [0], new \stdClass(),
     new class { public function __toString() { throw new \RuntimeException('Unexpected UID conversion'); } },
@@ -40,12 +41,12 @@ foreach ($snapshots as $snapshot) {
     $rows[] = observe([['uid' => 0], $snapshot], $links) ===
         [false, array_merge($ownerEvents, $linkEvents, $ownerEvents)];
 }
-PHP)));
+PHP));
     }
 
     public function testCorruptExecutableLinksStopBeforeNamespaceReads(): void
     {
-        $this->assertSame(array_fill(0, 7, true), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 7, true), $this->pmssRunObservationRowsFixture($this->fixtureScript(), <<<'PHP'
 foreach (["\0/usr/bin/php-cgi8.2 (deleted)", "/usr/bin/php-cgi\08.2 (deleted)",
     "/usr/bin/php-cgi8.2\0 (deleted)", "/usr/bin/php-cgi8.2 (deleted)\0", '', false, []] as $exe) {
     $caseLinks = $links;
@@ -53,12 +54,12 @@ foreach (["\0/usr/bin/php-cgi8.2 (deleted)", "/usr/bin/php-cgi\08.2 (deleted)",
     $rows[] = observe([['uid' => 0]], $caseLinks) ===
         [false, array_merge($ownerEvents, [['link', '/proc/4242/exe']])];
 }
-PHP)));
+PHP));
     }
 
     public function testMatchingCorruptNamespacesCannotAuthorizeDrift(): void
     {
-        $this->assertSame(array_fill(0, 21, true), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 21, true), $this->pmssRunObservationRowsFixture($this->fixtureScript(), <<<'PHP'
 foreach (["\0mnt:[123]", "mnt:\0[123]", "mnt:[123]\0", '', false, [], new \stdClass()] as $namespace) {
     // Corruption in either reader, including identical bad text in both, is inconclusive.
     foreach ([[$namespace, 'mnt:[123]'], ['mnt:[123]', $namespace], [$namespace, $namespace]] as [$process, $host]) {
@@ -68,12 +69,12 @@ foreach (["\0mnt:[123]", "mnt:\0[123]", "mnt:[123]\0", '', false, [], new \stdCl
         $rows[] = observe([['uid' => 0]], $caseLinks) === [false, array_merge($ownerEvents, $linkEvents)];
     }
 }
-PHP)));
+PHP));
     }
 
     public function testNativeOwnershipAndValidLinksPreserveReadOrderAndUidRecheck(): void
     {
-        $this->assertSame(array_fill(0, 15, true), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 15, true), $this->pmssRunObservationRowsFixture($this->fixtureScript(), <<<'PHP'
 foreach ([0, 1, 1008, PHP_INT_MAX, 42] as $uid) {
     foreach ([$uid, $uid === 0 ? 1 : 0, null] as $finalUid) {
         $GLOBALS['events'] = [];
@@ -83,6 +84,6 @@ foreach ([0, 1, 1008, PHP_INT_MAX, 42] as $uid) {
             [$uid === $finalUid, array_merge($ownerEvents, $linkEvents, $ownerEvents)];
     }
 }
-PHP)));
+PHP));
     }
 }

@@ -55,9 +55,8 @@ PHP));
                 ['first', 'Error', 'first fault', 'one'], ['first', 'Error', 'first fault', 'two']],
             [[false, false, []], [false, false, []]], [[null, false, []], [null, false, []]],
             array_fill(0, 4, [null, true, ['first']]), []],
-            $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('PhaseFaultRowsFixture',
-                ['observe', 'operationFaultRows', 'operationFaultArgumentRows']).<<<'PHP'
-$count = 0; $seen = [];
+            $this->pmssRunObservationRowsFixture(\PMSS\Testing\ProcessFixture\source('PhaseFaultRowsFixture',
+                ['observe', 'operationFaultRows', 'operationFaultArgumentRows']), <<<'PHP'
 $operation = static function (&$count, $label = 'single') use (&$seen) {
     ++$count;
     $phase = key($GLOBALS['faults']); $fault = current($GLOBALS['faults']);
@@ -71,8 +70,7 @@ $ignored = operationFaultRows(['unused' => 'ignored'], static function () { retu
 $unexpected = operationFaultRows(['unused' => 'ignored'], static function () { throw new \RuntimeException('other'); });
 $matrix = operationFaultArgumentRows(['first' => 'first fault'], $operation, [[&$count, 'one'], [&$count, 'two']]);
 $emptySets = operationFaultArgumentRows(['unused' => 'ignored'], $operation, []);
-echo json_encode([$empty, $rows, $count, $seen, $ignored, $unexpected, $matrix, $emptySets]);
-PHP));
+PHP, '[$empty, $rows, $count, $seen, $ignored, $unexpected, $matrix, $emptySets]', '$count = 0; $seen = [];'));
     }
 
     public function testMalformedFieldsCannotSuppressEitherConsoleStream(): void

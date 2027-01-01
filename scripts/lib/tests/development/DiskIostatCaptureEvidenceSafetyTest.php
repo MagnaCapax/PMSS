@@ -2,11 +2,11 @@
 /** Verify scripts/lib/diskIostat.php capture evidence before parsing or publication. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 final class DiskIostatCaptureEvidenceSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     private const PREFIX = [['discover'], ['sample', ['sda']], ['build', ['sda']], ['capture', 'fixture-iostat', 180]];
 
     /** Isolate the controller: observe every downstream effect without host probes or writes. */
@@ -86,14 +86,14 @@ PHP));
         foreach ([1, 124, 127, 137, -1] as $rc) {
             array_push($expected, ...array_fill(0, 2, [[0, 'Unable to collect iostat sample (rc='.$rc.")\n"], self::PREFIX]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixtureScript(), <<<'PHP'
 foreach ([1, 124, 127, 137, -1] as $rc) {
     // Missing stdout and an object that throws on conversion cannot mask a real exit status.
     foreach ([['rc' => $rc], ['rc' => $rc, 'stdout' => \pmssTestingStringableValue('', new \Error('conversion'))]] as $response) {
         $rows[] = collect($response);
     }
 }
-PHP)));
+PHP));
     }
 
     public function testSuccessfulTextAndInjectedRunnerKeepTheirForwardingAndPublicationOrder(): void
@@ -108,9 +108,9 @@ PHP)));
                 ['write', '/var/run/pmss/iostat', ['diskAwait' => '01'], $raw],
                 ['copy', '/var/run/pmss/iostat', '/var/www/iostat']])];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixtureScript().'$texts = '.var_export($texts, true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixtureScript().'$texts = '.var_export($texts, true).';', <<<'PHP'
 foreach ($texts as $raw) $rows[] = collect(['rc' => 0, 'stdout' => $raw, 'stderr' => new \stdClass()]);
 $rows[] = collect(null, static function ($command) { $GLOBALS['events'][] = ['runner', $command]; return 123; });
-PHP)));
+PHP));
     }
 }

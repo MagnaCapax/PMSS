@@ -2,12 +2,12 @@
 /** Verify native mutation success before private temporary directory ownership transfers. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../runtime/filesystem.php';
 
 class PrivateTempMutationEvidenceSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Containers cannot grant mutation success, trigger conversion hooks, or transfer stream ownership. */
     public function testContainerMutationResultsKeepRefusalsAndBorrowedStreams(): void
     {
@@ -32,21 +32,21 @@ PHP)));
             array_fill(0, 16, [null, 'file', ['allocate', 'unlink', 'cleanup-check', 'unlink']]),
             array_fill(0, 16, [null, 'foreign-directory', ['allocate', 'unlink', ['mkdir', 0700], 'cleanup-check']]),
             array_fill(0, 16, [null, null, ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'rmdir']])
-        ), $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        ), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $values = [false, null, 0, 1, -1, 0.0, 1.0, INF, NAN, '', '0', '1', 'true', [], [true], new \stdClass()];
 foreach (['unlink', 'mkdir', 'chmod'] as $phase) {
     foreach ($values as $value) $rows[] = mutationObserve($phase, $value);
 }
-PHP)));
+PHP));
     }
 
     public function testNativeSuccessPreservesModeScopeChecksAndOwnershipTransfer(): void
     {
         $this->assertSame(array_fill(0, 3, ['/fixture/pmss-temp-token', 'directory',
             ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'verify']]),
-            $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['unlink', 'mkdir', 'chmod'] as $phase) $rows[] = mutationObserve($phase, true);
-PHP)));
+PHP));
     }
 
     public function testMutationThrowablesRetainCleanupAndOriginalIdentity(): void
@@ -57,7 +57,7 @@ PHP)));
             [null, ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'rmdir']]] as [$node, $events]) {
             $expected = array_merge($expected, array_fill(0, 2, [null, true, $node, $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['unlink', 'mkdir', 'chmod'] as $phase) {
     foreach (caseKinds([$phase => 'mutation fault']) as $type) {
         $GLOBALS['node'] = 'file';
@@ -66,7 +66,7 @@ foreach (['unlink', 'mkdir', 'chmod'] as $phase) {
         $rows[] = [$result, $caught === $GLOBALS['faults'][$phase], $GLOBALS['node'], $events];
     }
 }
-PHP)));
+PHP));
     }
 
     /** Intercept scripts/lib/runtime/filesystemTemp.php mutations without filesystem operations. */

@@ -1,5 +1,8 @@
 # Refactoring Guidelines
 
+Fifteen observation suites reuse the existing evidence runner at 31 report sites, preserving scenarios, assertions, JSON flags and test names.
+Runtime LOC/behavior concepts: 0; test LOC: -3; local execution envelopes: -31. Devbox checks PHP syntax; suites stay on the testing VM/CI.
+
 The 2027-01-01 mode-3 resurvey ranked runtime file sizes across the tracked tree
 and compared 1,086 PHP/customer-command paths outside the named vendor/test
 directories. Five-significant-line windows, with variable names normalized and

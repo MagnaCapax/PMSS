@@ -47,10 +47,9 @@ PHP));
                 ['link', 'file', 'open', 'stat', 'read', 'close', 'mtime'], [], [5]],
             [['text' => "keep\n", 'truncated' => true, 'mtime' => 123], true, 0,
                 ['link', 'file', 'open', 'stat', 'seek', 'read', 'close', 'mtime'], [6], [7]],
-        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode([runTail(false, "discard\nkeep\n", 5),
-    runTail(['size' => 13], "discard\nkeep\n", 7, false)]);
-PHP));
+        ], $this->pmssRunObservationRowsFixture($this->fixture(), '', <<<'PHP'
+[runTail(false, "discard\nkeep\n", 5), runTail(['size' => 13], "discard\nkeep\n", 7, false)]
+PHP, ''));
     }
 
     public function testMetadataRefusalStillPropagatesCloseFaults(): void

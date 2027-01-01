@@ -2,12 +2,12 @@
 /** Verify systemd property capture shapes without launching commands or converting malformed values. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 final class SystemdPropertyCaptureSafetyTest extends LibraryFixtureTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Intercept only acquisition; keep the real property parser and integer projection. */
     private function captureScript(): string
     {
@@ -55,7 +55,7 @@ PHP, ['$names', '$empty', '$valid']));
 
     public function testNativeCapturesKeepProjectionDefaultsOrderAndDuplicatePrecedence(): void
     {
-        $this->assertSame(array_fill(0, 6, [true, true]), $this->pmssRunInlinePhpJson($this->captureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 6, [true, true]), $this->pmssRunObservationRowsFixture($this->captureScript(), <<<'PHP'
 $commands = [];
 foreach ([
     ['TasksCurrent=3', ['MemoryCurrent=99', 'Ignored=yes', 'MemoryCurrent= 12 ', 'TasksCurrent=3'],
@@ -73,6 +73,6 @@ foreach ([
         pmssReadSystemdIntProperties('user-1001.slice', ['TasksCurrent' => 'tasks', 'MemoryCurrent' => 'memory'],
             ['TasksCurrent' => 7]) === $integers];
 }
-PHP)));
+PHP));
     }
 }

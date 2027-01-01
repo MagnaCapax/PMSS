@@ -82,11 +82,11 @@ PHP);
 
     public function testInjectedRunnerStillBypassesNativeCapture(): void
     {
-        $this->assertSame(['injected', [['override', 'fixture version']]], $this->pmssRunInlinePhpJson(
-            $this->fixtureScript().<<<'PHP'
-echo json_encode(runObserve(new \stdClass(), ['runCommand' => static function ($command) {
+        $this->assertSame(['injected', [['override', 'fixture version']]], $this->pmssRunObservationRowsFixture(
+            $this->fixtureScript(), '', <<<'PHP'
+runObserve(new \stdClass(), ['runCommand' => static function ($command) {
     return observe(['override', $command], 'injected');
-}]));
-PHP));
+}])
+PHP, ''));
     }
 }

@@ -33,7 +33,7 @@ PHP));
                 ['rewind', 'first', 'advance', 'second', 'finish']],
             [['/var/log', \FilesystemIterator::SKIP_DOTS],
                 [\RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD]],
-        ], $this->pmssRunInlinePhpJson($this->fixture().'echo json_encode([collect(), $GLOBALS["arguments"]]);'));
+        ], $this->pmssRunObservationRowsFixture($this->fixture(), '', '[collect(), $GLOBALS["arguments"]]', ''));
     }
 
     /** Unrelated exceptions and programming errors still propagate as the original object. */

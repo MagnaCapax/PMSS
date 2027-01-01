@@ -2,11 +2,12 @@
 /** Guard repair evidence in scripts/lib/lighttpd/watchdogCustomConfig.php without host effects. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogCustomConfig.php';
 
 class LighttpdMissingIncludeEvidenceSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     private const FAILED = ['rc' => 1, 'timed_out' => false];
     private const SUCCESS = ['rc' => 0, 'timed_out' => false];
     private const REPAIR = ['custom', 'reset', ['repair', 'fixtur01', true], 'clear'];
@@ -52,27 +53,27 @@ PHP, ['operationObserve', 'observe']);
 
     public function testMalformedOrSuccessfulParseStatusesCannotRequestRepair(): void
     {
-        $this->assertSame(array_fill(0, 15, [false, ['fragment', 'reset']]), $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 15, [false, ['fragment', 'reset']]), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([null, false, true, '0', '1', '1suffix', '', 0, 0.0, 1.0, INF, NAN, [], [1], new \stdClass()] as $rc) {
     $rows[] = attempt(['rc' => $rc, 'timed_out' => false], ['rc' => 0, 'timed_out' => false]);
 }
-PHP)));
+PHP));
     }
 
     public function testUncertainTimeoutsAndPartialParseRecordsCannotRequestRepair(): void
     {
-        $this->assertSame(array_fill(0, 13, [false, ['fragment', 'reset']]), $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 13, [false, ['fragment', 'reset']]), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([null, true, 0, 1, '', '0', 'false', 0.0, [], new \stdClass()] as $timeout) {
     $rows[] = attempt(['rc' => 1, 'timed_out' => $timeout], ['rc' => 0, 'timed_out' => false]);
 }
 foreach ([[], ['rc' => 1], ['timed_out' => false]] as $probe) $rows[] = attempt($probe, []);
-PHP)));
+PHP));
     }
 
     public function testRepairCompletionRequiresNativeSuccessAndExplicitNoTimeout(): void
     {
         $events = array_merge(self::REPAIR, [['log', 'lighttpd missing include preparation failed']]);
-        $this->assertSame(array_fill(0, 24, [false, $events]), $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 24, [false, $events]), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([null, false, true, '0', '1', 0.0, 1.0, [], new \stdClass(), 1, -1] as $rc) {
     $rows[] = attempt(['rc' => 1, 'timed_out' => false], ['rc' => $rc, 'timed_out' => false]);
 }
@@ -82,7 +83,7 @@ foreach ([null, true, 0, 1, '', '0', 'false', 0.0, [], new \stdClass()] as $time
 foreach ([[], ['rc' => 0], ['timed_out' => false]] as $repair) {
     $rows[] = attempt(['rc' => 1, 'timed_out' => false], $repair);
 }
-PHP)));
+PHP));
     }
 
     public function testNativeFailuresKeepStrictRepairAndBothIncludePostconditions(): void
@@ -101,7 +102,7 @@ PHP)));
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([1, 2, 255, -1] as $rc) {
     foreach ([[false, true], [true, false], [false, false]] as $initial) {
         foreach ([[true, true], [false, true], [true, false], [false, false]] as $ready) {
@@ -109,13 +110,13 @@ foreach ([1, 2, 255, -1] as $rc) {
         }
     }
 }
-PHP)));
+PHP));
     }
 
     public function testExistingIncludesKeepFragmentFallbackWithoutRepair(): void
     {
         $this->assertSame([false, ['custom', 'directory', 'fragment', 'reset']],
-            $this->pmssRunInlinePhpJson($this->fixture().'echo json_encode(attempt('.var_export(self::FAILED, true).','
-            .var_export(self::SUCCESS, true).',[true, true]));'));
+            $this->pmssRunObservationRowsFixture($this->fixture(), '', 'attempt('.var_export(self::FAILED, true).','
+            .var_export(self::SUCCESS, true).',[true, true])', ''));
     }
 }

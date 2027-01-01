@@ -75,7 +75,7 @@ PHP));
                 'guard', 'first-size', 'second-file', 'second-path', 'rotated', 'second-mtime', 'guard', 'second-size'],
             [['/var/log', \FilesystemIterator::SKIP_DOTS],
                 [\RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD]]],
-            $this->pmssRunInlinePhpJson($this->fixture().'echo json_encode(collect());'));
+            $this->pmssRunObservationRowsFixture($this->fixture(), '', 'collect()', ''));
     }
 
     public function testProgrammingErrorsStillPropagateFromAcquisitionAndEntries(): void
@@ -94,7 +94,7 @@ PHP));
             [[], null, ['directory', 'open', 'wrap', 'first-file', 'second-file'],
                 [['/var/log', \FilesystemIterator::SKIP_DOTS],
                     [\RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD]]]],
-            $this->pmssRunInlinePhpJson($this->fixture()."echo json_encode([collect('', '\\RuntimeException', false), collect('', '\\RuntimeException', true, false)]);"));
+            $this->pmssRunObservationRowsFixture($this->fixture(), '', "[collect('', '\\RuntimeException', false), collect('', '\\RuntimeException', true, false)]", ''));
     }
 
     /** Unknown classifications cannot authorize iterator acquisition or entry inspection. */
