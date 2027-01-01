@@ -139,6 +139,13 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   `RuntimeLockBasenameMatcherSafetyTest` covers these boundaries with intercepted
   observations; execution belongs on the testing machine.
 
+- `pmssCronLockAcquire()` propagates path-resolution, default/custom acquisition
+  and busy-callback throwables unchanged. Early failures bypass later callbacks;
+  successful acquisition transfers the same live stream without changing its
+  offset or bytes. `RuntimeLockResultSafetyTest` arms later boundaries with pending
+  faults and checks fresh-call recovery for both acquisition routes (ADR 0049).
+  Runtime behavior is unchanged; execution stays on the testing machine.
+
 - Fork diagnostics in `runtime/commandDiagnostics.php` recheck directory-handle
   lifetime before each process-scan read and before cleanup. A handle retired
   during a read leaves the process count unavailable (`n/a`), without another

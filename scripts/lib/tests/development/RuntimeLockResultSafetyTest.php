@@ -83,15 +83,35 @@ foreach ([1, 123, 123456, PHP_INT_MAX] as $pid) {
 PHP);
     }
 
-    /** Observation failures propagate unchanged before skip callbacks or payload mutation. */
+    /** Early faults bypass pending boundaries; fresh acquisition retains caller-owned stream state. */
     public function testObservationThrowablesKeepIdentity(): void
     {
-        $this->assertSame(array_fill(0, 2, [null, true, [['path', 'pmss-fixture.lock'], ['acquire', '/fixture/lock', true]]]),
-            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
-$GLOBALS['lockResult'] = false;
-$rows = operationFaultRows(['acquire' => 'acquisition fault'],
-    __NAMESPACE__.'\\pmssCronLockAcquire', ['fixture']);
-PHP));
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
+foreach ([null, static function ($path) { return observe(['callback', $path], $GLOBALS['lockResult'], 'callback'); }] as $acquire) {
+    $key = $acquire === null ? 'acquire' : 'callback';
+    $acquisition = $acquire === null ? ['acquire', '/fixture/lock', true] : ['callback', '/fixture/lock'];
+    foreach (\pmssTestingPhaseFaults(['path', $key, 'busy'], 'lock fault', 'pending lock fault') as [$phase, $failure, $faults]) {
+        $GLOBALS['lockResult'] = false; $GLOBALS['faults'] = $faults;
+        $onBusy = static function ($message): void { observe(['busy', $message], null, 'busy'); };
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssCronLockAcquire', ['fixture', $onBusy, $acquire]);
+        $expected = [['path', 'pmss-fixture.lock']];
+        if ($phase !== 'path') $expected[] = $acquisition;
+        if ($phase === 'busy') $expected[] = ['busy', 'fixture already running; skipping'];
+        if ([$result, $caught, $events] !== [null, $failure, $expected]) $rows[] = ['fault', $key, $phase];
+        // A later call must transfer the same live stream without consuming bytes or invoking the armed skip callback.
+        $GLOBALS['lockResult'] = \pmssTestingMemoryStreamCreate("lock\0bytes");
+        $GLOBALS['faults'] = ['busy' => $failure];
+        try {
+            \fseek($GLOBALS['lockResult'], 4);
+            [$handle, $events] = operationObserve(__NAMESPACE__.'\\pmssCronLockAcquire', ['fixture', $onBusy, $acquire]);
+            if ($handle !== $GLOBALS['lockResult'] || !is_resource($handle) || ftell($handle) !== 4
+                || $events !== [['path', 'pmss-fixture.lock'], $acquisition]) $rows[] = ['recovery', $key, $phase];
+            \rewind($handle);
+            if (stream_get_contents($handle) !== "lock\0bytes") $rows[] = ['bytes', $key, $phase];
+        } finally { \fclose($GLOBALS['lockResult']); }
+    }
+}
+PHP);
     }
 
     /** PID lookup faults must leave the existing payload and seek position intact. */
@@ -115,6 +135,7 @@ PHP));
         return $this->pmssObservationFunctionsFixture('RuntimeLockResultFixture',
             ['pmssCronLockAcquire', 'pmssLockHandleWritePid', 'pmssLockHandleWritePayload'],
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/processFailureFixture.php'), true).';'
             .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function pmssRuntimeLockPath($name) { return observe(['path', $name], '/fixture/lock', 'path'); }
 function pmssLockFileAcquire($path, $nonBlocking) { return observe(['acquire', $path, $nonBlocking], $GLOBALS['lockResult'], 'acquire'); }
