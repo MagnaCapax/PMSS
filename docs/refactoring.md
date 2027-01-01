@@ -1,5 +1,21 @@
 # Refactoring Guidelines
 
+The 2027-01-01 mode-3 resurvey ranked runtime file sizes across the tracked tree
+and compared 1,086 PHP/customer-command paths outside the named vendor/test
+directories. Five-significant-line windows, with variable names normalized and
+a 160-byte minimum, produced 16 same-tree duplicate groups after overlapping
+windows were grouped by file set. Matches include loader preflights, account
+process setup and small panel fragments; larger cross-tree matches include the
+customer/operator qBittorrent key maps, whose delivery boundary is governed by
+ADR 0016. Source review also covered network rule publication, transfer payloads,
+cgroup CLI planning and sysctl tuning. These already separate acquisition,
+policy and publication, with distinct fallback and ordering contracts. No safe,
+substantial net-negative restructuring was established within 20 files/2,000
+changed lines; the uncertainty stop applies. Runtime LOC delta: 0; concepts
+delta: 0; no behavior lock added; the simplification objective remains unmet.
+Only this review record changed. Diff/whitespace review applies; test execution
+remains on the testing VM/CI. Cooling-period and protected harness files are unchanged.
+
 Snapshot stream-lifetime suites arm later setup, collection, flush and close
 boundaries after retirement, covering both lock-availability paths and both
 throwable families. They check exact fault identity, event prefixes, binary bytes,
