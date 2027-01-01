@@ -3988,6 +3988,24 @@ lock added; consolidation remains unmet. Only this record changed; diff/whitespa
 review applies, and tests stay on the testing VM/CI. Cooling-period and protected
 harness files remain unchanged.
 
+The 2027-01-01 mode-4 recheck inventoried 5,842 tracked paths and 4,001 source
+candidates by extension, PHP prefix or shebang. Six-significant-line windows
+(180-byte minimum, variable normalization) outside selected bundled trees found
+six overlapping three-file groups: panel preflights and expected proxy-rule text
+in tests. Shorter literal-normalized windows and function-region comparisons
+also selected fixture assembly and separate delivery/protected copies. These
+fingerprints neither prove equivalence nor exclude other duplication.
+The five access-log safety suites already share `testing/lighttpdAccessLogFixture.php`;
+their remaining overrides retain distinct fault-before-mutation, close-before-fault
+and metadata/byte-observation policies. The panel preflights remain local under
+ADR 0322. Broad fixture-owner changes exceed the lane's 100-selected-test limit:
+direct mentions of `FunctionObservationTestCase`, `CaseRowsTestCase` and
+`LibraryFixtureTestCase` occur in 186, 145 and 160 development files respectively.
+No safe, substantial consolidation was established; the uncertainty stop applies.
+Cumulative runtime LOC delta: 0; concepts delta: 0; the DRY objective remains unmet.
+Only this record changes; diff/whitespace review applies, and tests stay on the
+testing VM/CI. Cooling-period files and protected harness paths remain unchanged.
+
 - Prefer high-level helpers (`runStep`, `pmssRefreshRepositories`, `pmssApplyDpkgSelections`, `pmssUpdateUserEnvironment`) to keep logs/profile consistent.
 - Honor environment overrides in tests (`PMSS_*` flags) to avoid mutating the real system.
 - Treat vendor/third-party code as read-only unless a narrower rule explicitly allows the change. First-party `etc/skel/www` files are editable normally.
