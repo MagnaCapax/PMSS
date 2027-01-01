@@ -2,11 +2,12 @@
 /** Guard signal-registration failures in scripts/lib/storageBenchmark/file.php without signals or disk probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once dirname(__DIR__, 2).'/storageBenchmark/file.php';
 
 class StorageBenchmarkSignalRegistrationSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     private const SIGNALS = ['SIGTERM' => 101, 'SIGINT' => 102, 'SIGHUP' => 103];
 
     /** Export the real controller while substituting every process and filesystem operation. */
@@ -56,7 +57,7 @@ PHP
             $expected = array_merge($expected, array_fill(0, 3,
                 [$name, null, true, $events, array_merge($events, [$cleanup])]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ($GLOBALS['signals'] as $name => $signal) {
     foreach (\pmssTestingFaults('fixture', true) as $failure) {
         $GLOBALS['failedSignal'] = $signal;
@@ -70,7 +71,7 @@ foreach ($GLOBALS['signals'] as $name => $signal) {
             : $caught === $failure), $before, $GLOBALS['events']];
     }
 }
-PHP)));
+PHP));
     }
 
     public function testSuccessMissingExtensionsAndUndefinedSignalsKeepTheirHandling(): void
@@ -79,14 +80,14 @@ PHP)));
             [null, [['async', true], ['signal', 101, true], ['signal', 102, true], ['signal', 103, true]]],
             [null, []], [null, []], [null, []],
             [null, [['async', true], ['signal', 101, true], ['signal', 103, true]]],
-        ], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        ], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([[], ['pcntl_signal'], ['pcntl_async_signals'], ['pcntl_signal', 'pcntl_async_signals']] as $missing) {
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkSignalExitInstall');
 }
 $GLOBALS['missing'] = [];
 unset($GLOBALS['signals']['SIGINT']);
 $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkSignalExitInstall');
-PHP)));
+PHP));
     }
 
     /** Setup and repeated cleanup faults retain precedence without consuming the shutdown retry. */
@@ -105,7 +106,7 @@ PHP)));
                 [null, true, $events, [null, true, [$cleanup]], [null, null, [$cleanup]]]));
         }
         $this->assertSame(array_merge(...array_fill(0, 9, $expected)),
-            $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (\pmssTestingFaultPairs('cleanup fault', 'retry fault', true) as [$cleanupFailure, $retryFailure]) {
     foreach ([null, 101, 102, 103] as $failedSignal) {
         // A false registration synthesizes its own RuntimeException; async failures are throwables.
@@ -127,6 +128,6 @@ foreach (\pmssTestingFaultPairs('cleanup fault', 'retry fault', true) as [$clean
         }
     }
 }
-PHP)));
+PHP));
     }
 }

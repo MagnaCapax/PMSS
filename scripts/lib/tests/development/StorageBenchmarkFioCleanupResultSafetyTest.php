@@ -2,12 +2,10 @@
 /** Verify fio cleanup completion and throwable precedence without file or process acquisition. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
 
 class StorageBenchmarkFioCleanupResultSafetyTest extends StorageBenchmarkFioTestCase
 {
-    use TextContainerEvidenceTestTrait;
     public function testAllocationFailureStopsBeforeQuotingExecutionAndCleanup(): void
     {
         $this->assertSame([

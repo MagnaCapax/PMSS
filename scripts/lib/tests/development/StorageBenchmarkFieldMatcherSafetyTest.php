@@ -2,14 +2,14 @@
 /** Verify benchmark command-field matcher evidence without commands or filesystem probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/booleanFixture.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 require_once __DIR__.'/../../storageBenchmark.php';
 
 class StorageBenchmarkFieldMatcherSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Unknown results cannot authorize either a text field or a positive integer. */
     public function testUnknownEvidenceUsesExistingUnavailableAndRequiredFieldFailures(): void
     {
@@ -57,12 +57,12 @@ PHP)));
     public function testMatcherThrowablesPropagateUnchanged(): void
     {
         $this->assertSame(array_fill(0, 8, [true, $this->events('001048576')]),
-            $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (operationFaultArgumentRows(['match' => 'matcher fault'], __NAMESPACE__.'\\fieldRead',
     [[false, false], [true, false], [false, true], [true, true]]) as [, $sameFault, $events]) {
     $rows[] = [$sameFault, $events];
 }
-PHP)));
+PHP));
     }
 
     private function events(string $value): array

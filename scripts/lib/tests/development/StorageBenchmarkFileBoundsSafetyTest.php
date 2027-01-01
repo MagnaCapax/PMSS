@@ -2,12 +2,13 @@
 /** Verify workload bounds before allocation in scripts/lib/storageBenchmark/file.php with intercepted operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/storageBenchmark/file.php';
 
 class StorageBenchmarkFileBoundsSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedTargetsStopBeforeProbingOrReservation(): void
     {
         $targets = ['', '-', '--', '--help', '--output=fixture', '-fixture/',
@@ -42,12 +43,12 @@ PHP)));
         $this->assertSame(array_merge(...array_fill(0, 5, array_merge(
             array_fill(0, 3, [null, "Insufficient free space.\n", []]),
             array_fill(0, 3, [null, "Error: --runtime must be a positive integer.\n", []])))),
-            $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([0, -1, -3, -PHP_INT_MAX, PHP_INT_MIN] as $invalid) {
     foreach ([1, 0, PHP_INT_MAX] as $runtime) $rows[] = fileObserve($invalid, $runtime);
     foreach ([1, 500, PHP_INT_MAX] as $size) $rows[] = fileObserve($size, $invalid);
 }
-PHP)));
+PHP));
     }
 
     public function testPositiveWorkRetainsCapCommandOrderSummaryAndCleanup(): void

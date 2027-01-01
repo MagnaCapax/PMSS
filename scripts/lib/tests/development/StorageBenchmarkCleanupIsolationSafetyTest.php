@@ -2,18 +2,19 @@
 /** Verify retained benchmark cleanup callbacks stay bound to each run's reserved inode. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 require_once dirname(__DIR__, 2).'/storageBenchmark/file.php';
 
 class StorageBenchmarkCleanupIsolationSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Failed or throwing immediate cleanup leaves independent reservations for either retry order. */
     public function testSuccessiveRunsKeepTheirOwnReservationsAndFaults(): void
     {
         // Seven immediate/retry cleanup outcomes and three job outcomes per run, in both orders.
         $this->assertSame(array_fill(0, 6174, [true, true, true, true]),
-            $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $cleanups = [[null, null]];
 foreach (['clear', 'stat', 'unlink'] as $phase) {
     foreach (\pmssTestingFaults('cleanup fault') as $failure) $cleanups[] = [$phase, $failure];
@@ -52,14 +53,14 @@ foreach ([[0, 1], [1, 0]] as $order) {
                 cleanupEvents($paths[$order[0]], false), cleanupEvents($paths[$order[1]], false))];
     }
 }
-PHP)));
+PHP));
     }
 
     /** A later reservation at the same name must survive every invocation of the old callback. */
     public function testReusedPathCannotBeRemovedByAnEarlierRunCallback(): void
     {
         $this->assertSame(array_fill(0, 9, [true, true, true]),
-            $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (\pmssTestingFaultPairs('first fault', 'second fault', true) as [$first, $second]) {
     resetFixture(); $GLOBALS['removed'] = true; $GLOBALS['jobFault'] = $first;
     [$initial, $initialFault] = runObserve();
@@ -77,14 +78,14 @@ foreach (\pmssTestingFaultPairs('first fault', 'second fault', true) as [$first,
             cleanupEvents($path, false), cleanupEvents($path, false),
             cleanupEvents($path, true), cleanupEvents($path, false))];
 }
-PHP)));
+PHP));
     }
 
     /** Replacement of either run's inode must not prevent release of the other run's reservation. */
     public function testReplacementIsolationSurvivesEitherShutdownOrder(): void
     {
         $this->assertSame(array_fill(0, 8, [true, true]),
-            $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([[0, 1], [1, 0]] as $order) foreach ([0, 1] as $replaced) foreach (['dev', 'ino'] as $field) {
     resetFixture(); runObserve(); $GLOBALS['entropy'] = 'b'; runObserve();
     $paths = array_keys($GLOBALS['files']); $path = $paths[$replaced];
@@ -97,7 +98,7 @@ foreach ([[0, 1], [1, 0]] as $order) foreach ([0, 1] as $replaced) foreach (['de
         cleanupEvents($paths[$order[1]], $order[1] !== $replaced),
         cleanupEvents($paths[$order[0]], false), cleanupEvents($paths[$order[1]], false))];
 }
-PHP)));
+PHP));
     }
 
     /** Exercise scripts/lib/storageBenchmark/file.php with per-path inode state and captured callbacks. */

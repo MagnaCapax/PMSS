@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/StorageBenchmarkFioTestCase.php';
-require_once __DIR__.'/../../testing/booleanFixture.php';
 
 class StorageBenchmarkTextInputSafetyTest extends StorageBenchmarkFioTestCase
 {
@@ -13,7 +12,7 @@ class StorageBenchmarkTextInputSafetyTest extends StorageBenchmarkFioTestCase
     public function testContainersCannotReachQuotingAllocationOrExecution(): void
     {
         $this->assertSame([array_fill(0, 24, [['ok' => false, 'error' => 'fio failed'], []]), true, false],
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $stream = pmssTestingMemoryStreamCreate();
 $closed = pmssTestingClosedMemoryStreamCreate();
 \PMSS\Testing\ProcessFixture\warningsThrow();
@@ -28,7 +27,7 @@ try {
     restore_error_handler();
     fclose($stream);
 }
-PHP, '[$rows, $streamStillOpen, is_resource($closed)]')));
+PHP, '[$rows, $streamStillOpen, is_resource($closed)]'));
     }
 
     public function testScalarsKeepQuotedCommandBytesResultAndCleanup(): void
@@ -52,14 +51,14 @@ PHP));
         foreach ([1, 3, 4, 5] as $quotes) {
             array_push($expected, ...array_fill(0, 2, [true, array_merge(['allocate'], array_fill(0, $quotes, 'quote'), ['unlink'])]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (\pmssTestingFieldMutations($job, $fields, [pmssTestingStringableValue('fixture')]) as [, $options]) {
     foreach (operationFaultRows(['quote' => 'quoting fault'], __NAMESPACE__.'\\fioRun',
         ['/fixture/data', 4096, 1, $options]) as [, $sameFault, $events]) {
         $rows[] = [$sameFault, $events];
     }
 }
-PHP)));
+PHP));
     }
 
     public function testMissingAndNullOptionalTextOptionsKeepOmission(): void

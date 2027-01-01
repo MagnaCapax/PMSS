@@ -2,11 +2,12 @@
 /** Verify member-device benchmark fault boundaries with intercepted probes and publication. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../storageBenchmark.php';
 
 class StorageBenchmarkDeviceDispatchSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     private const NODE = ['device' => '/dev/fixture0', 'model' => 'fixture', 'serial' => null, 'rota' => 1, 'size' => 8388608];
     private const PHASES = ['base', 'inventory', 'check', 'size', 'dd', 'ioping', 'append', 'print:1',
         'catalog', 'jobs', 'job:dev-randread-4k', 'print:2', 'job:dev-randread-1M', 'print:3', 'peer'];
@@ -18,9 +19,8 @@ class StorageBenchmarkDeviceDispatchSafetyTest extends FunctionObservationTestCa
             + ['test' => 'device-ioping', 'ok' => true, 'metrics' => ['ioping_avg_ms' => 1.25]]], ["/dev/fixture0\tioping_avg_ms=1.25\n",
             "/dev/fixture0\tdev-randread-4k\tread_MB/s=2.00\tread_IOPS=3.0\tread_p95_ms=4.00\n",
             "/dev/fixture0\tdev-randread-1M\tread_MB/s=2.00\tread_IOPS=3.0\tread_p95_ms=4.00\n"], self::HEADING],
-            $this->trace()], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(operationObserve(__NAMESPACE__.'\\dispatch'));
-PHP));
+            $this->trace()], $this->pmssRunObservationRowsFixture($this->fixture(), '',
+                "operationObserve(__NAMESPACE__.'\\\\dispatch')", ''));
     }
 
     public function testEveryProbePublicationAndPresentationFaultStopsTheController(): void
@@ -31,9 +31,9 @@ PHP));
             array_push($expected, ...array_fill(0, 2, [null, true, array_slice($this->trace(), 0, $index + 1)]));
         }
         foreach ([null, \RuntimeException::class, \Error::class] as $pending)
-            $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture()
-                .'echo json_encode(operationFaultRows('.var_export(array_fill_keys(self::PHASES, 'device fault'), true)
-                .', __NAMESPACE__."\\\\dispatch", '.var_export([$pending], true).'));'));
+            $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), '',
+                'operationFaultRows('.var_export(array_fill_keys(self::PHASES, 'device fault'), true)
+                .', __NAMESPACE__."\\\\dispatch", '.var_export([$pending], true).')', ''));
     }
 
     public function testSkippedDevicesPublishBeforeReportingAndContinueTheInventory(): void
@@ -52,13 +52,13 @@ PHP));
             $events[] = ['peer', []];
             $expected[] = [[$entries, $lines, self::HEADING], $events];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().self::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $GLOBALS['nodes'][] = array_replace($GLOBALS['nodes'][0], ['path' => '/dev/fixture1']);
 foreach ([false, true] as $readable) {
     $GLOBALS['size'] = null;
     $rows[] = operationObserve(__NAMESPACE__.'\\dispatch');
 }
-PHP)));
+PHP));
     }
 
     public function testSkipPublicationFaultsCannotReportOrReachAnotherDevice(): void
@@ -69,13 +69,13 @@ PHP)));
                 $phase === 'print:1' ? ['print:1'] : []);
             array_push($expected, ...array_fill(0, 2, [null, true, $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().self::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $GLOBALS['nodes'][] = array_replace($GLOBALS['nodes'][0], ['path' => '/dev/fixture1']);
 foreach ([false, true] as $readable) {
     $GLOBALS['size'] = null;
     array_push($rows, ...operationFaultRows(['append' => 'publication fault', 'print:1' => 'display fault'], __NAMESPACE__.'\\dispatch'));
 }
-PHP)));
+PHP));
     }
 
     public function testUnavailableLatencyAndFailedJobsKeepOnlyObservedPeerMetrics(): void
@@ -84,19 +84,15 @@ PHP)));
             + ['test' => 'device-ioping', 'ok' => false, 'metrics' => ['ioping_avg_ms' => 0]]], [], self::HEADING], ['base', 'inventory', 'check', 'size', 'dd',
             'ioping', 'append', 'catalog', 'jobs', 'job:dev-randread-4k', 'job:dev-randread-1M',
             ['peer', ['/dev/fixture0' => ['dd_mb' => 20, 'iop_ms' => null]]]]],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$GLOBALS['latency'] = null; $GLOBALS['jobOk'] = false;
-echo json_encode(operationObserve(__NAMESPACE__.'\\dispatch'));
-PHP));
+            $this->pmssRunObservationRowsFixture($this->fixture(), '$GLOBALS[\'latency\'] = null; $GLOBALS[\'jobOk\'] = false;',
+                "operationObserve(__NAMESPACE__.'\\\\dispatch')", ''));
     }
 
     public function testEmptyInventoryCannotStartAnyDeviceProbe(): void
     {
         $this->assertSame([[[], [], self::HEADING], ['base', 'inventory', ['peer', []]]],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$GLOBALS['nodes'] = [];
-echo json_encode(operationObserve(__NAMESPACE__.'\\dispatch'));
-PHP));
+            $this->pmssRunObservationRowsFixture($this->fixture(), '$GLOBALS[\'nodes\'] = [];',
+                "operationObserve(__NAMESPACE__.'\\\\dispatch')", ''));
     }
 
     /** Fix the complete permitted trace independently of the controller under test. */

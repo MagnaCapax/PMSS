@@ -9,7 +9,7 @@ class StorageBenchmarkRequiredOptionsSafetyTest extends StorageBenchmarkFioTestC
     public function testEveryMissingKeyCombinationFailsBeforeSideEffects(): void
     {
         $this->assertSame(array_fill(0, 32, [['ok' => false, 'error' => 'fio failed'], []]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $keys = ['name', 'rw', 'iodepth', 'numjobs', 'direct'];
 // Convert undefined-key warnings to failures, even on the PHP 7.3 baseline.
 \PMSS\Testing\ProcessFixture\warningsThrow();
@@ -23,7 +23,7 @@ try {
 } finally {
     restore_error_handler();
 }
-PHP)));
+PHP));
     }
 
     public function testPresentNullAndFalseValuesKeepTheirLegacyConversions(): void
@@ -35,12 +35,12 @@ PHP)));
             $options[$key] = in_array($key, ['name', 'rw'], true) ? ($options[$key] === 0 ? "'0'" : "''") : 0;
             $expected[] = $this->expected($options);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (\pmssTestingFieldMutations($job, ['name', 'rw', 'iodepth', 'numjobs', 'direct'],
     [null, false, 0, '']) as [, $options]) {
     $rows[] = fioObserve('/fixture/data', 4096, 3, $options);
 }
-PHP)));
+PHP));
     }
 
     public function testCompleteJobsKeepOptionalDefaultsAndExplicitOptions(): void

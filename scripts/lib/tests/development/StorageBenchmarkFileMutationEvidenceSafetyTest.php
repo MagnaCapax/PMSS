@@ -2,12 +2,13 @@
 /** Verify native mutation evidence in scripts/lib/storageBenchmark/file.php without disk or signal operations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 require_once dirname(__DIR__, 2).'/storageBenchmark/file.php';
 
 class StorageBenchmarkFileMutationEvidenceSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     private const SIGNALS = ['SIGTERM' => 101, 'SIGINT' => 102, 'SIGHUP' => 103];
     private const CLEANUP = ['clear', 'current', 'unlink'];
 
@@ -50,12 +51,12 @@ PHP
     public function testOnlyNativeRemovalSuccessCertifiesCleanup(): void
     {
         $this->assertSame(array_merge(array_fill(0, 12, [false, self::CLEANUP]), [[true, self::CLEANUP]]),
-            $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (array_merge($malformed, [true]) as $removed) {
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup',
         ['/fixture/data', ['dev' => 7, 'ino' => 19]]);
 }
-PHP)));
+PHP));
     }
 
     public function testMalformedRegistrationStopsBeforeAllocationAndRetainsCleanupRetry(): void
@@ -71,7 +72,7 @@ PHP)));
             $expected = array_merge($expected, array_fill(0, 12,
                 [null, true, $events, array_merge($events, self::CLEANUP)]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ($GLOBALS['signals'] as $name => $GLOBALS['selectedSignal']) {
     foreach ($malformed as $registered) {
         $GLOBALS['shutdown'] = null;
@@ -83,7 +84,7 @@ foreach ($GLOBALS['signals'] as $name => $GLOBALS['selectedSignal']) {
             $before, $GLOBALS['events']];
     }
 }
-PHP)));
+PHP));
     }
 
     public function testNativeRegistrationAndMissingExtensionsKeepTheirHandling(): void
@@ -91,27 +92,26 @@ PHP)));
         $this->assertSame([
             [null, [['async', true], ['signal', 101, true], ['signal', 102, true], ['signal', 103, true]]],
             [null, []], [null, []],
-        ], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        ], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([[], ['pcntl_signal'], ['pcntl_async_signals']] as $missing) {
     $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkSignalExitInstall');
 }
-PHP)));
+PHP));
     }
 
     public function testRemovalThrowablesPropagateUnchanged(): void
     {
         $this->assertSame(array_fill(0, 2, [null, true, self::CLEANUP]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(operationFaultRows(['unlink' => 'cleanup'], __NAMESPACE__.'\\storageBenchmarkFileCleanup',
-    ['/fixture/data', ['dev' => 7, 'ino' => 19]]));
-PHP));
+            $this->pmssRunObservationRowsFixture($this->fixture(), '',
+                'operationFaultRows([\'unlink\' => \'cleanup\'], __NAMESPACE__.\'\\\\storageBenchmarkFileCleanup\', '
+                ."['/fixture/data', ['dev' => 7, 'ino' => 19]])", ''));
     }
 
     /** Faulted probes must stop removal; a later attempt must inspect the current inode again. */
     public function testCleanupProbeFaultsStopAndRetriesReacquireMetadata(): void
     {
         $this->assertSame(array_fill(0, 468, [true, true, true, true]),
-            $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $identity = ['dev' => 7, 'ino' => 19];
 $metadata = [$identity, ['dev' => 8, 'ino' => 19], ['dev' => 7, 'ino' => 20], false];
 $conversion = new class { public function __toString() { throw new \Error('Unexpected metadata conversion'); } };
@@ -142,6 +142,6 @@ foreach (['clear' => ['clear'], 'current' => ['clear', 'current'], 'unlink' => [
         }
     }
 }
-PHP)));
+PHP));
     }
 }

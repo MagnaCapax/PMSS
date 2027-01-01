@@ -3,16 +3,18 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class StorageBenchmarkCaptureSafetyTest extends CaseRowsTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Pin command bytes and timeout independently of the capture-field decoder. */
     private const CAPTURE_EVENTS = [['fixture command', 30], ['fixture command', 30], ["blockdev --getsize64 '/dev/fixture'", 30]];
 
     public function testMalformedStatusesAndOutputTypesRemainUnavailableWithoutConversion(): void
     {
         $this->assertSame(array_fill(0, 29, [[null, null, null], self::CAPTURE_EVENTS]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $captures = [[], ['rc' => 0], ['stdout' => '1048576']];
 foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => '1048576'], ['rc'],
     [null, false, true, '0', '0suffix', '', 0.0, 0.5, -0.5, 1, -1, 124,
@@ -22,7 +24,7 @@ $text = \pmssTestingStringableValue('1048576');
 foreach (\pmssTestingFieldMutations(['rc' => 0, 'stdout' => '1048576'], ['stdout'],
     [null, false, true, 1048576, 1048576.0, INF, NAN, [], ['1048576'], new \stdClass(), $text]) as [, $capture]) $captures[] = $capture;
 foreach ($captures as $capture) $rows[] = captureObserve($capture);
-PHP)));
+PHP));
     }
 
     public function testNativeSuccessPreservesTextIntegerBoundsAndDeviceSize(): void

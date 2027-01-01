@@ -3,17 +3,18 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
-require_once __DIR__.'/../../testing/booleanFixture.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class StorageBenchmarkDdCaptureSafetyTest extends CaseRowsTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedStreamsCannotPublishOrInvokeTextConversion(): void
     {
         $expected = [];
         foreach ([0, 1, 124] as $rc) {
             array_push($expected, ...array_fill(0, 52, $this->expected(null, null, $rc)));
         }
-        $this->assertSame([$expected, true, false, 0], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame([$expected, true, false, 0], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate();
 $closed = \pmssTestingClosedMemoryStreamCreate();
 // Even a string-convertible object must remain unobserved by the text parser.
@@ -32,14 +33,14 @@ try {
 } finally {
     \fclose($stream);
 }
-PHP, '[$rows, $stillOpen, is_resource($closed), $text->calls]')));
+PHP, '[$rows, $stillOpen, is_resource($closed), $text->calls]'));
     }
 
     public function testTextPrecedenceMissingDefaultsAndExitStatusesRemainUnchanged(): void
     {
         $this->assertSame(array_merge(array_fill(0, 6, $this->expected(2.1, 0.5)),
             array_fill(0, 3, $this->expected()), [$this->expected(null, null, 1), $this->expected(null, null, 124)],
-            array_fill(0, 2, $this->expected())), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            array_fill(0, 2, $this->expected())), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $captures = [
     // Missing and explicit-null streams keep the established empty-stream fallback.
     ['stdout' => $summary], ['stderr' => $summary],
@@ -53,7 +54,7 @@ $captures = [
     ['stdout' => "\0".$summary], ['stderr' => $summary."\0"],
 ];
 foreach ($captures as $capture) $rows[] = observeCapture($capture + ['rc' => 0]);
-PHP)));
+PHP));
     }
 
     public function testNulBytesInEitherStreamCannotHideBehindAValidPeerSummary(): void
@@ -73,13 +74,13 @@ PHP));
 
     public function testCommandThrowablesStillPropagateUnchanged(): void
     {
-        $this->assertSame(array_fill(0, 2, [true, $this->expected()[2]]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 2, [true, $this->expected()[2]]), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // The guard must not convert command faults into an ordinary unavailable observation.
 foreach (operationFaultRows(['execute' => 'command fault'], __NAMESPACE__.'\\observeCapture',
     [['rc' => 0, 'stdout' => $summary]]) as [, $sameFault, $events]) {
     $rows[] = [$sameFault, $events];
 }
-PHP)));
+PHP));
     }
 
     /** Pin measurement, publication shape and command bytes independently of stream selection. */

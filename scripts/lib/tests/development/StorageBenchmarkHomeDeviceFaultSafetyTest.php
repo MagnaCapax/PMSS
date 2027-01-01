@@ -2,11 +2,12 @@
 /** Verify mounted-device inspection fault isolation without commands or host filesystem probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../storageBenchmark.php';
 
 class StorageBenchmarkHomeDeviceFaultSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Pin discovery, alias validation and canonical sysfs observation order independently of the inspector. */
     private const PROBES = [
         'discover' => ['discover', "df -P '/fixture/target' | awk 'NR==2 {print $1}'"],
@@ -53,7 +54,7 @@ class StorageBenchmarkHomeDeviceFaultSafetyTest extends FunctionObservationTestC
                 $expected[] = [$entry, $this->events($explicit, $end)];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().self::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([false, true] as $explicit) {
     foreach ([[false, 'raid0', false], [true, 'raid0', false], [true, 'linear', false],
         [true, 'raid10', false], [true, 'raid10', '0002'], [true, 'raid0', '0']] as [$directory, $level, $degraded]) {
@@ -61,7 +62,7 @@ foreach ([false, true] as $explicit) {
         $rows[] = operationObserve(__NAMESPACE__.'\\resolve');
     }
 }
-PHP)));
+PHP));
     }
 
     /** Expectations require the original fault object and only the permitted event prefix. */
@@ -88,8 +89,8 @@ PHP)));
     {
         $phases = array_keys(self::PROBES);
         if ($explicit) array_shift($phases);
-        return $this->pmssRunInlinePhpJson($this->fixture().'$explicit = '.var_export($explicit, true).';'
-            .'$phases = '.var_export($phases, true).';'.self::pmssObservationRowsSource(<<<'PHP'
+        return $this->pmssRunObservationRowsFixture($this->fixture().'$explicit = '.var_export($explicit, true).';'
+            .'$phases = '.var_export($phases, true).';', <<<'PHP'
 foreach ($phases as $index => $phase) {
     foreach (\pmssTestingFaultPairs('inspection fault', 'pending probe fault') as [$failure, $pending]) {
         // Only the earliest observation may run; preserve its exact throwable object.
@@ -98,7 +99,7 @@ foreach ($phases as $index => $phase) {
         $rows[] = [$result, $caught === $failure, $events];
     }
 }
-PHP));
+PHP);
     }
 
     /** Export scripts/lib/storageBenchmark/homeDeviceInspection.php beside intercepted system boundaries. */

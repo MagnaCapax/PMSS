@@ -9,12 +9,12 @@ class StorageBenchmarkFioCaptureSafetyTest extends StorageBenchmarkFioTestCase
     public function testNonTextReadsCannotReachNormalizationOrDecoding(): void
     {
         $this->assertSame([array_fill(0, 54, $this->expected('fio failed')), true, false, 0, 0, 0],
-            $this->pmssRunInlinePhpJson($this->fixture().'echo json_encode('
-            .TextContainerTestCase::pmssTextContainerRowsCaptureSource('$valid', <<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), '',
+            TextContainerTestCase::pmssTextContainerRowsCaptureSource('$valid', <<<'PHP'
     foreach ([0, 1, 124] as $rc) foreach (array_merge([null, false, true, 0, 1, -1, 1.5, INF, NAN], $containers) as $payload) {
         $rows[] = fioObserve($payload, $rc);
     }
-PHP).');'));
+PHP), ''));
     }
 
     public function testTextReadsKeepFailuresOriginalBytesAndMetrics(): void
@@ -65,14 +65,14 @@ PHP));
     public function testCleanupThrowablesPreventPendingParsingFaults(): void
     {
         $this->assertSame(array_fill(0, 6, [null, true, $this->expected('fio failed')[1]]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // Arm later parsing faults too: cleanup must remain the first and only observed failure.
 foreach (\pmssTestingFaultPairs('cleanup fault', 'pending parsing fault') as [$failure, $pending]) {
     $GLOBALS['faults'] = ['unlink' => $failure, 'trim' => $pending, 'decode' => $pending];
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\fioObserve', [$valid]);
     $rows[] = [$result, $caught === $GLOBALS['faults']['unlink'], $events];
 }
-PHP)));
+PHP));
     }
 
     public function testIncompleteCleanupPreventsPendingParsingFaults(): void
