@@ -46,6 +46,48 @@ foreach (['stdin', 'blocking-1', 'blocking-2'] as $stage) $rows[] = setupObserve
 PHP));
     }
 
+    /** Refusal must skip capture faults, preserve cleanup precedence and leave later captures usable. */
+    public function testRefusedSetupSkipsPendingFaultsAndFreshCallsRecover(): void
+    {
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
+foreach (['stdin', 'blocking-1', 'blocking-2'] as $setupStage) foreach ([false, true] as $keepStdin)
+foreach ([false, null, 1, '1', []] as $setupValue)
+foreach ($setupStage === 'blocking-1' ? ['blocking-2', 'clock', 'drain'] : ['clock', 'drain'] as $pendingPhase)
+foreach ([[], ['close-1'], ['close-2'], ['terminate'], ['reap'], ['close-1', 'close-2'],
+    ['close-1', 'terminate'], ['terminate', 'reap'], ['close-1', 'close-2', 'terminate', 'reap']] as $cleanup)
+foreach (['RuntimeException', 'Error'] as $pendingKind) foreach (['RuntimeException', 'Error'] as $cleanupKind) {
+    $pending = new $pendingKind('pending setup or capture');
+    $armed = [$pendingPhase => $pending];
+    // Separate objects distinguish the first pipe fault from later termination and reaping faults.
+    foreach ($cleanup as $phase) $armed[$phase] = new $cleanupKind($phase);
+    $winner = $armed['reap'] ?? $armed['terminate'] ?? $armed['close-1'] ?? $armed['close-2'] ?? null;
+    $trace = ['open', 'close-0', ['blocking', 1, false]];
+    if ($setupStage !== 'blocking-1') $trace[] = ['blocking', 2, false];
+    if ($keepStdin) $trace[] = 'close-0';
+    $trace = array_merge($trace, ['close-1', 'close-2', 'terminate', 'reap']);
+    $result = $cleanup === [] ? ['rc' => 17, 'stdout' => '', 'stderr' => 'proc_open pipes unavailable',
+        'timed_out' => false, 'launch_failed' => false, 'pipe_failed' => true] : null;
+    $case = [$setupStage, $keepStdin, $setupValue, $pendingPhase, $cleanup, $pendingKind, $cleanupKind];
+    if (setupObserve($setupStage, $setupValue, $keepStdin, $armed, $winner) !== [$result, true, false, $trace]) $rows[] = $case;
+    // A native success control must reach the pending boundary and preserve that exact throwable.
+    if ($cleanup === []) {
+        $trace = ['open', 'close-0', ['blocking', 1, false], ['blocking', 2, false]];
+        if ($pendingPhase !== 'blocking-2') $trace[] = 'clock';
+        if ($pendingPhase === 'drain') $trace[] = 'drain';
+        $trace = array_merge($trace, ['close-1', 'close-2', 'terminate', 'reap']);
+        if (setupObserve($setupStage, true, false, [$pendingPhase => $pending], $pending)
+            !== [null, true, false, $trace]) $rows[] = ['control', $case];
+    }
+    // Every refusal or injected fault is followed by a clean capture using fresh memory descriptors.
+    if (setupObserve($setupStage, true, false) !== [['rc' => 7, 'stdout' => "out\0bytes\n", 'stderr' => "err\0bytes\n",
+        'timed_out' => false, 'launch_failed' => false, 'pipe_failed' => false], true, false,
+        ['open', 'close-0', ['blocking', 1, false], ['blocking', 2, false], 'clock', 'drain', 'close-1', 'close-2', 'reap']]) {
+        $rows[] = ['recovery', $case];
+    }
+}
+PHP);
+    }
+
     /** Inline scripts/lib/runtime/commandProcess.php beside fake OS operations and the real pipe cleanup. */
     private function fixture(): string
     {
@@ -78,17 +120,19 @@ function stream_set_blocking($handle, $mode) {
 }
 function microtime($asFloat) { return observe('clock', 100.0); }
 function proc_terminate($process) { return observe('terminate', true); }
+function pmssCommandTimeoutTerminate($process) { return proc_terminate($process); }
 function proc_close($process) { return releaseThenObserve('reap', $process, 7); }
 function pmssCommandOutputPipesDrain(...$unused) {
     return observe('drain', ['stdout' => "out\0bytes\n", 'stderr' => "err\0bytes\n", 'timed_out' => false]);
 }
-function setupObserve($stage, $value, $stdinLive) {
+function setupObserve($stage, $value, $stdinLive, array $faults = [], $expectedFault = null) {
     caseStart([], null);
+    $GLOBALS['faults'] = $faults;
     $GLOBALS['stage'] = $stage; $GLOBALS['value'] = $value;
     $GLOBALS['stdinLive'] = $stdinLive; $GLOBALS['stdinObserved'] = false;
     [$result, $caught, $live] = operationCaptureAndClose(__NAMESPACE__.'\\pmssCommandPipedCapture',
         ['fixture-command', 'fixture-command', 0, 0, false, 'launch failure', 17]);
-    return [$result, $caught === null, $live, $GLOBALS['events']];
+    return [$result, $caught === $expectedFault, $live, $GLOBALS['events']];
 }
 \PMSS\Testing\ProcessFixture\warningsThrow();
 PHP

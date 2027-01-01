@@ -63,6 +63,47 @@ PHP));
 PHP));
     }
 
+    /** Invalid paths and refused probes skip armed launch faults; valid controls reach them without acquisition. */
+    public function testRefusedDirectoriesSkipPendingLaunchFaultsAndFreshCallsRecover(): void
+    {
+        $cases = [];
+        foreach (['', "\0", "/fixture/wo\0rk"] as $path) $cases[] = [$path, true, []];
+        foreach ([null, false, 1, '1', []] as $value) $cases[] = ['/fixture/work', $value, [['directory', '/fixture/work']]];
+        $this->assertSame([], $this->pmssRunObservationCasesFixture($this->fixture(), $cases, <<<'PHP'
+foreach ([false, true] as $inherited) foreach ($cases as [$path, $evidence, $refusedTrace])
+foreach (array_merge(['directory', 'open'], $inherited ? [] : ['wrap', 'descriptor']) as $phase)
+foreach (['RuntimeException', 'Error'] as $kind) {
+    // A directory fault is pending only when raw path validation skips the probe entirely.
+    if ($phase === 'directory' && $refusedTrace !== []) continue;
+    $pending = new $kind('pending launch boundary');
+    $GLOBALS['directory'] = $evidence;
+    $GLOBALS['faults'] = [$phase => $pending];
+    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\captureObserve', [$path, $inherited]);
+    $failure = ['rc' => 17, 'stdout' => '', 'stderr' => 'unsafe proc_open cwd',
+        'timed_out' => false, 'launch_failed' => true, 'pipe_failed' => false];
+    $case = [$inherited, $path, $evidence, $phase, $kind];
+    if ([$result, $caught, $GLOBALS['events']] !== [[$failure, $refusedTrace], null, $refusedTrace]) $rows[] = $case;
+    // Correcting the evidence must expose the same armed boundary, including the inherited open path.
+    $GLOBALS['directory'] = true;
+    [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\captureObserve', ['/fixture/work', $inherited]);
+    $trace = [['directory', '/fixture/work']];
+    if ($phase !== 'directory' && !$inherited) $trace[] = ['wrap', 'fixture-command', 0];
+    if (in_array($phase, ['descriptor', 'open'], true) && !$inherited) $trace[] = 'descriptor';
+    if ($phase === 'open') $trace[] = ['open', 'fixture-command', $inherited ? [] : [0 => ['pipe', 'r']],
+        $inherited ? null : '/fixture/work', null];
+    if ([$result, $caught === $pending, $GLOBALS['events']] !== [null, true, $trace]) $rows[] = ['control', $case];
+    // The acquisition stub still refuses launch; successful recovery preserves arguments and failure fields.
+    $GLOBALS['faults'] = [];
+    $trace = [['directory', '/fixture/work']];
+    if (!$inherited) $trace = array_merge($trace, [['wrap', 'fixture-command', 0], 'descriptor']);
+    $trace[] = ['open', 'fixture-command', $inherited ? [] : [0 => ['pipe', 'r']],
+        $inherited ? null : '/fixture/work', null];
+    $failure['stderr'] = 'fixture launch failed';
+    if (captureObserve('/fixture/work', $inherited) !== [$failure, $trace]) $rows[] = ['recovery', $case];
+}
+PHP));
+    }
+
     /** Intercept scripts/lib/runtime/commandProcess.php before any real process can be acquired. */
     private function fixture(): string
     {
