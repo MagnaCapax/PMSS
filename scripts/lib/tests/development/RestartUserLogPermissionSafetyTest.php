@@ -79,7 +79,7 @@ PHP));
         }
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['mkdir', 'owner', 'perms', 'chmod', 'chgrp'] as $phase) {
-    foreach ([new \RuntimeException($phase), new \Error($phase)] as $failure) {
+    foreach (\pmssTestingFaults($phase) as $failure) {
         $rows[] = auditObserve([], true, $phase === 'mkdir', '/var/log/pmss/restartUser.log', [$phase => $failure]);
     }
 }
@@ -89,7 +89,8 @@ PHP));
     /** Intercept scripts/lib/user/restartLog.php; only fixture-owned memory streams perform native I/O. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('RestartAuditPermissionFixture', 'scripts/lib/user/restartLog.php', <<<'PHP'
+        return $this->pmssObservationFixture('RestartAuditPermissionFixture', 'scripts/lib/user/restartLog.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function pmssPathSegmentsAreSafe(...$args) { return true; }
 function is_link($path) { return false; }
 function is_dir($path) { return !$GLOBALS['missing']; }

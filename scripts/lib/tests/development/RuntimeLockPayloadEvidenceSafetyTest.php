@@ -59,10 +59,8 @@ PHP));
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->fixture(), ['rewind', 'truncate', 'write', 'flush'], <<<'PHP'
-    foreach (\pmssTestingFaultPairs($case, 'pending write') as [$failure, $pending]) {
-        $phases = ['rewind', 'truncate', 'write', 'flush'];
-        $later = array_slice($phases, array_search($case, $phases, true) + 1);
-        $failed = payloadObserve([], 'fresh', [$case => $failure], array_fill_keys($later, $pending));
+    foreach (\pmssTestingPhaseFaults(['rewind', 'truncate', 'write', 'flush'], $case, 'pending write', $case) as [, $failure, $faults]) {
+        $failed = payloadObserve([], 'fresh', $faults);
         $rows[] = [$failed, payloadObserve()];
     }
 PHP));

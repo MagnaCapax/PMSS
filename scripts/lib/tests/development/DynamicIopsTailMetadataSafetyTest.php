@@ -75,7 +75,7 @@ foreach ($cases as $status) {
 unset($GLOBALS['seekStatus']);
 $GLOBALS['closed'] = false;
 foreach (['seek', 'read', 'close'] as $phase) {
-    foreach ([new \RuntimeException($phase), new \Error($phase)] as $failure) {
+    foreach (\pmssTestingFaults($phase) as $failure) {
         $GLOBALS['opened'] = ['size' => 0];
         $rows[] = runTail([$phase => $failure], $failure);
     }
@@ -87,7 +87,8 @@ PHP));
     private function fixture(): string
     {
         return $this->pmssObservationLibraryFixture('DynamicIopsTailMetadataFixture',
-            'scripts/lib/runtime/filesystem.php', <<<'PHP'
+            'scripts/lib/runtime/filesystem.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function pmssPathTargetIsSafe(...$args) { return true; }
 function lstat($path) { return ['mode' => 0100600, 'nlink' => 1]; }
 function pmssRegularFileOpenVerified($path, $stat, &$opened) {

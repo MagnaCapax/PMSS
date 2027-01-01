@@ -69,7 +69,7 @@ PHP));
         }
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([1, 2, 3] as $tick) {
-    foreach ([new \RuntimeException('clock fault'), new \Error('clock fault')] as $fault) {
+    foreach (\pmssTestingFaults('clock fault') as $fault) {
         $rows[] = responseObserve(['a', "\0b"], [], 1, $fault, $tick);
     }
 }
@@ -79,7 +79,8 @@ PHP));
     /** Intercept scripts/lib/rtorrent/scgi/transport.php boundaries without sockets, sleeps or host probes. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('ScgiResponseBudgetFixture', 'scripts/lib/rtorrent/scgi/transport.php', <<<'PHP'
+        return $this->pmssObservationFixture('ScgiResponseBudgetFixture', 'scripts/lib/rtorrent/scgi/transport.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function file_exists($path) { return true; }
 function filetype($path) { return 'socket'; }
 function fsockopen($endpoint, $port, &$errno, &$errstr, $timeout) {

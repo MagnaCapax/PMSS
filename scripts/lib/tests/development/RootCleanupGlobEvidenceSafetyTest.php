@@ -95,7 +95,7 @@ PHP));
         $this->assertSame(array_fill(0, 18, true), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['atop' => ['glob', 'file', 'mtime', 'realpath', 'size'], 'scratch' => ['glob', 'realpath', 'file', 'size']] as $kind => $phases) {
     foreach ($phases as $phase) {
-        foreach ([new \RuntimeException('probe'), new \Error('probe')] as $fault) {
+        foreach (\pmssTestingFaults('probe') as $fault) {
             $rows[] = \pmssTestingOperationCapture(__NAMESPACE__.'\\collect',
                 [$kind, [$paths[$kind]], ['faults' => [$phase => $fault]]])[1] === $fault;
         }
@@ -108,7 +108,8 @@ PHP));
     private function fixture(): string
     {
         return $this->pmssInputObservationFixture('RootCleanupGlobEvidenceFixture',
-            'scripts/lib/rootCleanup/collect.php', <<<'PHP'
+            'scripts/lib/rootCleanup/collect.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 // Native observations are supplied in memory, including malformed return types.
 function glob($pattern) { return observe(['glob', $pattern], $GLOBALS['listing'], 'glob'); }
 function realpath($path) {

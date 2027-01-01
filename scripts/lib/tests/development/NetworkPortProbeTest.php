@@ -44,7 +44,8 @@ PHP)));
     private function safetyFixture(): string
     {
         return $this->pmssLibraryFixture('PortProbeSafetyFixture', 'scripts/lib/network/portProbe.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/portManager.php'), true).';'.<<<'PHP'
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/portManager.php'), true).';'.
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function stream_socket_server($address, &$errno, &$error, $flags) {
     $GLOBALS['binds'][] = [$address, $flags, $errno, $error];
     return $GLOBALS['servers'][count($GLOBALS['binds']) - 1];
@@ -90,7 +91,7 @@ foreach ([true, false, null, 0, 1, 0.0, 1.0, '', '1', [], new \stdClass()] as $e
     }
 }
 // Close faults retain their identity and stop before the wildcard probe.
-foreach ([new \RuntimeException('close fault'), new \Error('close fault')] as $fault) {
+foreach (\pmssTestingFaults('close fault') as $fault) {
     $servers = [\fopen('php://memory', 'w+')]; $binds = []; $closes = [];
     try { pmssNetworkPortBindIsAvailable(45678); $rows[] = false; }
     catch (\Throwable $caught) { $rows[] = $caught === $fault && count($binds) === 1 && $closes === ['stream']; }

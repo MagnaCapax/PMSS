@@ -46,9 +46,7 @@ $GLOBALS['handleStat'] = ['dev' => 7, 'ino' => 19];
 $GLOBALS['candidateStat'] = ['dev' => 7, 'ino' => 20];
 $GLOBALS['entries'] = ['9', '5', '3', '03'];
 try {
-    foreach ($cases as $index => $phase)
-    foreach (\pmssTestingFaultPairs('probe fault', 'pending probe fault') as [$failure, $pending]) {
-        $GLOBALS['faults'] = [$phase => $failure] + array_fill_keys(array_slice($cases, $index + 1), $pending);
+    foreach (\pmssTestingPhaseFaults($cases, 'probe fault', 'pending probe fault') as [$phase, $failure, $GLOBALS['faults']]) {
         putenv('PMSS_UPDATE_LOCK_FDS=41');
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssLockHandleExportChildCloseFds', [$GLOBALS['stream']]);
         $failed = [$result, $caught === $failure, $events, getenv('PMSS_UPDATE_LOCK_FDS'),

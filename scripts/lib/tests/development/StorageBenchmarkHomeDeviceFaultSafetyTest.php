@@ -91,13 +91,10 @@ PHP));
         if ($explicit) array_shift($phases);
         return $this->pmssRunObservationRowsFixture($this->fixture().'$explicit = '.var_export($explicit, true).';'
             .'$phases = '.var_export($phases, true).';', <<<'PHP'
-foreach ($phases as $index => $phase) {
-    foreach (\pmssTestingFaultPairs('inspection fault', 'pending probe fault') as [$failure, $pending]) {
-        // Only the earliest observation may run; preserve its exact throwable object.
-        $GLOBALS['faults'] = [$phase => $failure] + array_fill_keys(array_slice($phases, $index + 1), $pending);
-        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\resolve');
-        $rows[] = [$result, $caught === $failure, $events];
-    }
+// Only the earliest observation may run; preserve its exact throwable object.
+foreach (\pmssTestingPhaseFaults($phases, 'inspection fault', 'pending probe fault') as [$phase, $failure, $GLOBALS['faults']]) {
+    [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\resolve');
+    $rows[] = [$result, $caught === $failure, $events];
 }
 PHP);
     }
