@@ -46,19 +46,22 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
-- A further 2027-01-01 mode-4 devbox survey inventoried 5,842 tracked paths
-  and compared 2,718 PHP, shell, JavaScript and PHP/shebang command candidates
-  outside named bundled directories. Variable-normalized six-significant-line
-  windows (190-byte minimum) found eight overlapping three-file matches;
-  five-line windows with additional literal normalization (145-byte minimum)
-  found 26. These fingerprints identify candidates, not equivalent behavior.
+- The follow-up 2027-01-01 mode-4 devbox survey inventoried 5,842 tracked paths
+  and 4,001 PHP, shell, JavaScript or PHP/shebang source candidates, including
+  bundled code. Six-significant-line windows across the 3,987 extension-selected
+  files found 474 groups spanning at least three files. Comparing 11,967 named
+  PHP function bodies of at least 160 normalized characters found 12 repeated
+  shapes, all in tests. Variables, literals and numeric tokens were normalized
+  for the body comparison; fingerprints do not establish equivalent behavior.
   The three panel preflights retain the legacy-loader delivery contract in
   [ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md).
   Recursive iterator setup serves fixture copying, ownership inspection,
   content manifests and standalone snapshot-link validation with distinct
-  validation and failure policies. Five shared fixture bases/traits have direct
-  mentions in 103–191 development files, exceeding the lane's 100-selected-test
-  limit. Caller-only report-envelope review established no safe, substantial
+  validation and failure policies. Short launcher matches already share command
+  preparation while retaining mode-specific dry-run reports and handoffs.
+  Several shared fixture owners directly appear in 131–165 development files,
+  exceeding the lane's 100-selected-test limit. Caller-only fixture/report
+  review established no safe, substantial
   net-negative consolidation outside the cooling-period files. The uncertainty
   stop applies; the DRY objective remains unmet. Cumulative runtime LOC delta: 0;
   concepts delta: 0; no behavior lock added. Only this review record changes;
