@@ -99,21 +99,33 @@ PHP, ''));
 
     public function testMatchingFaultsRetainTheirIdentity(): void
     {
-        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
-foreach (['match' => [[__NAMESPACE__.'\\pmssSystemdPropertyTrailingInt', ['12']]],
-    'extract' => [[__NAMESPACE__.'\\pmssSystemdTimeSpanUsec', ['1s']],
-        [__NAMESPACE__.'\\pmssSystemdCpuQuotaPercent', [['CPUQuotaPerSecUSec' => '1s']]]]] as $phase => $calls) {
-    foreach (operationFaultArgumentRows([$phase => 'capture fault'], 'call_user_func_array', $calls)
-        as [, $same]) $valid = $valid && $same;
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
+foreach ([
+    ['pmssSystemdPropertyTrailingInt', ['12'], 12, ['match']],
+    ['pmssSystemdTimeSpanUsec', ['1s'], 1000000.0, ['match', 'extract']],
+    ['pmssSystemdCpuQuotaPercent', [['CPUQuotaPerSecUSec' => '1s']], 100, ['match', 'extract']],
+    ['pmssSystemdTimeSpanUsec', ['1s 500ms'], 1500000.0, ['match', 'extract']],
+    ['pmssSystemdCpuQuotaPercent', [['CPUQuotaPerSecUSec' => '1s 500ms']], 150, ['match', 'extract']],
+] as [$function, $arguments, $expected, $phases]) {
+    foreach (\pmssTestingPhaseFaults($phases, 'capture fault', 'pending extraction fault') as [$phase, $failure, $injected]) {
+        $GLOBALS['faults'] = $injected;
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\'.$function, $arguments);
+        if ($result !== null || $caught !== $failure
+            || $events !== array_slice($phases, 0, array_search($phase, $phases, true) + 1)) $rows[] = [$function, $phase];
+        // A syntax fault must skip extraction; a fresh call must decode the whole duration or quota.
+        $GLOBALS['faults'] = [];
+        if (operationObserve(__NAMESPACE__.'\\'.$function, $arguments) !== [$expected, $phases]) $rows[] = $function;
+    }
 }
-PHP, '[$valid]', '$valid = true;'));
+PHP);
     }
 
     /** Intercept scripts/lib/runtime/systemdProperties.php matching; numeric helpers remain native. */
     private function fixture(): string
     {
         return $this->pmssInputObservationFixture('SystemdPropertyDecodedCaptureFixture',
-            'scripts/lib/runtime/systemdProperties.php', <<<'PHP'
+            'scripts/lib/runtime/systemdProperties.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 $override = false;
 $captures = null;
 $GLOBALS['faults'] = [];
@@ -122,6 +134,6 @@ PHP
                 'observe(\'match\', null, \'match\');')
             .\pmssTestingMatcherCaptureSource('$GLOBALS[\'override\']', 'observe(\'extract\', null, \'extract\');',
                 '$GLOBALS[\'captures\']', true)
-            , ['observe', 'operationObserve', 'operationFaultArgumentRows']);
+            , ['observe', 'operationObserve', 'operationCaptureObserve']);
     }
 }

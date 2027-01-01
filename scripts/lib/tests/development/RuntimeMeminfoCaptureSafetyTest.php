@@ -64,23 +64,52 @@ PHP, '[$valid]', '$valid = true;'));
 
     public function testObservationThrowablesRetainTheirIdentity(): void
     {
-        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 $lines = ['MemTotal: 2048 kB'];
-foreach (['read', 'match'] as $phase) {
-    $expected = [['read', '/fixture/meminfo']];
-    if ($phase === 'match') $expected[] = ['match', 'MemTotal: 2048 kB'];
-    foreach (operationFaultArgumentRows([$phase => 'meminfo fault'], 'call_user_func', [
-        [__NAMESPACE__.'\\pmssProcMeminfoFieldsRead', '/fixture/meminfo'],
-        [__NAMESPACE__.'\\pmssProcMeminfoTotalMiBRead', '/fixture/meminfo'],
-    ]) as [, $same, $events]) $valid = $valid && $same && $events === $expected;
+$complete = [['read', '/fixture/meminfo'], ['match', 'MemTotal: 2048 kB']];
+foreach (\pmssTestingPhaseFaults(['read', 'match'], 'meminfo fault', 'pending match fault') as [$phase, $failure, $injected]) {
+    foreach (['pmssProcMeminfoFieldsRead' => ['MemTotal' => 2048], 'pmssProcMeminfoTotalMiBRead' => 2] as $function => $expected) {
+        $GLOBALS['faults'] = $injected;
+        [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\'.$function, ['/fixture/meminfo']);
+        if ($result !== null || $caught !== $failure
+            || $events !== array_slice($complete, 0, $phase === 'read' ? 1 : 2)) $rows[] = [$phase, $function];
+        // Reset only the injected faults: the same decoder must work on its next invocation.
+        $GLOBALS['faults'] = [];
+        if (operationObserve(__NAMESPACE__.'\\'.$function, ['/fixture/meminfo']) !== [$expected, $complete]) $rows[] = $function;
+    }
 }
-PHP, '[$valid]', '$valid = true;'));
+PHP);
+    }
+
+    public function testEmptyAndCorruptRowsSkipPendingMatcherFaultsAndRecover(): void
+    {
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
+$cases = [[]];
+foreach (\pmssTestingNulInsertions('MemTotal: 2048 kB') as $line) $cases[] = [$line];
+foreach (\pmssTestingFaults('pending match fault', true) as $pending) {
+    foreach ($cases as $lines) {
+        $GLOBALS['faults'] = ['match' => $pending];
+        foreach (['pmssProcMeminfoFieldsRead' => [], 'pmssProcMeminfoTotalMiBRead' => 0] as $function => $expected) {
+            if (operationObserve(__NAMESPACE__.'\\'.$function, ['/fixture/meminfo'])
+                !== [$expected, [['read', '/fixture/meminfo']]]) $rows[] = [$function, $lines];
+        }
+        // An empty observation or corrupt counter must not poison later valid collection.
+        $GLOBALS['faults'] = [];
+        $lines = ['MemTotal: 4096 kB'];
+        $complete = [['read', '/fixture/meminfo'], ['match', 'MemTotal: 4096 kB']];
+        foreach (['pmssProcMeminfoFieldsRead' => ['MemTotal' => 4096], 'pmssProcMeminfoTotalMiBRead' => 4] as $function => $expected) {
+            if (operationObserve(__NAMESPACE__.'\\'.$function, ['/fixture/meminfo']) !== [$expected, $complete]) $rows[] = $function;
+        }
+    }
+}
+PHP);
     }
 
     /** Intercept scripts/lib/runtime/filesystemHost.php reads and matching in the child namespace. */
     private function fixture(): string
     {
-        return $this->pmssInputObservationFixture('RuntimeMeminfoCaptureFixture', 'scripts/lib/runtime/filesystemHost.php', <<<'PHP'
+        return $this->pmssInputObservationFixture('RuntimeMeminfoCaptureFixture', 'scripts/lib/runtime/filesystemHost.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 $override = false;
 $captures = null;
 $lines = $GLOBALS['faults'] = [];
@@ -90,6 +119,6 @@ function pmssReadRegularFileNonEmptyLines($path) {
 PHP
             .\pmssTestingMatcherCaptureSource('$GLOBALS[\'override\'] && $subject === \'MemTotal: 2048 kB\'',
                 'observe([\'match\', $subject], null, \'match\');')
-            , ['observe', 'operationObserve', 'operationFaultArgumentRows'], ['values.php']);
+            , ['observe', 'operationObserve', 'operationCaptureObserve'], ['values.php']);
     }
 }
