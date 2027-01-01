@@ -319,6 +319,12 @@ Keep the canonical installer/update details under `docs/install.md` and
   candidate, `wireguard/guides.php`, still reaches the credential-transport
   prerequisite in [the WireGuard contracts](contracts.md#wireguard-provisioning--scriptslibwireguardphp):
   bootstrap recovery and address synchronization both call `wgDerivePublicKey()`.
+  The 2027-01-01 whole-tree runtime size review also traced bootstrap publication:
+  an unreadable existing guide/key stops provisioning; failed key registration
+  removes a newly created guide, restores a replaced guide, or leaves a recovered
+  managed guide intact. Address synchronization instead requires a matching
+  derived peer key and records a user as seen only after that match. A shared
+  read/write envelope must preserve these separate recovery and selection rules.
   Moving the guide code alone neither resolves that boundary nor removes an
   execution concept. The architectural stop applies before implementation.
   Runtime LOC delta: 0; concepts delta: 0; no behavior lock added; the requested
