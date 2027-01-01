@@ -1,5 +1,20 @@
 # Refactoring Guidelines
 
+The next 2027-01-01 mode-3 devbox review ranked operator libraries and commands
+across the tracked tree, then inspected statistics aggregation, rTorrent config,
+lifecycle entrypoints, lighttpd rendering and cgroup allocation/planning beyond
+the recent-file candidates. Read-IOPS allocation already shares floor charging,
+water filling and proposal generation over projection keys
+([ADR 0280](adr/0280-read-iops-pool-and-projection-boundaries.md)). Its full-payload
+characterization preserves numeric types, key order and independent explicit-cap
+charges; algebraic similarity is insufficient to change that calculation order.
+Statistics also retain distinct daily selection and inherited worker dispatch
+([contracts](contracts.md#resource-statistics)). No safe, substantial net-negative
+arc was established within 20 files/2,000 changed lines; the uncertainty stop
+applies. Cumulative runtime LOC delta: 0; concepts delta: 0; no behavior lock added;
+the simplification objective remains unmet. Only this review record changes.
+Diff/whitespace review applies; test execution stays on the testing VM/CI.
+
 The next 2027-01-01 mode-3 survey compared tracked runtime sizes and PHP symbol
 references beyond the recent-file candidates, then inspected cgroup planning,
 resource counters, FireQOS, iostat, account limits and config backups. The three
