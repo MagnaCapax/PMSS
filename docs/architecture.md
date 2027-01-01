@@ -84,6 +84,15 @@ Keep the canonical installer/update details under `docs/install.md` and
   still requires the external retrieval and ordered-delivery prerequisite in
   [the account-delivery contract](contracts.md), beyond its
   current two-file readback in `update/users/panelCompatibility.php`.
+  A further operator-library size survey reviewed resource CLI metadata,
+  rTorrent configuration/SCGI, network rules and account lifecycle code.
+  `users::getUsers()` serves a refreshed-on-mutation snapshot, whereas inherited
+  `UserRepository::all()` reads the store; merging those views changes the API.
+  Termination rechecks resumed UID evidence after confirmation, then retires
+  routes and refreshes nginx before releasing ports and purging synchronously.
+  Extracting those phases alone adds modules without removing a runtime concept.
+  These inspected paths established no safe, substantial net-negative arc;
+  the follow-up stops under the safety-uncertainty rule.
   The architectural stop applies: runtime LOC delta 0; concepts delta 0;
   no behavior lock added; the simplification objective remains unmet.
   Only this review record changed; whitespace/diff review applies, and tests
