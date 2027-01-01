@@ -10,18 +10,18 @@ final class SystemdPropertyDecodedCaptureSafetyTest extends TextContainerTestCas
     use TextContainerEvidenceTestTrait;
     public function testMalformedTrailingCapturesKeepTheUnavailableResult(): void
     {
-        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 $override = true;
 foreach ([null, false, true, 0, 1, 0.5, '12', [], [0 => '12'],
     [1 => null], [1 => false], [1 => 12], [1 => 1.5], [1 => []]] as $captures) {
     $valid = $valid && pmssSystemdPropertyTrailingInt('8:0 12') === null;
 }
-PHP, '[$valid]', '$valid = true;'));
+PHP)));
     }
 
     public function testMalformedDurationCapturesCannotPublishPartialSumsOrQuotas(): void
     {
-        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 $override = true;
 $bad = [null, false, true, 0, 1, 0.5, '500ms', [], [1 => '500'], [2 => 'ms'],
     [1 => null, 2 => 'ms'], [1 => 500, 2 => 'ms'], [1 => [], 2 => 'ms'],
@@ -36,7 +36,7 @@ foreach ($cases as $captures) {
     $valid = $valid && pmssSystemdTimeSpanUsec('1s 500ms') === null
         && pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s 500ms']) === null;
 }
-PHP, '[$valid]', '$valid = true;'));
+PHP)));
     }
 
     public function testIncompleteDurationExtractionCannotPublishSumsOrQuotas(): void
@@ -99,14 +99,14 @@ PHP, ''));
 
     public function testMatchingFaultsRetainTheirIdentity(): void
     {
-        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (['match' => [[__NAMESPACE__.'\\pmssSystemdPropertyTrailingInt', ['12']]],
     'extract' => [[__NAMESPACE__.'\\pmssSystemdTimeSpanUsec', ['1s']],
         [__NAMESPACE__.'\\pmssSystemdCpuQuotaPercent', [['CPUQuotaPerSecUSec' => '1s']]]]] as $phase => $calls) {
     foreach (operationFaultArgumentRows([$phase => 'capture fault'], 'call_user_func_array', $calls)
         as [, $same]) $valid = $valid && $same;
 }
-PHP, '[$valid]', '$valid = true;'));
+PHP)));
     }
 
     /** Intercept scripts/lib/runtime/systemdProperties.php matching; numeric helpers remain native. */

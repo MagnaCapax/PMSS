@@ -22,7 +22,7 @@ PHP));
 
     public function testSuspendedResultsAreStableAndResumptionRunsEachJobOnce(): void
     {
-        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (responses() as $response) {
     $GLOBALS['events'] = [];
     $sequence = sequence();
@@ -39,12 +39,12 @@ foreach (responses() as $response) {
     $valid = !$sequence->valid() && $sequence->getReturn() === null
         && $GLOBALS['events'] === expected(['first', 'second', 'third']) && $valid;
 }
-PHP, '[$valid]', '$valid = true;'));
+PHP)));
     }
 
     public function testEarlyBreakAndDestructionLeaveLaterJobsUnstarted(): void
     {
-        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (responses() as $response) foreach (['first', 'second'] as $stop) {
     $GLOBALS['events'] = [];
     $sequence = sequence();
@@ -57,12 +57,12 @@ foreach (responses() as $response) foreach (['first', 'second'] as $stop) {
     $names = $stop === 'first' ? ['first'] : ['first', 'second'];
     $valid = $seen === array_fill_keys($names, $response) && $GLOBALS['events'] === expected($names) && $valid;
 }
-PHP, '[$valid]', '$valid = true;'));
+PHP)));
     }
 
     public function testConsumerThrowablesKeepIdentityAndStopLaterJobs(): void
     {
-        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (responses() as $response) foreach (['first', 'second'] as $stop) {
     foreach (\pmssTestingFaults('consumer fault') as $failure) {
         [$result, $caught, $events] = operationCaptureObserve(static function () use ($stop, $failure) {
@@ -74,12 +74,12 @@ foreach (responses() as $response) foreach (['first', 'second'] as $stop) {
             && $events === expected($stop === 'first' ? ['first'] : ['first', 'second']) && $valid;
     }
 }
-PHP, '[$valid]', '$valid = true;'));
+PHP)));
     }
 
     public function testInjectedThrowablesCloseSuspendedSequencesWithoutLaterJobs(): void
     {
-        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
+        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingBooleanChecksSource(<<<'PHP'
 foreach (responses() as $response) foreach ([false, true] as $advance) {
     foreach (\pmssTestingFaults('suspended fault') as $failure) {
         $GLOBALS['events'] = [];
@@ -92,7 +92,7 @@ foreach (responses() as $response) foreach ([false, true] as $advance) {
             && $GLOBALS['events'] === expected($advance ? ['first', 'second'] : ['first']) && $valid;
     }
 }
-PHP, '[$valid]', '$valid = true;'));
+PHP)));
     }
 
     /** Producer faults close the generator; clearing a fault must never restart or republish a job. */
