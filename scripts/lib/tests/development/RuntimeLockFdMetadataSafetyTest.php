@@ -3,13 +3,16 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class RuntimeLockFdMetadataSafetyTest extends CaseRowsTestCase
 {
+    use TextContainerEvidenceTestTrait;
+
     public function testMalformedHandleMetadataClearsStaleClosuresBeforeScanning(): void
     {
         $this->assertSame(array_fill(0, 3 * $this->snapshotCount(), [false, '', ['directory', 'handle'], true]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (invalidSnapshots() as $GLOBALS['handleStat'])
 foreach (\pmssTestingFaults('pending probe fault', true) as $pending) {
     $GLOBALS['faults'] = array_fill_keys(['scan', '9', '5', '3', '03'], $pending);
@@ -18,7 +21,7 @@ foreach (\pmssTestingFaults('pending probe fault', true) as $pending) {
     $rows[] = closureObserve();
 }
 \fclose($GLOBALS['stream']);
-PHP)));
+PHP));
     }
 
     /** A later probe cannot replace the first fault or publish descriptors matched before it. */
@@ -53,7 +56,7 @@ PHP));
         $this->assertSame(array_merge(...array_fill(0, $this->snapshotCount(), [
             [false, '', ['directory', 'handle', 'scan', '5'], true],
             ['3', 'exec 3>&-; ', ['directory', 'handle', 'scan', '5', '3'], true],
-        ])), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        ])), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // Test both an entirely unusable list and continuation to a later verified descriptor.
 foreach (invalidSnapshots() as $GLOBALS['candidateStat']) foreach ([false, true] as $keepMatch) {
     $GLOBALS['handleStat'] = ['dev' => 7, 'ino' => 19];
@@ -62,14 +65,14 @@ foreach (invalidSnapshots() as $GLOBALS['candidateStat']) foreach ([false, true]
     $rows[] = closureObserve();
 }
 \fclose($GLOBALS['stream']);
-PHP)));
+PHP));
     }
 
     public function testNativeIdentitiesPreserveSortedUniqueClosuresAndCallerOwnership(): void
     {
         $this->assertSame(array_fill(0, 4, ['3,9', 'exec 3>&- 9>&-; ',
             ['directory', 'handle', 'scan', '9', '4', '3', '03', '9'], true]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // Native metadata may contain signed inode values; positivity is not an identity requirement.
 foreach ([[7, 19], [0, 0], [-7, -19], [PHP_INT_MIN, PHP_INT_MAX]] as [$dev, $ino]) {
     $GLOBALS['handleStat'] = ['dev' => $dev, 'ino' => $ino];
@@ -78,7 +81,7 @@ foreach ([[7, 19], [0, 0], [-7, -19], [PHP_INT_MIN, PHP_INT_MAX]] as [$dev, $ino
     $rows[] = closureObserve();
 }
 \fclose($GLOBALS['stream']);
-PHP)));
+PHP));
     }
 
     /** Scalar/container cases are shared; the child adds live resources and conversion traps. */

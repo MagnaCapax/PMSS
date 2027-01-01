@@ -2,14 +2,12 @@
 /** Verify callback result evidence in scripts/lib/runtime/snapshot.php with memory-only boundaries. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/booleanFixture.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/RuntimeSnapshotFixture.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
 
 class RuntimeSnapshotResultSafetyTest extends TextContainerTestCase
 {
-    use RuntimeSnapshotFixture;
+    use RuntimeSnapshotFixture, TextContainerEvidenceTestTrait;
 
     /** Malformed statuses cannot become success, invoke conversion hooks or consume caller-owned streams. */
     public function testMalformedStatusesRetainFailureAndCleanup(): void
@@ -30,8 +28,7 @@ PHP));
     /** Native integer codes preserve bytes, callback-owned closure and completion-failure precedence. */
     public function testIntegerStatusesKeepExistingCompletionContracts(): void
     {
-        $this->assertSame([56, []], $this->pmssRunInlinePhpJson(
-            $this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame([56, []], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([-1, 0, 1, 7, 255, PHP_INT_MIN, PHP_INT_MAX] as $status) {
     foreach ([false, true] as $closeEarly) foreach ([false, true] as $flushed) foreach ([false, true] as $closed) {
         $events = ['callback'];
@@ -43,18 +40,18 @@ foreach ([-1, 0, 1, 7, 255, PHP_INT_MIN, PHP_INT_MAX] as $status) {
         ++$count;
     }
 }
-PHP, '[$count, $failures]', '$failures = []; $count = 0;')));
+PHP, '[$count, $failures]', '$failures = []; $count = 0;'));
     }
 
     /** Cleanup throwables still propagate unchanged after an invalid callback result. */
     public function testMalformedStatusDoesNotSuppressCloseFaults(): void
     {
-        $this->assertSame(array_fill(0, 2, [null, true, 0, 0027, ['callback', 'close'], "snapshot\n"]), $this->pmssRunInlinePhpJson(
-            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 2, [null, true, 0, 0027, ['callback', 'close'], "snapshot\n"]),
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $type) {
     $rows[] = snapshotObserve(null, false, true, true, new $type('close fault'));
 }
-PHP)));
+PHP));
     }
 
     /** Failed callback results never flush; cleanup faults keep their identity and a fresh call still works. */
@@ -67,8 +64,7 @@ PHP)));
                     ['callback', 'close'], "snapshot\n"], [0, true, 0, 0027, ['callback', 'flush', 'close'], "snapshot\n"]];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([-1, 1, 7, 255, null, false, '0'] as $status) foreach ([false, true] as $closeEarly) {
     foreach ([\RuntimeException::class, \Error::class] as $kind) {
         foreach ([true, false, new \RuntimeException('cleanup'), new \Error('cleanup')] as $closed) {
@@ -78,7 +74,7 @@ foreach ([-1, 1, 7, 255, null, false, '0'] as $status) foreach ([false, true] as
         }
     }
 }
-PHP)));
+PHP));
     }
 
     /** Successful callback-owned closure skips flush faults too, retaining cleanup results and next-call state. */
@@ -89,8 +85,7 @@ PHP)));
             $expected[] = [[$status, true, 0, 0027, ['callback', 'close'], "snapshot\n"],
                 [0, true, 0, 0027, ['callback', 'flush', 'close'], "snapshot\n"]];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
-            $this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $kind) {
     foreach ([true, false, new \RuntimeException('cleanup'), new \Error('cleanup')] as $closed) {
         $failed = snapshotObserve(0, true, true, is_bool($closed) ? $closed : true,
@@ -98,7 +93,7 @@ foreach ([\RuntimeException::class, \Error::class] as $kind) {
         $rows[] = [$failed, snapshotObserve(0, false, true, true)];
     }
 }
-PHP)));
+PHP));
     }
 
     /** Intercept host state and pathname work; the callback writes only to a private memory stream. */

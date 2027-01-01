@@ -2,11 +2,13 @@
 /** Verify native success gates for locked payload replacement without host filesystem writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/booleanFixture.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 class RuntimeLockPayloadEvidenceSafetyTest extends CaseRowsTestCase
 {
+    use TextContainerEvidenceTestTrait;
+
     /** Unknown seek/truncate observations must stop mutation; unknown flush cannot certify completion. */
     public function testMalformedBooleanObservationsStopAtTheirBoundary(): void
     {
@@ -14,14 +16,13 @@ class RuntimeLockPayloadEvidenceSafetyTest extends CaseRowsTestCase
             array_fill(0, 17, [false, true, true, ['rewind'], 'previous state']),
             array_fill(0, 17, [false, true, true, ['rewind', ['truncate', 0]], 'previous state']),
             array_fill(0, 17, [false, true, true, ['rewind', ['truncate', 0], ['write', 'fresh'], 'flush'], 'fresh'])
-        ), $this->pmssRunInlinePhpJson(
-            $this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        ), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $values = [false, null, 0, 1, -1, 0.0, 1.0, INF, -INF, NAN, '', '0', '1', [], [true],
     new \stdClass(), \pmssTestingStringableValue('1', new \Error('Unexpected conversion'))];
 foreach (['rewind', 'truncate', 'flush'] as $phase) {
     foreach ($values as $value) $rows[] = payloadObserve([$phase => $value]);
 }
-PHP)));
+PHP));
     }
 
     /** Empty, binary and multiline payloads retain exact bytes and one write followed by one flush. */
@@ -66,12 +67,11 @@ PHP));
     /** Closed streams and unrelated resources refuse before any intercepted I/O. */
     public function testInvalidHandlesRemainUntouched(): void
     {
-        $this->assertSame([array_fill(0, 8, [false, []]), true], $this->pmssRunInlinePhpJson(
-            $this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame([array_fill(0, 8, [false, []]), true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (\pmssTestingInvalidStreamValues($context) as $handle) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssLockHandleWritePayload', [$handle, 'fresh']);
 }
-PHP, '[$rows, is_resource($context)]')));
+PHP, '[$rows, is_resource($context)]'));
     }
 
     /** Load scripts/lib/runtime/locks.php beside intercepted memory-stream I/O only. */
