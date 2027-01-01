@@ -3,14 +3,16 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once dirname(__DIR__, 2).'/runtime/commandShell.php';
 
 class ResourceTailInputSafetyTest extends CaseRowsTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedCountsUseMinimumWithoutConversionOrHandleChanges(): void
     {
         $this->assertSame(array_merge(array_fill(0, 8, $this->expectedRow(1)), [[0, true, 0]]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $stringable = pmssTestingStringableValue('42');
 $throwing = pmssTestingStringableValue('', new \RuntimeException('Unexpected conversion'));
 $stream = pmssTestingMemoryStreamCreate();
@@ -25,8 +27,7 @@ try {
 } finally {
     fclose($stream);
 }
-PHP)
-        ));
+PHP));
     }
 
     public function testScalarCountsKeepLegacyConversionsBoundsAndCommandBytes(): void

@@ -2,16 +2,17 @@
 /** Verify raw device discovery in scripts/lib/cgroup/readIopsStorage.php without host probes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 class CgroupDeviceObservationSafetyTest extends CaseRowsTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Corrupt targets must stop before command lookup, execution or topology discovery. */
     public function testNulPathsAreRejectedBeforeDiscovery(): void
     {
         $this->assertSame(array_merge(array_fill(0, 12, ['', []]), array_fill(0, 9, [null, []])),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (\pmssTestingNulInsertions('/home') as $path) {
     foreach ([null, static function () { throw new \RuntimeException('unexpected runner'); }] as $runner) {
         $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountSourceResolve', [$path, $runner]);
@@ -20,8 +21,7 @@ foreach (\pmssTestingNulInsertions('/home') as $path) {
 foreach (\pmssTestingNulInsertions('/dev/sda') as $source) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountBfqActive', ['/home', $source, '/fixture/sys']);
 }
-PHP)
-        ));
+PHP));
     }
 
     /** Both native acquisition and injected callbacks require text without conversion hooks. */
@@ -82,14 +82,13 @@ PHP
     public function testValidPathsKeepCommandQuotingAndTopologyArguments(): void
     {
         $this->assertSame(array_merge([['/dev/sda', [['runner', "findmnt -no SOURCE '/mnt/fixture disk' 2>/dev/null"]]]],
-            array_fill(0, 3, [false, [['topology', 'sda', '/fixture/sys']]])), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            array_fill(0, 3, [false, [['topology', 'sda', '/fixture/sys']]])), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $GLOBALS['raw'] = " /dev/sda\n";
 $rows = [operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountSourceResolve', [" \t/mnt/fixture disk\r\n", __NAMESPACE__.'\\runner'])];
 foreach (['/dev/sda', " \t/dev/sda\r\n", 'sda'] as $source) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssCgroupPolicyMountBfqActive', ['/home', $source, '/fixture/sys']);
 }
-PHP)
-        ));
+PHP));
     }
 
     /** Expected commands and sysfs paths are independent of observed return values. */

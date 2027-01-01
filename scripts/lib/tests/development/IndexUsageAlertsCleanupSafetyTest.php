@@ -1,12 +1,10 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Memory-only preference-write faults in etc/skel/www/index.php. */
-class IndexUsageAlertsCleanupSafetyTest extends TestCase
+class IndexUsageAlertsCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testNewMarkerStreamClosesBeforeWriteFaultsPropagate(): void
     {
@@ -45,7 +43,7 @@ class IndexUsageAlertsCleanupSafetyTest extends TestCase
                 in_array('chmod', $expectedEvents, true) ? [$path, 0600] : null,
             ]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             \PMSS\Testing\ProcessFixture\source('IndexUsageAlertsFixture').<<<'PHP'
 function is_link($path) { return false; }
 function file_exists($path) { return false; }
@@ -68,8 +66,7 @@ function unlink($path) { return observe('unlink', $GLOBALS['case'] !== 'unlink-f
 function clearstatcache($clear, $path) { observe('clear'); }
 function pmssUsageAlertsEnabled($path) { return observe('enabled', $GLOBALS['case'] !== 'enabled-false'); }
 PHP
-            .substr($source, $start, $end - $start)
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            .substr($source, $start, $end - $start), $cases, <<<'PHP'
     [$case, $written, $stages] = $case;
     foreach (caseKinds($stages, true, ' fault') as $kind) {
         $GLOBALS['bytes'] = $GLOBALS['openArgs'] = $GLOBALS['chmodArgs'] = null;
@@ -80,6 +77,6 @@ PHP
         $rows[] = [$result, $caught === $expectedFailure, $live, $GLOBALS['events'],
             $GLOBALS['bytes'], $GLOBALS['openArgs'], $GLOBALS['chmodArgs']];
     }
-PHP)));
+PHP));
     }
 }

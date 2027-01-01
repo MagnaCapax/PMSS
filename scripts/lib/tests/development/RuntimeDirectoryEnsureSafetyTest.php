@@ -2,18 +2,19 @@
 /** Verify directory assurance observations and ordering without host filesystem access. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 class RuntimeDirectoryEnsureSafetyTest extends CaseRowsTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Corrupt presence observations must not authorize directory creation. */
     public function testMalformedInitialProbesFailBeforeCreation(): void
     {
         $this->assertSame(array_fill(0, 17, [false, [['probe', '/fixture/directory']]]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (invalidValues() as $value) $rows[] = ensureObserve([$value, true], true);
-PHP)));
+PHP));
     }
 
     /** Neither truthiness nor a later probe may repair a malformed creation result. */
@@ -21,9 +22,9 @@ PHP)));
     {
         $this->assertSame(array_fill(0, 17, [false,
             [['probe', '/fixture/directory'], ['mkdir', '/fixture/directory', 0755, true]]]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (invalidValues() as $value) $rows[] = ensureObserve([false, true], $value);
-PHP)));
+PHP));
     }
 
     /** Failed creation requires a native true from the race-recovery probe. */
@@ -31,9 +32,9 @@ PHP)));
     {
         $this->assertSame(array_fill(0, 17, [false, [['probe', '/fixture/directory'],
             ['mkdir', '/fixture/directory', 0755, true], ['probe', '/fixture/directory']]]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (invalidValues() as $value) $rows[] = ensureObserve([false, $value], false);
-PHP)));
+PHP));
     }
 
     /** Terminal probe/creation observations must bypass pending creation and race-recovery faults. */
@@ -47,7 +48,7 @@ PHP)));
                 array_push($expected, ...array_fill(0, 3, [$success, $events]));
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (array_merge(invalidValues(), [true]) as $value) {
     foreach (['probe1', 'mkdir'] as $stage)
     foreach (\pmssTestingFaults('pending directory fault', true) as $pending) {
@@ -55,7 +56,7 @@ foreach (array_merge(invalidValues(), [true]) as $value) {
         $rows[] = $stage === 'probe1' ? ensureObserve([$value, true], true) : ensureObserve([false, true], $value);
     }
 }
-PHP)));
+PHP));
     }
 
     /** Rejected observations must leave conversion hooks and caller-owned resources untouched at every stage. */
@@ -115,13 +116,13 @@ PHP));
         $mkdir = ['mkdir', '/fixture/directory', 0755, true];
         $this->assertSame(array_merge(array_fill(0, 6, [null, true, [$probe]]),
             array_fill(0, 6, [null, true, [$probe, $mkdir]]), array_fill(0, 6, [null, true, [$probe, $mkdir, $probe]])),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (\pmssTestingPhaseFaults(['probe1', 'mkdir', 'probe2'],
     'first directory fault', 'pending directory fault') as [$phase, $failure, $GLOBALS['faults']]) {
     [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\ensureObserve', [[false, true], false]);
     $rows[] = [$result, $caught === $failure, $GLOBALS['events']];
 }
-PHP)));
+PHP));
     }
 
     /** Load scripts/lib/runtime/filesystem.php beside fully intercepted directory I/O. */

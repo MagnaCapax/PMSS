@@ -2,12 +2,10 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
-require_once __DIR__.'/../../testing/processFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Isolated write-probe cleanup in etc/skel/www/index.php; run on testing machines. */
-class IndexWriteProbeCleanupSafetyTest extends TestCase
+class IndexWriteProbeCleanupSafetyTest extends CaseRowsTestCase
 {
     public function testProbeCleanupAttemptsRemovalAfterCloseFaults(): void
     {
@@ -34,7 +32,7 @@ class IndexWriteProbeCleanupSafetyTest extends TestCase
             array_push($expected, ...array_fill(0, 2, [$ordinary ? in_array($case, ['valid', 'close-false', 'unlink-false'], true) : null,
                 true, false, $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             \PMSS\Testing\ProcessFixture\source('IndexWriteProbeFixture', ['caseKinds']).<<<'PHP'
 use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
 function uniqid($prefix, $entropy) { return 'fixture'; }
@@ -62,8 +60,7 @@ function unlink($path) {
 }
 PHP
             .\pmssTestingMemoryStreamCloseSource('in_array("close", $GLOBALS["phases"], true) ? $GLOBALS["faults"]["close"] : null', '$GLOBALS["case"] !== "close-false"')
-            .substr($source, $start, $end - $start)
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            .substr($source, $start, $end - $start), $cases, <<<'PHP'
     foreach (caseKinds(['io' => 'I/O fault', 'close' => 'close fault', 'unlink' => 'unlink fault']) as $kind) {
         $GLOBALS['phases'] = explode('-', $case);
         // Ordinary false-result cases do not inject exceptions.
@@ -75,6 +72,6 @@ PHP
         }
         $rows[] = [$result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
     }
-PHP)));
+PHP));
     }
 }

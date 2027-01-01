@@ -70,6 +70,10 @@ modifies the accumulator.
 Multiline direct reports pass the expression, including JSON flags, as the third
 argument and the scenario's existing initializer as the fourth argument.
 
+Directory, device and resource-tail suites reuse the observation runner at eight
+sites; two panel-write suites reuse the case-row runner. Scenario bytes, expected
+reports, cleanup and test names stay local; four redundant imports are removed.
+
 Five CLI, TTY, benchmark and nginx-reader suites bind top-level scenario variables
 directly to shim globals, removing nine duplicate publications. Callback-local
 publications remain explicit. Devbox checks PHP syntax; tests stay on the testing VM/CI.
