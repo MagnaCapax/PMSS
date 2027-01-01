@@ -44,3 +44,19 @@ no behavior lock added; the simplification objective remains unmet. This
 review record changes documentation only. Diff/whitespace review applies;
 no PHP/shell files or symbols changed. Test execution stays on the testing
 VM/CI; cooling-period files and the protected harness remain unchanged.
+
+A subsequent survey inspected direct cgroup enforcement, allocation settings,
+resource/traffic processing, sysctl rendering, managed installers and WireGuard
+provisioning beyond the recent-file candidates. The IOPS setter accepts any
+exact matching device line; the bandwidth writer uses the first device record
+and refuses unreadable or NUL-containing state. Sharing their lifecycle would
+need to retain those distinct policies. Dynamic-allocation settings also retain
+cross-field bounds, beyond independent numeric ranges. Sysctl text projection
+and archive installation already have shared traversal and execution paths.
+WireGuard guide recovery and address synchronization both call
+`wgDerivePublicKey()`, reaching the credential-transport prerequisite in
+[the provisioning contract](contracts.md#wireguard-provisioning--scriptslibwireguardphp).
+The architectural stop applies before implementation: runtime LOC delta 0;
+concepts delta 0; no behavior lock added; the simplification objective remains
+unmet. This follow-up changes only this record; verification is diff/whitespace
+review, with test execution left to the testing VM/CI.
