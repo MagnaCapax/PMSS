@@ -47,6 +47,18 @@ Cumulative runtime LOC delta: 0; concepts delta: 0; the DRY goal remains unmet.
 Only this record changed; diff/whitespace review applies, with test execution
 left to the testing VM/CI. Protected and cooling-period files stay unchanged.
 
+A further mode-4 sweep compared seven-significant-line windows across 3,987
+extension-selected PHP, shell and JavaScript files from 5,842 tracked paths.
+It found 413 repeated groups; excluding named bundled/protected trees and
+grouping by caller set left two three-file sets. Shorter runtime windows,
+same-file matches and PHP function-body fingerprints broadened candidate review.
+The reviewed matcher-identity tests already delegate to shared assertions;
+case-row and function assemblers occur in 153 and 178 development files,
+respectively, exceeding the lane's 100-selected-test limit for owner changes.
+No safe, substantial extraction was established, so the uncertainty stop applies:
+runtime LOC delta 0; concepts delta 0; the DRY objective remains unmet.
+Only this record changes; diff/whitespace review applies, and tests stay on CI.
+
 Eight parser, logging, diagnostic and probe suites share the existing
 `ProcessFixture\operationFaultRows()` / `operationFaultArgumentRows()` helpers
 for sixty faulted invocations. Exception/error order, arguments, strict identity
