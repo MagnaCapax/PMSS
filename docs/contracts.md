@@ -4013,6 +4013,24 @@ Cumulative runtime LOC delta: 0; concepts delta: 0; the DRY objective remains un
 Only this record changes; diff/whitespace review applies, and tests stay on the
 testing VM/CI. Cooling-period files and protected harness paths remain unchanged.
 
+The next 2027-01-01 mode-3 review ranked tracked operator PHP and customer PHP
+sizes beyond the recent-file candidates, then inspected statistics, pinned
+installers, cgroup planning, configuration rendering, skeleton delivery and
+media-stack observation. Statistics already share CLI dispatch and checked-text
+loading ([ADR 0188](adr/0188-statistics-dispatch-boundary.md)); both concrete
+processors run inline under their locks ([ADR 0049](adr/0049-in-script-lock-is-canonical-for-cron-concurrency.md)).
+Their remaining aggregation and persistence policies differ: traffic saves its
+raw/daily payload even when every parsed line fails, whereas resources report
+no valid samples and skip persistence. Skeleton delivery also preserves ordered
+account-write and eligibility-gated root-stage attempts
+([ADR 0207](adr/0207-accounts-that-cannot-take-a-managed-file-update-receive-it-through-the-root-stage.md)).
+These observations did not establish a safe, substantial net-negative arc within
+20 files/2,000 changed lines. The safety-uncertainty stop applies: cumulative
+runtime LOC delta 0; concepts delta 0; no behavior lock added; the simplification
+objective remains unmet. Only this review record changes. Diff/whitespace review
+applies; test execution stays on the testing VM/CI. Cooling-period files and the
+protected harness remain unchanged.
+
 - Prefer high-level helpers (`runStep`, `pmssRefreshRepositories`, `pmssApplyDpkgSelections`, `pmssUpdateUserEnvironment`) to keep logs/profile consistent.
 - Honor environment overrides in tests (`PMSS_*` flags) to avoid mutating the real system.
 - Treat vendor/third-party code as read-only unless a narrower rule explicitly allows the change. First-party `etc/skel/www` files are editable normally.
