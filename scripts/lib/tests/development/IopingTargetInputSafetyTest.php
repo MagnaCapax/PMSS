@@ -57,11 +57,10 @@ PHP, '$observation'));
     public function testMissingFlockDoesNotNeedLockNameReplacement(): void
     {
         $this->assertSame(['time=2 ms', ['lookup', 'quote', 'lookup', 'capture']],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $GLOBALS['replacementFailed'] = true;
 [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssIopingProbeOutput', ['/fixture/data']);
-echo json_encode([$result, array_column($events, 0)]);
-PHP));
+PHP, '[$result, array_column($events, 0)]', ''));
     }
 
     public function testLockNameReplacementFaultRetainsItsIdentity(): void

@@ -82,16 +82,16 @@ PHP, '[$ok]', '$ok = true;'));
 
     public function testValidProbeAndProjectionOrderStayStable(): void
     {
-        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode([
+        $this->assertSame([true, true], $this->pmssRunObservationRowsFixture($this->fixture(), '', <<<'PHP'
+[
     operationObserve(__NAMESPACE__.'\\pmssDiskIostatReadIopingHomeMs')
         === [0.25, [['latency', '/home'], ['match', 'latency', '0.25ms']]],
     operationObserve(__NAMESPACE__.'\\pmssDiskIostatReadContention', ['/fixture/proc'])
         === [$baseline, [['read', '/fixture/proc/pressure/io'], ['read', '/fixture/proc/stat'],
         ['read', '/fixture/proc/mdstat'], ['memory', '/fixture/proc/meminfo'],
         ['match', 'blocked', "procs_blocked 7\n"], ['psi', 'some', 'avg300'], ['match', 'raid', "resync = 2.5%\n"]]],
-]);
-PHP));
+]
+PHP, ''));
     }
 
     /** Intercept scripts/lib/diskIostat/observe.php observations; numeric decoders stay real. */

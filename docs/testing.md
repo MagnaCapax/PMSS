@@ -56,6 +56,9 @@ Keep resource observations and cleanup in the scenario, before the final report.
 Move an initializer ahead of setup only when that setup neither observes nor
 modifies the accumulator.
 
+Multiline direct reports pass the expression, including JSON flags, as the third
+argument and the scenario's existing initializer as the fourth argument.
+
 Five CLI, TTY, benchmark and nginx-reader suites bind top-level scenario variables
 directly to shim globals, removing nine duplicate publications. Callback-local
 publications remain explicit. Devbox checks PHP syntax; tests stay on the testing VM/CI.

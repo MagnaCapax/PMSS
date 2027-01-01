@@ -54,30 +54,28 @@ PHP));
         $this->assertSame([
             [[], [0.125], [1.0, 0.0, 500.0], []],
             [1.0, 1250.0, 1500000.0, 10920000000.0, 0.0], 150,
-        ], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$mode = 'native';
-echo json_encode([
+        ], $this->pmssRunObservationRowsFixture($this->fixture(), '', <<<'PHP'
+[
     array_map(__NAMESPACE__.'\\pmssIopingSamplesMsFromOutput',
         ['', 'time=125 us', "time=1 ms\ntime=0 ms\ntime=.5 S", 'no samples']),
     array_map(__NAMESPACE__.'\\pmssSystemdTimeSpanUsec', ['1us', '1.25ms', '1s 500ms', '2min 3h', '0s']),
     pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s 500ms']),
-], JSON_PRESERVE_ZERO_FRACTION);
-PHP));
+], JSON_PRESERVE_ZERO_FRACTION
+PHP, '$mode = \'native\';'));
     }
 
     public function testEarlyRefusalsAndBareDurationsDoNotNeedExtraction(): void
     {
         $this->assertSame([[[], null, null, null, null, null, 0.0, 42.0], 0],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$calls = 0;
-echo json_encode([[
+            $this->pmssRunObservationRowsFixture($this->fixture(), '', <<<'PHP'
+[[
     pmssIopingSamplesMsFromOutput("time=1 ms\0"),
     pmssIopingAverageMsFromOutput("min/avg/max/mdev = 0 ms / 1 ms / 2 ms / 0 ms\0"),
     pmssSystemdTimeSpanUsec("1s\0"), pmssSystemdTimeSpanUsec(''),
     pmssSystemdTimeSpanUsec('infinity'), pmssSystemdTimeSpanUsec('invalid'),
     pmssSystemdTimeSpanUsec('0'), pmssSystemdTimeSpanUsec(' 42 '),
-], $calls], JSON_PRESERVE_ZERO_FRACTION);
-PHP));
+], $calls], JSON_PRESERVE_ZERO_FRACTION
+PHP, '$calls = 0;'));
     }
 
     public function testMatcherThrowablesRetainTheirIdentity(): void

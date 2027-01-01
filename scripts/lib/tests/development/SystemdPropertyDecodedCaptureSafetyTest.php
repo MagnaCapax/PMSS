@@ -86,15 +86,15 @@ PHP);
     {
         $this->assertSame([[12, 12, 999999999999999, null, null, null, null, null],
             [1.0, 1250.0, 1500000.0, 10920000000.0, 0.0, 42.0, null], 150],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode([
+            $this->pmssRunObservationRowsFixture($this->fixture(), '', <<<'PHP'
+[
     array_map(__NAMESPACE__.'\\pmssSystemdPropertyTrailingInt',
         ['8:0 12', '-12', '999999999999999', '1000000000000000', '0', 'infinity 12', "12\0", '']),
     array_map(__NAMESPACE__.'\\pmssSystemdTimeSpanUsec',
         ['1us', '1.25MS', '1s 500ms', '2min 3h', '0s', ' 42 ', str_repeat('9', 400).'h']),
     pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s 500ms']),
-], JSON_PRESERVE_ZERO_FRACTION);
-PHP));
+], JSON_PRESERVE_ZERO_FRACTION
+PHP, ''));
     }
 
     public function testMatchingFaultsRetainTheirIdentity(): void

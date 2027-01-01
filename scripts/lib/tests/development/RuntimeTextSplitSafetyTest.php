@@ -83,11 +83,10 @@ PHP));
 
     public function testFailedSplitsLeaveBothTextGeneratorsEmpty(): void
     {
-        $this->assertSame([[], [], 2], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$splitResult = false;
-echo json_encode([iterator_to_array(pmssConfigTextLines("key=value\nnext=2")),
-    iterator_to_array(pmssConfigTextRows("first 1\nsecond 2", 2)), count($calls)]);
-PHP));
+        $this->assertSame([[], [], 2], $this->pmssRunObservationRowsFixture($this->fixture(), '', <<<'PHP'
+[iterator_to_array(pmssConfigTextLines("key=value\nnext=2")),
+    iterator_to_array(pmssConfigTextRows("first 1\nsecond 2", 2)), count($calls)]
+PHP, '$splitResult = false;'));
     }
 
     public function testSplitterThrowablesRetainTheirIdentity(): void
