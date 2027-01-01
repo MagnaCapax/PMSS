@@ -307,7 +307,10 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   closure before returning contents or metadata; malformed evidence retains the
   existing `null` result. Unbounded pseudo-file reads retain their size-independent
   behavior. `RuntimeFileReadMetadataSafetyTest` covers these boundaries with memory
-  streams; execution stays on the testing machine.
+  streams; execution stays on the testing machine. Rejected-size cases also arm
+  pending read exceptions and errors, vary cleanup success, failure and throwable
+  identity, and require a fresh successful read after each refusal. Metadata stays
+  cleared and acquired streams are released without reaching the armed read.
   If a metadata or read callback retires the acquired stream, both policies
   reject its contents and metadata without closing it again. Boundary faults
   retain their original identity. `RuntimeFileReadAcquisitionSafetyTest` covers

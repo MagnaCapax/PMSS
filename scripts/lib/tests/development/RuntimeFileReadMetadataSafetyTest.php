@@ -9,11 +9,23 @@ class RuntimeFileReadMetadataSafetyTest extends CaseRowsTestCase
     public function testMalformedSizesCloseWithoutReadingOrPublishingMetadata(): void
     {
         // Even plausible numeric strings and conversion objects must not reach comparison or reading.
-        $this->assertSame([array_fill(0, 28, [null, null, false, ['open', 'close'], 0, true]),
+        // Rejected sizes bypass pending reads; cleanup retains its fault and the next call starts fresh.
+        $failed = [null, null, false, ['open', 'close'], 0, true];
+        $recovered = ['data', 4, true, ['open', ['read', 17], 'close'], 0, true];
+        $this->assertSame([array_fill(0, 336, [$failed, $recovered]),
             true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), '4', <<<'PHP'
     foreach (array_merge(['missing', null, false, true, -1, PHP_INT_MIN, 0.0, 4.0, 1.5,
         INF, -INF, NAN, '', '0', '4', '-1', 'size', 17, PHP_INT_MAX], $containers) as $size) {
-        $rows[] = readObserve($size);
+        foreach ([null, 'RuntimeException', 'Error'] as $pending) {
+            foreach ([true, false, 'RuntimeException', 'Error'] as $close) {
+                $failure = is_string($close) ? new $close('cleanup fault') : null;
+                $GLOBALS['faults'] = ['read' => $pending === null ? null : new $pending('pending read'),
+                    'close' => $failure];
+                $failed = readObserve($size, 16, is_bool($close) ? $close : true, 'data', null, $failure);
+                $GLOBALS['faults'] = [];
+                $rows[] = [$failed, readObserve(4)];
+            }
+        }
     }
 PHP));
     }
@@ -109,7 +121,7 @@ function stream_get_contents($handle, $length = -1) {
     return $GLOBALS['readResult'] === null ? \stream_get_contents($handle, $length) : $GLOBALS['readResult'][0];
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, $GLOBALS['close']); }
-function readObserve($size, $limit = 16, $close = true, $bytes = 'data', ?array $readResult = null) {
+function readObserve($size, $limit = 16, $close = true, $bytes = 'data', ?array $readResult = null, ?\Throwable $failure = null) {
     $GLOBALS['stat'] = ['mode' => 0100600, 'nlink' => 1, 'dev' => 7, 'ino' => 19, 'uid' => 17];
     if ($size !== 'missing') $GLOBALS['stat']['size'] = $size;
     $GLOBALS['bytes'] = $bytes;
@@ -122,7 +134,7 @@ function readObserve($size, $limit = 16, $close = true, $bytes = 'data', ?array 
         $GLOBALS['handles'], ['/fixture/record', null, $limit, &$metadata]);
     // Expose all failure metadata so stale fields cannot hide behind an absent size.
     return [$value, $value === null ? $metadata : ($metadata['size'] ?? null), $metadata === $GLOBALS['stat'],
-        $GLOBALS['events'], $live, $caught === null];
+        $GLOBALS['events'], $live, $caught === $failure];
 }
 PHP
             , ['observe', 'releaseThenObserve']);
