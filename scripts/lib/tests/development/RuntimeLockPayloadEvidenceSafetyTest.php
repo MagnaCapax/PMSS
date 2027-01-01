@@ -48,19 +48,49 @@ $rows[] = payloadObserve(['write' => $case]);
 PHP));
     }
 
-    /** Each throwable propagates unchanged; the writer never takes ownership of the stream. */
+    /** Later faults cannot replace the original throwable or consume the stream; the next write recovers. */
     public function testIoThrowablesPreserveIdentityAndStopLaterOperations(): void
     {
         $expected = []; $events = ['rewind', ['truncate', 0], ['write', 'fresh'], 'flush'];
         foreach (['previous state', 'previous state', '', 'fresh'] as $index => $bytes) {
-            $expected = array_merge($expected, array_fill(0, 2,
-                [null, true, true, array_slice($events, 0, $index + 1), $bytes]));
+            $expected = array_merge($expected, array_fill(0, 6,
+                [[null, true, true, array_slice($events, 0, $index + 1), $bytes],
+                    [true, true, true, $events, 'fresh']]));
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture(
             $this->fixture(), ['rewind', 'truncate', 'write', 'flush'], <<<'PHP'
     foreach ([\RuntimeException::class, \Error::class] as $type) {
-        $rows[] = payloadObserve([], 'fresh', [$case => new $type($case)]);
+        foreach ([null, new \RuntimeException('pending write'), new \Error('pending write')] as $pending) {
+            $phases = ['rewind', 'truncate', 'write', 'flush'];
+            $later = array_slice($phases, array_search($case, $phases, true) + 1);
+            $failed = payloadObserve([], 'fresh', [$case => new $type($case)], array_fill_keys($later, $pending));
+            $rows[] = [$failed, payloadObserve()];
+        }
     }
+PHP));
+    }
+
+    /** Failed evidence must stop before armed mutation boundaries, preserving bytes and caller ownership. */
+    public function testRefusalsSkipPendingFaultsAndPermitFreshPayloadWrites(): void
+    {
+        $cases = [['rewind', false, 'previous state'], ['rewind', null, 'previous state'],
+            ['truncate', false, 'previous state'], ['truncate', 1, 'previous state'],
+            ['write', false, ''], ['write', 0, ''], ['write', 4, 'fres'], ['write', 5.0, ''],
+            ['flush', false, 'fresh'], ['flush', 1, 'fresh']];
+        $expected = []; $phases = ['rewind', 'truncate', 'write', 'flush'];
+        $events = ['rewind', ['truncate', 0], ['write', 'fresh'], 'flush'];
+        foreach ($cases as [$phase, $value, $bytes]) {
+            array_push($expected, ...array_fill(0, 2,
+                [[false, true, true, array_slice($events, 0, array_search($phase, $phases, true) + 1), $bytes],
+                    [true, true, true, $events, 'fresh']]));
+        }
+        $this->assertSame($expected, $this->pmssRunObservationCasesFixture($this->fixture(), $cases, <<<'PHP'
+foreach ($cases as [$phase, $value, $bytes]) foreach (['RuntimeException', 'Error'] as $kind) {
+    $phases = ['rewind', 'truncate', 'write', 'flush'];
+    $pending = array_fill_keys(array_slice($phases, array_search($phase, $phases, true) + 1), new $kind('pending write'));
+    $failed = payloadObserve([$phase => $value], 'fresh', [], $pending);
+    $rows[] = [$failed, payloadObserve()];
+}
 PHP));
     }
 
@@ -94,11 +124,11 @@ function fwrite($handle, $payload) {
     return $result;
 }
 function fflush($handle) { return observe('flush', $GLOBALS['results']['flush']); }
-function payloadObserve(array $results = [], string $payload = 'fresh', array $faults = []) {
+function payloadObserve(array $results = [], string $payload = 'fresh', array $faults = [], array $pending = []) {
     $handle = \pmssTestingMemoryStreamCreate('previous state');
     \fseek($handle, 5);
     $GLOBALS['results'] = array_replace(['rewind' => true, 'truncate' => true, 'write' => strlen($payload), 'flush' => true], $results);
-    $GLOBALS['faults'] = $faults;
+    $GLOBALS['faults'] = $faults + $pending;
     try {
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssLockHandleWritePayload', [$handle, $payload]);
         $open = is_resource($handle);

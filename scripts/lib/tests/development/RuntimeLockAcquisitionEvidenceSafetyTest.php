@@ -70,17 +70,46 @@ foreach ([false, true] as $nonBlocking) foreach ([false, true] as $closeOnBusy) 
 PHP));
     }
 
+    /** Refused path, parent or identity evidence must bypass later faults and leave the next call usable. */
+    public function testRefusalsSkipPendingBoundariesAndPermitFreshAcquisition(): void
+    {
+        $expected = [];
+        foreach ([false, true] as $nonBlocking) foreach ([false, true] as $closeOnBusy) {
+            $events = ['safe', ['parent', '/fixture', 0755], ['open', '/fixture/lock', 'c+'],
+                'match', ['lock', LOCK_EX | ($nonBlocking ? LOCK_NB : 0)]];
+            foreach (['safe' => 1, 'parent' => 2, 'match' => 4] as $phase => $length) {
+                $refused = array_slice($events, 0, $length);
+                if ($phase === 'match') $refused[] = 'close';
+                array_push($expected, ...array_fill(0, 2, [[false, false, false, true, $refused],
+                    [true, false, true, true, $events]]));
+            }
+        }
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
+foreach ([false, true] as $nonBlocking) foreach ([false, true] as $closeOnBusy) {
+    foreach (['safe' => ['parent', 'open', 'match', 'lock'], 'parent' => ['open', 'match', 'lock'], 'match' => ['lock']] as $phase => $later) {
+        foreach (['RuntimeException', 'Error'] as $kind) {
+            $failed = acquisitionObserve(true, $nonBlocking, $closeOnBusy, true, 'c+', null,
+                [$phase => false], array_fill_keys($later, new $kind('pending acquisition')));
+            $rows[] = [$failed, acquisitionObserve(true, $nonBlocking, $closeOnBusy, true)];
+        }
+    }
+}
+PHP));
+    }
+
     /** Load scripts/lib/runtime/locks.php acquisition; no disk opens or real locks occur. */
     private function fixture(): string
     {
         return $this->pmssInputObservationFixture('RuntimeLockAcquisitionFixture', 'scripts/lib/runtime/filesystemStream.php', <<<'PHP'
-function pmssLockFilePathIsSafe($path) { return observe('safe', true); }
-function pmssDirEnsureExists($path, $mode) { return observe(['parent', $path, $mode], true, 'parent'); }
-function pmssLockFileHandleMatchesPath($handle, $path) { return observe('match', true); }
+function pmssLockFilePathIsSafe($path) { return observe('safe', $GLOBALS['results']['safe']); }
+function pmssDirEnsureExists($path, $mode) { return observe(['parent', $path, $mode], $GLOBALS['results']['parent'], 'parent'); }
+function pmssLockFileHandleMatchesPath($handle, $path) { return observe('match', $GLOBALS['results']['match']); }
 function flock($handle, $flags) { return observe(['lock', $flags], $GLOBALS['status'], 'lock'); }
-function acquisitionObserve($status, $nonBlocking, $closeOnBusy, $parent = false, $mode = 'c+', $failure = null) {
+function acquisitionObserve($status, $nonBlocking, $closeOnBusy, $parent = false, $mode = 'c+', $failure = null, $results = [], $pending = []) {
     $GLOBALS['status'] = $status;
-    $GLOBALS['faults'] = $failure === null ? [] : ['lock' => $failure];
+    $GLOBALS['acquired'] = null;
+    $GLOBALS['results'] = array_replace(['safe' => true, 'parent' => true, 'match' => true], $results);
+    $GLOBALS['faults'] = ($failure === null ? [] : ['lock' => $failure]) + $pending;
     // Alternate stale values so both success and refusal must publish their own busy state.
     $busy = $status === true && $failure === null;
     try {
