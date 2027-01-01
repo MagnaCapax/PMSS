@@ -809,6 +809,16 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   extend `UserMediaStackPanelDeliveryTest` to refuse missing, stale, linked and
   malformed dependencies. Passing the current two-file check cannot establish
   dependency closure for a decomposed panel.
+  The 2027-01-01 mode-3 devbox recheck confirmed this two-file readback in
+  `panelCompatibility.php` against the account-delivery contract. Its broader
+  runtime survey covered resource/traffic acquisition and aggregation, cgroup
+  CLI planning, config-store projections, storage-health reporting, termination
+  ordering and nginx generation beyond the supplied recent-file candidates.
+  No safe, substantial net-negative arc was established within 20 files/2,000
+  changed lines before the architectural stop. Runtime LOC delta 0; concepts
+  delta 0; no behavior lock added; the simplification objective remains unmet.
+  Only this record changes; tests stay on the testing VM/CI, and cooling-period
+  and protected harness files remain unchanged.
   Before scheduling an automated extraction, also check whether
   `SkeletonManifestContractTest` is in the run's cooling period. Its
   `testUpdaterKeepsTheCompleteDeliveryOrder()` executes the manifest projection
