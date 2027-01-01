@@ -1109,6 +1109,16 @@ Keep the canonical installer/update details under `docs/install.md` and
   `commandEnvironment.php` builds shell environments, and `commandDiagnostics.php`
   reports fork exhaustion. Only piped commands receive process-group wrapping;
   inherited terminals keep their foreground group and empty capture buffers.
+  The 2027-01-01 mode-3 review also considered coalescing command-preparation
+  modules after inspecting older diagnostic, quota, statistics and tracker-cleaner
+  code. Moving lookup definitions into `environment.php` would require changing
+  `RuntimeAvailabilityProbeSafetyTest`'s explicit `commandLookup.php` fixture load;
+  that test is in this run's cooling period. The WireGuard guide alternative
+  retains [its credential-transport prerequisite](contracts.md#wireguard-provisioning--scriptslibwireguardphp).
+  No substantial safe net-negative arc was established within 20 files/2,000
+  changed lines, so the uncertainty stop applies. Runtime LOC delta: 0; concepts
+  delta: 0; no behavior lock added; the simplification objective remains unmet.
+  Only this review record changes; tests remain on the testing VM/CI.
   Group leadership requires a process resource and a native positive integer PID;
   malformed observations skip group lookup. Only native signal success suppresses
   direct-child fallback. Both signal entrypoints require a live process resource;
