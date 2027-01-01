@@ -816,8 +816,7 @@ Pinned installers share artifact acquisition without sharing one replacement pol
 | `qui.php`, `scryer.php`, `slskd.php` | `pmssPinnedRemoteVersionMatches()` requires a regular binary and a complete, verified marker read matching the requested version. | Portable installation checks its destination paths after artifact acquisition and writes the marker only after a successful install step. |
 
 These decisions belong to the callers and must survive any installer-controller
-consolidation. The mode-3 review stopped under the safety-uncertainty rule because
-it established no substantial safe reduction within 20 files/2,000 changed lines.
+consolidation.
 The 2026-12-18 recheck also inspected older diagnostic catalogs, resource
 accumulation, terminal statistics and service-port transactions. These already
 separate acquisition, projection and execution responsibilities; the port
@@ -825,10 +824,6 @@ preference path also retains the second locked recheck documented in
 [the allocator guide](portManager.md). Repeated customer/operator filesystem
 helpers cross the deployment boundary in [ADR 0016](adr/0016-customer-php-tree-separation-from-operator-scripts.md),
 so textual duplication alone does not justify sharing their include paths.
-Runtime LOC delta: 0; concepts delta: 0; no new behavior lock was added, and the
-simplification objective remains unmet. This record changes documentation only;
-cooling-period and protected harness files remain unchanged. Documentation
-diff/whitespace review applies; test execution stays on the testing VM/CI.
 
 The 2026-12-20 follow-up ranked tracked runtime PHP sizes beyond the supplied
 recent-file candidates and inspected diagnostic, storage-report, sysctl,
@@ -839,12 +834,7 @@ shares last-report selection while retaining separate disk and CPU projection
 policies. Sysctl change reporting and hardware-summary publication already use
 the same ordered setting generator; reporting retains duplicate keys while
 materialization keeps the last value. Moving these branches into new files alone
-would not remove their execution concepts. No safe, substantial net-negative arc
-was established within 20 files/2,000 changed lines, so the uncertainty stop
-applies. Runtime LOC delta: 0; concepts delta: 0; no behavior lock added; the
-simplification objective remains unmet. Only this record changed; cooling-period
-and protected harness files remain untouched. Verification is documentation
-diff/whitespace review; test execution remains on the testing VM/CI.
+would not remove their execution concepts.
 
 The 2027-01-01 mode-3 survey ranked runtime PHP across operator libraries,
 cron/util entrypoints and customer-panel sources, then inspected cgroup allocation,
@@ -862,11 +852,20 @@ proposed and counterfactual pools retain separate floor charges for explicit cap
 and cgroup flags. `agentDiagnostics/collect.php` already shares recursive
 acquisition while preserving raw file bytes and format-specific command results.
 Relocating these paths alone would retain their concepts.
-No safe, substantial net-negative arc was established within 20 files/2,000
-changed lines; the safety-uncertainty stop applies. Cumulative runtime LOC delta:
-0; concepts delta: 0; no behavior lock added; the simplification objective remains
-unmet. Only this review record changed; protected and cooling-period files stay
-unchanged. Documentation diff/whitespace review applies; tests stay on the testing VM/CI.
+
+A further mode-4 scan compared 2,708 PHP, shell and JavaScript files outside named
+bundled directories, then reviewed runtime token matches and fixture assembly.
+The existing `CaseRowsTestCase` and `TextContainerEvidenceTestTrait` are directly
+named by 144 and 131 development test files, respectively, exceeding the lane's
+100-selected-test limit for shared-helper changes. Caller-only review established
+no substantial safe extraction; fingerprint matches alone do not prove equivalent
+behavior (see [the fixture review](security/testing.md#fixture-fingerprint-review)).
+
+These reviews established no safe, substantial net-negative arc under their run
+limits; the safety-uncertainty stop applies and the simplification objective remains
+unmet. Cumulative runtime LOC delta: 0; concepts delta: 0; no behavior lock added.
+Only documentation changed; protected and cooling-period files stay unchanged.
+Documentation diff/whitespace review applies; tests stay on the testing VM/CI.
 
 The Python installer also repairs `/usr/local/bin/pip` and `pip3` launchers whose
 absolute Python shebang points to a missing interpreter (#815). Only regular,
