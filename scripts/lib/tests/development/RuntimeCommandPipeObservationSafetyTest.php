@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
-require_once __DIR__.'/../../testing/booleanFixture.php';
 
 class RuntimeCommandPipeObservationSafetyTest extends RuntimeCommandPipeTestCase
 {
@@ -65,7 +64,7 @@ PHP));
     /** Native reads through the requested byte limit retain binary bytes, tails and mirror sinks. */
     public function testReadSizeBoundaryPreservesValidCapture(): void
     {
-        $this->assertSame([32, []], $this->pmssRunInlinePhpJson($this->pmssCommandPipeFixture('CommandPipeReadSizeFixture', <<<'PHP'
+        $this->assertSame([32, []], $this->pmssRunObservationRowsFixture($this->pmssCommandPipeFixture('CommandPipeReadSizeFixture', <<<'PHP'
 function feof($stream) { return $GLOBALS['reads'] !== []; }
 function stream_select(&$read, &$write, &$except, $seconds, $microseconds) {
     ++$GLOBALS['polls'];
@@ -77,7 +76,7 @@ function fread($stream, $length) {
     return $GLOBALS['chunk'];
 }
 PHP
-        ).\pmssTestingJsonReportSource(<<<'PHP'
+        ), <<<'PHP'
 foreach ([0, 1, 8191, 8192] as $size) foreach ([1, 2] as $slot)
 foreach ([0, 3] as $limit) foreach ([false, true] as $mirror) {
     $chunk = substr(str_repeat("x\0", 4096), 0, $size);
@@ -92,6 +91,6 @@ foreach ([0, 3] as $limit) foreach ([false, true] as $mirror) {
         ++$count;
     } finally { \pmssTestingStreamLeaksClose($pipes); }
 }
-PHP, '[$count, $failures]', '$failures = []; $count = 0;')));
+PHP, '[$count, $failures]', '$failures = []; $count = 0;'));
     }
 }

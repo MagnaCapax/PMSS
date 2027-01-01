@@ -2,12 +2,10 @@
 /** Verify selection integrity in scripts/lib/runtime/commandPipes.php using memory-only observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
 
 class RuntimeCommandPipeSelectionSafetyTest extends RuntimeCommandPipeTestCase
 {
-    use TextContainerEvidenceTestTrait;
     /** Refuse inconsistent counts and foreign, duplicated or retired streams before consuming any selection. */
     public function testSelectionEvidencePreservesCaptureAndCallerOwnership(): void
     {

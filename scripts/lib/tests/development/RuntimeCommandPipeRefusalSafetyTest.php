@@ -3,12 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class RuntimeCommandPipeRefusalSafetyTest extends RuntimeCommandPipeTestCase
 {
-    use TextContainerEvidenceTestTrait;
-
     /** Pair every refused boundary and primary throwable with faults at each later reachable boundary. */
     public function testRefusalsAndFirstFaultsSkipPendingFaultsAndAllowFreshCapture(): void
     {

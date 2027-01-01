@@ -1,8 +1,9 @@
 <?php
-/** Assemble isolated command-pipe fixtures with successful mirror sinks. @license GPL-3.0-only */
+/** Assemble and execute isolated command-pipe observations with successful mirror sinks. @license GPL-3.0-only */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/TextContainerTestCase.php';
+require_once __DIR__.'/CaseRowsTestCase.php';
+require_once __DIR__.'/TextContainerEvidenceTestTrait.php';
 
 /** Format expected byte tails independently of draining; callers choose bytes and failure diagnostics. */
 function pmssTestingCommandPipeExpected(string $stdout, string $stderr, int $limit, string $diagnostic = ''): array
@@ -13,8 +14,10 @@ function pmssTestingCommandPipeExpected(string $stdout, string $stderr, int $lim
     return ['stdout' => $stdout, 'stderr' => $stderr, 'timed_out' => false];
 }
 
-abstract class RuntimeCommandPipeTestCase extends TextContainerTestCase
+abstract class RuntimeCommandPipeTestCase extends CaseRowsTestCase
 {
+    use TextContainerEvidenceTestTrait;
+
     /** Callers retain polling, clock and read shims, input matrices and independent expectations. */
     protected function pmssCommandPipeFixture(string $namespace, string $shims): string
     {

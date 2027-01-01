@@ -2,12 +2,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once dirname(__DIR__, 2).'/runtime/commandPipes.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
 
-class RuntimeCommandPipesSafetyTest extends InputObservationTestCase
+class RuntimeCommandPipesSafetyTest extends RuntimeCommandPipeTestCase
 {
     public function testPipeCleanupSkipsAlreadyClosedAndInvalidHandles(): void
     {
@@ -22,10 +21,10 @@ class RuntimeCommandPipesSafetyTest extends InputObservationTestCase
 
     public function testPipeCleanupAttemptsEveryCloseAndRethrowsFirstFailure(): void
     {
-        $this->assertSame(array_fill(0, 28, [true, 0, [0, 1, 2], null]), $this->pmssRunInlinePhpJson(
+        $this->assertSame(array_fill(0, 28, [true, 0, [0, 1, 2], null]), $this->pmssRunObservationRowsFixture(
             $this->pmssObservationLibraryFixture('CommandPipeCloseFixture', 'scripts/lib/runtime/commandPipes.php',
             \pmssTestingMemoryStreamCloseSource('$GLOBALS["failures"][$index] ?? null', '!$GLOBALS["returnFalse"]', '$index', '$index = array_search($handle, $GLOBALS["handles"], true);')
-            .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';', ['operationObserve']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            .'require '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';', ['operationObserve']), <<<'PHP'
 foreach ([[], [0], [1], [2], [0, 1], [1, 2], [2, 0, 1]] as $slots) {
     foreach ([false, true] as $errorFirst) {
         foreach ([false, true] as $returnFalse) {
@@ -46,7 +45,7 @@ foreach ([[], [0], [1], [2], [0, 1], [1, 2], [2, 0, 1]] as $slots) {
         }
     }
 }
-PHP)));
+PHP));
     }
 
     public function testInvalidChannelsLeaveTheOtherStreamUnreadAndOpen(): void

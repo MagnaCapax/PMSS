@@ -3,7 +3,6 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
 
 class RuntimeCommandPipeReadSafetyTest extends RuntimeCommandPipeTestCase
 {
@@ -32,7 +31,7 @@ class RuntimeCommandPipeReadSafetyTest extends RuntimeCommandPipeTestCase
                 $this->captureCaseAdd($cases, $expected, [[1, 'output'], [2, 'error'], null], 3, $diagnostic, $mirror, 0);
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssCommandPipeFixture('CommandPipeReadFixture', <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->pmssCommandPipeFixture('CommandPipeReadFixture', <<<'PHP'
 function microtime($asFloat = false) { return 100.0; }
 function feof($stream) {
     return $GLOBALS['eof'][array_search($stream, $GLOBALS['pipes'], true)];
@@ -54,8 +53,7 @@ function fread($stream, $length) {
     return $chunk;
 }
 PHP
-        )
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+        ), $cases, <<<'PHP'
     $pipes = pipesStart();
     $GLOBALS['steps'] = $case['steps']; $GLOBALS['eof'] = [1 => false, 2 => false]; $GLOBALS['selects'] = 0;
     [$observation, $mirroredOutput] = pipesDrainCapture(
@@ -64,7 +62,7 @@ PHP
     $live = \pmssTestingStreamLeaksClose($pipes);
     $rows[] = [$observation, $GLOBALS['selects'], $GLOBALS['reads'], $live,
         $mirroredOutput, $GLOBALS['mirroredError']];
-PHP)));
+PHP));
     }
 
     /** Build the expected capture from scripted reads, independently of polling and stream state. */

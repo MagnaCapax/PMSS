@@ -2,7 +2,6 @@
 /** Verify borrowed command-pipe lifetime boundaries with memory streams and intercepted polling. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
 
 final class RuntimeCommandPipeLifetimeSafetyTest extends RuntimeCommandPipeTestCase
@@ -60,7 +59,7 @@ PHP
 
     public function testClosedChannelsUseStreamFailureWithoutLosingCapturedBytesOrOtherStreams(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
 // Each case declares accepted second-poll reads, poll count and optional completed channel.
 $cases = [
     ['eof', 1, 1, [], 1], ['eof', 1, 2, [], 1],
@@ -108,6 +107,6 @@ foreach ($cases as $case) foreach ([0, 3] as $limit) foreach (['', 'stream faile
     }
 }
 }
-PHP)));
+PHP);
     }
 }

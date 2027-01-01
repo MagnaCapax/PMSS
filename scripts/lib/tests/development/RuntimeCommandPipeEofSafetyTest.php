@@ -3,11 +3,9 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class RuntimeCommandPipeEofSafetyTest extends RuntimeCommandPipeTestCase
 {
-    use TextContainerEvidenceTestTrait;
     /** Native EOF combinations retain capture behavior; every other type uses the existing failure path. */
     public function testEofEvidencePreservesBytesMirroringAndCallerOwnership(): void
     {

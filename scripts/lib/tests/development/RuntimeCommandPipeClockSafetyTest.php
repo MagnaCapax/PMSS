@@ -2,7 +2,6 @@
 /** Verify command-pipe deadline observations without real clocks, child processes or host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/RuntimeCommandPipeTestCase.php';
 
 class RuntimeCommandPipeClockSafetyTest extends RuntimeCommandPipeTestCase
@@ -12,9 +11,9 @@ class RuntimeCommandPipeClockSafetyTest extends RuntimeCommandPipeTestCase
     public function testNonfiniteOriginsFailBeforeAnyPipeObservation(): void
     {
         $this->assertSame(array_fill(0, 3, [['stdout' => '', 'stderr' => 'stream failed', 'timed_out' => false],
-            true, 2, [], '', '']), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            true, 2, [], '', '']), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([INF, -INF, NAN] as $start) $rows[] = clockObserve($start, 100.0);
-PHP)));
+PHP));
     }
 
     public function testMalformedClockResultsRetainBytesMirroringAndBorrowedStreams(): void
@@ -42,29 +41,29 @@ PHP));
             $timedOut = $now > 110.0;
             return [['stdout' => "out\0bytes\n", 'stderr' => "err\0bytes\n", 'timed_out' => $timedOut],
                 true, 2, array_merge(self::PREFIX, ['clock'], $timedOut ? [] : [['eof', 1], ['eof', 2]]), '', ''];
-        }, [99.0, 100.0, 110.0, 110.5]), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        }, [99.0, 100.0, 110.0, 110.5]), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([99.0, 100.0, 110.0, 110.5] as $now) $rows[] = clockObserve(100.0, $now);
-PHP)));
+PHP));
     }
 
     public function testUnboundedCaptureLeavesTheClockUnused(): void
     {
         $this->assertSame(array_fill(0, 8, [['stdout' => "out\0bytes\n", 'stderr' => "err\0bytes\n", 'timed_out' => false],
-            true, 2, array_merge(self::PREFIX, [['eof', 1], ['eof', 2]]), '', '']), $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            true, 2, array_merge(self::PREFIX, [['eof', 1], ['eof', 2]]), '', '']), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([0, -1] as $timeout) foreach ([100.0, INF, -INF, NAN] as $start) {
     $rows[] = clockObserve($start, null, $timeout);
 }
-PHP)));
+PHP));
     }
 
     public function testClockThrowablesPropagateUnchangedWithoutClosingBorrowedStreams(): void
     {
         $this->assertSame(array_fill(0, 2, [null, true, 2, array_merge(self::PREFIX, ['clock']), "out\0bytes\n", "err\0bytes\n"]),
-            $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (\pmssTestingFaults('clock fault') as $fault) {
     $rows[] = clockObserve(100.0, 100.0, 10, 0, true, 'stream failed', $fault);
 }
-PHP)));
+PHP));
     }
 
     /** Inline scripts/lib/runtime/commandPipes.php beside memory-only acquisition and clock shims. */
