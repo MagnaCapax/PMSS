@@ -2,14 +2,14 @@
 /** Verify identity probe evidence in scripts/lib/runtime/commandDiagnostics.php without host observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class RuntimeForkDiagnosticsIdentitySafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedIdentitiesKeepValidSiblingsWithoutConversion(): void
     {
-        $result = $this->observe($this->pmssTextContainerRowsSource('17', <<<'PHP'
+        $result = $this->pmssRunTextContainerRowsFixture($this->observe(), '17', <<<'PHP'
     $cases = ['null' => [null, null], 'false' => [false, null], 'true' => [true, null],
         'negative' => [-1, null], 'float' => [17.0, null], 'fraction' => [1.5, null],
         'inf' => [INF, null], 'negative-inf' => [-INF, null], 'nan' => [NAN, null],
@@ -24,7 +24,7 @@ class RuntimeForkDiagnosticsIdentitySafetyTest extends TextContainerTestCase
         $ids[$probe] = $probe === 'getmypid' && $case === 'zero' ? null : $expected;
         $rows[] = [$probe, $case, collect($values), $ids];
     }
-PHP, [], 'conversion fault', '[$rows, ftell($stream)]'));
+PHP, [], 'conversion fault', '[$rows, ftell($stream)]');
         $this->assertSame([true, false, 0, 0, 0], array_slice($result, 1));
         [$rows, $position] = $result[0];
         $this->assertSame(0, $position);
@@ -35,14 +35,13 @@ PHP, [], 'conversion fault', '[$rows, ftell($stream)]'));
 
     public function testMissingProbesKeepOmittedFieldsAndProbeOrder(): void
     {
-        foreach ($this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        foreach ($this->pmssRunObservationRowsFixture($this->observe(), <<<'PHP'
 for ($mask = 0; $mask < 8; ++$mask) {
     $available = [];
     foreach (['getmypid', 'posix_geteuid', 'posix_getuid'] as $index => $probe) $available[$probe] = (bool) ($mask & (1 << $index));
     $rows[] = collect(['getmypid' => 17, 'posix_geteuid' => 0, 'posix_getuid' => 23], $available);
 }
-PHP)
-        ) as $mask => $actual) {
+PHP) as $mask => $actual) {
             $this->assertSame($this->expected(['getmypid' => $mask & 1 ? '17' : null,
                 'posix_geteuid' => $mask & 2 ? '0' : null, 'posix_getuid' => $mask & 4 ? '23' : null], $mask), $actual);
         }
@@ -51,14 +50,13 @@ PHP)
     public function testProbeFaultsRetainIdentityBeforeLoggingOrHostReads(): void
     {
         $events = [];
-        foreach ($this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        foreach ($this->pmssRunObservationRowsFixture($this->observe(), <<<'PHP'
 foreach (\pmssTestingFaults('identity probe fault') as $failure) foreach (['getmypid', 'posix_geteuid', 'posix_getuid'] as $probe) {
     $GLOBALS['faults'] = [$probe => $failure];
     [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\collect', [['getmypid' => 17, 'posix_geteuid' => 0, 'posix_getuid' => 23]]);
     $rows[] = [$caught === $failure, $GLOBALS['logs'], $GLOBALS['events']];
 }
-PHP)
-        ) as $index => [$same, $logs, $actualEvents]) {
+PHP) as $index => [$same, $logs, $actualEvents]) {
             if ($index % 3 === 0) $events = [];
             $probe = ['getmypid', 'posix_geteuid', 'posix_getuid'][$index % 3];
             $events = array_merge($events, ['exists:'.$probe, $probe]);
@@ -67,9 +65,9 @@ PHP)
     }
 
     /** Intercept all identity and host probes; only memory streams enter the fixture. */
-    private function observe(string $script): array
+    private function observe(): string
     {
-        return $this->pmssRunInlinePhpJson($this->pmssInputObservationFixture('ForkIdentityFixture',
+        return $this->pmssInputObservationFixture('ForkIdentityFixture',
             'scripts/lib/runtime/commandDiagnostics.php',
             'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function function_exists($name) { return observe('exists:'.$name, $GLOBALS['available'][$name]); }
@@ -88,8 +86,7 @@ function collect(array $values, array $available = []): array {
     return [$GLOBALS['logs'], $GLOBALS['events']];
 }
 PHP
-            , ['observe'])
-            .$script);
+            , ['observe']);
     }
 
     private function expected(array $ids, int $mask = 7): array

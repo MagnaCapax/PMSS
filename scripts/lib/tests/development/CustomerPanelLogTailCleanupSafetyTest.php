@@ -2,12 +2,13 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
-require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once dirname(__DIR__, 4).'/etc/skel/www/appsRuntime.php';
 
 /** Stream cleanup in etc/skel/www/appsRuntime.php and userMediaStackPanel.php. */
 class CustomerPanelLogTailCleanupSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testTailIoFaultsCloseStreamsAndPreserveResults(): void
     {
         $cases = ['valid', 'small', 'empty', 'missing', 'symlink', 'size-false', 'open-false', 'seek-false',
@@ -35,7 +36,7 @@ class CustomerPanelLogTailCleanupSafetyTest extends FunctionObservationTestCase
                 [$expectedResult, true, false, $events]));
         }
         // Export just the two readers; no customer files or processes are touched.
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('CustomerPanelLogTailFixture', ['pmssMediaStackPanelLogTailRead', 'pmssAppsLogTailRead'], <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->pmssObservationFunctionsFixture('CustomerPanelLogTailFixture', ['pmssMediaStackPanelLogTailRead', 'pmssAppsLogTailRead'], <<<'PHP'
 use function pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
 function pmssCustomerHomePath($home, $relative) { return $home.'/'.$relative; }
 function pmssCustomerAppsMediaIdsRead() { return ['jellyfin']; }
@@ -61,7 +62,7 @@ PHP
                 .'if ($GLOBALS["case"] === "open-false") return false;', '$GLOBALS["handles"][0]')
             .\pmssTestingMemoryStreamCloseSource('in_array($GLOBALS["case"], ["close-throw", "read-close-throw"], true) ? $GLOBALS["faults"]["close"] : null')
             , ['caseKinds'])
-            .CaseRowsTestCase::pmssObservationCasesSource($cases, <<<'PHP'
+            .'$cases = '.var_export($cases, true).';', <<<'PHP'
 foreach (['panel', 'apps'] as $reader) {
     foreach ($cases as $case) {
         foreach (caseKinds(['read' => 'I/O fault', 'close' => 'close fault'], strpos($case, 'throw') !== false) as $kind) {
@@ -72,6 +73,6 @@ foreach (['panel', 'apps'] as $reader) {
         }
     }
 }
-PHP)));
+PHP));
     }
 }

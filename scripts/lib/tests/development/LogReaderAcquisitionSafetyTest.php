@@ -1,8 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/streamFixture.php';
 require_once dirname(__DIR__, 2).'/log.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogNginxLogReader.php';
@@ -10,6 +9,7 @@ require_once dirname(__DIR__, 2).'/lighttpd/watchdogNginxLogReader.php';
 /** Log acquisition must finish before consumers or recovery-state writers run. */
 class LogReaderAcquisitionSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testBothReadersRefuseReplacementsAndCloseAcquiredStreams(): void
     {
         $root = $this->pmssMakeTempDir('pmss-log-acquisition-');
@@ -40,7 +40,7 @@ class LogReaderAcquisitionSafetyTest extends InputObservationTestCase
                 $success && $reader === 'nginx' ? 1 : 0]));
         }
         // Memory streams and namespaced metadata faults never open a FIFO or change the log.
-        $this->assertSame($rows, $this->pmssRunInlinePhpJson(
+        $this->assertSame($rows, $this->pmssRunObservationRowsFixture(
             // Use the real inode matcher, JSON decoder and nginx cursor logic in both paths.
             $this->pmssObservationLibraryFixture('LogReaderAcquisitionFixture', 'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function lstat($path) {
@@ -64,7 +64,7 @@ PHP
             ['observe', 'releaseThenObserve', 'caseFailures'],
             ['filesystemStream.php', '../log.php', '../log/text.php', '../log/json.php', '../log/append.php',
                 '../log/jsonFiles.php', '../lighttpd/watchdogNginxLogReader.php'])
-            .'[$cases, $path, $statePath] = '.var_export([$cases, $path, $root.'/state.json'], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            .'[$cases, $path, $statePath] = '.var_export([$cases, $path, $root.'/state.json'], true).';', <<<'PHP'
 foreach (['json', 'nginx'] as $reader) {
     foreach ($cases as $case) {
         foreach (caseFailures($case) as $failure) {
@@ -78,7 +78,7 @@ foreach (['json', 'nginx'] as $reader) {
         }
     }
 }
-PHP)));
+PHP));
         $this->assertSame("{\"event\":\"ready\"}\n", file_get_contents($path));
     }
 

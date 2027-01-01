@@ -2,13 +2,13 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once dirname(__DIR__, 2).'/testing/customerContext/files.php';
 
 /** Stream ownership for scripts/lib/testing/customerContext/files.php. */
 class CustomerContextDiscoverySafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testShebangReadFaultsCloseStreamsBeforePropagating(): void
     {
         $root = $this->pmssWriteFiles($this->pmssMakeTempDir('pmss-discovery-safety-'), ['command' => 'fixture']);
@@ -22,7 +22,7 @@ class CustomerContextDiscoverySafetyTest extends InputObservationTestCase
             array_push($expected, ...array_fill(0, $throws ? 2 : 1, [$result, true, false, $events]));
         }
         // Only the iterator reads the fixture directory; injected I/O uses memory streams.
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture(
             $this->pmssObservationLibraryFixture('CustomerContextDiscoveryFixture',
             'scripts/lib/testing/customerContext/files.php', <<<'PHP'
 use function pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
@@ -38,7 +38,7 @@ PHP
                 .'if ($GLOBALS["case"] === "open-false") return false;', '$GLOBALS["handles"][0]')
             .\pmssTestingMemoryStreamCloseSource('in_array($GLOBALS["case"], ["close-throw", "read-close-throw"], true) ? $GLOBALS["faults"]["close"] : null')
             , ['caseKinds'])
-            .'[$root, $cases] = '.var_export([$root, $cases], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            .'[$root, $cases] = '.var_export([$root, $cases], true).';', <<<'PHP'
 $discovery = new class {
     use PmssCustomerContextFiles { shebangPhpFiles as public discover; }
 };
@@ -50,7 +50,7 @@ foreach ($cases as $case) {
         $rows[] = [$result, $caught === $expectedFailure, (bool) $live, $GLOBALS['events']];
     }
 }
-PHP)));
+PHP));
     }
 
     public function testDiscoveryRetainsShebangMatchingAndSortedPaths(): void

@@ -1,7 +1,7 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/processFailureFixture.php';
 require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../user/recreateRestoreSafety.php';
@@ -9,6 +9,7 @@ require_once __DIR__.'/../../user/recreateRestoreSafety.php';
 /** Fault coverage for scripts/lib/user/recreateRestoreSafety.php without real probe files. */
 class RecreateWriteProbeSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testProbeReleasesResourcesAndPreservesResults(): void
     {
         $trace = ['directory', 'link', 'random', 'open', 'write', 'flush', 'close', 'unlink'];
@@ -37,7 +38,7 @@ class RecreateWriteProbeSafetyTest extends FunctionObservationTestCase
             array_push($expected, ...array_fill(0, $throws ? 2 : 1, [$case, $success || $throws, $message, false,
                 in_array($case, ['unlink', 'unlink-failed'], true), 0022, $events, $opens, $payloads, $unlinks]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture(
             $this->pmssObservationFunctionsFixture('RecreateProbeFixture', ['pmssFileOpenWithUmask', 'pmssRecreateRequireWritableDirectories'],
                 <<<'PHP'
 function is_dir($path) { return observe('directory', $GLOBALS['case'] !== 'missing'); }
@@ -59,7 +60,7 @@ PHP
                 .\pmssTestingMemoryStreamOpenSource('$GLOBALS["opens"][] = [$path, $mode, umask()]; observe("open", null); '
                     .'if ($GLOBALS["case"] === "open-failed") return false; $GLOBALS["exists"] = true;', '$GLOBALS["handles"][]'),
                 ['observe', 'caseFailures', 'releaseThenObserve'], ['Throwable' => '\\Throwable', 'RuntimeException' => '\\RuntimeException'])
-            .CaseRowsTestCase::pmssObservationCasesSource($inputs, \pmssTestingProcessFailuresSource('$cases', <<<'PHP'
+            .'$cases = '.var_export($inputs, true).';', \pmssTestingProcessFailuresSource('$cases', <<<'PHP'
         $GLOBALS['opens'] = []; $GLOBALS['payloads'] = []; $GLOBALS['unlinks'] = [];
         $GLOBALS['exists'] = false;
         $oldUmask = umask(0022);
@@ -71,6 +72,6 @@ PHP
                 (bool) $live, $GLOBALS['exists'], umask(), $GLOBALS['events'], $GLOBALS['opens'],
                 $GLOBALS['payloads'], $GLOBALS['unlinks']];
         } finally { umask($oldUmask); }
-PHP))));
+PHP)));
     }
 }
