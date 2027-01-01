@@ -1,5 +1,13 @@
 # Testing Orchestration
 
+`RuntimeCommandTimeoutCleanupSafetyTest` arms pending reap, clock and logging
+exceptions/errors beyond failed finalization boundaries. It checks exact primary
+fault identity, event prefixes and child ownership before fixture-only cleanup,
+then follows each failure with a successful fresh-child finalization. Both timeout
+signals and existing close-result cases retain their exit/log payload contracts.
+Runtime LOC and concepts deltas: 0; runtime behavior is unchanged. Devbox checks
+changed-file PHP syntax; test execution stays on the testing VM/CI.
+
 Six root-cleanup suites return fixture source and reuse the observation runner; scenarios and assertions stay local.
 Devbox checks changed-file PHP syntax; test execution stays on the testing VM/CI.
 
