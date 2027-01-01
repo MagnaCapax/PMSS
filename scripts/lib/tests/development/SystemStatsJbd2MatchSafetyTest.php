@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 
 final class SystemStatsJbd2MatchSafetyTest extends CaseRowsTestCase
 {
@@ -42,11 +43,9 @@ PHP));
     public function testMatcherFailureSkipsJournalInfoRead(): void
     {
         $this->assertSame(['na', ['mount', 'link', 'scan', 'match']],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$GLOBALS['matching'] = false;
-$GLOBALS['entries'] = ['md1-8'];
-echo json_encode(operationObserve(__NAMESPACE__.'\\pmssSystemStatsJbd2HomeRead'));
-PHP));
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource('', <<<'PHP'
+operationObserve(__NAMESPACE__.'\\pmssSystemStatsJbd2HomeRead')
+PHP, '$GLOBALS[\'matching\'] = false; $GLOBALS[\'entries\'] = [\'md1-8\'];')));
     }
 
     public function testNativeMatchingRetainsInfoReadOrderAndUnavailableResults(): void
@@ -63,11 +62,10 @@ PHP));
     public function testMatcherThrowablesRetainIdentity(): void
     {
         $this->assertSame(array_fill(0, 2, [null, true, ['match']]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$GLOBALS['matching'] = true;
-echo json_encode(operationFaultRows(['match' => 'matching fault'],
-    __NAMESPACE__.'\\pmssSystemStatsJbd2DirectoryFor', ['md1', ['md1-8']]));
-PHP));
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource('', <<<'PHP'
+operationFaultRows(['match' => 'matching fault'],
+    __NAMESPACE__.'\\pmssSystemStatsJbd2DirectoryFor', ['md1', ['md1-8']])
+PHP, '$GLOBALS[\'matching\'] = true;')));
     }
 
     /** Intercept scripts/lib/systemStats/jbd2.php matching and all observer filesystem reads. */

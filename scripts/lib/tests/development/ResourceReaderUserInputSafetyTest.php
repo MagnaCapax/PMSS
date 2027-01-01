@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once dirname(__DIR__, 2).'/resources/show.php';
 
 class ResourceReaderUserInputSafetyTest extends CaseRowsTestCase
@@ -28,10 +29,10 @@ PHP, ['$stats', '$empty'], 'Unexpected conversion')[0]);
         $this->assertEquals([
             ['rows' => ['fixtur01' => $row], 'missing' => ['fixtur02'], 'totals' => $row],
             [['read', '/fixture/stats/fixtur01'], ['read', '/fixture/stats/fixtur02']],
-        ], $this->pmssRunInlinePhpJson($this->readerFixture().<<<'PHP'
-echo json_encode(operationObserve(__NAMESPACE__.'\\pmssResourceBuildReport',
-    ['/fixture/stats', [[], 'fixtur01', new \stdClass(), 'fixtur02', ['fixtur01']]]));
-PHP));
+        ], $this->pmssRunInlinePhpJson($this->readerFixture().\pmssTestingJsonReportSource('', <<<'PHP'
+operationObserve(__NAMESPACE__.'\\pmssResourceBuildReport',
+    ['/fixture/stats', [[], 'fixtur01', new \stdClass(), 'fixtur02', ['fixtur01']]])
+PHP, '')));
     }
 
     public function testScalarsKeepConversionValidationAndMissingEntryTypes(): void

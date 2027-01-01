@@ -3,13 +3,14 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/booleanFixture.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
 final class RuntimeCliPathMatcherSafetyTest extends CaseRowsTestCase
 {
     public function testOnlyNativeNoMatchMayReachRelativePathValidation(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 foreach ([false, null, true, '0', '1', 0.0, 1.0, -1, 2, [], new \stdClass()] as $index => $matchResult) {
     foreach (['util/target.php', "util\\target.php", "util/target\n.php", "util/target\0.php"] as $path) {
         if (operationObserve(__NAMESPACE__.'\\pmssCliEntrypointRelativePathIsSafe', [$path])
@@ -22,11 +23,10 @@ PHP)));
     public function testMatcherFailureStopsResolutionBeforeAnyPathProbe(): void
     {
         $this->assertSame([null, 'Unsafe CLI entrypoint relative path', ['match']],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
 $GLOBALS['matchResult'] = false;
 [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssCliEntrypointScriptResolve', ['/fixture/base', 'util/target.php']);
-echo json_encode([$result, $caught === null ? null : $caught->getMessage(), $events]);
-PHP));
+PHP, '[$result, $caught === null ? null : $caught->getMessage(), $events]', '')));
     }
 
     public function testNativeMatchingRetainsPathGrammarAndShortCircuitOrder(): void
@@ -56,11 +56,10 @@ PHP));
             ['realpath', '/fixture/base'], ['directory', '/fixture/base'],
             ['realpath', "/fixture/base/util/two words' file.php"],
             ['file', "/fixture/base/util/two words' file.php"]]],
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-$GLOBALS['matchResult'] = 0;
-echo json_encode(operationObserve(__NAMESPACE__.'\\pmssCliEntrypointScriptResolve',
-    ['/fixture/base', "util/two words' file.php"]));
-PHP));
+            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource('', <<<'PHP'
+operationObserve(__NAMESPACE__.'\\pmssCliEntrypointScriptResolve',
+    ['/fixture/base', "util/two words' file.php"])
+PHP, '$GLOBALS[\'matchResult\'] = 0;')));
     }
 
     public function testMatcherThrowablesRetainIdentityAndStopLaterProbes(): void
