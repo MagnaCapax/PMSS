@@ -26,3 +26,21 @@
 - [ ] ADR added/updated when decisions changed
 - [ ] CI passes (see `.github/workflows/ci.yml`)
 - [ ] No changes to vendor/third-party trees without approval
+
+## Architectural simplification review (2027-01-01)
+
+The mode-3 survey ranked tracked runtime files across operator and customer
+trees, then inspected older RAID, diagnostic, configuration, statistics,
+installer and report modules alongside the supplied candidates. RAID checks
+already separate planning, execution and state publication; iostat shares
+latest-report selection while retaining distinct CPU/disk value policies;
+storage reports share section traversal. These observations did not establish
+a safe, substantial net-negative arc within 20 files/2,000 changed lines.
+The 904-line development helper is protected from autonomous changes by
+[ADR 0056](adr/0056-development-runner-preserves-protected-work.md).
+
+The architectural stop applies. Runtime LOC delta: 0; concepts delta: 0;
+no behavior lock added; the simplification objective remains unmet. This
+review record changes documentation only. Diff/whitespace review applies;
+no PHP/shell files or symbols changed. Test execution stays on the testing
+VM/CI; cooling-period files and the protected harness remain unchanged.
