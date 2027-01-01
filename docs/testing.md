@@ -1125,6 +1125,18 @@ harness only owns temporary file setup, patch invocation, and content reads.
 
 ### Statistics dispatch characterization
 
+The 2027-01-01 mode-3 devbox review ranked tracked runtime PHP sizes beyond the
+recent-file candidates and inspected statistics, pinned installers, watchdogs,
+diagnostic acquisition and storage reporting. Resource buckets already share
+sum/average projection; traffic retains its different daily selection. Diagnostic
+file reads preserve bytes while command formats retain separate failure results.
+Storage tables already share section traversal and cell projection. These paths
+established no safe, substantial net-negative arc within 20 files/2,000 changed
+lines, so the uncertainty stop applies. Runtime LOC delta: 0; concepts delta: 0;
+no behavior lock added; the simplification objective remains unmet. Only this
+review record changes; diff/whitespace review applies, with execution left to
+the testing VM/CI. Cooling-period files and the protected harness are unchanged.
+
 `resourceStatsCliCharacterizationTest` locks the shared
 `stats/userStatsProcessor.php` default detached-worker dispatch, argument quoting,
 startup-status reporting and NUL refusal. Its direct subclasses exercise a
