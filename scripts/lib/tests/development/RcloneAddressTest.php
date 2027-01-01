@@ -76,4 +76,22 @@ final class RcloneAddressTest extends TestCase
         \pmssRcloneAddress('/home/fixtur01', 24000, static function (string $command) use (&$asked): string { $asked[] = $command; return ''; });
         $this->assertSame(['timeout --kill-after=2 5 rclone version 2>/dev/null | head -c 256'], $asked);
     }
+
+    /** A start repairs a folder broadened by an earlier permission pass, including repeat starts. */
+    public function testPrepareRestoresExistingSocketDirectoryMode(): void
+    {
+        $home = $this->pmssMakeTempDir('rca-mode-');
+        $directory = $this->pmssEnsureDir($home.'/.lighttpd/rclone');
+        $this->assertTrue(chmod($directory, 0750));
+        $this->pmssWriteFile($directory.'/rc.sock', 'stale node');
+        $address = \pmssRcloneAddress($home, null, static function (): string { return "rclone v1.69.1\n"; });
+        for ($pass = 0; $pass < 2; ++$pass) {
+            // End the prefix with a no-op; do not start rclone or inspect its process list.
+            $result = $this->pmssExecShellCommand($address['prepare'].':');
+            $this->assertSame([0, ''], [$result['rc'], $result['output']]);
+            clearstatcache(true, $directory);
+            $this->assertSame(0700, fileperms($directory) & 07777);
+            $this->assertFalse(file_exists($directory.'/rc.sock'));
+        }
+    }
 }

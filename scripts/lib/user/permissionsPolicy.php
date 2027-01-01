@@ -44,6 +44,7 @@ function pmssUserPermissionsPolicy(string $thisUser, array $trafficPaths): array
         ["/home/{$thisUser}/.lighttpd/.htpasswd", 0640],
         ["/home/{$thisUser}/.lighttpd/compress", 0770],
         ["/home/{$thisUser}/.lighttpd/upload", 0770],
+        ["/home/{$thisUser}/.lighttpd/rclone", 0700],
         ["/home/{$thisUser}/www/rutorrent/conf/config.php", 0754],
         // ruTorrent launches these helpers directly; restore exec after the #781 strip (#1011).
         ["/home/{$thisUser}/www/rutorrent/plugins/create/inner.sh", 0750],

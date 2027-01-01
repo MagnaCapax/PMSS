@@ -41,6 +41,44 @@ class UserPermissionsApplyTest extends LibraryFixtureTestCase
         return lstat($path)['mtime'];
     }
 
+    /** The literal socket-folder policy repairs old modes without creating paths or following links. */
+    public function testRcloneSocketDirectoryPolicyRestoresOnlyTheExistingDirectory(): void
+    {
+        require_once $this->pmssRepoPath('scripts/lib/user/permissionsPolicy.php');
+        $prefix = '/home/fixtur01';
+        [$items] = \pmssUserPermissionsPolicy('fixtur01',
+            array_fill_keys(['normal', 'local', 'ingress', 'ingressLocal'], '/fixture/unused'));
+        $rows = array_values(array_filter($items, static function (array $row) use ($prefix): bool {
+            return $row[0] === $prefix.'/.lighttpd/rclone';
+        }));
+        $this->assertSame([[$prefix.'/.lighttpd/rclone', 0700]], $rows);
+        $row = $rows[0];
+        $home = $this->pmssEnsureDir($this->tempDir.'/home');
+        $directory = $home.substr($row[0], strlen($prefix));
+        $apply = function () use ($home, $directory, $row): void {
+            \pmssUserPermissionsModeApply($this->pmssCurrentOwner(), $home, posix_geteuid(),
+                $directory, $row[1], $row[2] ?? false, $row[3] ?? false);
+        };
+        $apply();
+        $this->assertFalse(file_exists($home.'/.lighttpd'), 'an absent socket folder creates nothing');
+        $child = $this->pmssEnsureDir($directory.'/child');
+        $this->assertTrue(chmod($child, 0777));
+        foreach ([0750, 0700, 0777] as $mode) {
+            $this->assertTrue(chmod($directory, $mode));
+            $apply();
+            $this->assertSame(0700, $this->mode($directory));
+            $this->assertSame(0777, $this->mode($child), 'the row is not recursive');
+        }
+        // A link in place of the folder keeps its target's mode, even within the same home.
+        $this->assertTrue(rename($directory, $home.'/target'));
+        $this->assertTrue(chmod($home.'/target', 0750));
+        $this->pmssCreateSymlinkOrSkip($home.'/target', $directory);
+        $apply();
+        $this->assertTrue(is_link($directory));
+        $this->assertSame(0750, $this->mode($home.'/target'));
+        $this->assertSame(0, $GLOBALS['PMSS_USER_PERMISSIONS_FAILED_COUNT'] ?? 0);
+    }
+
     public function testStripOnlyKeepsStricterModesAndClearsOtherBits(): void
     {
         $home = $this->pmssEnsureDir($this->tempDir.'/home');

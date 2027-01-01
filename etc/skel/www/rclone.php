@@ -23,8 +23,8 @@ function pmssRcloneAddress(string $home, ?int $port, callable $run): ?array
         && preg_match('/^rclone v([0-9]+\.[0-9]+\.[0-9]+)$/', $first, $version) === 1
         && version_compare($version[1], '1.69.0', '>=');
     if ($socketMode) {
-        // Only this start path removes a leftover node, and only when no rclone web UI is running.
-        return ['prepare' => 'umask 077; mkdir -p -m 0700 -- '.escapeshellarg($directory).' && rm -f -- '.escapeshellarg($socket).' && ',
+        // Repair existing folders too; only this start path removes a leftover node when no web UI runs.
+        return ['prepare' => 'umask 077; mkdir -p -m 0700 -- '.escapeshellarg($directory).' && chmod 0700 -- '.escapeshellarg($directory).' && rm -f -- '.escapeshellarg($socket).' && ',
             'address' => escapeshellarg('unix://'.$socket), 'socket' => $socket];
     }
     if ($port === null || $port < 1 || $port > 65535) return null;
