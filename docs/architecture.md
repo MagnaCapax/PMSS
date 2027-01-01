@@ -46,6 +46,23 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- A further 2027-01-01 mode-4 devbox survey inventoried 5,842 tracked paths
+  and compared 2,718 PHP, shell, JavaScript and PHP/shebang command candidates
+  outside named bundled directories. Variable-normalized six-significant-line
+  windows (190-byte minimum) found eight overlapping three-file matches;
+  five-line windows with additional literal normalization (145-byte minimum)
+  found 26. These fingerprints identify candidates, not equivalent behavior.
+  The three panel preflights retain the legacy-loader delivery contract in
+  [ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md).
+  Recursive iterator setup serves fixture copying, ownership inspection,
+  content manifests and standalone snapshot-link validation with distinct
+  validation and failure policies. Five shared fixture bases/traits have direct
+  mentions in 103–191 development files, exceeding the lane's 100-selected-test
+  limit. Caller-only report-envelope review established no safe, substantial
+  net-negative consolidation outside the cooling-period files. The uncertainty
+  stop applies; the DRY objective remains unmet. Cumulative runtime LOC delta: 0;
+  concepts delta: 0; no behavior lock added. Only this review record changes;
+  diff/whitespace checks apply, with test execution left to the testing VM/CI.
 - Verified regular-file acquisition suites require a fresh successful transfer
   after unusable boundary results, early probe faults, rejected metadata and
   cleanup faults in both independently delivered filesystem copies. Early
