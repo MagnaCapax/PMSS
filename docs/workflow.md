@@ -60,3 +60,17 @@ The architectural stop applies before implementation: runtime LOC delta 0;
 concepts delta 0; no behavior lock added; the simplification objective remains
 unmet. This follow-up changes only this record; verification is diff/whitespace
 review, with test execution left to the testing VM/CI.
+
+The mode-4 whole-tree comparison covered 5,842 tracked paths and 4,001 source
+candidates, including bundled and extensionless scripts. Six-line windows with
+variables normalized found 73 sets spanning three or more files; normalizing
+PHP body variables, literals and numbers found 26 first-party function groups,
+all in tests. These are candidate shapes, not evidence of equivalent behavior.
+Fixture review found existing shared report and fault builders; remaining RPC
+doubles retain different command fields, constructor defaults and single/batch
+recording protocols. Fault-capture review also retained narrower catches such
+as the iostat snapshot fixture's `LogicException` boundary. No safe, substantial
+net-negative consolidation was established, so the uncertainty stop applies.
+Cumulative runtime LOC delta: 0; concepts delta: 0; the DRY objective remains
+unmet. Only this review record changes. Diff/whitespace review applies; no PHP,
+shell or symbols changed, and test execution remains on the testing VM/CI.
