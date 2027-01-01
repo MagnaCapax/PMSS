@@ -3285,3 +3285,17 @@ report/initializer lines. Boolean accumulators, report expressions, JSON flags,
 cases and test names remain intact. Runtime LOC and behavior concepts deltas: 0;
 test PHP delta: -8; local source/execution assembly sites delta: -13. Changed-file
 PHP syntax is checked here; test execution stays on the testing VM/CI.
+
+The 2027-01-01 mode-3 review ranked runtime file sizes across operator scripts,
+customer commands and panel files, then inspected older quota, resource, traffic,
+installer, transfer, status and path helpers beyond the recent-file candidates.
+Resource billing and telemetry already share v1 acquisition; billing requires an
+atomic IO group and hierarchical memory, while telemetry retains partial IO and
+local memory ([contracts](contracts.md#resource-statistics)). Path validation
+separates lexical grammar from filesystem traversal: relative lexical paths can
+permit dot segments, while traversal rejects them and checks ancestor/leaf types.
+These observations did not establish a safe, substantial net-negative arc within
+20 files/2,000 changed lines. The uncertainty stop applies: cumulative runtime LOC
+delta 0; concepts delta 0; no behavior lock added; the objective remains unmet.
+Only this review record changes. Whitespace/diff review applies; no PHP, shell or
+symbols changed, and test execution remains on the testing VM/CI.
