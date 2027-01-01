@@ -1,5 +1,18 @@
 # Refactoring Guidelines
 
+The next 2027-01-01 mode-3 survey compared tracked runtime sizes and PHP symbol
+references beyond the recent-file candidates, then inspected cgroup planning,
+resource counters, FireQOS, iostat, account limits and config backups. The three
+unreferenced application wrappers in `net/iptables.php` remain documented APIs;
+[ADR 0179](adr/0179-network-setup-policy-and-acquisition-boundaries.md) explicitly
+retains that shim. No internal caller is not evidence that an external API is
+retired. AppProcess and ActionJs extraction still requires the external delivery
+prerequisite in ADR 0022. No safe, substantial net-negative arc was established
+within 20 files/2,000 changed lines; the safety-uncertainty stop applies.
+Cumulative runtime LOC delta: 0; concepts delta: 0; no behavior lock added;
+the simplification objective remains unmet. Only this review record changes.
+Diff/whitespace review applies; test execution stays on the testing VM/CI.
+
 The next 2027-01-01 mode-3 devbox survey ranked tracked operator PHP sizes
 and reviewed reporting, network, provisioning and counter acquisition beyond
 the recent-file candidates. Storage tables already share section traversal and
