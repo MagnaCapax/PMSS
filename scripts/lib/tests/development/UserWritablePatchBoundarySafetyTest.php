@@ -2,11 +2,12 @@
 /** Exercise writable-patch refusal and failure boundaries without touching tenant files. @license GPL-3.0-only */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../update/users/filesystemPatch.php';
 
 class UserWritablePatchBoundarySafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Refusal must precede transformation; nonempty zero and whitespace are still text. */
     public function testReadGatesPreventLaterEffects(): void
     {
@@ -16,19 +17,19 @@ class UserWritablePatchBoundarySafetyTest extends FunctionObservationTestCase
             [null, ['guard', 'read'], 'legacy'],
             [null, ['guard', 'read', ['patch', '0'], ['write', 'patched']], 'patched'],
             [null, ['guard', 'read', ['patch', ' '], ['write', 'patched']], 'patched'],
-        ], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        ], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([[false, 'legacy'], [true, null], [true, ''], [true, '0'], [true, ' ']] as [$allowed, $content]) {
     $GLOBALS['stored'] = 'legacy';
     [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssUserPatchWritableFile', [$path, $patcher]);
     $rows[] = [$result, $events, $GLOBALS['stored']];
 }
-PHP)));
+PHP));
     }
 
     /** Non-string callback results are never cast or published, including stringable objects. */
     public function testInvalidResultsNeverReachPublication(): void
     {
-        $this->assertSame([], $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame([], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $stringable = \pmssTestingStringableValue('patched');
 $stream = \pmssTestingMemoryStreamCreate('unconsumed');
 try {
@@ -39,7 +40,7 @@ try {
             || !is_resource($stream) || ftell($stream) !== 0) $rows[] = $index;
     }
 } finally { \fclose($stream); }
-PHP)));
+PHP));
     }
 
     /** Exact callback bytes reach the writer once; false publication leaves old bytes in place. */
@@ -51,14 +52,14 @@ PHP)));
                 $expected[] = [null, ['guard', 'read', ['patch', 'legacy'], ['write', $output]], $published ? $output : 'legacy'];
             }
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([['legacy', true], ['patched', true], ['patched', false], ['', true], ['', false],
     ['0', true], ['0', false], [' ', true], [' ', false], ["binary\0text", true], ["binary\0text", false]] as [$output, $published]) {
     $GLOBALS['stored'] = 'legacy';
     [$result, $events] = operationObserve(__NAMESPACE__.'\\pmssUserPatchWritableFile', [$path, $patcher]);
     $rows[] = [$result, $events, $GLOBALS['stored']];
 }
-PHP)));
+PHP));
     }
 
     /** Each boundary stops later effects and propagates the original exception or error object. */
@@ -69,14 +70,14 @@ PHP)));
             ['guard', 'read', ['patch', 'legacy'], ['write', 'patched']]] as $events) {
             array_push($expected, [null, true, $events, 'legacy'], [null, true, $events, 'legacy']);
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['guard', 'read', 'patch', 'write'] as $phase) {
     foreach (caseKinds([$phase => 'patch boundary fault']) as $type) {
         [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserPatchWritableFile', [$path, $patcher]);
         $rows[] = [$result, $caught === $GLOBALS['faults'][$phase], $GLOBALS['events'], $GLOBALS['stored']];
     }
 }
-PHP)));
+PHP));
     }
 
     /** Export scripts/lib/update/users/filesystemPatch.php's real gate with in-memory dependencies. */

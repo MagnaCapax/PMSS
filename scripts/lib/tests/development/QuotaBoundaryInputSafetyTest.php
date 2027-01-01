@@ -2,12 +2,12 @@
 /** Verify quota selector and header-path guards with intercepted I/O and memory streams. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/booleanFixture.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/streamFixture.php';
 
 class QuotaBoundaryInputSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testFilesystemSelectorsAreCheckedBeforeCaptureAndKeepReportCaching(): void
     {
         $filesystems = ['/dev/fixture0', '/fixture/mount space', "/fixture/mount'quote",
@@ -21,12 +21,12 @@ class QuotaBoundaryInputSafetyTest extends InputObservationTestCase
             }
         }
         $failure = ['rc' => 2, 'lines' => [], 'timed_out' => false];
-        $this->assertSame([[array_fill(0, 9, $failure), []], $expected], $this->pmssRunInlinePhpJson(
+        $this->assertSame([[array_fill(0, 9, $failure), []], $expected], $this->pmssRunObservationRowsFixture(
             $this->pmssObservationLibraryFixture('QuotaSelectorInputFixture', 'scripts/lib/quota/snapshotUsage.php', <<<'PHP'
 function pmssQuotaReportCapture($command) { return observe($command, $GLOBALS['report']); }
 PHP
             , ['observe'])
-            .'$filesystems = '.var_export($filesystems, true).';'.\pmssTestingJsonReportSource(<<<'PHP'
+            .'$filesystems = '.var_export($filesystems, true).';', <<<'PHP'
 $GLOBALS['events'] = [];
 $GLOBALS['report'] = ['rc' => 0, 'lines' => ['fixture report'], 'timed_out' => false];
 foreach (['', '-', '--help', '-a', "\0", "\0/dev/fixture0", "/dev/fi\0xture0",
@@ -46,7 +46,7 @@ foreach ($filesystems as $index => $filesystem) {
         $valid[] = [$first, pmssQuotaSnapshotFilesystemReport($path), $GLOBALS['events']];
     }
 }
-PHP, '[$refusals, $valid]', '$invalid = [];')));
+PHP, '[$refusals, $valid]', '$invalid = [];'));
     }
 
     public function testHeaderPathsAreCheckedBeforeFileOperationsAndKeepStreamOwnership(): void
@@ -59,7 +59,7 @@ PHP, '[$refusals, $valid]', '$invalid = [];')));
             }
         }
         // Exercise scripts/lib/quota/recovery.php without opening host paths.
-        $this->assertSame([array_fill(0, 12, [false, []]), $expected], $this->pmssRunInlinePhpJson(
+        $this->assertSame([array_fill(0, 12, [false, []]), $expected], $this->pmssRunObservationRowsFixture(
             $this->pmssObservationLibraryFixture('QuotaHeaderPathInputFixture', 'scripts/lib/quota/recovery.php', <<<'PHP'
 use function pmssTestingStreamLeaksClose;
 function is_file($path) { return observe(['is_file', $path], true, 'is_file'); }
@@ -71,7 +71,7 @@ function fclose($handle) { observe(['close'], null, 'close'); return \fclose($ha
 PHP
             .\pmssTestingMemoryStreamOpenSource('observe(["open", $path, $mode], null, "open");')
             , ['observe', 'operationObserve'])
-            .'$paths = '.var_export($paths, true).';'.\pmssTestingJsonReportSource(<<<'PHP'
+            .'$paths = '.var_export($paths, true).';', <<<'PHP'
 foreach (['user', 'group'] as $type) {
     foreach (['', "\0", "\0/fixture/aquota", "/fixture/aquota\0",
         "/fixture/aq\0uota", "/fixture/aquota\0suffix"] as $path) {
@@ -82,6 +82,6 @@ foreach (['user', 'group'] as $type) {
         $valid[] = [$result, $events, (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']])];
     }
 }
-PHP, '[$invalid, $valid]', '$invalid = $valid = [];')));
+PHP, '[$invalid, $valid]', '$invalid = $valid = [];'));
     }
 }

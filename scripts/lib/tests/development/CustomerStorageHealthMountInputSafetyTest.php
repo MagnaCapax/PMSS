@@ -2,18 +2,18 @@
 /** Verify customer-local RAID mount acquisition without host filesystem observations. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class CustomerStorageHealthMountInputSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testCorruptPathsCannotReachTheMountReader(): void
     {
-        $this->assertSame([true, true], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame([true, true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (\pmssTestingNulInsertions('/fixture/mounts') as $path) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', [$path]) === [null, []];
 }
-PHP, '[count($rows) > 0, !in_array(false, $rows, true)]')));
+PHP, '[count($rows) > 0, !in_array(false, $rows, true)]'));
     }
 
     public function testCorruptRowsInvalidateTheWholeTableWithoutConversionOrConsumption(): void
@@ -45,7 +45,7 @@ PHP, [], 'conversion fault', '[count($rows) > 0, !in_array(false, $rows, true), 
 
     public function testValidObservationsRetainFallbacksPathsAndFirstHomeSelection(): void
     {
-        $this->assertSame(array_fill(0, 20, true), $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 20, true), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $row = '/dev/md1 /home ext4 rw 0 0';
 $cases = [
     [[$row], false, 'md1', '/dev/md1'],
@@ -71,7 +71,7 @@ foreach ([false, null, true, 0, 1.5, 'table', [], [''], ['/dev/md1 /other ext4 r
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssStorageHealthHomeArrayResolve', ['/fixture/mounts'])
         === [null, [['read', '/fixture/mounts', FILE_IGNORE_NEW_LINES]]];
 }
-PHP)));
+PHP));
     }
 
     /** Intercept etc/skel/www/storageHealthRaid.php reads; load no operator RAID implementation. */

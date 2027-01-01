@@ -2,11 +2,11 @@
 /** Guard FireQOS UID/cap observation types in scripts/lib/network/fireqos.php without host I/O. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class NetworkFireqosObservationTypeSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testNonTextObservationsKeepFallbacksWithoutConversionOrConsumption(): void
     {
         $later = ['fixtur02' => ['uid' => 1002, 'cap' => null]];
@@ -27,13 +27,13 @@ PHP));
             $caps = $uid === null ? [] : ['fixtur01' => ['uid' => $uid, 'cap' => $cap]];
             $expected[] = [$caps + ['fixtur02' => ['uid' => 1002, 'cap' => null]], $this->events($uid !== null)];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([['1001', '25'], [" \t001001\r\n", " \t0025\r\n"], ['0', '1'],
     [(string) PHP_INT_MAX, (string) PHP_INT_MAX], ['1001', ''],
     ['1001', "25\0"], ['1001', (string) PHP_INT_MAX.'0'], ["1001\0", '25']] as [$uid, $cap]) {
     $rows[] = capsObserve($uid, $cap);
 }
-PHP)));
+PHP));
     }
 
     /** Pin command bytes, refusal order and the verified marker's owner/read bound. */

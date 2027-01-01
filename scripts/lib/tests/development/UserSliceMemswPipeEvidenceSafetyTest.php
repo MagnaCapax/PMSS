@@ -2,15 +2,15 @@
 /** Verify stdin and close evidence in scripts/lib/cgroup/userSliceMemsw.php without processes or sysfs writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/booleanFixture.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class UserSliceMemswPipeEvidenceSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testInvalidStdinIsNeverUsedAndTheOwnedChildIsReaped(): void
     {
         $this->assertSame([array_fill(0, 15, [false, true, ['open', 'terminate', 'reap'], false]), true],
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // Include a missing descriptor as well as closed streams and other resource types.
 foreach (array_merge(['missing'], array_keys($values)) as $case) {
     caseStart([], null);
@@ -22,14 +22,14 @@ foreach (array_merge(['missing'], array_keys($values)) as $case) {
 }
 // The rejected context remains caller-owned; it cannot be passed to fclose().
 PHP, '[$rows, is_resource($context)]', '$values = \\pmssTestingInvalidStreamValues($context, [null, false, true, 0, 1, -1, 0.0, 1.0, \'\', \'1\']);
-$rows = [];')));
+$rows = [];'));
     }
 
     public function testMissingStdinCleanupFaultsStillReapAndPreserveThrowablePrecedence(): void
     {
         // Even a termination fault must attempt reaping; the later fault keeps finally precedence.
         $this->assertSame(array_fill(0, 6, [null, true, ['open', 'terminate', 'reap'], false]),
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([['terminate'], ['reap'], ['terminate', 'reap']] as $stages) {
     foreach (caseKinds($stages) as $kind) {
         $GLOBALS['stage'] = 'stdin'; $GLOBALS['missing'] = true;
@@ -38,7 +38,7 @@ foreach ([['terminate'], ['reap'], ['terminate', 'reap']] as $stages) {
         resourcesClose();
     }
 }
-PHP)));
+PHP));
     }
 
     public function testOnlyNativeCloseSuccessCanCertifyAWrite(): void

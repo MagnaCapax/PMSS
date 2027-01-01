@@ -1,13 +1,13 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 
 class RuntimeDirectoryEntriesTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedPathsReturnScanFailure(): void
     {
         $directory = $this->pmssMakeTempDir('pmss-directory-entries-');
@@ -76,16 +76,14 @@ PHP));
             11 => 'back\\slash', 12 => '..suffix', 13 => 'z', 14 => "tab\tname"];
         $this->assertSame([[[], [['scan', '/fixture/directory']]], [[], [['scan', '/fixture/directory']]],
             [$children, [['scan', '/fixture/directory']]]],
-            $this->pmssRunInlinePhpJson($this->scanFixture().'$children = '.var_export($children, true).';'.<<<'PHP'
-echo json_encode([scanObserve([]), scanObserve(['.', '..']),
-    scanObserve([0 => '.', 1 => '..'] + $children)]);
-PHP));
+            $this->pmssRunObservationRowsFixture($this->scanFixture().'$children = '.var_export($children, true).';', '',
+                '[scanObserve([]), scanObserve([\'.\', \'..\']), scanObserve([0 => \'.\', 1 => \'..\'] + $children)]', ''));
     }
 
     public function testInvalidContainersAndPathsKeepScanFailureAndIoOrder(): void
     {
         $this->assertSame(array_merge(array_fill(0, 7, [false, [['scan', '/fixture/directory']]]),
-            array_fill(0, 15, [false, []])), $this->pmssRunInlinePhpJson($this->scanFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            array_fill(0, 15, [false, []])), $this->pmssRunObservationRowsFixture($this->scanFixture(), <<<'PHP'
 foreach ([false, null, true, 0, 1.0, 'entry', new \stdClass()] as $entries) $rows[] = scanObserve($entries);
 foreach (['', "\0", "\0/fixture", "/fixture\0", "/fix\0ture"] as $path) {
     foreach (\pmssTestingFaults('pending scan fault', true) as $pending) {
@@ -93,7 +91,7 @@ foreach (['', "\0", "\0/fixture", "/fixture\0", "/fix\0ture"] as $path) {
         $rows[] = scanObserve(['entry'], $path);
     }
 }
-PHP)));
+PHP));
     }
 
     /** A scan result may be an array, but objects and resources cannot stand in for directory entries. */
@@ -114,7 +112,7 @@ PHP
     {
         $scan = [['scan', '/fixture/directory']];
         $this->assertSame(array_fill(0, 2, [[null, true, $scan], [['entry'], $scan]]),
-            $this->pmssRunInlinePhpJson($this->scanFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->scanFixture(), <<<'PHP'
 foreach ([\RuntimeException::class, \Error::class] as $kind) {
     caseStart(['scan'], $kind);
     [$value, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\scanObserve', [['entry']]);
@@ -123,7 +121,7 @@ foreach ([\RuntimeException::class, \Error::class] as $kind) {
     $GLOBALS['faults'] = [];
     $rows[] = [$failed, scanObserve(['entry'])];
 }
-PHP)));
+PHP));
     }
 
     /** Intercept scripts/lib/runtime/filesystem.php scans; no directory or pathname is probed. */

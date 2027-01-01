@@ -3,13 +3,13 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/streamFixture.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/booleanFixture.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../runtime.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
 
 class RuntimeLockPathMetadataSafetyTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedObservedIdentitiesRefuseWithoutConvertingOrClosingCallerStreams(): void
     {
         $script = \pmssTestingJsonReportSource(<<<'PHP'
@@ -47,7 +47,7 @@ PHP, '[array_unique(array_map(\'json_encode\', $rows)), count($rows)]').'\\fclos
         $this->assertSame(array_merge(
             array_fill(0, 72, [null, false, true, ['safe', 'open', 'safe', 'fstat', 'close'], false]),
             array_fill(0, 72, [null, false, true, ['safe', 'open', 'safe', 'fstat', 'stat', 'close'], false])
-        ), $this->pmssRunInlinePhpJson($this->fixture().$this->pmssObservationRowsSource(<<<'PHP'
+        ), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $GLOBALS['opened'] = $GLOBALS['named'] = ['dev' => 1, 'ino' => 1];
 foreach (['fstat', 'stat'] as $phase) {
     foreach (\pmssTestingFaultPairs('metadata fault', 'pending path fault') as [$failure, $pending])
@@ -62,7 +62,7 @@ foreach (['fstat', 'stat'] as $phase) {
     }
 }
 \fclose($GLOBALS['stream']);
-PHP)));
+PHP));
     }
 
     public function testNativeIdentitiesPreserveSignedExtremesMismatchesAndSuppliedSnapshotPolicy(): void

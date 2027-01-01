@@ -1,14 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once dirname(__DIR__, 2).'/testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/runtime.php';
 
 /** Hostname file-boundary coverage for scripts/lib/runtime/filesystemHost.php. */
 class RuntimeHostnameInputSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testUnusablePathsReturnBeforeFileIo(): void
     {
         // Intercept the read boundary so even a rejected empty path cannot touch the host.
@@ -16,12 +16,12 @@ class RuntimeHostnameInputSafetyTest extends InputObservationTestCase
         foreach ([' fallback.example.test ', 'Node.Example.Test', '', ' fallback.example.test '] as $value) {
             $expected[] = [$value, ['/fixture/hostname']];
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson(
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture(
             $this->pmssObservationLibraryFixture('RuntimeHostnamePathFixture', 'scripts/lib/runtime/filesystemHost.php', <<<'PHP'
 function pmssFilesystemPathHasNulByte($path) { return strpos($path, "\0") !== false; }
 function file_get_contents($path) { return observe($path, $GLOBALS['contents']); }
 PHP
-            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            ), <<<'PHP'
 foreach (['', "\0", "\0/fixture/hostname", "/fixture/hostname\0", "/fixture/host\0name"] as $path) {
     foreach (['', ' fallback.example.test '] as $default) {
         $GLOBALS['contents'] = 'must not be read';
@@ -31,7 +31,7 @@ foreach (['', "\0", "\0/fixture/hostname", "/fixture/hostname\0", "/fixture/host
 foreach ([false, " Node.Example.Test\r\n", '', "node\0.example.test"] as $contents) {
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssHostnameRead', [' fallback.example.test ', '/fixture/hostname']);
 }
-PHP)));
+PHP));
     }
 
     public function testNulContentsUseTheUnmodifiedReadFailureDefault(): void

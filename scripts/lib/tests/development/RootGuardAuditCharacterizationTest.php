@@ -2,13 +2,13 @@
 /** Lock audit bytes, callback order and process-group signaling in scripts/lib/arrRootGuard.php. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/booleanFixture.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
 require_once dirname(__DIR__, 2).'/arrRootGuard.php';
 
 final class RootGuardAuditCharacterizationTest extends FunctionObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     private function fixtureScript(): string
     {
         // Rebind the global callback literal to the exported helper beside the signal shims.
@@ -30,7 +30,7 @@ PHP, [], ["'pmssRootGuardSignal'" => "__NAMESPACE__.'\\\\pmssRootGuardSignal'"])
             ['log', '###PMSS_ROOT_GUARD_ALERT action=observed_unknown_root_process pid=202 uid=0 exe=/fixture/unknown predicate=uid0'],
             ['signal', 203, 9],
             ['log', '###PMSS_ROOT_GUARD_ALERT action=kill_failed pid=203 uid=1046 app=Sonarr exe=/opt/Sonarr/app predicate=default_port'],
-        ]], $this->pmssRunInlinePhpJson($this->fixtureScript().<<<'PHP'
+        ]], $this->pmssRunObservationRowsFixture($this->fixtureScript(), <<<'PHP'
 $processes = [
     201 => ['app' => 'Radarr', 'uid' => 0, 'exe' => '/opt/Radarr/app', 'action' => 'kill', 'predicate' => 'uid0,default_port'],
     202 => ['app' => null, 'uid' => 0, 'exe' => '/fixture/unknown', 'action' => 'alert', 'predicate' => 'uid0'],
@@ -40,8 +40,7 @@ $count = pmssRootGuardAuditAndKill(static function ($message) { $GLOBALS['events
     '/fixture/proc', '/fixture/install', static function ($pid, $signal) {
         $GLOBALS['events'][] = ['signal', $pid, $signal]; return $pid === 201 ? 1 : 0;
     }, '/fixture/net');
-echo json_encode([$count, $events]);
-PHP));
+PHP, '[$count, $events]', ''));
     }
 
     public function testEmptyAuditIsSilentAndDefaultSignalRemainsGroupAware(): void
@@ -49,7 +48,7 @@ PHP));
         $this->assertSame([0, [['scan', ['/proc', '/opt', '/proc/net']]], 1, [
             ['scan', ['/proc', '/opt', '/proc/net']], ['pgid', 201], ['kill', -201, 9],
             ['log', '###PMSS_ROOT_GUARD_ALERT action=killed pid=201 uid=0 app=Radarr exe=/opt/Radarr/app predicate=uid0'],
-        ]], $this->pmssRunInlinePhpJson($this->fixtureScript().\pmssTestingJsonReportSource(<<<'PHP'
+        ]], $this->pmssRunObservationRowsFixture($this->fixtureScript(), <<<'PHP'
 $log = static function ($message) { $GLOBALS['events'][] = ['log', $message]; };
 $empty = pmssRootGuardAuditAndKill($log);
 $emptyEvents = $events;
@@ -57,7 +56,7 @@ $events = [];
 $processes = [201 => ['app' => 'Radarr', 'uid' => 0, 'exe' => '/opt/Radarr/app', 'action' => 'kill', 'predicate' => 'uid0']];
 $hasPgid = true; $pgid = 201; $result = true;
 $count = pmssRootGuardAuditAndKill($log);
-PHP, '[$empty, $emptyEvents, $count, $events]', '$processes = [];')));
+PHP, '[$empty, $emptyEvents, $count, $events]', '$processes = [];'));
     }
 
     /** Strict identity authorizes the negative PID; all other observations retain direct-PID signaling. */
@@ -84,7 +83,7 @@ PHP)));
     public function testSignalAndLoggerFaultsStopTheAuditAtTheOriginalBoundary(): void
     {
         $row = [true, [['scan', ['/fixture/proc', '/opt', '/fixture/net']], ['signal', 201, 9]]];
-        $this->assertSame([$row, $row], $this->pmssRunInlinePhpJson($this->fixtureScript().$this->pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame([$row, $row], $this->pmssRunObservationRowsFixture($this->fixtureScript(), <<<'PHP'
 $processes = [201 => ['app' => 'Radarr', 'uid' => 0, 'exe' => '/opt/Radarr/app', 'action' => 'kill', 'predicate' => 'uid0'],
     202 => ['app' => null, 'uid' => 0, 'exe' => '/fixture/unknown', 'action' => 'alert', 'predicate' => 'uid0']];
 foreach (['signal', 'log'] as $fault) {
@@ -99,6 +98,6 @@ foreach (['signal', 'log'] as $fault) {
             }, '/fixture/net');
     } catch (\Throwable $caught) { $rows[] = [$caught === $error, $events]; }
 }
-PHP)));
+PHP));
     }
 }
