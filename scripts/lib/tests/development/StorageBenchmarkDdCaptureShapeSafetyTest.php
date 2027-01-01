@@ -12,10 +12,10 @@ class StorageBenchmarkDdCaptureShapeSafetyTest extends InputObservationTestCase
     {
         $this->assertSame([true, true, true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $stream = fopen('php://memory', 'w+');
-$object = new class(new \Error('unexpected offset probe')) extends \PmssTestingOffsetTrap {
-    public function __toString(): string { throw new \Error('unexpected conversion'); }
-};
-$bad = [null, false, true, 0, 1, 0.5, INF, NAN, '', '0.5', [], $object, $stream];
+$bad = [null, false, true, 0, 1, 0.5, INF, NAN, '', '0.5', [],
+    new class(new \Error('unexpected offset probe')) extends \PmssTestingOffsetTrap {
+        public function __toString(): string { throw new \Error('unexpected conversion'); }
+    }, $stream];
 $cases = $bad;
 // Every field must be present and textual before even a valid peer may be decoded.
 foreach ([1, 2] as $field) {

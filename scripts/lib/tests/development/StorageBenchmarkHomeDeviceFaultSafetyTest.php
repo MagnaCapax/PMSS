@@ -44,14 +44,13 @@ class StorageBenchmarkHomeDeviceFaultSafetyTest extends FunctionObservationTestC
             foreach ([[false, 'raid0', false], [true, 'raid0', false], [true, 'linear', false],
                 [true, 'raid10', false], [true, 'raid10', '0002'], [true, 'raid0', '0']] as [$directory, $level, $degraded]) {
                 $entry = ['device' => '/dev/mapper/fixture', 'rota' => 0, 'size' => 1048576, 'mode' => 'home-device'];
-                $end = !$directory ? 'directory' : ($degraded === false ? 'exists' : 'degraded');
                 if ($directory && $level === 'raid10' && $degraded === false) {
                     $entry += ['ok' => false, 'error' => 'unable to read md array status'];
                 } else {
                     if ($directory) $entry['md'] = ['array_state' => 'clean', 'degraded' => (int) $degraded, 'level' => $level];
                     $entry['ok'] = true;
                 }
-                $expected[] = [$entry, $this->events($explicit, $end)];
+                $expected[] = [$entry, $this->events($explicit, !$directory ? 'directory' : ($degraded === false ? 'exists' : 'degraded'))];
             }
         }
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'

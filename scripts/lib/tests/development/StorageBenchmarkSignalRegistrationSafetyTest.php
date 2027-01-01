@@ -122,8 +122,8 @@ foreach (\pmssTestingFaultPairs('cleanup fault', 'retry fault', true) as [$clean
             $GLOBALS['faults'] = ['cleanup' => $retryFailure];
             [$retryResult, $retryCaught, $retryEvents] = operationCaptureObserve($GLOBALS['shutdown']);
             $GLOBALS['faults'] = [];
-            $after = operationCaptureObserve($GLOBALS['shutdown']);
-            $rows[] = [$result, $matches, $before, [$retryResult, $retryCaught === $retryFailure, $retryEvents], $after];
+            $rows[] = [$result, $matches, $before, [$retryResult, $retryCaught === $retryFailure, $retryEvents],
+                operationCaptureObserve($GLOBALS['shutdown'])];
         }
     }
 }

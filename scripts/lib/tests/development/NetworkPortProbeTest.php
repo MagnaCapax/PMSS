@@ -2,11 +2,12 @@
 /** Cover kernel bind probe extraction and allocator range policy with socket-free shims. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 
 final class NetworkPortProbeTest extends LibraryFixtureTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testBothAddressesAndAllocatorPolicyRemainIntactWithoutOpeningSockets(): void
     {
         $flags = STREAM_SERVER_BIND | STREAM_SERVER_LISTEN;
@@ -17,7 +18,7 @@ final class NetworkPortProbeTest extends LibraryFixtureTestCase
             [true, [$loopback, $close, $wildcard, $close]],
             [false, [$loopback]], [false, [$loopback, $close, $wildcard]],
         ], array_fill(0, 8, [false, []]), [[true, true, 8]]),
-            $this->pmssRunInlinePhpJson($this->pmssLibraryFixture('PortProbeFixture', 'scripts/lib/network/portProbe.php',
+            $this->pmssRunObservationRowsFixture($this->pmssLibraryFixture('PortProbeFixture', 'scripts/lib/network/portProbe.php',
                 'require_once '.var_export($this->pmssRepoPath('scripts/lib/portManager.php'), true).";\n".<<<'PHP'
 function stream_socket_server($address, &$errno, &$error, $flags) {
     $GLOBALS['trace'][] = [$address, $flags];
@@ -25,7 +26,7 @@ function stream_socket_server($address, &$errno, &$error, $flags) {
 }
 function fclose($stream) { $GLOBALS['trace'][] = ['close', 'fixture-stream']; return \fclose($stream); }
 PHP
-            , ['../portManager/selection.php']).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            , ['../portManager/selection.php']), <<<'PHP'
 foreach (['none', '127.0.0.1', '0.0.0.0'] as $fail) {
     $trace = []; $result = pmssNetworkPortBindIsAvailable(45678); $rows[] = [$result, $trace];
 }
@@ -37,7 +38,7 @@ foreach ([1024, 1999, 38001, 65535] as $port) {
 }
 $fail = 'none'; $trace = [];
 $rows[] = [pmssPortManagerPortIsAvailable(2000), pmssPortManagerPortIsAvailable(38000), count($trace)];
-PHP)));
+PHP));
     }
 
     /** Use live memory streams while intercepting bind results and close acknowledgements. */
@@ -61,7 +62,7 @@ PHP);
 
     public function testMalformedOrRetiredBindResultsStopBeforeCloseOrNextAddress(): void
     {
-        $this->assertSame(array_fill(0, 22, true), $this->pmssRunInlinePhpJson($this->safetyFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 22, true), $this->pmssRunObservationRowsFixture($this->safetyFixture(), <<<'PHP'
 $retired = \fopen('php://memory', 'w+'); \fclose($retired);
 foreach ([false, null, true, 0, 1, 1.0, '', 'fixture-stream', [], new \stdClass(), $retired] as $invalid) {
     foreach ([0, 1] as $position) {
@@ -74,12 +75,12 @@ foreach ([false, null, true, 0, 1, 1.0, '', 'fixture-stream', [], new \stdClass(
         if (is_resource($memory)) \fclose($memory);
     }
 }
-PHP)));
+PHP));
     }
 
     public function testOnlyNativeCloseSuccessAllowsTheProbeToContinue(): void
     {
-        $this->assertSame(array_fill(0, 24, true), $this->pmssRunInlinePhpJson($this->safetyFixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 24, true), $this->pmssRunObservationRowsFixture($this->safetyFixture(), <<<'PHP'
 foreach ([true, false, null, 0, 1, 0.0, 1.0, '', '1', [], new \stdClass()] as $evidence) {
     foreach ([0, 1] as $position) {
         $servers = [\fopen('php://memory', 'w+'), \fopen('php://memory', 'w+')];
@@ -96,6 +97,6 @@ foreach (\pmssTestingFaults('close fault') as $fault) {
     try { pmssNetworkPortBindIsAvailable(45678); $rows[] = false; }
     catch (\Throwable $caught) { $rows[] = $caught === $fault && count($binds) === 1 && $closes === ['stream']; }
 }
-PHP)));
+PHP));
     }
 }

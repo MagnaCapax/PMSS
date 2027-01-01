@@ -81,12 +81,12 @@ PHP));
             ['chmod', ['verify'], null, null,
                 ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'rmdir']],
         ];
-        $success = ['/fixture/pmss-temp-token', 'directory',
-            ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'verify']];
         $expected = [];
         foreach ($cases as [$phase, $later, $refusedNode, $faultNode, $events]) {
             foreach ([null, 'RuntimeException', 'Error'] as $kind) foreach ([0, 1] as $pending) {
-                $expected[] = [[null, true, $kind === null ? $refusedNode : $faultNode, $events], $success];
+                $expected[] = [[null, true, $kind === null ? $refusedNode : $faultNode, $events],
+                    ['/fixture/pmss-temp-token', 'directory',
+                        ['allocate', 'unlink', ['mkdir', 0700], 'link', ['chmod', 0700], 'verify']]];
             }
         }
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().
