@@ -30,19 +30,22 @@ only private memory streams reach native I/O. Runtime LOC and concepts deltas
 are zero; runtime behavior is unchanged. Devbox checks changed-file PHP syntax;
 test execution stays on the testing VM/CI.
 
-The 2026-12-31 DRY survey inventoried 5,839 tracked paths and compared 2,672
-PHP, shell, JavaScript, CSS, Lua and extensionless sources outside selected bundled
-and protected trees. Five-significant-line windows with normalized variables
-found 21 overlapping three-file groups, including dependency declarations and
-test expectations. Token and shorter-line comparisons with normalized literals
-also selected profile setup, traversal and process cleanup, without establishing
-interchangeable behavior. Process fixtures already share launch, pipe and release
-primitives; runtime cleanup retains distinct termination, close-retry and competing-fault policies.
-[ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md) still requires
-local complete-group preflight with older loaders. No safe, substantial extraction
-was established; the uncertainty stop applies. Runtime LOC and concepts deltas: 0;
-the DRY goal remains unmet. Only this record changed; diff/whitespace review
-applies, with test execution left to the testing VM/CI.
+The 2027-01-01 mode-4 resurvey inventoried 5,842 tracked paths and compared
+2,713 PHP, shell, JavaScript, Perl and customer-command candidates outside named
+bundled directories. Variable-normalized five-line windows found 16 three-file
+match sets; four-line windows also normalizing literals found 48. These are
+candidates, not evidence of equivalent behavior. Existing case-row, function,
+text-evidence and library fixture helpers are directly named by 144, 186, 131 and
+160 development test files respectively, exceeding the lane's 100-selected-test
+limit for shared-helper changes. Caller-only consolidation must preserve each
+parent's fixture methods. `RestartUserLogPathMatcherSafetyTest` also needs native
+`\json_encode` for reports: the shared report builder's unqualified call would
+reach its two-argument serialization shim. Panel preflights retain the delivery
+contract in [ADR 0322](adr/0322-panel-facade-legacy-loader-compatibility.md).
+No safe, substantial extraction was established; the uncertainty stop applies.
+Cumulative runtime LOC delta: 0; concepts delta: 0; the DRY goal remains unmet.
+Only this record changed; diff/whitespace review applies, with test execution
+left to the testing VM/CI. Protected and cooling-period files stay unchanged.
 
 Eight parser, logging, diagnostic and probe suites share the existing
 `ProcessFixture\operationFaultRows()` / `operationFaultArgumentRows()` helpers
