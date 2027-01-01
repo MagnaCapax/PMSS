@@ -6,6 +6,16 @@ Hermeticity & Determinism
 - Introduce `PMSS_TEST_MODE=1` toggle to disable jitter/sleeps and force temp paths for any long-running routines.
 - Ensure all tests use per-run temp directories; avoid cross-test state via env seeding.
 
+Stream Writer Boundary Verification
+- Run `RuntimeStreamWriteProbeSafetyTest` on the testing VM to verify type-probe
+  throwable identity before, between and after binary partial writes in both
+  delivered writers. Pending write/flush/close faults must remain unreachable;
+  surviving streams must accept a later write at the committed cursor.
+- Run `RuntimeStreamWriteEvidenceSafetyTest` to verify recovery after malformed
+  progress on surviving streams and fresh streams after retirement, preserving
+  refusal evidence, committed bytes and borrowed input ownership. Runtime LOC and
+  behavior concepts are unchanged; devbox verification checks PHP syntax only.
+
 Cleanup Fixture Consolidation
 - Before consolidating configured-fault assertions, characterize an earlier fault
   followed by a configured cleanup fault that is never reached. The comparison

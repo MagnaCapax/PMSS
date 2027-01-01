@@ -37,8 +37,12 @@ PHP
                 $events = [];
                 for ($step = 0; $step <= $offset; ++$step) $events[] = ['write', substr("a\0b", $step)];
                 if ($retire) $events[] = 'retire';
-                array_push($rows, ...array_fill(0, 3,
-                    [false, true, $events, !$retire, substr("a\0b", 0, $offset + 1), [99]]));
+                $bytes = substr("a\0b", 0, $offset + 1);
+                array_push($rows, ...array_fill(0, 3, [
+                    [false, true, $events, !$retire, $bytes, [99]],
+                    [true, true, [['write', "R\0"], ['write', "\0"]], true,
+                        ($retire ? '' : $bytes)."R\0", [99]],
+                ]));
             }
         }
         return $rows;
@@ -51,7 +55,7 @@ PHP
 $rows = [];
 foreach ($values as $value) foreach ([0, 1, 2] as $offset) foreach ([false, true] as $retire)
 foreach (\pmssTestingFaults('pending write boundary', true) as $pending) {
-    $handle = \pmssTestingMemoryStreamCreate();
+    $handle = \pmssTestingMemoryStreamCreate(); $recovery = null;
     $GLOBALS['faults'] = array_fill_keys(['write', 'flush', 'close'], $pending);
     $GLOBALS['results'] = array_merge(array_fill(0, $offset, 1), [$value, 99]);
     $GLOBALS['events'] = []; $GLOBALS['bytes'] = null;
@@ -60,8 +64,16 @@ foreach (\pmssTestingFaults('pending write boundary', true) as $pending) {
         [$result, $caught] = \pmssTestingOperationCapture($writer, [$handle, "a\0b"]);
         $open = is_resource($handle);
         if ($open) { \rewind($handle); $GLOBALS['bytes'] = \stream_get_contents($handle); }
-        $rows[] = [$result, $caught === null, $GLOBALS['events'], $open, $GLOBALS['bytes'], $GLOBALS['results']];
+        $before = [$result, $caught === null, $GLOBALS['events'], $open, $GLOBALS['bytes'], $GLOBALS['results']];
+        // Resume at the existing cursor, or use a fresh stream after retirement; cleanup faults stay armed.
+        $recovery = $open ? $handle : \pmssTestingMemoryStreamCreate();
+        $GLOBALS['events'] = []; $GLOBALS['results'] = [1, 1, 99];
+        $GLOBALS['badAt'] = 3;
+        [$again, $fault] = \pmssTestingOperationCapture($writer, [$recovery, "R\0"]);
+        \rewind($recovery); $bytes = \stream_get_contents($recovery);
+        $rows[] = [$before, [$again, $fault === null, $GLOBALS['events'], is_resource($recovery), $bytes, $GLOBALS['results']]];
     } finally {
+        \pmssTestingStreamLeaksClose([$recovery]);
         \pmssTestingStreamLeaksClose([$handle]);
     }
 }
