@@ -80,10 +80,8 @@ PHP));
             array_push($expected, ...array_fill(0, 6, [null, true, $events, null]));
         }
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
-$phases = ['segments', 'initial', 'create', 'recheck'];
-foreach ($phases as $index => $phase)
-foreach (\pmssTestingFaultPairs('directory observation fault', 'pending directory fault') as [$failure, $pending]) {
-    $faults = [$phase => $failure] + array_fill_keys(array_slice($phases, $index + 1), $pending);
+foreach (\pmssTestingPhaseFaults(['segments', 'initial', 'create', 'recheck'],
+    'directory observation fault', 'pending directory fault') as [$phase, $failure, $faults]) {
     $directoryReads = 0;
     $error = 'stale';
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssLogWriteDirectoryPrepare', ['/fixture/log', 0755, &$error]);

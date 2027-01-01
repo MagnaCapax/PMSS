@@ -15,6 +15,16 @@ function pmssTestingFaultPairs(string $first, ?string $second, bool $firstOption
     }
 }
 
+/** Visit an ordered phase list or one selected phase, arming pending faults only at later phases. */
+function pmssTestingPhaseFaults(array $phases, string $first, ?string $second, ?string $selectedPhase = null): \Generator
+{
+    foreach ($phases as $index => $phase) {
+        if ($selectedPhase !== null && $phase !== $selectedPhase) continue;
+        foreach (pmssTestingFaultPairs($first, $second) as [$failure, $pending])
+            yield [$phase, $failure, [$phase => $failure] + array_fill_keys(array_slice($phases, $index + 1), $pending)];
+    }
+}
+
 /** Caller imports caseFailures(); its resets and both fault families precede each scenario. */
 function pmssTestingProcessFailuresSource(string $cases, string $scenario): string
 {

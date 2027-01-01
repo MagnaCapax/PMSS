@@ -32,10 +32,8 @@ PHP
 warningsThrow();
 $GLOBALS['snapshot'] = ['mode' => 0100644, 'dev' => 1, 'ino' => 2];
 foreach ([[false, 'cache'], [false, 'lstat'], [false, 'open'], [true, 'open']] as [$supplied, $phase]) {
-    foreach (\pmssTestingFaultPairs('first acquisition', 'pending acquisition') as [$failure, $pending]) {
-        $later = array_slice(['cache', 'lstat', 'open', 'match', 'close'],
-            array_search($phase, ['cache', 'lstat', 'open', 'match', 'close'], true) + 1);
-        $GLOBALS['faults'] = [$phase => $failure] + array_fill_keys($later, $pending);
+    foreach (\pmssTestingPhaseFaults(['cache', 'lstat', 'open', 'match', 'close'],
+        'first acquisition', 'pending acquisition', $phase) as [, $failure, $GLOBALS['faults']]) {
         $GLOBALS['stream'] = null; $metadata = ['stale' => true];
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\__OPENER__',
             ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$metadata]);

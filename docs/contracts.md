@@ -3816,8 +3816,9 @@ only the accumulator uses the shared `$rows` name. Scenario inputs, failure deta
 assertions and shim publication from callbacks or functions remain caller-owned.
 `TextContainerEvidenceTestTrait::pmssAssertObservationEvidence()` shares execution
 and the empty-list assertion for ordinary evidence scenarios, preserving that envelope.
-Keyed process-failure fixtures share `testing/processFailureFixture.php` for the
-case/phase and `caseFailures()` traversal; repair/probe nesting stays caller-owned.
+Keyed process-failure fixtures share `testing/processFailureFixture.php` for
+case/phase traversal and `pmssTestingPhaseFaults()`'s ordered primary/pending maps.
+Phase selection, assertions, cleanup and repair/probe nesting stay caller-owned.
 Case exports reuse `CaseRowsTestCase::pmssObservationCasesSource()` before row initialization.
 Rollback, quota recovery, account-transfer, Docker configuration and service-dispatch
 fixtures also use this assembler for list and keyed reports. Child setup remains

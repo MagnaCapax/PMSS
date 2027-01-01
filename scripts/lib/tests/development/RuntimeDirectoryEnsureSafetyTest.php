@@ -116,12 +116,10 @@ PHP));
         $this->assertSame(array_merge(array_fill(0, 6, [null, true, [$probe]]),
             array_fill(0, 6, [null, true, [$probe, $mkdir]]), array_fill(0, 6, [null, true, [$probe, $mkdir, $probe]])),
             $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach (['probe1', 'mkdir', 'probe2'] as $index => $phase) {
-    foreach (\pmssTestingFaultPairs('first directory fault', 'pending directory fault') as [$failure, $pending]) {
-        $GLOBALS['faults'] = [$phase => $failure] + array_fill_keys(array_slice(['probe1', 'mkdir', 'probe2'], $index + 1), $pending);
-        [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\ensureObserve', [[false, true], false]);
-        $rows[] = [$result, $caught === $failure, $GLOBALS['events']];
-    }
+foreach (\pmssTestingPhaseFaults(['probe1', 'mkdir', 'probe2'],
+    'first directory fault', 'pending directory fault') as [$phase, $failure, $GLOBALS['faults']]) {
+    [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\ensureObserve', [[false, true], false]);
+    $rows[] = [$result, $caught === $failure, $GLOBALS['events']];
 }
 PHP)));
     }

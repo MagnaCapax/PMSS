@@ -96,12 +96,9 @@ PHP));
         }
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['read' => ['file', 'link'], 'lock' => ['link', 'exists', 'file']] as $kind => $phases) {
-    foreach ($phases as $index => $phase) {
-        foreach (\pmssTestingFaultPairs('first path fault', 'pending path fault') as [$failure, $pending]) {
-            $GLOBALS['faults'] = [$phase => $failure] + array_fill_keys(array_slice($phases, $index + 1), $pending);
-            [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pathObserve', [$kind]);
-            $rows[] = [$result, $caught === $failure, $GLOBALS['events']];
-        }
+    foreach (\pmssTestingPhaseFaults($phases, 'first path fault', 'pending path fault') as [$phase, $failure, $GLOBALS['faults']]) {
+        [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pathObserve', [$kind]);
+        $rows[] = [$result, $caught === $failure, $GLOBALS['events']];
     }
 }
 PHP));
