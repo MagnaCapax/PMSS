@@ -18,6 +18,17 @@ Cleanup Fixture Consolidation
   projection. Keep the existing assertions until that contract is characterized
   on the testing machine. The 2026-12-06 DRY audit made no extraction; runtime LOC
   and concepts deltas were both zero.
+- Characterize report emission followed by cleanup before consolidating JSON
+  fixture execution. `RuntimeLockPathMetadataSafetyTest` appends native `fclose()`
+  after its JSON report; `TextContainerEvidenceTestTrait::pmssRunObservationRowsFixture()`
+  has no post-report action. On the testing VM, establish payload bytes, child
+  exit status and stream ownership when cleanup succeeds or fails after emission;
+  preserve existing test names and fault-identity assertions before moving code.
+  The trait is directly named by 131 development files, beyond the automated
+  lane's 100-selected-test limit; shared changes need a separately reviewed path.
+  The 2027-01-01 whole-tree survey inventoried 4,001 source candidates and made
+  no extraction: cumulative runtime LOC delta 0; concepts delta 0. The DRY
+  objective remains unmet; caller-only boolean reports already share assembly.
 
 Update Flow Smoke
 - Add a dev-safe smoke script that runs `scripts/update.php --dry-run` with hermetic env and temp paths; assert JSON events and step ordering.
