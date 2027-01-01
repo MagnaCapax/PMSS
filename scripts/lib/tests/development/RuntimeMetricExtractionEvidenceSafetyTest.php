@@ -2,24 +2,24 @@
 /** Verify native extraction counts in runtime/ioping.php and runtime/systemdProperties.php without host probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/matcherFixture.php';
 
-final class RuntimeMetricExtractionEvidenceSafetyTest extends TextContainerTestCase
+final class RuntimeMetricExtractionEvidenceSafetyTest extends CaseRowsTestCase
 {
     use TextContainerEvidenceTestTrait;
     public function testMalformedCountsCannotPublishPopulatedOrMissingCaptures(): void
     {
-        $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
-foreach (['partial', 'empty', 'missing'] as $captureMode) {
+        $this->assertSame([], $this->pmssRunCaseRowsFixture($this->fixture(), ['partial', 'empty', 'missing'], <<<'PHP'
+    $captureMode = $case;
     foreach ([false, null, true, '1', 1.0, 0, -1, [], [1], '', INF, NAN] as $matchResult) {
         // Matching input leaves plausible captures behind even when the status refuses them.
         if ([pmssIopingSamplesMsFromOutput("time=125 us\ntime=2 ms"),
             pmssSystemdTimeSpanUsec('1s 500ms'),
             pmssSystemdCpuQuotaPercent(['CPUQuotaPerSecUSec' => '1s 500ms'])] !== [[], null, null]) $rows[] = $captureMode;
     }
-}
-PHP);
+PHP));
     }
 
     public function testCountContainersAreNeitherConvertedNorConsumed(): void

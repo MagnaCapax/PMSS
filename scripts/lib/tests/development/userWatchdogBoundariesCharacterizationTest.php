@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once dirname(__DIR__, 2).'/user/watchdog.php';
 
 /** Freeze watchdog records and dispatch order without starting account services. */
-class UserWatchdogBoundariesCharacterizationTest extends InputObservationTestCase
+class UserWatchdogBoundariesCharacterizationTest extends CaseRowsTestCase
 {
     public function testServiceSpecsKeepKeyOrderAndOptionalValueSemantics(): void
     {
@@ -68,7 +67,7 @@ class UserWatchdogBoundariesCharacterizationTest extends InputObservationTestCas
             [['demo' => false], '', ['backoff', ['build', 'fixture'], $gate, 'backoff', 'record']],
             [['demo' => false], '', ['backoff', ['build', 'fixture'], $gate]],
             [['demo' => false], "Start Demo for user: fixture\n", array_merge(['probe'], $start)],
-        ], $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('UserWatchdogDispatchFixture', 'scripts/lib/user/watchdog.php', <<<'PHP'
+        ], $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('UserWatchdogDispatchFixture', 'scripts/lib/user/watchdog.php', <<<'PHP'
 function pmssValidateUsername($name) { return $name === 'fixture'; }
 function pmssUserWatchdogProcessRunning($user, $service) { $GLOBALS['events'][] = 'probe'; return false; }
 function pmssUserWatchdogBackoffActive($user, $service) { $GLOBALS['events'][] = 'backoff'; return $GLOBALS['case']['backoff']; }
@@ -78,14 +77,14 @@ function pmssUserWatchdogCommandRun($command, $seconds, $user, $service) { $GLOB
 function pmssUserLog($user, $message) { $GLOBALS['events'][] = ['log', $user, $message]; }
 function pmssResolvePathFromEnv($key, $default) { return '/fixture-home'; }
 PHP
-        , ['operationObserve'], ['../testing/outputFixture.php'])
-            .\pmssTestingCaseRowsSource([[], ['running' => true], ['backoff' => true], ['allowed' => false], ['record' => false], ['empty' => true], ['discover' => true]], <<<'PHP'
+        , ['operationObserve'], ['../testing/outputFixture.php']),
+            [[], ['running' => true], ['backoff' => true], ['allowed' => false], ['record' => false], ['empty' => true], ['discover' => true]], <<<'PHP'
     $GLOBALS['case'] = $case + ['running' => false, 'backoff' => false, 'allowed' => true, 'record' => true, 'empty' => false];
     $command = static function ($user) { $GLOBALS['events'][] = ['build', $user]; return $GLOBALS['case']['empty'] ? '' : 'start'; };
     [[$states, $output], $events] = operationObserve(__NAMESPACE__.'\\pmssTestingStdoutCapture', [__NAMESPACE__.'\\pmssUserWatchdogEnsureServices',
         ['fixture', [[], pmssUserWatchdogServiceSpec('demo', $command, 'requested', 'Demo')],
             !empty($case['discover']) ? [] : ['demo' => $GLOBALS['case']['running']]]]);
     $rows[] = [$states, $output, $events];
-PHP)));
+PHP));
     }
 }

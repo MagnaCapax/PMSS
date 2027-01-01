@@ -2,31 +2,31 @@
 /** Verify ioping target refusal and valid command forwarding without host probes. */
 namespace PMSS\Tests;
 
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
-class IopingTargetInputSafetyTest extends InputObservationTestCase
+class IopingTargetInputSafetyTest extends CaseRowsTestCase
 {
     use TextContainerEvidenceTestTrait;
     public function testMalformedTargetsStopBeforeAcquisitionAcrossAllWrappers(): void
     {
         $this->assertSame(array_fill(0, 20, [[null, null, null], []]),
-            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
-foreach (['-', '--', '--help', '-W', '-c1000000', '--interval=0', "-\npath",
-    "\0/fixture", "/fixture\0", "/fix\0ture"] as $target) {
+            $this->pmssRunCaseRowsFixture($this->fixture(), ['-', '--', '--help', '-W', '-c1000000', '--interval=0', "-\npath",
+                "\0/fixture", "/fixture\0", "/fix\0ture"], <<<'PHP'
+    $target = $case;
     foreach ([false, true] as $keep) {
         $rows[] = operationObserve(static function () use ($target, $keep) {
             return [pmssIopingProbeOutput($target, $keep), pmssIopingAverageMs($target), pmssIopingMedianMs($target, $keep)];
         });
     }
-}
 PHP));
     }
 
     public function testMissingAndBlankTargetsStillReturnUnavailableWithoutCapture(): void
     {
         $this->assertSame(array_fill(0, 4, [null, [['lookup', 'ioping']]]),
-            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
-foreach ([null, '', ' ', "\t\n"] as $target) $rows[] = operationObserve(__NAMESPACE__.'\\pmssIopingProbeOutput', [$target]);
+            $this->pmssRunCaseRowsFixture($this->fixture(), [null, '', ' ', "\t\n"], <<<'PHP'
+    $rows[] = operationObserve(__NAMESPACE__.'\\pmssIopingProbeOutput', [$case]);
 PHP));
     }
 
@@ -94,10 +94,9 @@ PHP, '[$result, array_column($events, 0)]', ''));
                 }
             }
         }
-        $this->assertSame($expected, $this->pmssRunObservationRowsFixture(
-            $this->fixture().'$targets = '.var_export($targets, true).';', <<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationCasesFixture($this->fixture(), $targets, <<<'PHP'
 foreach ([false, true] as $GLOBALS['flock'])
-foreach ($targets as $target) {
+foreach ($cases as $target) {
     foreach ([false, true] as $keep) $rows[] = operationObserve(__NAMESPACE__.'\\pmssIopingProbeOutput', [$target, $keep]);
 }
 PHP));

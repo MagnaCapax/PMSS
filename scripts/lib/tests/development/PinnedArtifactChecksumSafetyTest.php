@@ -1,12 +1,11 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once dirname(__DIR__, 2).'/update/apps/remoteBinary/artifact.php';
 
 /** Exercise checksum acquisition without downloads or installation. */
-class PinnedArtifactChecksumSafetyTest extends InputObservationTestCase
+class PinnedArtifactChecksumSafetyTest extends CaseRowsTestCase
 {
     public function testRegularLinksAndEmptyFilesKeepTheirChecksums(): void
     {
@@ -43,7 +42,7 @@ class PinnedArtifactChecksumSafetyTest extends InputObservationTestCase
                 in_array('open', $expected, true) && $case !== 'open-throw' ? ['rbn'] : []]));
         }
         // Exercise the shared inode matcher with injected fstat failures.
-        $this->assertSame($rows, $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('PinnedArtifactChecksumFixture',
+        $this->assertSame($rows, $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('PinnedArtifactChecksumFixture',
             'scripts/lib/runtime/filesystem.php', <<<'PHP'
 function stat($path) {
     $stat = \pmssTestingFileMetadataSnapshot(['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7],
@@ -71,12 +70,11 @@ function hash_update_stream($hash, $handle) {
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 PHP
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
-            ['caseFailures', 'observe', 'releaseThenObserve'], ['filesystemStream.php', '../update/apps/remoteBinary/artifact.php'])
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            ['caseFailures', 'observe', 'releaseThenObserve'], ['filesystemStream.php', '../update/apps/remoteBinary/artifact.php']), $cases, <<<'PHP'
     foreach (caseFailures($case) as $failure) {
         [$checksum, $caught, $live] = pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssPinnedRemoteChecksum', $GLOBALS['handles'], ['/fixture/artifact']);
         $rows[] = [$checksum, $caught === $failure, $live, $GLOBALS['events'], $GLOBALS['modes']];
     }
-PHP)));
+PHP));
     }
 }
