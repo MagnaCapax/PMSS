@@ -85,9 +85,6 @@ function pmssLockFileHandleMatchesPath(...$args) { return true; }
 function chmod(...$args) { return true; }
 function flock(...$args) { return true; }
 function fopen(...$args) { return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate(); }
-function retire($handle) {
-    \rewind($handle); $GLOBALS['bytes'] = \stream_get_contents($handle); \fclose($handle);
-}
 function fflush($handle) {
     \ftell($handle);
     if ($GLOBALS['retire']) retire($handle);

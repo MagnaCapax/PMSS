@@ -111,7 +111,7 @@ PHP));
     /** Stub pathname work and process state; only private memory streams reach native I/O. */
     private function fixture(): string
     {
-        return $this->snapshotFixtureSource('RuntimeSnapshotCompletionFixture', ['caseStart', 'caseKinds', 'observe', 'releaseThenObserve'], <<<'PHP'
+        return $this->snapshotFixtureSource('RuntimeSnapshotCompletionFixture', ['caseStart', 'caseKinds', 'observe'], <<<'PHP'
 function function_exists($name) { return $name === 'flock' ? !($GLOBALS['unlocked'] ?? false) : \function_exists($name); }
 function pmssLockFileHandleMatchesPath(...$args) { return true; }
 function chmod(...$args) { return array_key_exists('mode', $GLOBALS['statuses']) ? $GLOBALS['statuses']['mode'] : true; }
@@ -119,9 +119,8 @@ function flock(...$args) { return array_key_exists('lock', $GLOBALS['statuses'])
 function fopen(...$args) { return observe('open', $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate()); }
 function fflush($handle) { return observe('flush', array_key_exists('flush', $GLOBALS['statuses']) ? $GLOBALS['statuses']['flush'] : true); }
 function fclose($handle) {
-    \rewind($handle);
-    $GLOBALS['bytes'] = \stream_get_contents($handle);
-    return releaseThenObserve('close', $handle, array_key_exists('close', $GLOBALS['statuses']) ? $GLOBALS['statuses']['close'] : true);
+    retire($handle);
+    return observe('close', array_key_exists('close', $GLOBALS['statuses']) ? $GLOBALS['statuses']['close'] : true);
 }
 function snapshotObserve($status = 0, $closeEarly = false, $statuses = [], $faults = [], $expectedFaults = null) {
     caseStart([], null);

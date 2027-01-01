@@ -99,18 +99,14 @@ PHP));
     /** Intercept host state and pathname work; the callback writes only to a private memory stream. */
     private function fixture(): string
     {
-        return $this->snapshotFixtureSource('SnapshotResultFixture', ['caseStart', 'observe', 'releaseThenObserve'],
+        return $this->snapshotFixtureSource('SnapshotResultFixture', ['caseStart', 'observe'],
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
 function pmssLockFileHandleMatchesPath(...$args) { return true; }
 function chmod(...$args) { return true; }
 function flock(...$args) { return true; }
 function fopen(...$args) { return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate(); }
 function fflush($handle) { return observe('flush', $GLOBALS['flushed']); }
-function fclose($handle) {
-    \rewind($handle);
-    $GLOBALS['bytes'] = \stream_get_contents($handle);
-    return releaseThenObserve('close', $handle, $GLOBALS['closed']);
-}
+function fclose($handle) { retire($handle); return observe('close', $GLOBALS['closed']); }
 function snapshotObserve($status, $closeEarly, $flushed, $closed, $failure = null, $pending = null) {
     caseStart([], null);
     $GLOBALS['mask'] = 0027; $GLOBALS['bytes'] = '';

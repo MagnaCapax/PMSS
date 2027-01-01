@@ -113,10 +113,7 @@ function chmod(...$args) { return stage('mode'); }
 // Native probes expose accidental stale-descriptor use despite the intercepted lock and flush.
 function flock($handle, $mode) { \ftell($handle); return stage('lock'); }
 function fflush($handle) { \ftell($handle); return stage('flush'); }
-function fclose($handle) {
-    \rewind($handle); $GLOBALS['bytes'] = \stream_get_contents($handle); \fclose($handle);
-    return stage('close');
-}
+function fclose($handle) { retire($handle); return stage('close'); }
 function snapshotObserve($retire = null, $unlocked = false, $failure = null, $opened = 'stream', $status = 0, $closeEarly = false, $pending = []) {
     caseStart([], null);
     $GLOBALS['mask'] = 0027; $GLOBALS['bytes'] = ''; $GLOBALS['retire'] = $retire; $GLOBALS['unlocked'] = $unlocked;

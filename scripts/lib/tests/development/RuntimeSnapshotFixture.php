@@ -18,6 +18,10 @@ function pmssResolvePathFromEnv(...$args) { return '/fixture/snapshot.log'; }
 function pmssPathSegmentsAreSafe(...$args) { return true; }
 function pmssLockFilePathIsSafe(...$args) { return true; }
 function pmssDirEnsureExists(...$args) { return true; }
+// Capture bytes and retire natively before the caller records or faults its close boundary.
+function retire($handle) {
+    \rewind($handle); $GLOBALS['bytes'] = \stream_get_contents($handle); \fclose($handle);
+}
 // Stay in the child namespace so callback closure still reaches the caller's intercepted fclose.
 function snapshotCapture($status, $closeEarly, string $bytes, $failure = null) {
     [$result, $caught, $live] = \pmssTestingStreamOperationCapture(__NAMESPACE__.'\\pmssRunSnapshotLogTask', $GLOBALS['handles'],

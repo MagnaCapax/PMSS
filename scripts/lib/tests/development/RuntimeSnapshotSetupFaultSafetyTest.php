@@ -67,17 +67,14 @@ PHP));
     /** Reuse host-state and callback stubs; setup faults leave the acquired memory stream live for cleanup. */
     private function fixture(): string
     {
-        return $this->snapshotFixtureSource('SnapshotSetupFaultFixture', ['caseStart', 'observe', 'releaseThenObserve'], <<<'PHP'
+        return $this->snapshotFixtureSource('SnapshotSetupFaultFixture', ['caseStart', 'observe'], <<<'PHP'
 function function_exists($name) { return $name === 'flock' ? !$GLOBALS['unlocked'] : \function_exists($name); }
 function fopen(...$args) { return observe('open', $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate()); }
 function pmssLockFileHandleMatchesPath(...$args) { return observe('match', $GLOBALS['matched']); }
 function chmod(...$args) { return observe('mode', true); }
 function flock($handle, $mode) { \ftell($handle); return observe('lock', true); }
 function fflush($handle) { \ftell($handle); return observe('flush', true); }
-function fclose($handle) {
-    \rewind($handle); $GLOBALS['bytes'] = \stream_get_contents($handle);
-    return releaseThenObserve('close', $handle, $GLOBALS['closed']);
-}
+function fclose($handle) { retire($handle); return observe('close', $GLOBALS['closed']); }
 function snapshotObserve($unlocked = false, $faults = [], $closed = true, $matched = true, $expected = null) {
     caseStart([], null);
     $GLOBALS['mask'] = 0027; $GLOBALS['bytes'] = ''; $GLOBALS['unlocked'] = $unlocked;
