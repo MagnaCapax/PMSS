@@ -87,7 +87,7 @@ foreach (responses() as $response) foreach ([false, true] as $advance) {
         $sequence->current();
         if ($advance) $sequence->next();
         // Capture without resetting the trace: retain the already-published prefix.
-        try { $sequence->throw($failure); $caught = null; } catch (\Throwable $caught) {}
+        [, $caught] = \pmssTestingOperationCapture([$sequence, 'throw'], [$failure]);
         $valid = $caught === $failure && !$sequence->valid()
             && $GLOBALS['events'] === expected($advance ? ['first', 'second'] : ['first']) && $valid;
     }
@@ -106,10 +106,9 @@ foreach (responses() as $response) foreach ($names as $index => $stop) {
         foreach (\pmssTestingFaults('producer fault') as $failure) {
             $GLOBALS['events'] = []; $GLOBALS['faults'] = [$phase.':'.$stop => $failure];
             $sequence = sequence(); $seen = [];
-            try {
+            [, $caught] = \pmssTestingOperationCapture(static function () use ($sequence, &$seen) {
                 foreach ($sequence as $name => $result) $seen[$name] = $result;
-                $caught = null;
-            } catch (\Throwable $caught) {}
+            });
             $prefix = array_slice($names, 0, $index);
             $events = expected($prefix); $events[] = ['run', $stop];
             if ($phase === 'append') $events[] = ['append', $stop];

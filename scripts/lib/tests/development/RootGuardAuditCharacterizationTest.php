@@ -19,7 +19,7 @@ function function_exists($name) { return $GLOBALS['hasPgid']; }
 function posix_getpgid($pid) { $GLOBALS['events'][] = ['pgid', $pid]; return $GLOBALS['pgid']; }
 function posix_kill($pid, $signal) { $GLOBALS['events'][] = ['kill', $pid, $signal]; return $GLOBALS['result']; }
 $events = [];
-PHP, [], ["'pmssRootGuardSignal'" => "__NAMESPACE__.'\\\\pmssRootGuardSignal'"]);
+PHP, ['operationCaptureObserve'], ["'pmssRootGuardSignal'" => "__NAMESPACE__.'\\\\pmssRootGuardSignal'"]);
     }
 
     public function testAuditBytesCountsAndInjectedSignalOrder(): void
@@ -87,16 +87,15 @@ PHP)));
 $processes = [201 => ['app' => 'Radarr', 'uid' => 0, 'exe' => '/opt/Radarr/app', 'action' => 'kill', 'predicate' => 'uid0'],
     202 => ['app' => null, 'uid' => 0, 'exe' => '/fixture/unknown', 'action' => 'alert', 'predicate' => 'uid0']];
 foreach (['signal', 'log'] as $fault) {
-    $events = [];
     $error = new \RuntimeException($fault);
-    try {
-        pmssRootGuardAuditAndKill(static function ($message) use ($error) { throw $error; },
+    [, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssRootGuardAuditAndKill',
+        [static function ($message) use ($error) { throw $error; },
             '/fixture/proc', '/opt', static function ($pid, $signal) use ($fault, $error) {
                 $GLOBALS['events'][] = ['signal', $pid, $signal];
                 if ($fault === 'signal') throw $error;
                 return true;
-            }, '/fixture/net');
-    } catch (\Throwable $caught) { $rows[] = [$caught === $error, $events]; }
+            }, '/fixture/net']);
+    $rows[] = [$caught === $error, $events];
 }
 PHP));
     }

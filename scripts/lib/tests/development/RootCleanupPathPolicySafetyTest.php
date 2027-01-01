@@ -105,8 +105,8 @@ PHP
             , ['observe', 'operationObserve'])
             .'$GLOBALS["resolved"] = '.var_export($resolved, true).';'
             .'$GLOBALS["regular"] = '.var_export($regular, true).'; $GLOBALS["events"] = [];'.$setup
-            .'try { $result = '.$operation.'('.var_export($path, true).'); }'
-            .'catch (\\Throwable $fault) { if ($fault !== ($GLOBALS["fault"] ?? null)) throw $fault; $result = "fault"; }'
+            .'[$result, $fault] = pmssTestingOperationCapture(__NAMESPACE__."\\\\'.$operation.'", ['.var_export($path, true).']);'
+            .'if ($fault !== null) { if ($fault !== ($GLOBALS["fault"] ?? null)) throw $fault; $result = "fault"; }'
             .'echo json_encode([$result, $GLOBALS["events"]]);');
     }
 }

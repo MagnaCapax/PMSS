@@ -961,6 +961,9 @@ Result/throwable fixtures call the global `pmssTestingOperationCapture()` from
 `scripts/lib/testing/filesystem.php`; it returns the result and original throwable
 without closing resources. Its optional argument array retains explicit references.
 Select single-operation callables and arguments directly; keep callbacks for multi-operation observations.
+Suspended-generator and process-retirement captures preserve the existing trace;
+fresh audit calls use `ProcessFixture\operationCaptureObserve()` to reset it.
+Keep unexpected-fault rethrow policies in the caller when projecting a sentinel.
 Ordered export batches use `pmssTestingFunctionExports()` with caller-owned name
 selection and substitutions. Its optional strict flag applies to every export;
 single-function fixtures retain `pmssTestingFunctionExport()`.

@@ -126,12 +126,11 @@ PHP
     $laterKind = $case[6] ?? 'RuntimeException';
     $pending = array_fill_keys($case[5] ?? [], new $laterKind('pending boundary fault'));
     $events = []; $statuses = $ticks = 0;
-    $process = \fopen('php://memory', 'w+'); $result = $caught = null;
-    try {
-        if ($operation === 'leader') $result = pmssCommandProcessGroupLeaderPid($process);
-        elseif ($operation === 'timeout') $result = pmssCommandTimeoutTerminate($process, 1);
-        else pmssCommandSignalChildOrGroup($process, 41001, $operation === 'term' ? 15 : 9);
-    } catch (\Throwable $error) { $caught = $error; }
+    $process = \fopen('php://memory', 'w+');
+    [$function, $arguments] = $operation === 'leader' ? ['pmssCommandProcessGroupLeaderPid', [$process]]
+        : ($operation === 'timeout' ? ['pmssCommandTimeoutTerminate', [$process, 1]]
+            : ['pmssCommandSignalChildOrGroup', [$process, 41001, $operation === 'term' ? 15 : 9]]);
+    [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\'.$function, $arguments);
     $rows[] = [$result, $events, \is_resource($process), $caught === $failure];
     if (\is_resource($process)) \fclose($process);
 PHP);

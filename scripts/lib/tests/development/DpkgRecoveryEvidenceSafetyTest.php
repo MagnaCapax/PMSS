@@ -88,8 +88,8 @@ function runStep($description, $command) { return observe(['step', $description,
 PHP
             , ['observe'])
             .'$GLOBALS["events"] = []; $GLOBALS["output"] = ["iUR fixtur01"];'.$setup
-            .'try { $result = '.($recover ? 'pmssCompletePendingDpkg' : 'pmssDpkgReinstallRequiredPackages').'(); }'
-            .'catch (\\Throwable $fault) { if ($fault !== ($GLOBALS["fault"] ?? null)) throw $fault; $result = "fault"; }'
+            .'[$result, $fault] = pmssTestingOperationCapture(__NAMESPACE__."\\\\'.($recover ? 'pmssCompletePendingDpkg' : 'pmssDpkgReinstallRequiredPackages').'");'
+            .'if ($fault !== null) { if ($fault !== ($GLOBALS["fault"] ?? null)) throw $fault; $result = "fault"; }'
             .'echo json_encode([$result, $GLOBALS["events"]]);');
     }
 }
