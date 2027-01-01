@@ -2,6 +2,7 @@ adduser						install
 adwaita-icon-theme				install
 alsa-topology-conf				install
 alsa-ucm-conf					install
+amd64-microcode					install
 apparmor					install
 apt						install
 apt-listchanges					install
@@ -172,6 +173,7 @@ initramfs-tools					install
 initramfs-tools-core				install
 installation-report				install
 intel-media-va-driver:amd64			install
+intel-microcode					install
 intltool					install
 iotop						install
 iprange	install

@@ -1,5 +1,6 @@
 adduser						install
 adwaita-icon-theme				install
+amd64-microcode					install
 anacron						install
 apache2-utils					install
 apparmor					install
@@ -166,6 +167,7 @@ initramfs-tools					install
 initramfs-tools-core				install
 installation-report				install
 intel-media-va-driver:amd64			install
+intel-microcode					install
 intltool					install
 iotop						install
 iprange	install

@@ -57,6 +57,29 @@ class DpkgBaselineSelectionTest extends TestCase
         }
     }
 
+    public function testEveryShippedBaselineSelectsAndKeepsCpuMicrocode(): void
+    {
+        // Both CPU vendors' microcode packages are part of every release's package set (ADR 0042), so each shipped
+        // baseline selects them and the sanitiser keeps them whatever display hardware the host has.
+        $paths = glob(dirname(__DIR__, 2).'/update/dpkg/selections-debian*.txt') ?: [];
+        $this->assertTrue($paths !== [], 'Expected shipped dpkg baselines');
+        $missing = [];
+        foreach ($paths as $path) {
+            $version = (int) preg_replace('/\D+/', '', basename($path));
+            $lines = file($path, FILE_IGNORE_NEW_LINES) ?: [];
+            foreach (['0x8086', '0x1002', 'none'] as $display) {
+                $present = static function (string $vendor) use ($display): bool { return $vendor === $display; };
+                $plan = \pmssDpkgSelectionsSanitise($lines, $version, ...array_merge(self::pmssMakeCallbacks([true]), [$present]));
+                foreach (['amd64-microcode', 'intel-microcode'] as $package) {
+                    if (!in_array($package."\tinstall", $plan['sanitised'], true)) {
+                        $missing[] = basename($path).' '.$package.' (display '.$display.')';
+                    }
+                }
+            }
+        }
+        $this->assertSame([], $missing);
+    }
+
     public function testFutureMissingBaselineUsesLatestValidatedFallback(): void
     {
         [$path, $logs] = $this->pmssArrayLoggerCapture(function (callable $logger): string {

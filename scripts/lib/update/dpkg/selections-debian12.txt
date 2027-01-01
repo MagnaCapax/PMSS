@@ -3,6 +3,7 @@ adduser	install
 adwaita-icon-theme	install
 alsa-topology-conf	install
 alsa-ucm-conf	install
+amd64-microcode	install
 apache2-utils	install
 apparmor	install
 apt	install
@@ -205,6 +206,7 @@ initramfs-tools	install
 initramfs-tools-core	install
 installation-report	install
 intel-media-va-driver:amd64	install
+intel-microcode	install
 intel-opencl-icd:amd64	install
 intltool	install
 inxi	install
