@@ -3351,3 +3351,19 @@ These observations did not establish a safe, substantial net-negative arc within
 delta 0; concepts delta 0; no behavior lock added; the objective remains unmet.
 Only this review record changes. Whitespace/diff review applies; no PHP, shell or
 symbols changed, and test execution remains on the testing VM/CI.
+
+A further mode-3 devbox review compared the tracked runtime size ranking with
+older diagnostics, iostat, statistics, lifecycle and media-stack owners beyond
+the supplied candidates. Diagnostic acquisition already has one recursive spec
+collector; file nodes retain raw bytes while command nodes apply format-specific
+exit and decoding policies. Iostat already shares latest-report selection across
+disk and CPU projections. Boot relaunch records preserve pending app selections
+after subsequent snapshots overwrite their original states; a completed decision
+remains latched for that boot. These are retained behavior boundaries, not
+additional interchangeable implementations established by this review.
+No safe, substantial net-negative arc was established within 20 files/2,000
+changed lines. The uncertainty stop applies: cumulative runtime LOC delta 0;
+concepts delta 0; no behavior lock added; the simplification objective remains
+unmet. Only this review record changes. Whitespace/diff review applies; no PHP,
+shell or symbols changed. Tests remain on the testing VM/CI; cooling-period and
+protected harness files remain unchanged.
