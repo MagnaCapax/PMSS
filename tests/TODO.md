@@ -16,6 +16,13 @@ Stream Writer Boundary Verification
   refusal evidence, committed bytes and borrowed input ownership. Runtime LOC and
   behavior concepts are unchanged; devbox verification checks PHP syntax only.
 
+Pinned Artifact Boundary Verification
+- Run `PinnedArtifactChecksumSafetyTest` and `PinnedVersionMarkerSafetyTest` on
+  the testing VM. Their acquisition cases now arm later exceptions and errors,
+  checking unreachable boundaries, reached close-fault precedence, exact throwable
+  identity, stream cleanup and a fresh successful read after every case. Runtime
+  LOC and behavior concepts are unchanged; devbox verification checks PHP syntax.
+
 Cleanup Fixture Consolidation
 - Before consolidating configured-fault assertions, characterize an earlier fault
   followed by a configured cleanup fault that is never reached. The comparison
