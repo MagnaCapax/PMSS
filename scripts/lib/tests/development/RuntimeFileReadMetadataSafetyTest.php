@@ -16,11 +16,10 @@ class RuntimeFileReadMetadataSafetyTest extends CaseRowsTestCase
             true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), '4', <<<'PHP'
     foreach (array_merge(['missing', null, false, true, -1, PHP_INT_MIN, 0.0, 4.0, 1.5,
         INF, -INF, NAN, '', '0', '4', '-1', 'size', 17, PHP_INT_MAX], $containers) as $size) {
-        foreach ([null, 'RuntimeException', 'Error'] as $pending) {
+        foreach (\pmssTestingFaults('pending read', true) as $pending) {
             foreach ([true, false, 'RuntimeException', 'Error'] as $close) {
                 $failure = is_string($close) ? new $close('cleanup fault') : null;
-                $GLOBALS['faults'] = ['read' => $pending === null ? null : new $pending('pending read'),
-                    'close' => $failure];
+                $GLOBALS['faults'] = ['read' => $pending, 'close' => $failure];
                 $failed = readObserve($size, 16, is_bool($close) ? $close : true, 'data', null, $failure);
                 $GLOBALS['faults'] = [];
                 $rows[] = [$failed, readObserve(4)];
@@ -108,7 +107,8 @@ PHP));
     private function fixture(): string
     {
         return $this->pmssInputObservationFixture('RuntimeReadMetadataFixture', 'scripts/lib/runtime/filesystemRead.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).';'.<<<'PHP'
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime/filesystem.php'), true).';'
+            .'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function clearstatcache($clear, $path) {}
 function lstat($path) { return ['mode' => 0100600, 'nlink' => 1]; }
 function pmssRegularFileOpenVerified($path, $entry, &$opened) {

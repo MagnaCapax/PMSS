@@ -72,12 +72,11 @@ PHP));
         $this->assertSame([], $this->pmssRunObservationCasesFixture($this->fixture(), $cases, <<<'PHP'
 foreach ([false, true] as $inherited) foreach ($cases as [$path, $evidence, $refusedTrace])
 foreach (array_merge(['directory', 'open'], $inherited ? [] : ['wrap', 'descriptor']) as $phase)
-foreach (['RuntimeException', 'Error'] as $kind) {
+foreach (caseKinds([$phase => 'pending launch boundary']) as $kind) {
     // A directory fault is pending only when raw path validation skips the probe entirely.
     if ($phase === 'directory' && $refusedTrace !== []) continue;
-    $pending = new $kind('pending launch boundary');
+    $pending = $GLOBALS['faults'][$phase];
     $GLOBALS['directory'] = $evidence;
-    $GLOBALS['faults'] = [$phase => $pending];
     [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\captureObserve', [$path, $inherited]);
     $failure = ['rc' => 17, 'stdout' => '', 'stderr' => 'unsafe proc_open cwd',
         'timed_out' => false, 'launch_failed' => true, 'pipe_failed' => false];
@@ -124,6 +123,6 @@ function captureObserve($cwd, $inherited) {
 $GLOBALS['directory'] = true;
 // Suppressed warnings must fail the fixture too, rather than hide an invalid observation.
 PHP
-            , ['observe', 'operationObserve', 'operationFaultRows']);
+            , ['observe', 'operationObserve', 'operationFaultRows', 'caseKinds']);
     }
 }

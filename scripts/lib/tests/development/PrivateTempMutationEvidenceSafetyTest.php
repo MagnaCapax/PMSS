@@ -92,9 +92,8 @@ PHP));
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().
             \pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$phase, $later] = $case;
-    foreach ([null, 'RuntimeException', 'Error'] as $kind) foreach (['RuntimeException', 'Error'] as $pendingKind) {
-        $GLOBALS['faults'] = array_fill_keys($later, new $pendingKind('pending mutation'));
-        $failure = $kind === null ? null : new $kind('mutation fault');
+    foreach (\pmssTestingFaults('mutation fault', true) as $failure) foreach (\pmssTestingFaults('pending mutation') as $pending) {
+        $GLOBALS['faults'] = array_fill_keys($later, $pending);
         if ($failure !== null) $GLOBALS['faults'][$phase] = $failure;
         $GLOBALS['phase'] = $phase; $GLOBALS['value'] = false; $GLOBALS['node'] = 'file';
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssCreatePrivateTempDir', ['pmss-temp-']);
@@ -111,7 +110,7 @@ PHP
     private function fixture(): string
     {
         return $this->pmssObservationFunctionsFixture('PrivateTempMutationFixture', ['pmssPrivateTempPrefixIsSafe', 'pmssCreatePrivateTempDir'],
-            <<<'PHP'
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function pmssCreatePrivateTempFile($prefix) { return observe('allocate', '/fixture/pmss-temp-token'); }
 function unlink($path) {
     $result = observe('unlink', $GLOBALS['phase'] === 'unlink' ? $GLOBALS['value'] : true);

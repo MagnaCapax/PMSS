@@ -57,11 +57,9 @@ PHP, ['$operations']));
         $expected[2][0] = null;
         foreach ($expected as $index => $row) $expected[$index] = [$row, self::SUCCESSES[$index]];
         $this->assertSame(array_merge(...array_fill(0, 18, $expected)), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
-foreach (['RuntimeException', 'Error'] as $kind) {
-    foreach ([null, 'RuntimeException', 'Error'] as $cacheKind) foreach ([null, 'RuntimeException', 'Error'] as $sizeKind) {
-        $pendingFaults = ['close' => new $kind('close fault'),
-            'cache' => $cacheKind === null ? null : new $cacheKind('cache fault'),
-            'size' => $sizeKind === null ? null : new $sizeKind('size fault')];
+foreach (\pmssTestingFaults('close fault') as $failure) {
+    foreach (\pmssTestingFaults('cache fault', true) as $cache) foreach (\pmssTestingFaults('size fault', true) as $size) {
+        $pendingFaults = ['close' => $failure, 'cache' => $cache, 'size' => $size];
         $GLOBALS['closeResult'] = true;
         foreach ($operations as $operation) {
             $GLOBALS['faults'] = $pendingFaults;
@@ -87,11 +85,10 @@ PHP));
             }
         }
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
-foreach (['cache', 'size'] as $phase) foreach (['RuntimeException', 'Error'] as $kind) {
-    foreach ($phase === 'cache' ? [null, 'RuntimeException', 'Error'] : [null] as $pending) {
+foreach (['cache', 'size'] as $phase) {
+    foreach (\pmssTestingFaultPairs('final metadata fault', $phase === 'cache' ? 'pending size fault' : null) as [$failure, $pending]) {
         $GLOBALS['closeResult'] = true;
-        $GLOBALS['faults'] = ['size' => $pending === null ? null : new $pending('pending size fault')];
-        $GLOBALS['faults'][$phase] = $failure = new $kind('final metadata fault');
+        $GLOBALS['faults'] = [$phase => $failure] + ['size' => $pending];
         [$result, $caught, $events] = operationCaptureObserve(...$operations[2]);
         $before = [$result, $caught === $failure, $events, is_resource($GLOBALS['handle'])];
         $GLOBALS['faults'] = [];
@@ -105,7 +102,8 @@ PHP));
     /** Intercept all three modules' filesystem boundaries; only private memory streams open. */
     private function fixture(): string
     {
-        return $this->pmssInputObservationFixture('StreamCloseEvidenceFixture', 'scripts/lib/storageBenchmark/file.php', <<<'PHP'
+        return $this->pmssInputObservationFixture('StreamCloseEvidenceFixture', 'scripts/lib/storageBenchmark/file.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function is_link($path) { return false; }
 function is_file($path) { return true; }
 function pmssUserFilePathIsSafe($path) { return true; }

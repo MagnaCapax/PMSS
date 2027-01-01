@@ -50,10 +50,9 @@ PHP
         return <<<'PHP'
 $rows = [];
 foreach ($values as $value) foreach ([0, 1, 2] as $offset) foreach ([false, true] as $retire)
-foreach ([null, 'RuntimeException', 'Error'] as $pending) {
+foreach (\pmssTestingFaults('pending write boundary', true) as $pending) {
     $handle = \pmssTestingMemoryStreamCreate();
-    $GLOBALS['faults'] = array_fill_keys(['write', 'flush', 'close'],
-        $pending === null ? null : new $pending('pending write boundary'));
+    $GLOBALS['faults'] = array_fill_keys(['write', 'flush', 'close'], $pending);
     $GLOBALS['results'] = array_merge(array_fill(0, $offset, 1), [$value, 99]);
     $GLOBALS['events'] = []; $GLOBALS['bytes'] = null;
     $GLOBALS['badAt'] = $offset + 1; $GLOBALS['retire'] = $retire;
@@ -75,7 +74,8 @@ PHP;
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
             $this->assertSame($expected, $this->pmssRunInlinePhpJson(
                 $this->pmssInputObservationFixture('StreamWriteEvidenceFixture', $prefix === 'pmss'
-                    ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', <<<'PHP'
+                    ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php',
+                    'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function fwrite($handle, $payload) {
     $GLOBALS['events'][] = ['write', $payload];
     if (count($GLOBALS['events']) > $GLOBALS['badAt']) fault('write');

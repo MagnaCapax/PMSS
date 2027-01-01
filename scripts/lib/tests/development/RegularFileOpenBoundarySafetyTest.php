@@ -19,7 +19,7 @@ $failures = [];
 try {
     // Stat lookup accepts no stream; only the opener can transfer the final live-stream control.
     foreach ([['lstat', false], ['open', false], ['open', true]] as [$boundary, $supplied]) {
-        foreach ($values as $index => $candidate) foreach ([null, 'RuntimeException', 'Error'] as $pending) {
+        foreach ($values as $index => $candidate) foreach (\pmssTestingFaults('pending acquisition fault', true) as $pending) {
             $accepted = $boundary === 'open' && $candidate === $stream;
             if ($accepted && $pending !== null) continue;
             $snapshot = ['mode' => 0100600, 'dev' => 7, 'ino' => 19];
@@ -27,7 +27,7 @@ try {
             $GLOBALS['openResult'] = $boundary === 'open' ? $candidate : $stream;
             // Refusal must stop before any later probe or cleanup can replace it with a fault.
             $later = $boundary === 'lstat' ? ['open', 'fstat', 'close'] : ['fstat', 'close'];
-            $GLOBALS['faults'] = array_fill_keys($later, $pending === null ? null : new $pending('pending acquisition fault'));
+            $GLOBALS['faults'] = array_fill_keys($later, $pending);
             $metadata = ['stale' => true];
             [$result, $caught, $events] = operationCaptureObserve($opener, ['/fixture/state', $supplied ? $snapshot : null, &$metadata]);
             $expectedEvents = $supplied ? [] : [['cache', true, '/fixture/state'], ['lstat', '/fixture/state']];
@@ -100,7 +100,8 @@ PHP), $prefix.' acquisition faults');
     private function fixture(string $prefix): string
     {
         return $this->pmssInputObservationFixture('RegularFileOpenBoundaryFixture', $prefix === 'pmss'
-            ? 'scripts/lib/runtime/filesystem.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', <<<'PHP'
+            ? 'scripts/lib/runtime/filesystem.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 $GLOBALS['openResult'] = false;
 function clearstatcache($clear, $path) { observe(['cache', $clear, $path], null, 'cache'); }
 function lstat($path) { return observe(['lstat', $path], $GLOBALS['snapshot'], 'lstat'); }

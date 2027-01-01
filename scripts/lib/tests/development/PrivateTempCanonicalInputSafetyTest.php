@@ -21,9 +21,7 @@ class PrivateTempCanonicalInputSafetyTest extends CaseRowsTestCase
         $expected = [];
         foreach ($cases as $case) array_push($expected, ...array_fill(0, 10, $case[2]));
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixtureScript(), $cases, <<<'PHP'
-    foreach (['RuntimeException', 'Error'] as $type) {
-        $GLOBALS['faults'] = [];
-        foreach ($case[1] as $phase) $GLOBALS['faults'][$phase] = new $type('unreachable path fault');
+    foreach (caseKinds(array_fill_keys($case[1], 'unreachable path fault')) as $type) {
         foreach ([null, false, '', "\0", "/fixture/\0token"] as $value) $rows[] = runCase($case[0], $value);
     }
 PHP));
@@ -132,6 +130,6 @@ function runCase($mode, $canonical) {
         static function ($description, $command) { return observe(['run', $description, $command], 0, 'run'); }]];
     return operationObserve(__NAMESPACE__.'\\'.$function, $arguments);
 }
-PHP);
+PHP, ['observe', 'operationObserve', 'caseKinds']);
     }
 }

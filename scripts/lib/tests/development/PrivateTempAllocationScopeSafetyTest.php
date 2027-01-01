@@ -26,11 +26,8 @@ PHP));
             '/fixture/../pmss-temp-token', 'pmss-temp-token', '/fixture/other-token', '/fixture'];
         $this->assertSame(array_fill(0, count($paths) * 4, [null, $this->baseEvents()]),
             $this->pmssRunObservationCasesFixture($this->fixture(), $paths, <<<'PHP'
-foreach (['file', 'directory'] as $kind) foreach (['RuntimeException', 'Error'] as $type) {
-    $GLOBALS['faults'] = [];
-    foreach (['link', 'candidate-real', 'file', 'cleanup-check', 'unlink', 'mkdir', 'chmod', 'rmdir', 'log'] as $phase) {
-        $GLOBALS['faults'][$phase] = new $type('unreachable candidate fault');
-    }
+foreach (['file', 'directory'] as $kind) foreach (caseKinds(array_fill_keys(
+    ['link', 'candidate-real', 'file', 'cleanup-check', 'unlink', 'mkdir', 'chmod', 'rmdir', 'log'], 'unreachable candidate fault')) as $type) {
     foreach ($cases as $path) $rows[] = allocationObserve($kind, $path, '/fixture/pmss-temp-token');
 }
 PHP));
@@ -109,6 +106,6 @@ function allocationObserve($kind, $allocated, $canonical) {
         ? 'pmssCreatePrivateTempFile' : 'pmssCreatePrivateTempDir'), ['pmss-temp-']);
 }
 PHP
-        );
+        , ['observe', 'operationObserve', 'caseKinds']);
     }
 }

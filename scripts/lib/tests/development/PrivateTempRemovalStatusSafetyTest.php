@@ -76,9 +76,7 @@ PHP));
             $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $GLOBALS['canonical'] = null;
 $GLOBALS['available'] = false;
-foreach (['RuntimeException', 'Error'] as $type) {
-    $GLOBALS['faults'] = ['log' => new $type('unreachable logger fault'),
-        'execute' => new $type('unreachable executor fault')];
+foreach (caseKinds(['log' => 'unreachable logger fault', 'execute' => 'unreachable executor fault']) as $type) {
     foreach (['custom', 'default'] as $mode) $rows[] = removalObserve(0, $mode);
 }
 PHP));
@@ -141,6 +139,6 @@ function removalObserve($status, $mode = 'custom') {
 $GLOBALS['canonical'] = '/fixture/pmss-temp-token';
 $GLOBALS['available'] = true;
 \PMSS\Testing\ProcessFixture\warningsThrow();
-PHP, ['operationFaultRows', 'observe', 'operationObserve']);
+PHP, ['operationFaultRows', 'observe', 'operationObserve', 'caseKinds']);
     }
 }
