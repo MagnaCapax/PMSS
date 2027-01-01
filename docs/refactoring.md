@@ -1,5 +1,20 @@
 # Refactoring Guidelines
 
+The next 2027-01-01 mode-3 devbox survey ranked tracked operator PHP sizes
+and reviewed reporting, network, provisioning and counter acquisition beyond
+the recent-file candidates. Storage tables already share section traversal and
+cell projection. Diagnostic files retain raw bytes, while command formats have
+distinct exit-code, fallback and decoding contracts. Quota normalization preserves
+unchanged lines; aggregate usage replaces selected columns only after successful
+filesystem reports, and deadline capture discards expired output. Resource billing
+requires complete IO operations, while telemetry retains partial observations.
+No safe, substantial net-negative restructuring was established within 20 files
+and 2,000 changed lines. The uncertainty stop applies: cumulative runtime LOC
+delta 0; concepts delta 0; no behavior lock added; the objective remains unmet.
+Only this review record changes; whitespace/diff review applies. Test execution
+stays on the testing VM/CI; cooling-period files and the protected harness remain
+unchanged.
+
 Fifteen observation suites reuse the existing evidence runner at 31 report sites, preserving scenarios, assertions, JSON flags and test names.
 Runtime LOC/behavior concepts: 0; test LOC: -3; local execution envelopes: -31. Devbox checks PHP syntax; suites stay on the testing VM/CI.
 
