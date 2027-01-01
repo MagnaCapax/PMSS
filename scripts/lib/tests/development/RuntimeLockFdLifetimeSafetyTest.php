@@ -35,17 +35,21 @@ final class RuntimeLockFdLifetimeSafetyTest extends InputObservationTestCase
             $events = array_slice(self::EVENTS, 0, $stop);
             $events[] = 'close';
             // A thrown observation never reaches publication; ordinary refusal clears the old export.
-            $expected[] = [$type === null ? false : '41', '', false, true, $events];
+            array_push($expected, ...array_fill(0, 3, [
+                [$type === null ? false : '41', '', false, true, $events],
+                ['3,9', 'exec 3>&- 9>&-; ', true, true, self::EVENTS],
+            ]));
         }
-        $this->assertSame($expected, $this->observe(range(1, count(self::EVENTS)), $types));
+        $this->assertSame($expected, $this->observe(range(1, count(self::EVENTS)), $types, true));
     }
 
     /** Load scripts/lib/runtime/lockDescriptors.php beside intercepted lifetime observations. */
-    private function observe(array $stops, array $types): array
+    private function observe(array $stops, array $types, bool $recovery = false): array
     {
         return $this->pmssRunObservationRowsFixture($this->pmssObservationFixture('LockFdLifetimeFixture', 'scripts/lib/runtime/lockDescriptors.php', <<<'PHP'
 function probe($phase, $result) {
     $GLOBALS['events'][] = $phase;
+    fault(count($GLOBALS['events']));
     if (count($GLOBALS['events']) === $GLOBALS['stop']) {
         \pmssTestingMemoryStreamClose($GLOBALS['stream'], $GLOBALS['events'], $GLOBALS['failure'], true, 'close');
     }
@@ -64,21 +68,31 @@ function stat($path) {
     return probe($entry, ['dev' => 7, 'ino' => $entry === '4' ? 20 : 19]);
 }
 PHP
-            , ['warningsThrow'], ['filesystemStream.php'])
+            , ['warningsThrow', 'fault'], ['filesystemStream.php'])
             .'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
-            .'[$stops, $types] = '.var_export([$stops, $types], true).';', <<<'PHP'
-foreach ($stops as $stop) foreach ($types as $type) {
-    $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate('state');
-    $GLOBALS['events'] = [];
-    $GLOBALS['failure'] = $type === null ? null : new $type('observation failure');
+            .'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'
+            .'[$stops, $types, $recovery, $probeCount] = '.var_export([$stops, $types, $recovery, count(self::EVENTS)], true).';', <<<'PHP'
+foreach ($stops as $initialStop) foreach ($types as $type)
+foreach ($recovery ? \pmssTestingFaults('pending descriptor fault', true) : [null] as $pending) {
+    $observations = [];
     putenv('PMSS_UPDATE_LOCK_FDS=41');
-    try {
-        [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLockHandleExportChildCloseFds', [$GLOBALS['stream']]);
-        $rows[] = [getenv('PMSS_UPDATE_LOCK_FDS'), $caught === null ? pmssLockChildClosePrefix() : '',
-            is_resource($GLOBALS['stream']), $caught === $GLOBALS['failure'], $GLOBALS['events']];
-    } finally {
-        \pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
+    foreach ($recovery ? [[$initialStop, $type], [0, null]] : [[$initialStop, $type]] as [$stop, $kind]) {
+        $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate('state');
+        \fseek($GLOBALS['stream'], 2);
+        $GLOBALS['events'] = [];
+        $GLOBALS['failure'] = $kind === null ? null : new $kind('observation failure');
+        // Positional keys distinguish repeated fd names; retirement adds one close event.
+        $GLOBALS['faults'] = $stop === 0 ? [] : array_fill_keys(range($stop + 1, $probeCount + 1), $pending);
+        try {
+            [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssLockHandleExportChildCloseFds', [$GLOBALS['stream']]);
+            $observations[] = [getenv('PMSS_UPDATE_LOCK_FDS'), $caught === null ? pmssLockChildClosePrefix() : '',
+                is_resource($GLOBALS['stream']) && \ftell($GLOBALS['stream']) === 2,
+                $caught === $GLOBALS['failure'], $GLOBALS['events']];
+        } finally {
+            \pmssTestingStreamLeaksClose([$GLOBALS['stream']]);
+        }
     }
+    $rows[] = $recovery ? $observations : $observations[0];
 }
 PHP);
     }

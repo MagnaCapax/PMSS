@@ -11,14 +11,22 @@ class RuntimeLockFdMetadataSafetyTest extends CaseRowsTestCase
 
     public function testMalformedHandleMetadataClearsStaleClosuresBeforeScanning(): void
     {
-        $this->assertSame(array_fill(0, 3 * $this->snapshotCount(), [false, '', ['directory', 'handle'], true]),
+        $this->assertSame(array_fill(0, 3 * $this->snapshotCount(),
+            [[false, '', ['directory', 'handle'], true], self::RECOVERED]),
             $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
-foreach (invalidSnapshots() as $GLOBALS['handleStat'])
+$GLOBALS['entries'] = ['9', '5', '3', '03'];
+$GLOBALS['candidateStat'] = ['dev' => 7, 'ino' => 20];
+foreach (invalidSnapshots() as $invalid)
 foreach (\pmssTestingFaults('pending probe fault', true) as $pending) {
+    $GLOBALS['handleStat'] = $invalid;
     $GLOBALS['faults'] = array_fill_keys(['scan', '9', '5', '3', '03'], $pending);
     // A failed observation must remove an earlier export rather than preserve stale closures.
     putenv('PMSS_UPDATE_LOCK_FDS=41');
-    $rows[] = closureObserve();
+    $failed = closureObserve();
+    // Retry on the same borrowed stream without reseeding the export.
+    $GLOBALS['faults'] = [];
+    $GLOBALS['handleStat'] = ['dev' => 7, 'ino' => 19];
+    $rows[] = [$failed, closureObserve()];
 }
 \fclose($GLOBALS['stream']);
 PHP));
@@ -30,8 +38,8 @@ PHP));
         $phases = ['directory', 'handle', 'scan', '9', '5', '3', '03'];
         $expected = [];
         foreach ($phases as $index => $phase) {
-            array_push($expected, ...array_fill(0, 6, [null, true,
-                array_slice($phases, 0, $index + 1), '41', true]));
+            array_push($expected, ...array_fill(0, 6, [[null, true,
+                array_slice($phases, 0, $index + 1), '41', true], self::RECOVERED]));
         }
         $this->assertSame($expected, $this->pmssRunObservationCasesFixture($this->fixture(), $phases, <<<'PHP'
 $GLOBALS['handleStat'] = ['dev' => 7, 'ino' => 19];
@@ -43,7 +51,10 @@ try {
         $GLOBALS['faults'] = [$phase => $failure] + array_fill_keys(array_slice($cases, $index + 1), $pending);
         putenv('PMSS_UPDATE_LOCK_FDS=41');
         [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\\pmssLockHandleExportChildCloseFds', [$GLOBALS['stream']]);
-        $rows[] = [$result, $caught === $failure, $events, getenv('PMSS_UPDATE_LOCK_FDS'), is_resource($GLOBALS['stream'])];
+        $failed = [$result, $caught === $failure, $events, getenv('PMSS_UPDATE_LOCK_FDS'),
+            is_resource($GLOBALS['stream']) && \ftell($GLOBALS['stream']) === 2];
+        $GLOBALS['faults'] = [];
+        $rows[] = [$failed, closureObserve()];
     }
 } finally {
     \fclose($GLOBALS['stream']);
@@ -54,15 +65,19 @@ PHP));
     public function testMalformedDescriptorsCannotSelectClosuresOrHideLaterMatches(): void
     {
         $this->assertSame(array_merge(...array_fill(0, $this->snapshotCount(), [
-            [false, '', ['directory', 'handle', 'scan', '5'], true],
-            ['3', 'exec 3>&-; ', ['directory', 'handle', 'scan', '5', '3'], true],
+            [[false, '', ['directory', 'handle', 'scan', '5'], true], self::RECOVERED],
+            [['3', 'exec 3>&-; ', ['directory', 'handle', 'scan', '5', '3'], true], self::RECOVERED],
         ])), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 // Test both an entirely unusable list and continuation to a later verified descriptor.
-foreach (invalidSnapshots() as $GLOBALS['candidateStat']) foreach ([false, true] as $keepMatch) {
+foreach (invalidSnapshots() as $invalid) foreach ([false, true] as $keepMatch) {
     $GLOBALS['handleStat'] = ['dev' => 7, 'ino' => 19];
+    $GLOBALS['candidateStat'] = $invalid;
     $GLOBALS['entries'] = $keepMatch ? ['5', '3'] : ['5'];
     putenv('PMSS_UPDATE_LOCK_FDS=41');
-    $rows[] = closureObserve();
+    $failed = closureObserve();
+    $GLOBALS['candidateStat'] = ['dev' => 7, 'ino' => 20];
+    $GLOBALS['entries'] = ['9', '5', '3', '03'];
+    $rows[] = [$failed, closureObserve()];
 }
 \fclose($GLOBALS['stream']);
 PHP));
@@ -87,6 +102,8 @@ PHP));
     /** Scalar/container cases are shared; the child adds live resources and conversion traps. */
     private const INVALID_VALUES = [null, false, true, '', '0', '7', '19', '7suffix', "7\0", 0.0, 7.0, INF, NAN, [], [7]];
 
+    private const RECOVERED = ['3,9', 'exec 3>&- 9>&-; ', ['directory', 'handle', 'scan', '9', '5', '3', '03'], true];
+
     /** Include failed snapshots, missing fields, and each invalid value in either identity field. */
     private function snapshotCount(): int { return 5 + 2 * (count(self::INVALID_VALUES) + 3); }
 
@@ -97,12 +114,13 @@ PHP));
             'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.
             'require '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';'
             .'$GLOBALS["invalidValues"] = '.var_export(self::INVALID_VALUES, true).';'.<<<'PHP'
-$GLOBALS['stream'] = \pmssTestingMemoryStreamCreate();
+$GLOBALS['stream'] = \pmssTestingMemoryStreamCreate('state');
+\fseek($GLOBALS['stream'], 2);
 // Keep environment projection, trace and caller ownership in one observation.
 function closureObserve() {
     [, $events] = operationObserve(__NAMESPACE__.'\\pmssLockHandleExportChildCloseFds', [$GLOBALS['stream']]);
     return [getenv('PMSS_UPDATE_LOCK_FDS'), pmssLockChildClosePrefix(),
-        $events, is_resource($GLOBALS['stream'])];
+        $events, is_resource($GLOBALS['stream']) && \ftell($GLOBALS['stream']) === 2];
 }
 function invalidSnapshots() {
     $snapshots = [false, null, [], ['dev' => 7], ['ino' => 19]];

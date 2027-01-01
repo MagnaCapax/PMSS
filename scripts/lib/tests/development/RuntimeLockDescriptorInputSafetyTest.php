@@ -9,18 +9,28 @@ final class RuntimeLockDescriptorInputSafetyTest extends CaseRowsTestCase
     public function testMalformedDirectoryEvidenceClearsExportsWithoutScanning(): void
     {
         $values = [null, false, 0, 1, -1, 0.0, 1.0, '', '0', '1', [], [1]];
-        $this->assertSame(array_fill(0, 3 * (count($values) + 2), [false, ['directory'], true]),
+        $this->assertSame(array_fill(0, 3 * (count($values) + 2), [[false, ['directory'], true],
+            ['3,9', ['directory', 'handle', 'scan', '9', '03', '3'], true]]),
             $this->pmssRunObservationCasesFixture($this->fixture(), $values, <<<'PHP'
-$handle = \pmssTestingMemoryStreamCreate();
+$handle = \pmssTestingMemoryStreamCreate('state');
+\fseek($handle, 2);
+$GLOBALS['entries'] = ['9', '03', '3'];
 try {
-    foreach (array_merge($cases, [new \stdClass(), $handle]) as $GLOBALS['directory'])
+    foreach (array_merge($cases, [new \stdClass(), $handle]) as $value)
     foreach (\pmssTestingFaults('pending probe fault', true) as $pending) {
+        $GLOBALS['directory'] = $value;
         // Refused directory evidence must clear the old export before any later observation.
         $GLOBALS['faults'] = array_fill_keys(['handle', 'scan', '3'], $pending);
         $GLOBALS['events'] = [];
         putenv('PMSS_UPDATE_LOCK_FDS=41');
         pmssLockHandleExportChildCloseFds($handle);
-        $rows[] = [\getenv('PMSS_UPDATE_LOCK_FDS'), $GLOBALS['events'], is_resource($handle)];
+        $failed = [\getenv('PMSS_UPDATE_LOCK_FDS'), $GLOBALS['events'], is_resource($handle) && \ftell($handle) === 2];
+        // A subsequent successful scan must replace the cleared export using the same stream.
+        $GLOBALS['directory'] = true;
+        $GLOBALS['faults'] = $GLOBALS['events'] = [];
+        pmssLockHandleExportChildCloseFds($handle);
+        $rows[] = [$failed, [\getenv('PMSS_UPDATE_LOCK_FDS'), $GLOBALS['events'],
+            is_resource($handle) && \ftell($handle) === 2]];
     }
 } finally {
     \fclose($handle);
