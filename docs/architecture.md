@@ -46,6 +46,13 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- Verified regular-file acquisition suites require a fresh successful transfer
+  after unusable boundary results, early probe faults, rejected metadata and
+  cleanup faults in both independently delivered filesystem copies. Early
+  acquisition faults also arm later probes and cleanup with pending exceptions
+  and errors; exact throwable identity, metadata and caller-stream ownership
+  remain observable. Runtime LOC and concepts deltas are 0; behavior is unchanged
+  (ADR 0167). Devbox checks changed-file PHP syntax; tests stay on the testing VM/CI.
 - The 2027-01-01 mode-3 devbox survey ranked operator libraries, cron/util
   entrypoints and customer-panel sources beyond the recent-file candidates.
   Reviewed CLI resource parsing, rTorrent template repairs, MOTD collection,

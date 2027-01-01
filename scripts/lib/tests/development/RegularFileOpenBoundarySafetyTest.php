@@ -35,6 +35,16 @@ try {
             if ($accepted) $expectedEvents[] = 'fstat';
             if ($result !== ($accepted ? $stream : false) || $metadata !== ($accepted ? $snapshot : null)
                 || $caught !== null || $events !== $expectedEvents) $failures[] = [$boundary, $supplied, $index, $pending];
+            // Reuse the untouched caller stream to prove recovery after each unusable observation.
+            $GLOBALS['faults'] = []; $GLOBALS['openResult'] = $stream;
+            $snapshot = ['mode' => 0100600, 'dev' => 7, 'ino' => 19];
+            $metadata = ['stale' => true];
+            [$result, $caught, $events] = operationCaptureObserve($opener,
+                ['/fixture/state', $supplied ? $snapshot : null, &$metadata]);
+            $recoveryEvents = $supplied ? [] : [['cache', true, '/fixture/state'], ['lstat', '/fixture/state']];
+            $recoveryEvents[] = ['open', '/fixture/state', 'rbn']; $recoveryEvents[] = 'fstat';
+            if ($result !== $stream || $metadata !== $snapshot || $caught !== null || $events !== $recoveryEvents
+                || !is_resource($stream) || \ftell($stream) !== 0) $failures[] = ['recovery', $boundary, $supplied, $index, $pending];
         }
     }
     // Neither malformed observations nor successful transfers consume or close caller-owned inputs.
@@ -56,22 +66,32 @@ PHP), $prefix.' acquisition results');
             foreach ([false, true] as $supplied) {
                 // Supplied snapshots bypass cache/stat lookup but still require a nonblocking open.
                 if ($supplied && $phase !== 'open') continue;
-                foreach (['RuntimeException', 'Error'] as $kind) {
-                    $cases[] = [$phase, $supplied, $kind];
-                    $expected[] = [null, null, true, $supplied ? [$steps[2]] : array_slice($steps, 0, $index + 1)];
+                foreach (['RuntimeException', 'Error'] as $kind) foreach ([null, 'RuntimeException', 'Error'] as $pending) {
+                    $cases[] = [$phase, $supplied, $kind, $pending];
+                    $expected[] = [null, null, true, $supplied ? [$steps[2]] : array_slice($steps, 0, $index + 1), true, 0];
+                    $expected[] = [true, ['mode' => 0100600, 'dev' => 7, 'ino' => 19], true,
+                        array_merge($supplied ? [$steps[2]] : $steps, ['fstat']), true, 0];
                 }
             }
         }
         foreach (['pmss', 'pmssSupportLocal'] as $prefix) {
             $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture($prefix), $cases, <<<'PHP'
-    [$phase, $supplied, $kind] = $case;
+    [$phase, $supplied, $kind, $pending] = $case;
     $GLOBALS['snapshot'] = ['mode' => 0100600, 'dev' => 7, 'ino' => 19];
+    $stream = $GLOBALS['openResult'] = \pmssTestingMemoryStreamCreate("raw\0bytes\n");
     $fault = new $kind('acquisition fault');
-    $GLOBALS['faults'] = [$phase => $fault];
+    $phases = ['cache', 'lstat', 'open', 'fstat', 'close'];
+    $GLOBALS['faults'] = [$phase => $fault] + array_fill_keys(array_slice($phases, array_search($phase, $phases, true) + 1),
+        $pending === null ? null : new $pending('pending acquisition fault'));
     $metadata = ['stale' => true];
     [$result, $caught, $events] = operationCaptureObserve($opener, ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$metadata]);
     // No failed acquisition may publish old metadata, verify an inode, close input resources or retry.
-    $rows[] = [$result, $metadata, $caught === $fault, $events];
+    $rows[] = [$result, $metadata, $caught === $fault, $events, is_resource($stream), is_resource($stream) ? \ftell($stream) : null];
+    $GLOBALS['faults'] = []; $metadata = ['stale' => true];
+    [$result, $caught, $events] = operationCaptureObserve($opener,
+        ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$metadata]);
+    $rows[] = [$result === $stream, $metadata, $caught === null, $events, is_resource($stream), is_resource($stream) ? \ftell($stream) : null];
+    \pmssTestingStreamLeaksClose([$stream]);
 PHP), $prefix.' acquisition faults');
         }
     }
