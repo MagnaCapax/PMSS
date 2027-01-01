@@ -8,6 +8,10 @@ require_once __DIR__.'/../../testing/lighttpdAccessLogFixture.php';
 
 class LighttpdAccessLogCleanupSafetyTest extends LibraryFixtureTestCase
 {
+    /** A fresh oversized log converges after any refusal or fault in the preceding call. */
+    private const RECOVERY = [['status' => 'trimmed', 'sizeBefore' => 128, 'sizeAfter' => 0],
+        true, ['open', 'lock', 'identity', 'truncate', 'flush', 'close', 'cache', 'size'], '', false];
+
     /** Every pending result requires native true closure; no failed close reaches final metadata. */
     public function testClosureEvidenceAcrossEveryPendingResult(): void
     {
@@ -33,7 +37,7 @@ class LighttpdAccessLogCleanupSafetyTest extends LibraryFixtureTestCase
                     $outcome['sizeAfter'] = 0;
                     $trace = array_merge($trace, ['cache', 'size']);
                 }
-                $expected[] = [$outcome, $trace, $truncated ? '' : str_repeat('x', 128), false, true];
+                $expected[] = [$outcome, $trace, $truncated ? '' : str_repeat('x', 128), false, true, self::RECOVERY];
             }
         }
         $this->assertSame($expected, $this->observe($cases));
@@ -59,7 +63,7 @@ class LighttpdAccessLogCleanupSafetyTest extends LibraryFixtureTestCase
                     $trace = $kind === null && in_array($phase, ['seek', 'read'], true)
                         ? ['open', 'lock', 'identity', 'seek', 'read', 'truncate', 'flush'] : $events;
                     $truncated = $phase === 'flush' || ($kind === null && in_array($phase, ['seek', 'read'], true));
-                    $expected[] = [null, array_merge($trace, ['close']), $truncated ? '' : str_repeat('x', 128), false, true];
+                    $expected[] = [null, array_merge($trace, ['close']), $truncated ? '' : str_repeat('x', 128), false, true, self::RECOVERY];
                 }
             }
         }
@@ -72,11 +76,11 @@ class LighttpdAccessLogCleanupSafetyTest extends LibraryFixtureTestCase
         $cases = $expected = [];
         foreach ([false, null, true, 0, 1, 'stream', [], [true]] as $value) {
             $cases[] = ['open' => $value, 'closeKind' => 'Error'];
-            $expected[] = [['status' => 'error', 'reason' => 'open_failed'], ['open'], null, false, true];
+            $expected[] = [['status' => 'error', 'reason' => 'open_failed'], ['open'], null, false, true, self::RECOVERY];
         }
         foreach (['RuntimeException', 'Error'] as $kind) {
             $cases[] = ['phase' => 'open', 'kind' => $kind, 'closeKind' => 'Error'];
-            $expected[] = [null, ['open'], null, false, true];
+            $expected[] = [null, ['open'], null, false, true, self::RECOVERY];
         }
         $this->assertSame($expected, $this->observe($cases));
     }
@@ -118,7 +122,12 @@ PHP
     [$result, $caught, $events] = operationCaptureObserve(__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile', ['/fixture/access.log',
             in_array($scenario, ['age', 'below'], true) ? 1024 : 64, $scenario === 'age' ? 86400 : null, 1800000000]);
     $expectedFault = in_array('close', $events, true) && $closeFailure !== null ? $closeFailure : $failure;
-    $rows[] = [$result, $events, $GLOBALS['contents'], is_resource($GLOBALS['handle']), $caught === $expectedFault];
+    $before = [$result, $events, $GLOBALS['contents'], is_resource($GLOBALS['handle']), $caught === $expectedFault];
+    // Reset injected observations only after recording the failed call's bytes, ownership and identity.
+    $GLOBALS['case'] = $GLOBALS['faults'] = [];
+    $GLOBALS['scenario'] = 'size';
+    [$again, $fault, $later] = operationCaptureObserve(__NAMESPACE__.'\pmssLighttpdAccessLogTrimFile', ['/fixture/access.log', 64, null]);
+    $rows[] = array_merge($before, [[$again, $fault === null, $later, $GLOBALS['contents'], is_resource($GLOBALS['handle'])]]);
 PHP));
     }
 }

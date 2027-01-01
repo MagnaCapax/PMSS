@@ -328,6 +328,15 @@ timestamp parsing and retention policy stay unchanged (ADR 0337).
 intercepted operations and memory streams. Tests run on the testing machine;
 devbox verification checks changed-file PHP syntax only.
 
+Stream completion coverage arms final metadata exceptions and errors behind
+refused or throwing closure, retaining exact fault identity and event prefixes.
+`StreamCloseEvidenceSafetyTest` checks fresh-call recovery for reservations,
+bounded log tails and access-log trimming, plus faults after successful closure.
+`LighttpdAccessLogCleanupSafetyTest` checks recovery after every existing refusal
+and competing cleanup fault, retaining byte and stream-release assertions.
+Runtime LOC and behavior concepts deltas: 0. Devbox checks changed-file PHP
+syntax; test execution stays on the testing VM/CI.
+
 Standard managed-file installers share `pmssInstallManagedPathFile()` in
 `managedPath.php`, including message overrides and separate changed/converged
 results. Callers retain their own activation and reload decisions.
