@@ -62,6 +62,19 @@ Active work items are tracked in GitHub issues to avoid duplication between this
   Only this review record changes; verification is documentation diff/whitespace
   review, with test execution left to CI/the testing VM. Cooling and protected
   harness files remain unchanged.
+  A further 2027-01-01 mode-3 review ranked operator-library sizes across the
+  tree, then read resource CLI parsing, traffic reporting, rTorrent observation,
+  tracker cleanup, service convergence and pinned installers. Resource parsing
+  already shares raw/explicit/resolved traversal (ADR 0221); traffic summaries
+  retain input-order floating-point addition before sorting (ADR 0365).
+  rTorrent observation separates row decoding, live acquisition and readiness
+  (ADR 0251), while pinned installers already share verified artifact lifetimes
+  and preserve distinct tar/zip checks (ADR 0180). No safe, substantial
+  net-negative arc was established within 20 files/2,000 changed lines; the
+  safety-uncertainty stop applies. Runtime LOC delta 0; concepts delta 0; no
+  behavior lock added; the simplification objective remains unmet. Only this
+  review record changes; diff/whitespace review applies, with tests left to
+  CI/the testing VM. Cooling-period and protected harness files are untouched.
   The 2027-01-01 mode-3 review ranked first-party runtime PHP sizes beyond the
   supplied candidates and inspected statistics, CLI planning, diagnostics,
   installers, config backups, allocation, provisioning and tracker cleanup.
