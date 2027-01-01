@@ -7,11 +7,11 @@ function pmssTestingFaults(string $message, bool $optional = false): array
     return array_merge($optional ? [null] : [], [new \RuntimeException($message), new \Error($message)]);
 }
 
-/** Visit primary faults before pending faults; null messages omit pending faults, optional primaries begin with null. */
-function pmssTestingFaultPairs(string $first, ?string $second, bool $firstOptional = false): \Generator
+/** Visit primary then pending faults; optional sets begin with null, and a null second message omits pending faults. */
+function pmssTestingFaultPairs(string $first, ?string $second, bool $firstOptional = false, bool $secondOptional = true): \Generator
 {
     foreach (pmssTestingFaults($first, $firstOptional) as $failure) {
-        foreach ($second === null ? [null] : pmssTestingFaults($second, true) as $pending) yield [$failure, $pending];
+        foreach ($second === null ? [null] : pmssTestingFaults($second, $secondOptional) as $pending) yield [$failure, $pending];
     }
 }
 

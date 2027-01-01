@@ -63,9 +63,8 @@ PHP);
     public function testObservationAndCallbackFaultsRetainIdentityAndCleanupOrder(): void
     {
         $this->pmssAssertObservationEvidence($this->fixture(), <<<'PHP'
-foreach ([\RuntimeException::class, \Error::class] as $kind) foreach ([false, '', '900'] as $prior) {
+foreach (\pmssTestingFaults('deadline fault') as $fault) foreach ([false, '', '900'] as $prior) {
     foreach (['get', 'install', 'callback', 'restore'] as $phase) foreach ([false, true] as $restore) {
-        $fault = new $kind('deadline fault');
         [$result, $error] = run($prior, [true, $restore], 17, $phase, $fault);
         $expected = [['get', 'PMSS_COMMAND_TIMEOUT']];
         if ($phase !== 'get') $expected[] = ['put', 'PMSS_COMMAND_TIMEOUT=37'];
@@ -75,7 +74,7 @@ foreach ([\RuntimeException::class, \Error::class] as $kind) foreach ([false, ''
         }
         $active = $phase === 'get' || $phase === 'install' || ($phase === 'callback' && $restore) ? $prior : '37';
         if ($result !== null || $error !== $fault || $GLOBALS['events'] !== $expected || $GLOBALS['active'] !== $active) {
-            $rows[] = [$kind, $prior, $phase, $restore];
+            $rows[] = [get_class($fault), $prior, $phase, $restore];
         }
     }
 }
@@ -86,7 +85,8 @@ PHP);
     private function fixture(): string
     {
         return $this->pmssLibraryFixture('TimeoutEnvironmentFixture', 'scripts/lib/runtime/commandEnvironment.php',
-            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.<<<'PHP'
+            'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'
+            .'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function getenv($key) {
     $GLOBALS['events'][] = ['get', $key];
     if ($GLOBALS['phase'] === 'get') throw $GLOBALS['fault'];

@@ -52,8 +52,7 @@ PHP)
     {
         $events = [];
         foreach ($this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([\RuntimeException::class, \Error::class] as $kind) foreach (['getmypid', 'posix_geteuid', 'posix_getuid'] as $probe) {
-    $failure = new $kind('identity probe fault');
+foreach (\pmssTestingFaults('identity probe fault') as $failure) foreach (['getmypid', 'posix_geteuid', 'posix_getuid'] as $probe) {
     $GLOBALS['faults'] = [$probe => $failure];
     [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\collect', [['getmypid' => 17, 'posix_geteuid' => 0, 'posix_getuid' => 23]]);
     $rows[] = [$caught === $failure, $GLOBALS['logs'], $GLOBALS['events']];
@@ -71,7 +70,8 @@ PHP)
     private function observe(string $script): array
     {
         return $this->pmssRunInlinePhpJson($this->pmssInputObservationFixture('ForkIdentityFixture',
-            'scripts/lib/runtime/commandDiagnostics.php', <<<'PHP'
+            'scripts/lib/runtime/commandDiagnostics.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function function_exists($name) { return observe('exists:'.$name, $GLOBALS['available'][$name]); }
 function getmypid() { return observe('getmypid', $GLOBALS['values']['getmypid'], 'getmypid'); }
 function posix_geteuid() { return observe('posix_geteuid', $GLOBALS['values']['posix_geteuid'], 'posix_geteuid'); }

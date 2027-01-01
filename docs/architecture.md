@@ -46,6 +46,8 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- Fault fixtures share required/optional pending-fault enumeration in `testing/processFailureFixture.php`.
+  Diagnostic, heartbeat, timeout and web-root install suites reuse its ordered throwable factories.
 - The follow-up 2027-01-01 mode-4 devbox survey inventoried 5,842 tracked paths
   and 4,001 PHP, shell, JavaScript or PHP/shebang source candidates, including
   bundled code. Six-significant-line windows across the 3,987 extension-selected

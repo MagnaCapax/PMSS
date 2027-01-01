@@ -31,8 +31,7 @@ PHP);
     {
         $this->assertSame(array_merge(...array_fill(0, 2, [[true, ['open', 'read', 'close'], ['99'], false],
             [true, ['open', 'read'], ['99'], false]])), $this->pmssRunObservationRowsFixture($this->observe(), <<<'PHP'
-foreach ([\RuntimeException::class, \Error::class] as $kind) foreach ([null, 1] as $retireAt) {
-    $GLOBALS['failure'] = new $kind('directory read fault');
+foreach (\pmssTestingFaults('directory read fault') as $GLOBALS['failure']) foreach ([null, 1] as $retireAt) {
     [, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\scan', [['17', '99']]);
     $rows[] = [$caught === $GLOBALS['failure'], $GLOBALS['events'], $GLOBALS['entries'],
         is_resource($GLOBALS['directory'])];
@@ -57,7 +56,8 @@ PHP);
     private function observe(): string
     {
         return $this->pmssObservationFixture('ForkLifetimeFixture', 'scripts/lib/runtime/commandDiagnostics.php',
-            'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'.<<<'PHP'
+            'require_once '.var_export(__DIR__.'/RuntimeForkDiagnosticsFixture.php', true).';'
+            .'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function opendir($path) { return $GLOBALS['directory'] = observe('open', \fopen('php://memory', 'w+')); }
 function readdir($handle) {
     \ftell($handle);

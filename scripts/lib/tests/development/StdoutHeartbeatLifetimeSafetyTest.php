@@ -37,9 +37,7 @@ PHP)));
         }
         $this->assertSame($expected, $this->observe(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
 foreach (['register', 'status'] as $phase) foreach ([true, false] as $retire) {
-    foreach ([\RuntimeException::class, \Error::class] as $kind) {
-        $rows[] = check($phase, $retire, true, new $kind('observation failure'));
-    }
+    foreach (\pmssTestingFaults('observation failure') as $failure) $rows[] = check($phase, $retire, true, $failure);
 }
 PHP)));
     }
@@ -59,7 +57,8 @@ PHP)));
     private function observe(string $script): array
     {
         return $this->pmssRunInlinePhpJson(
-            $this->pmssObservationFixture('HeartbeatLifetimeFixture', 'scripts/lib/runtime/stdoutHeartbeat.php', <<<'PHP'
+            $this->pmssObservationFixture('HeartbeatLifetimeFixture', 'scripts/lib/runtime/stdoutHeartbeat.php',
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function getmypid() { return 1234; }
 function proc_open($command, $descriptor, &$pipes) {
     observe('open');

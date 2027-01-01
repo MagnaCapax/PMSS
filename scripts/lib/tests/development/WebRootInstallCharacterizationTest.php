@@ -31,7 +31,8 @@ class WebRootInstallCharacterizationTest extends FunctionObservationTestCase
         [$rows, $withoutStats] = $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture(
             'WebRootInstallFixture', ['pmssUserWebRootReconcileInstallFile'],
             'require_once '.var_export(dirname(__DIR__, 2).'/runtime/commandShell.php', true).';'
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'
+            .'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 use function pmssTestingOperationCapture;
 function pmssReadRegularFileContents($path) {
     $GLOBALS['events'][] = ['read', $path];
@@ -46,9 +47,8 @@ function pmssUserWebRootMigrationRun($user, $home, $paths, $command, $content) {
 PHP, []).\pmssTestingJsonReportSource(<<<'PHP'
 foreach (['success', 'refused', 'missing', 'no-account', 'read-throw', 'run-throw'] as $mode) {
     foreach (['', "panel\0\xff\n"] as $body) foreach ([false, true] as $noReplace) {
-        foreach ([\RuntimeException::class, \Error::class] as $kind) {
+        foreach (\pmssTestingFaults('fixture fault') as $GLOBALS['fault']) {
             $GLOBALS['events'] = [];
-            $GLOBALS['fault'] = new $kind('fixture fault');
             $stats = ['files_restored' => 4, 'preserved_conflict' => 2];
             [$result, $caught] = pmssTestingOperationCapture(__NAMESPACE__.'\\pmssUserWebRootReconcileInstallFile',
                 ['/fixture/skel/panel.php', "/fixture/home/www/panel's.php", 0640, $noReplace, &$stats,

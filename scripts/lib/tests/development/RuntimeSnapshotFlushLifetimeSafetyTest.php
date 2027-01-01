@@ -40,7 +40,7 @@ PHP));
         }
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([true, false, null, 0, 1, '1'] as $flushed) {
-    foreach (\pmssTestingFaults('flush fault', true) as $failure) foreach (\pmssTestingFaults('pending close') as $pending) {
+    foreach (\pmssTestingFaultPairs('flush fault', 'pending close', true, false) as [$failure, $pending]) {
         $failed = snapshotObserve(true, $flushed, 0, false, $failure, $pending);
         $rows[] = [$failed, snapshotObserve(false, true)];
     }

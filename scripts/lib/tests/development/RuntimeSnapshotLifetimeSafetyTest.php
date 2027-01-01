@@ -55,7 +55,7 @@ PHP));
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([false, true] as $unlocked) foreach (['open', 'match', 'mode', 'lock'] as $index => $phase) {
     if ($unlocked && $phase === 'lock') continue;
-    foreach (\pmssTestingFaults('setup fault', true) as $failure) foreach (\pmssTestingFaults('pending stage') as $pending) {
+    foreach (\pmssTestingFaultPairs('setup fault', 'pending stage', true, false) as [$failure, $pending]) {
         $faults = array_fill_keys(array_slice(['open', 'match', 'mode', 'lock', 'callback', 'flush', 'close'], $index + 1), $pending);
         $failed = snapshotObserve($phase, $unlocked, $failure, 'stream', 0, false, $faults);
         $rows[] = [$failed, snapshotObserve(null, $unlocked)];

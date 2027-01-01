@@ -90,12 +90,10 @@ PHP));
         $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->observe(), <<<'PHP'
 // Recovery rewrites shim globals; keep matrix selectors independent of that state.
 foreach (['match', 'lock', 'unlock'] as $selectedPhase) foreach ([true, false] as $selectedStatus) {
-    foreach ([true, false] as $closeOnBusy) foreach (\pmssTestingFaults('retired operation', true) as $failure) {
-        foreach (\pmssTestingFaults('pending operation') as $pending) {
-            $faults = array_fill_keys($selectedPhase === 'match' ? ['lock', 'close'] : ['close'], $pending);
-            $failed = check($selectedPhase, true, $selectedStatus, $failure, $closeOnBusy, true, $faults);
-            $rows[] = [$failed, check('lock', false, true)];
-        }
+    foreach ([true, false] as $closeOnBusy) foreach (\pmssTestingFaultPairs('retired operation', 'pending operation', true, false) as [$failure, $pending]) {
+        $faults = array_fill_keys($selectedPhase === 'match' ? ['lock', 'close'] : ['close'], $pending);
+        $failed = check($selectedPhase, true, $selectedStatus, $failure, $closeOnBusy, true, $faults);
+        $rows[] = [$failed, check('lock', false, true)];
     }
 }
 PHP));
