@@ -3,6 +3,8 @@
 
 require_once __DIR__.'/commandTimeoutClose.php';
 
+const PMSS_PACKAGE_INSTALL_TIMEOUT_MINIMUM = 7200;
+
 function pmssTimeoutFireLog(string $command, int $intendedSeconds, float $actualSeconds, string $signal, int $exitStatus): void
 {
     $logPath = pmssEnvTrimmed('PMSS_TIMEOUT_FIRE_LOG', PMSS_TIMEOUT_FIRE_LOG_DEFAULT);
@@ -134,17 +136,15 @@ function pmssCommandTimeoutTerminate($process, int $killAfterSeconds = PMSS_COMM
     return 'SIGKILL';
 }
 
-/**
- * Resolve the deadline for any command, regardless of command class.
- *
- * There is deliberately no per-class carve-out. The apt/dpkg branch that used to live here
- * raised the deadline to a constant equal to the default, so it computed max(1200, 1200) and
- * only ever acted as a floor under an env override that LOWERED the value -- a bespoke path
- * for one command class that changed nothing. `$cmd` is kept so callers keep a stable
- * interface and so the "one deadline for every command" invariant stays testable.
- */
+/** Shared deadline for every command class; $cmd remains for caller compatibility (ADR 0035). */
 function pmssCommandTimeoutSeconds(string $cmd): int
 {
     unset($cmd);
     return pmssEnvReadDigits('PMSS_COMMAND_TIMEOUT') ?? PMSS_COMMAND_TIMEOUT_DEFAULT;
 }
+
+/**
+ * Baseline install plus its two retries and pinned deb installs can unpack slowly.
+ * Recovery and other commands keep their caller's deadline; dist-upgrade has its own policy.
+ */
+function pmssPackageInstallTimeoutSeconds(): int { return max(PMSS_PACKAGE_INSTALL_TIMEOUT_MINIMUM, pmssCommandTimeoutSeconds('')); }

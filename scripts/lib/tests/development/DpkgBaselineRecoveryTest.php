@@ -247,6 +247,42 @@ class DpkgBaselineRecoveryTest extends LibraryFixtureTestCase
         $this->assertSame([], array_values(array_filter($result['trace'], static function (array $row): bool { return $row[0] === 'stage-sources'; })));
     }
 
+    /** Recovery and all non-install steps retain the original override, including zero and unset. */
+    public function testOnlyTheThreeSelectionInstallsGetTheLongerDeadline(): void
+    {
+        $installs = ['Installing packages from selection baseline', 'Retrying package selection install',
+            'Retrying package selection install without the mediaarea.net source'];
+        foreach ([null, '', '0', '900', '14400'] as $timeout) {
+            $error = "E: Failed to fetch https://mediaarea.net/x.deb\n";
+            $result = $this->fixture(['timeout' => $timeout, 'install' => [100, 100, 0], 'installStderr' => [$error, $error]]);
+            $this->assertTrue($result['ok']);
+            $this->assertSame($timeout ?? false, $result['timeout']);
+            $seen = [];
+            foreach ($result['deadlines'] as [$description, $seconds]) {
+                $install = in_array($description, $installs, true);
+                $this->assertSame($install ? ($timeout === '14400' ? '14400' : '7200') : ($timeout ?? false), $seconds, $description);
+                if ($install) $seen[] = $description;
+            }
+            $this->assertSame($installs, $seen);
+        }
+    }
+
+    /** Each install scope must unwind before the existing recovery and cleanup paths run. */
+    public function testEverySelectionInstallRestoresTheDeadlineAfterThrowables(): void
+    {
+        foreach ([null, '', '0', '900', '14400'] as $timeout) foreach (['RuntimeException', 'Error'] as $class) {
+            foreach (['Installing packages from selection baseline', 'Retrying package selection install',
+                'Retrying package selection install without the mediaarea.net source'] as $boundary) {
+                $error = "E: Failed to fetch https://mediaarea.net/x.deb\n";
+                $result = $this->fixture(['timeout' => $timeout, 'throwAt' => $boundary, 'throwClass' => $class,
+                    'install' => [100, 100, 0], 'installStderr' => [$error, $error]]);
+                $this->assertTrue($result['sameFailure']);
+                $this->assertSame($timeout ?? false, $result['timeout']);
+                $this->assertSame([$boundary, $timeout === '14400' ? '14400' : '7200'], end($result['deadlines']));
+            }
+        }
+    }
+
     private function fixture(array $options): array
     {
         $script = ' require_once '
@@ -297,6 +333,7 @@ function pmssRunProfiledCallable($description, $callback, $args) {
 }
 function runStep($description, $command) {
     $GLOBALS['trace'][] = [$description, $command];
+    $GLOBALS['deadlines'][] = [$description, getenv('PMSS_COMMAND_TIMEOUT')];
     if (($GLOBALS['options']['throwAt'] ?? '') === $description) throw $GLOBALS['failure'];
     if ($description === 'Applying dpkg selection baseline') return $GLOBALS['options']['setRc'] ?? 0;
     $action = strpos($command, '--reinstall') !== false ? 'reinstall'
@@ -321,6 +358,7 @@ PHP;
             'baseline' => '/fixture/selections', 'stage' => '/fixture/staged', 'sources' => '/fixture/sources', 'lines' => ['alpha install']], true).';';
         $script = $this->pmssLibraryFixture('DpkgRecoveryFixture', 'scripts/lib/update/dpkgLocks.php', $script,
             ['dpkgRecovery.php', 'dpkgBaselineApply.php', 'environment.php']);
+        $script .= 'putenv('.var_export(isset($options['timeout']) ? 'PMSS_COMMAND_TIMEOUT='.$options['timeout'] : 'PMSS_COMMAND_TIMEOUT', true).'); $GLOBALS["deadlines"] = [];';
         $script .= '$GLOBALS["clock"] = 0; $GLOBALS["busy"] = $GLOBALS["options"]["busy"];'
             .'$GLOBALS["trace"] = $GLOBALS["actions"] = $GLOBALS["logs"] = $GLOBALS["json"] = $GLOBALS["sleeps"] = []; $GLOBALS["cleaned"] = false;';
         $script .= '$failureClass = $GLOBALS["options"]["throwClass"] ?? "RuntimeException";'
@@ -337,6 +375,7 @@ PHP;
         }
         $script .= '}); if ($caught !== null && $caught !== $GLOBALS["failure"]) throw $caught;'
             .'echo json_encode(["ok" => $ok, "sameFailure" => $caught === null ? null : true, "actions" => $GLOBALS["actions"], "logs" => $GLOBALS["logs"],'
+            .'"deadlines" => $GLOBALS["deadlines"], "timeout" => getenv("PMSS_COMMAND_TIMEOUT"),'
             .'"json" => $GLOBALS["json"], "time" => $GLOBALS["clock"], "sleeps" => $GLOBALS["sleeps"], "cleaned" => $GLOBALS["cleaned"], "trace" => $GLOBALS["trace"], "excluded" => $GLOBALS["PMSS_PACKAGES_EXCLUDED_SOURCE"] ?? null]);';
         return $this->pmssRunInlinePhpJson($script);
     }

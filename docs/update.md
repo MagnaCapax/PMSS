@@ -632,7 +632,15 @@ that recovery/retry; the baseline result stays failed. Lock files are never
 removed and their owners are never killed by recovery. The existing fuser-based
 waiter is shared with dist-upgrade, whose default wait remains 1800 seconds;
 missing fuser retains its warning-only fallback. ADR 0035's process-group kill
-and the 1200-second command deadline remain unchanged.
+remains unchanged. The baseline install, its identical retry and its retry without
+the failed source each get a caller deadline of at least 7200 seconds, as does
+the pinned remote package install's `dpkg -i`. A higher `PMSS_COMMAND_TIMEOUT`
+is preserved; `PMSS_COMMAND_TIMEOUT=0` now gives these four calls a 7200-second
+bound. Each call restores the previous override, including unset or empty values,
+before recovery or any later step. Recovery, purge and service commands keep the
+shared deadline (1200 seconds by default); dist-upgrade keeps its separate policy.
+The generated apt configuration's `DPkg::Use-Pty "0"` keeps dpkg in apt's process
+group so the deadline can reach it (ADR 0421, #1484).
 
 When that identical retry also fails and its stderr carries an apt `E:` line for
 a `mediaarea.net` URL, the install runs once more with a private copy of

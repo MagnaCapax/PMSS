@@ -639,7 +639,8 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   - `pmssCommandWithTimeout(int $seconds, callable $callback, array $arguments=[])` scopes updater command deadlines and restores the exact prior override (including unset/empty) on return or throwable; callers retain their policies and command runners.
   - Spawns `/bin/bash -lc <cmd>` via `proc_open`, streams stdout/stderr, returns rc.
   - Exposes `$GLOBALS['PMSS_LAST_COMMAND_OUTPUT']` with `stdout`/`stderr`.
-  - Timeout: defaults to 1200s; apt/dpkg commands are floored to 1200s. `PMSS_COMMAND_TIMEOUT` overrides but cannot reduce apt/dpkg below 1200s.
+  - Timeout: defaults to 1200s; `PMSS_COMMAND_TIMEOUT` overrides it for every command class (0 = none), with no shared apt/dpkg floor.
+  - `pmssPackageInstallTimeoutSeconds()` returns the greater of `PMSS_PACKAGE_INSTALL_TIMEOUT_MINIMUM` (7200s) and the shared deadline. Only the three selection-baseline install attempts and `pmssInstallPinnedRemoteDebPackage()`'s `dpkg -i` scope this caller deadline through `pmssCommandWithTimeout()`. Even `PMSS_COMMAND_TIMEOUT=0` gives these four calls a 7200s bound; higher overrides remain effective. Recovery, purge and service commands retain the caller's override, which is restored afterwards. Dist-upgrade retains its separate deadline and override.
   - Timeout termination: sends SIGTERM first, then SIGKILL after a 5s grace period when the child lingers. Timeout fires append structured `timeout_fired` JSONL to `PMSS_TIMEOUT_FIRE_LOG` or `/var/log/pmss-timeout-fires.jsonl`.
   - When `$inheritTty=true` and stdin/stdout/stderr are TTYs, inherits the terminal for interactive prompts; output capture is disabled (`stdout`/`stderr` set to empty strings).
   - On non-zero rc, logs warning with 300-char stderr excerpt unless the caller declared that exact rc in `$skipExitCodes`. Timeout warnings remain visible.

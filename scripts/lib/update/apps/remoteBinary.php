@@ -132,7 +132,9 @@ function pmssInstallPinnedRemoteDebPackage(string $label, string $url, string $e
         $expectedSha256,
         static function (string $tmp) use ($label): bool {
             return pmssEnvFlagEnabled('PMSS_DRY_RUN')
-                || runStep("Installing {$label}", dpkgCmd('-i '.escapeshellarg($tmp))) === 0;
+                || pmssCommandWithTimeout(pmssPackageInstallTimeoutSeconds(), static function () use ($label, $tmp): int {
+                    return runStep("Installing {$label}", dpkgCmd('-i '.escapeshellarg($tmp)));
+                }) === 0;
         },
         true,
         ['tempPrefix' => 'pmss-remote-deb-', 'downloadDescription' => "Downloading {$label} package", 'artifactLabel' => ' package']

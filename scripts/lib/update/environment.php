@@ -98,6 +98,7 @@ function pmssPruneSourcesListBackups(string $aptDir = '/etc/apt'): int
     {
         $log = $logger ?: 'logMessage';
         $path = '/etc/apt/apt.conf.d/90pmss-noninteractive';
+        // Use-Pty=0 keeps dpkg in apt's process group so the command deadline reaches it (ADR 0035).
         $contents = <<<CONF
 Dpkg::Options {
     "--force-confdef";

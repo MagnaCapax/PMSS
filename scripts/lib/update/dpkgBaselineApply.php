@@ -32,8 +32,10 @@ function pmssRetryDpkgBaselineWithoutFailedSource(int $failedRc): int
         return $failedRc;
     }
     try {
-        $rc = runStep('Retrying package selection install without the '.$host.' source',
-            aptCmd('-o Dir::Etc::sourcelist='.escapeshellarg($sources).' dselect-upgrade -y'));
+        $rc = pmssCommandWithTimeout(pmssPackageInstallTimeoutSeconds(), static function () use ($host, $sources): int {
+            return runStep('Retrying package selection install without the '.$host.' source',
+                aptCmd('-o Dir::Etc::sourcelist='.escapeshellarg($sources).' dselect-upgrade -y'));
+        });
     } finally {
         @unlink($sources);
     }
@@ -91,10 +93,14 @@ function pmssApplyDpkgSelections(?int $distroVersion = null, bool $skipUpdate = 
             sprintf('%s < %s', dpkgCmd('--set-selections'), escapeshellarg($selectionPath))) === 0;
 
         $installCmd = aptCmd('dselect-upgrade -y');
-        $rc = runStep('Installing packages from selection baseline', $installCmd);
+        $rc = pmssCommandWithTimeout(pmssPackageInstallTimeoutSeconds(), static function () use ($installCmd): int {
+            return runStep('Installing packages from selection baseline', $installCmd);
+        });
         if ($rc !== 0) {
             $recovered = pmssRecoverDpkgBaseline('Attempting apt fix-broken install (dpkg baseline)');
-            $retryRc = $recovered ? runStep('Retrying package selection install', $installCmd) : 1;
+            $retryRc = $recovered ? pmssCommandWithTimeout(pmssPackageInstallTimeoutSeconds(), static function () use ($installCmd): int {
+                return runStep('Retrying package selection install', $installCmd);
+            }) : 1;
             if ($retryRc !== 0 && $recovered) {
                 // ADR 0386: only after the identical retry failed on a fetch from the one third-party source.
                 $retryRc = pmssRetryDpkgBaselineWithoutFailedSource($retryRc);
