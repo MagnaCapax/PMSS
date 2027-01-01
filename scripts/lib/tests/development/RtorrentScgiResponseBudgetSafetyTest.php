@@ -2,12 +2,12 @@
 /** Verify SCGI response budgets and socket cleanup using memory streams and a scripted clock. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/streamFixture.php';
 
 class RtorrentScgiResponseBudgetSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testResponseCapAcceptsOneMebibyteAndRejectsAnAdditionalByte(): void
     {
         $this->assertSame([
@@ -16,14 +16,13 @@ class RtorrentScgiResponseBudgetSafetyTest extends InputObservationTestCase
             [[1048576, true], true, 0, [256, 256, 257, 1]],
             [false, true, 0, [257, 256, 257, 1]],
             [false, true, 0, [257, 256, 257, 1]],
-        ], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        ], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([0, 1048575, 1048576, 1048577, 1052672] as $size) {
     // Binary bytes cross read boundaries; accepted replies must retain every byte.
     $body = substr(str_repeat("x\0", 526336), 0, $size);
     $rows[] = responseObserve($size === 0 ? [] : str_split($body, 4096), [], 1);
 }
-PHP
-        )));
+PHP));
     }
 
     public function testWholeResponseDeadlineIsStrictAndUsesTheRequestedTimeout(): void
@@ -35,7 +34,7 @@ PHP
             [false, true, 0, [1, 0, 2, 1]],
             [[3, true], true, 0, [2, 2, 3, 1]],
             [false, true, 0, [2, 1, 3, 1]],
-        ], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        ], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([
     [1, [100.0, 102.0, 102.5]], [1, [100.0, 102.5, 103.0]],
     [1, [100.0, 103.0, 103.25]], [1, [100.0, 103.25]],
@@ -44,8 +43,7 @@ foreach ([
     // Per-read metadata stays healthy while total reply time can exceed its budget.
     $rows[] = responseObserve(['a', "\0b"], $ticks, $timeout);
 }
-PHP
-        )));
+PHP));
     }
 
     public function testEmptyReadsCannotResetOrEvadeTheWholeResponseDeadline(): void
@@ -54,12 +52,11 @@ PHP
             [false, true, 0, [1, 0, 2, 1]],
             [false, true, 0, [2, 1, 3, 1]],
             [[0, true], true, 0, [2, 2, 3, 1]],
-        ], $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        ], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([[100.0, 103.25], [100.0, 103.0, 103.25], [100.0, 102.5, 103.0]] as $ticks) {
     $rows[] = responseObserve(['', ''], $ticks, 1);
 }
-PHP
-        )));
+PHP));
     }
 
     public function testClockFaultsCloseTheSocketAndPreserveTheThrownObject(): void
@@ -70,14 +67,13 @@ PHP
             array_push($expected, ...array_fill(0, 2, [null, true, 0,
                 [$tick - 1, max(0, $tick - 2), $tick, 1]]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([1, 2, 3] as $tick) {
     foreach ([new \RuntimeException('clock fault'), new \Error('clock fault')] as $fault) {
         $rows[] = responseObserve(['a', "\0b"], [], 1, $fault, $tick);
     }
 }
-PHP
-        )));
+PHP));
     }
 
     /** Intercept scripts/lib/rtorrent/scgi/transport.php boundaries without sockets, sleeps or host probes. */

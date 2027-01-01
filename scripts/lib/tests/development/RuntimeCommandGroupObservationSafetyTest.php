@@ -2,11 +2,11 @@
 /** Verify process-group identity and signal observations without launching or signaling processes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 final class RuntimeCommandGroupObservationSafetyTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** Load the real gates beside intercepted OS calls and memory-stream process handles. */
     private function fixtureScript(): string
     {
@@ -27,7 +27,7 @@ PHP, ['observe', 'processOpen', 'operationObserve']);
 
     public function testMalformedStatusCannotAuthorizeAGroupLookup(): void
     {
-        $this->assertSame(array_fill(0, 25, true), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 25, true), $this->pmssRunObservationRowsFixture($this->fixtureScript(), <<<'PHP'
 $process = processOpen($pipes, []);
 $stream = \pmssTestingMemoryStreamCreate();
 $closed = \pmssTestingClosedMemoryStreamCreate();
@@ -40,12 +40,12 @@ foreach ($cases as $status) {
 }
 $rows[] = \ftell($stream) === 0;
 \fclose($stream); \fclose($process);
-PHP)));
+PHP));
     }
 
     public function testInvalidHandlesAndUnavailableFunctionsSkipProcessObservation(): void
     {
-        $this->assertSame(array_fill(0, 13, true), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 13, true), $this->pmssRunObservationRowsFixture($this->fixtureScript(), <<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate();
 $closed = \pmssTestingClosedMemoryStreamCreate();
 foreach ([null, false, true, 41001, '41001', [], new \stdClass(), $stream, $closed] as $handle) {
@@ -57,13 +57,13 @@ foreach ([['posix_kill'], ['posix_getpgid'], ['posix_kill', 'posix_getpgid']] as
 }
 $rows[] = \is_resource($stream) && \ftell($stream) === 0;
 \fclose($stream); \fclose($process);
-PHP)));
+PHP));
     }
 
     /** Invalid handles must not authorize group signals, child signals, polling or ownership transfer. */
     public function testSignalEntrypointsRejectNonProcessHandlesBeforeAnyOsOperation(): void
     {
-        $this->assertSame(array_fill(0, 78, true), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 78, true), $this->pmssRunObservationRowsFixture($this->fixtureScript(), <<<'PHP'
 $stream = \pmssTestingMemoryStreamCreate();
 $closed = \pmssTestingClosedMemoryStreamCreate();
 foreach ([null, false, true, 0, 41001, '41001', [], new \stdClass(),
@@ -75,12 +75,12 @@ foreach ([null, false, true, 0, 41001, '41001', [], new \stdClass(),
 }
 $rows[] = \is_resource($stream) && \ftell($stream) === 0;
 \fclose($stream);
-PHP)));
+PHP));
     }
 
     public function testOnlyMatchingNativeGroupIdentityAuthorizesBothSignals(): void
     {
-        $this->assertSame(array_fill(0, 48, true), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 48, true), $this->pmssRunObservationRowsFixture($this->fixtureScript(), <<<'PHP'
 $process = processOpen($pipes, []);
 $kill = true;
 foreach ([2, 41001] as $childPid) {
@@ -97,12 +97,12 @@ foreach ([2, 41001] as $childPid) {
     }
 }
 \fclose($process);
-PHP)));
+PHP));
     }
 
     public function testOnlyNativeSignalSuccessSkipsDirectChildFallback(): void
     {
-        $this->assertSame(array_fill(0, 28, true), $this->pmssRunInlinePhpJson($this->fixtureScript().FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 28, true), $this->pmssRunObservationRowsFixture($this->fixtureScript(), <<<'PHP'
 $process = processOpen($pipes, []);
 foreach ([true, false, null, 0, 1, '1', 'true', [], new \stdClass(), $process] as $kill) {
     foreach ([15, 9] as $signal) {
@@ -118,6 +118,6 @@ foreach ([PHP_INT_MIN, -1, 0, 1] as $pid) foreach ([15, 9] as $signal) {
     $rows[] = $events === [['child', $signal]];
 }
 \fclose($process);
-PHP)));
+PHP));
     }
 }

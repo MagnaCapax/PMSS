@@ -1,24 +1,21 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Lock directApply.php's set/clear results and I/O order using memory-only sysfs observations. */
-class CgroupDirectThrottleCharacterizationTest extends InputObservationTestCase
+class CgroupDirectThrottleCharacterizationTest extends CaseRowsTestCase
 {
     private function observe(array $cases): array
     {
         // Pure fixture helpers stay global; only runtime exports need the local I/O shims.
-        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('CgroupDirectThrottleFixture', 'scripts/lib/cgroup/directApply.php', <<<'PHP'
+        return $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('CgroupDirectThrottleFixture', 'scripts/lib/cgroup/directApply.php', <<<'PHP'
 function is_file($path) { return observe('file', $GLOBALS['state']['exists'] ?? true); }
 function is_writable($path) { return observe('writable', $GLOBALS['state']['writable'] ?? true); }
 function file_get_contents($path) { return observe('read', $GLOBALS['state']['raw'] ?? '8:0 100'); }
 function file_put_contents($path, $value) { return observe(['write', $value], $GLOBALS['state']['writeResult'] ?? strlen($value), 'write'); }
 PHP
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/cgroup/policy.php'), true).';')
-            .\pmssTestingCaseRowsSource($cases, <<<'PHP'
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/cgroup/policy.php'), true).';'), $cases, <<<'PHP'
     $GLOBALS['state'] = $case;
     $GLOBALS['faults'] = ['read' => !empty($case['throwRead']) ? new \RuntimeException('fixture read') : null,
         'write' => !empty($case['throwWrite']) ? new \Error('fixture write') : null];
@@ -28,7 +25,7 @@ PHP
         ? 'pmssIopsClearThrottle' : 'pmssIopsWriteThrottle'), ($case['clear'] ?? false)
         ? [$path, $device, $dry] : [$path, $device, $case['iops'] ?? 200, $dry]]);
     $rows[] = [$error ?? $result, $events];
-PHP));
+PHP);
     }
 
     public function testInvalidTargetsNeverReachFilesystem(): void
@@ -105,16 +102,14 @@ PHP));
     public function testUidFailuresRetainTheirWarningAndErrorCount(): void
     {
         $this->assertSame([[null, 6, ['no passwd entry fixtur01']], [null, 6, ['unsafe passwd uid fixtur01']],
-            [null, 6, ['unsafe passwd uid fixtur01']], [1001, 5, []], [1002, 5, []]], $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('CgroupDirectUidFixture', 'scripts/lib/cgroup/directApply.php', <<<'PHP'
+            [null, 6, ['unsafe passwd uid fixtur01']], [1001, 5, []], [1002, 5, []]], $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('CgroupDirectUidFixture', 'scripts/lib/cgroup/directApply.php', <<<'PHP'
 function posix_getpwnam($user) { return $GLOBALS['pwd']; }
 function syslog($level, $message) { $GLOBALS['messages'][] = $message; }
 PHP
-            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
-foreach ([false, ['uid' => 0], ['uid' => 'bad'], ['uid' => '1001'], ['uid' => 1002]] as $pwd) {
-    $GLOBALS['pwd'] = $pwd; $GLOBALS['messages'] = []; $errors = 5;
+            ), [false, ['uid' => 0], ['uid' => 'bad'], ['uid' => '1001'], ['uid' => 1002]], <<<'PHP'
+    $GLOBALS['pwd'] = $case; $GLOBALS['messages'] = []; $errors = 5;
     $uid = pmssCgroupDirectUserUidOrError('fixtur01', $errors);
     $rows[] = [$uid, $errors, $GLOBALS['messages']];
-}
-PHP)));
+PHP));
     }
 }

@@ -1,15 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once dirname(__DIR__, 2).'/testing/outputFixture.php';
+require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 /** Lock pmssSupport/collect.php bytes and observation order without reading account files. */
-class SupportDiagnosticsCharacterizationTest extends InputObservationTestCase
+class SupportDiagnosticsCharacterizationTest extends CaseRowsTestCase
 {
     public function testIdentitySelectionRetainsEnvironmentPasswdAndFallbackPrecedence(): void
     {
-        $rows = $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('SupportIdentityFixture', 'etc/skel/bin/pmssSupport/identity.php', <<<'PHP'
+        $rows = $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('SupportIdentityFixture', 'etc/skel/bin/pmssSupport/identity.php', <<<'PHP'
 function function_exists($name) { return true; }
 function pmssSupportLocalResolvePathFromEnv($key, $default) { return $GLOBALS['root']; }
 function getenv($name) { return $GLOBALS['env'][$name] ?? false; }
@@ -22,13 +21,13 @@ function pmssSupportLocalPathTargetIsSafe($path, $directory) {
     return observe(['safe', $path, $directory],
         $GLOBALS['case'] !== 'unsafe-all' && ($GLOBALS['case'] !== 'unsafe-home' || $path === '/passwd/home'), 'safe');
 }
-PHP).\pmssTestingCaseRowsSource(['environment', 'unsafe-home', 'mismatched-home', 'unsafe-user', 'invalid-passwd', 'invalid-root', 'unsafe-all'], <<<'PHP'
+PHP), ['environment', 'unsafe-home', 'mismatched-home', 'unsafe-user', 'invalid-passwd', 'invalid-root', 'unsafe-all'], <<<'PHP'
 $GLOBALS['root'] = $case === 'invalid-root' ? 'relative' : '/fixture/';
 $GLOBALS['env'] = ['USER' => 'fixtur01', 'HOME' => '/fixture/fixtur01/'];
 if ($case === 'mismatched-home') $GLOBALS['env']['HOME'] = '/elsewhere';
 if ($case === 'unsafe-user' || $case === 'invalid-passwd') $GLOBALS['env']['USER'] = '../invalid';
 $rows[$case] = operationObserve(__NAMESPACE__.'\\pmssSupportIdentityRead');
-PHP));
+PHP);
         $this->assertSame([['username' => 'fixtur01', 'home' => '/fixture/fixtur01'],
             [['safe', '/fixture/fixtur01', true]]], $rows['environment']);
         $this->assertSame([['username' => 'fixtur01', 'home' => '/passwd/home'],
@@ -44,7 +43,7 @@ PHP));
 
     public function testDiagnosticsRecordAndTextRetainTheirObservationOrder(): void
     {
-        $results = $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('SupportCollectFixture', 'etc/skel/bin/pmssSupport/collect.php', <<<'PHP'
+        $results = $this->pmssRunCaseRowsFixture($this->pmssObservationLibraryFixture('SupportCollectFixture', 'etc/skel/bin/pmssSupport/collect.php', <<<'PHP'
 class InvalidArgumentException extends \InvalidArgumentException {}
 function pmssSupportIdentityRead() {
     return observe('identity', ['username' => 'fixtur01', 'home' => '/fixture/fixtur01']);
@@ -63,7 +62,7 @@ function pmssSupportOwnBillingMarkerRead($home, $names) {
 function is_file($path) { return $GLOBALS['case'] !== 'absent'; }
 function file_get_contents($path) { return observe(['read', $path], "  git/main@fixture\n", 'read'); }
 function gmdate($format) { return '2001-02-03T04:05:06+00:00'; }
-PHP).\pmssTestingCaseRowsSource(['stored', 'markers', 'absent'], <<<'PHP'
+PHP), ['stored', 'markers', 'absent'], <<<'PHP'
 $index = 0;
 $rows[] = operationObserve(__NAMESPACE__.'\\pmssSupportDiagnosticsBuild', [" \r\nNeed help\rDetails\n ", function ($argv) use (&$index) {
     $GLOBALS['events'][] = ['command', $argv];
@@ -72,7 +71,7 @@ $rows[] = operationObserve(__NAMESPACE__.'\\pmssSupportDiagnosticsBuild', [" \r\
     if ($index === 2) return ['rc' => 3, 'output' => '  '];
     return [];
 }]);
-PHP));
+PHP);
         foreach (['stored', 'markers', 'absent'] as $index => $case) {
             $service = $case === 'stored' ? 42 : ($case === 'markers' ? 7 : 0);
             $client = $case === 'stored' ? 99 : ($case === 'markers' ? 9 : 0);

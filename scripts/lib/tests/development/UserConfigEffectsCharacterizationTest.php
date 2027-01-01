@@ -2,15 +2,15 @@
 /** Characterize reconfiguration limits and service commands without filesystem or process actions. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once dirname(__DIR__, 2).'/user/userConfigRuntime.php';
 
 class UserConfigEffectsCharacterizationTest extends InputObservationTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testServiceCommandsAndNonfatalCgroupFailureKeepTheirOrder(): void
     {
-        $rows = $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('UserConfigServicesFixture', ['observe', 'operationObserve']).'require_once '
+        $rows = $this->pmssRunObservationRowsFixture(\PMSS\Testing\ProcessFixture\source('UserConfigServicesFixture', ['observe', 'operationObserve']).'require_once '
             .var_export(dirname(__DIR__, 2).'/user/userConfigCli.php', true).';'.<<<'PHP'
 function pmssUserDockerEnabled($user, $store) { return observe('docker', $GLOBALS['docker']); }
 function pmssUserLingerEnabled($user, $store) { return observe('linger', $GLOBALS['linger']); }
@@ -21,8 +21,7 @@ function pmssUserConfigCgroupApplyFailureLog($user, $rc) { observe(['failure', $
 function pmssLogStatus($status, $message) { observe([$status, $message], null, 'status'); }
 PHP
             .\pmssTestingFunctionExport('pmssUserConfigApplyCgroupAndDocker', 'UserConfigServicesFixture')
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'
-            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';', <<<'PHP'
 foreach ([[false, false, 0, null], [false, true, 0, 0], [true, false, 0, 'INFINITY'],
     [true, true, 7, 125], [false, false, 7, '']] as [$GLOBALS['docker'], $GLOBALS['linger'], $GLOBALS['rc'], $quota]) {
     $user = ['name' => 'fixtur01', 'memory' => 512];
@@ -30,7 +29,7 @@ foreach ([[false, false, 0, null], [false, true, 0, 0], [true, false, 0, 'INFINI
     [[, $output], $events] = operationObserve('pmssTestingStdoutCapture', [__NAMESPACE__.'\\pmssUserConfigApplyCgroupAndDocker', [$user, null]]);
     $rows[] = [$output, $events];
 }
-PHP));
+PHP);
         $baseCommand = "php '/scripts/util/userConfigCgroup.php' 'fixtur01' '--apply' '--memory-high=512'";
         foreach ([[false, false, 0, null, ''], [false, true, 0, '0', "Applying CPU quota: 0%\n"],
             [true, false, 0, 'INFINITY', "Applying CPU quota: infinity\n"],
@@ -54,7 +53,7 @@ PHP));
 
     public function testLimitsRemainFailSoftAndDoNotWriteAfterPreparationFailure(): void
     {
-        $rows = $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('UserConfigLimitsFixture', 'scripts/lib/user/userConfigLimits.php',
+        $rows = $this->pmssRunObservationRowsFixture($this->pmssObservationLibraryFixture('UserConfigLimitsFixture', 'scripts/lib/user/userConfigLimits.php',
             'require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';'.<<<'PHP'
 function fwrite($handle, $message) { $GLOBALS['stderr'] .= $message; return strlen($message); }
 function pmssAddUserBonusQuotaPersist($user, $home) { return observe('bonus', $GLOBALS['case'] !== 'bonus'); }
@@ -72,7 +71,7 @@ function pmssIntegerSettingTargetModesPersist($targets, $limit, &$error, $invali
     return true;
 }
 PHP
-        ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        ), <<<'PHP'
 foreach (['absent', 'null', 'zero', 'bonus', 'targets', 'directory', 'persist', 'throw'] as $GLOBALS['case']) {
     $GLOBALS['stderr'] = ''; $user = ['name' => 'fixtur01'];
     if ($GLOBALS['case'] !== 'absent') $user['iopsLimit'] = $GLOBALS['case'] === 'null' ? null : 0;
@@ -80,7 +79,7 @@ foreach (['absent', 'null', 'zero', 'bonus', 'targets', 'directory', 'persist', 
         [$user, '/fixture/home/fixtur01'], \RuntimeException::class]);
     $rows[$GLOBALS['case']] = [$events, $GLOBALS['stderr'], $error];
 }
-PHP));
+PHP);
         foreach (['absent', 'null'] as $case) $this->assertSame([['bonus', 'traffic'], '', null], $rows[$case]);
         $targets = ['targets', 'fixtur01', '/fixture/home'];
         $directory = ['directory', '/fixture/runtime', 0700];
@@ -102,14 +101,13 @@ PHP));
         $start = strpos($source, '$port = (int)');
         $end = strpos($source, 'echo "Changing ruTorrent config', $start);
         $this->assertTrue($start !== false && $end !== false);
-        $rows = $this->pmssRunInlinePhpJson(\PMSS\Testing\ProcessFixture\source('UserConfigPortFixture', ['observe']).<<<'PHP'
+        $rows = $this->pmssRunObservationRowsFixture(\PMSS\Testing\ProcessFixture\source('UserConfigPortFixture', ['observe']).<<<'PHP'
 function fwrite($handle, $message) { $GLOBALS['stderr'] .= $message; return strlen($message); }
 class Store {
     function persist($user, $payload) { return observe([$user, $payload], $GLOBALS['success'], 'persist'); }
 }
 PHP
-            .'$code = '.var_export('namespace UserConfigPortFixture;'.substr($source, $start, $end - $start), true).';'
-            .FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            .'$code = '.var_export('namespace UserConfigPortFixture;'.substr($source, $start, $end - $start), true).';', <<<'PHP'
 $store = new Store(); $user = ['name' => 'fixtur01'];
 foreach ([[0, 5000, true], [-1, 5000, true], [5000, '5000', true], [5001, 5000, true],
     [5001, 5000, false], [5001, null, true]] as [$next, $old, $GLOBALS['success']]) {
@@ -117,7 +115,7 @@ foreach ([[0, 5000, true], [-1, 5000, true], [5000, '5000', true], [5001, 5000, 
     $configuration = ['config' => ['scgiPort' => $next]]; eval($code);
     $rows[] = [$payload, $GLOBALS['events'], $GLOBALS['stderr']];
 }
-PHP));
+PHP);
         foreach ([0 => 5000, 1 => 5000, 2 => '5000'] as $i => $port) {
             $this->assertSame([['rtorrentPort' => $port], [], ''], $rows[$i]);
         }

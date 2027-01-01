@@ -1,15 +1,17 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/InputObservationTestCase.php';
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 /** Exercise projection read boundaries without accessing the installed catalog. */
 final class TorrentClientsProjectionReadSafetyTest extends InputObservationTestCase
 {
-    private function fixture(string $body): array
+    use TextContainerEvidenceTestTrait;
+
+    /** Assemble probes separately so shared runners own execution and JSON reporting. */
+    private function fixture(): string
     {
-        return $this->pmssRunInlinePhpJson($this->pmssObservationLibraryFixture('ProjectionReadSafetyFixture', 'etc/skel/www/configureTorrentClientsVersion.php', <<<'PHP'
+        return $this->pmssObservationLibraryFixture('ProjectionReadSafetyFixture', 'etc/skel/www/configureTorrentClientsVersion.php', <<<'PHP'
 function is_file($path) { return observe(['file', $path], $GLOBALS['file'] ?? true, 'file'); }
 function is_link($path) { return $GLOBALS['link'] ?? false; }
 function is_readable($path) { return $GLOBALS['readable'] ?? true; }
@@ -18,15 +20,14 @@ function file_get_contents($path, $include = false, $context = null, $offset = 0
     $raw = observe(['read', $path, $include, $context, $offset, $length], $GLOBALS['raw'], 'read');
     return is_string($raw) && $length !== null ? substr($raw, $offset, $length) : $raw;
 }
-PHP
-        ).$body);
+PHP);
     }
 
     public function testInvalidPathsReturnUnavailableWithoutFilesystemCalls(): void
     {
         $zero = ['qbittorrent' => 0, 'rtorrent' => 0, 'deluge' => 0, 'transmission' => 0];
         $this->assertSame(array_fill(0, 9, [null, false, [], $zero, []]),
-            $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['', null, false, 123, [], new \stdClass(), "\0/catalog", "/cat\0alog", "/catalog\0"] as $path) {
     [$values, $events] = operationObserve(static function () use ($path) {
         return [pmssConfigureTorrentClientProjectionRead($path), pmssConfigureTorrentClientVersionsAvailable($path),
@@ -34,14 +35,14 @@ foreach (['', null, false, 123, [], new \stdClass(), "\0/catalog", "/cat\0alog",
     });
     $rows[] = array_merge($values, [$events]);
 }
-PHP)));
+PHP));
     }
 
     public function testReadCapSurvivesUnavailableOrStaleSizeObservations(): void
     {
         $entry = ['client' => 'qbittorrent', 'version' => 'system', 'kind' => 'system'];
         $zero = ['qbittorrent' => 0, 'rtorrent' => 0, 'deluge' => 0, 'transmission' => 0];
-        foreach ($this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        foreach ($this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $entry = ['client' => 'qbittorrent', 'version' => 'system', 'kind' => 'system'];
 $base = json_encode(['versions' => [$entry], 'notInstalled' => ['qbittorrent' => 2]]);
 foreach ([false, 0, 65536, 65537] as $size) {
@@ -55,7 +56,7 @@ foreach ([false, 0, 65536, 65537] as $size) {
         }
     }
 }
-PHP)) as [$size, $bytes, $reader, $result, $events]) {
+PHP) as [$size, $bytes, $reader, $result, $events]) {
             $ok = $size !== 65537 && $bytes <= 65536;
             $expected = [
                 'pmssConfigureTorrentClientProjectionRead' => $ok
@@ -73,12 +74,12 @@ PHP)) as [$size, $bytes, $reader, $result, $events]) {
 
     public function testFailedReadsAndMalformedSchemasKeepEmptyVersionResults(): void
     {
-        $this->assertSame(array_fill(0, 12, []), $this->fixture(FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+        $this->assertSame(array_fill(0, 12, []), $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach ([false, '', '{', 'null', 'false', '1', '"text"', '{}', '{"versions":null}',
     '{"versions":false}', '{"versions":"invalid"}', '{"versions":[]}'] as $raw) {
     $rows[] = pmssConfigureTorrentClientVersionsRead('/fixture/catalog');
 }
-PHP)));
+PHP));
     }
 
     public function testAcceptedVersionsRetainFilteringOrderAndDuplicatePrecedence(): void
@@ -86,7 +87,7 @@ PHP)));
         $first = ['client' => 'qbittorrent', 'version' => 'first', 'kind' => 'system', 'note' => 'new'];
         $second = array_replace($first, ['version' => 'second', 'kind' => 'static', 'note' => 'old']);
         $this->assertSame([['first' => $first, 'second' => $second],
-            ['2.1.1' => ['client' => 'deluge', 'version' => '2.1.1', 'kind' => 'venv']]], $this->fixture(<<<'PHP'
+            ['2.1.1' => ['client' => 'deluge', 'version' => '2.1.1', 'kind' => 'venv']]], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
 $first = ['client' => 'qbittorrent', 'version' => 'first', 'kind' => 'system', 'note' => 'old'];
 $second = array_replace($first, ['version' => 'second', 'kind' => 'static']);
 $GLOBALS['raw'] = json_encode(['versions' => [$first, null, 'invalid',
