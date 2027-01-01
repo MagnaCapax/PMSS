@@ -36,19 +36,13 @@ class CustomerPanelLogTailCleanupSafetyTest extends FunctionObservationTestCase
         }
         // Export just the two readers; no customer files or processes are touched.
         $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->pmssObservationFunctionsFixture('CustomerPanelLogTailFixture', ['pmssMediaStackPanelLogTailRead', 'pmssAppsLogTailRead'], <<<'PHP'
-use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
+use function pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
 function pmssCustomerHomePath($home, $relative) { return $home.'/'.$relative; }
 function pmssCustomerAppsMediaIdsRead() { return ['jellyfin']; }
 function is_file($path) { return $GLOBALS['case'] !== 'missing'; }
 function is_link($path) { return $GLOBALS['case'] === 'symlink'; }
 function filesize($path) {
     return $GLOBALS['case'] === 'size-false' ? false : ($GLOBALS['case'] === 'small' ? 10 : 20000);
-}
-function fopen($path, $mode) {
-    $GLOBALS['events'][] = ['open', $path, $mode];
-    if ($GLOBALS['case'] === 'open-throw') throw $GLOBALS['faults']['read'];
-    if ($GLOBALS['case'] === 'open-false') return false;
-    return $GLOBALS['handles'][0] = pmssTestingMemoryStreamCreate();
 }
 function fseek($handle, $offset, $whence) {
     $GLOBALS['events'][] = ['seek', $offset, $whence];
@@ -62,6 +56,9 @@ function stream_get_contents($handle, $length = -1) {
     return $GLOBALS['case'] === 'empty' ? '' : " \t<tail>&\nsecond\n";
 }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('$GLOBALS["events"][] = ["open", $path, $mode]; '
+                .'if ($GLOBALS["case"] === "open-throw") throw $GLOBALS["faults"]["read"]; '
+                .'if ($GLOBALS["case"] === "open-false") return false;', '$GLOBALS["handles"][0]')
             .\pmssTestingMemoryStreamCloseSource('in_array($GLOBALS["case"], ["close-throw", "read-close-throw"], true) ? $GLOBALS["faults"]["close"] : null')
             , ['caseKinds'])
             .CaseRowsTestCase::pmssObservationCasesSource($cases, <<<'PHP'

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 
 /** Exercise log acquisition with memory streams, without opening host logs. */
 class IoCeilingHistorySafetyTest extends CaseRowsTestCase
@@ -49,16 +50,6 @@ function lstat($path) {
         $GLOBALS['rotation'] ? $GLOBALS['case'] : 'valid', ['not-regular' => 0010644]);
     return observe('lstat', $stat);
 }
-function fopen($path, $mode) {
-    observe('open', null);
-    $GLOBALS['modes'][] = $mode;
-    if ($GLOBALS['rotation'] && $GLOBALS['case'] === 'open-failed') return false;
-    $row = ['time' => $GLOBALS['rotation'] ? 1 : 2];
-    $raw = '1999-01-01 00:00:00 || '.serialize($row)."\n";
-    if ($GLOBALS['rotation'] && $GLOBALS['case'] === 'partial') $raw = substr($raw, 0, -1);
-    if ($GLOBALS['rotation'] && $GLOBALS['case'] === 'empty') $raw = '';
-    return $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate($raw);
-}
 function fstat($handle) {
     $stat = \fstat($handle);
     $stat['dev'] = 1; $stat['ino'] = 2;
@@ -77,6 +68,15 @@ function fclose($handle) {
     return observe('close', true);
 }
 PHP
+            .\pmssTestingMemoryStreamOpenSource(<<<'PHP'
+    observe('open', null);
+    $GLOBALS['modes'][] = $mode;
+    if ($GLOBALS['rotation'] && $GLOBALS['case'] === 'open-failed') return false;
+    $row = ['time' => $GLOBALS['rotation'] ? 1 : 2];
+    $raw = '1999-01-01 00:00:00 || '.serialize($row)."\n";
+    if ($GLOBALS['rotation'] && $GLOBALS['case'] === 'partial') $raw = substr($raw, 0, -1);
+    if ($GLOBALS['rotation'] && $GLOBALS['case'] === 'empty') $raw = '';
+PHP, '$GLOBALS["handles"][]', '$raw')
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
             ['caseFailures'], ['filesystemStream.php', '../cgroup/ioCeilingHistory.php']), $cases, <<<'PHP'
     foreach (caseFailures($case) as $failure) {

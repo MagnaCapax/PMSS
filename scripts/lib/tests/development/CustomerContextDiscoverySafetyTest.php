@@ -25,20 +25,17 @@ class CustomerContextDiscoverySafetyTest extends InputObservationTestCase
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
             $this->pmssObservationLibraryFixture('CustomerContextDiscoveryFixture',
             'scripts/lib/testing/customerContext/files.php', <<<'PHP'
-use function pmssTestingMemoryStreamCreate, pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
+use function pmssTestingMemoryStreamClose, pmssTestingStreamOperationCapture;
 class DirectoryIterator extends \DirectoryIterator {}
-function fopen($path, $mode) {
-    $GLOBALS['events'][] = ['open', basename($path), $mode];
-    if ($GLOBALS['case'] === 'open-throw') throw $GLOBALS['faults']['read'];
-    if ($GLOBALS['case'] === 'open-false') return false;
-    return $GLOBALS['handles'][0] = pmssTestingMemoryStreamCreate();
-}
 function fgets($handle) {
     $GLOBALS['events'][] = ['read'];
     if (in_array($GLOBALS['case'], ['read-throw', 'read-close-throw'], true)) throw $GLOBALS['faults']['read'];
     return $GLOBALS['case'] === 'read-false' ? false : "#!/usr/bin/env php\n";
 }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('$GLOBALS["events"][] = ["open", basename($path), $mode]; '
+                .'if ($GLOBALS["case"] === "open-throw") throw $GLOBALS["faults"]["read"]; '
+                .'if ($GLOBALS["case"] === "open-false") return false;', '$GLOBALS["handles"][0]')
             .\pmssTestingMemoryStreamCloseSource('in_array($GLOBALS["case"], ["close-throw", "read-close-throw"], true) ? $GLOBALS["faults"]["close"] : null')
             , ['caseKinds'])
             .'[$root, $cases] = '.var_export([$root, $cases], true).';'.FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'

@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 
 class StorageBenchmarkFileIdentitySafetyTest extends CaseRowsTestCase
 {
@@ -13,10 +14,6 @@ class StorageBenchmarkFileIdentitySafetyTest extends CaseRowsTestCase
     {
         return $this->pmssInputObservationFixture('BenchmarkFileIdentityFixture', 'scripts/lib/storageBenchmark/file.php',
             'require_once '.var_export($this->pmssRepoPath('scripts/lib/runtime.php'), true).';require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
-function fopen($path, $mode) {
-    observe(['open', $path, $mode], null, 'open');
-    return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate();
-}
 function fstat($handle) { return observe('inspect', $GLOBALS['snapshot']); }
 function fclose($handle) { observe('close'); return \fclose($handle); }
 function clearstatcache($clear, $path) { observe('clear'); }
@@ -27,6 +24,7 @@ function pmssFilesystemStatSameInode($left, $right) {
 }
 function unlink($path) { return observe('unlink', true); }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('observe(["open", $path, $mode], null, "open");')
         );
     }
 

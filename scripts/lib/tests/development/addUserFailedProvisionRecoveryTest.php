@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once dirname(__DIR__, 2).'/user/add/provisioningRuntime.php';
 require_once dirname(__DIR__, 2).'/user/add/orphanCleanup.php';
 require_once dirname(__DIR__, 2).'/user/add/failureRollback.php';
@@ -46,15 +47,6 @@ function lstat($path) {
         ['fifo' => 0010600, 'directory' => 0040700, 'symlink' => 0120777]);
     return observe('snapshot', $stat);
 }
-function fopen($path, $mode) {
-    $GLOBALS['modes'][] = $mode;
-    observe('open', null);
-    if ($GLOBALS['case'] === 'open-false') return false;
-    $content = \file_get_contents($path);
-    if ($GLOBALS['case'] === 'empty') $content = '';
-    if ($GLOBALS['case'] === 'no-newline') $content = rtrim($content, "\n");
-    return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate($content);
-}
 function fstat($handle) {
     $stat = \pmssTestingFileMetadataOpened($GLOBALS['snapshot'], $GLOBALS['case'], [], 'stat-false');
     return observe('stat', $stat);
@@ -68,6 +60,14 @@ function fgets($handle) {
 function feof($handle) { return observe('eof', $GLOBALS['case'] === 'eof-false' ? false : \feof($handle)); }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 PHP
+            .\pmssTestingMemoryStreamOpenSource(<<<'PHP'
+    $GLOBALS['modes'][] = $mode;
+    observe('open', null);
+    if ($GLOBALS['case'] === 'open-false') return false;
+    $content = \file_get_contents($path);
+    if ($GLOBALS['case'] === 'empty') $content = '';
+    if ($GLOBALS['case'] === 'no-newline') $content = rtrim($content, "\n");
+PHP, '$GLOBALS["handles"][]', '$content')
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
             ['caseFailures', 'observe', 'releaseThenObserve'], ['filesystemStream.php']);
         $script .= $this->pmssInlinePhpLibraryInNamespace('scripts/lib/user/add/orphanCleanup.php', 'ProvisionLogSafetyFixture');

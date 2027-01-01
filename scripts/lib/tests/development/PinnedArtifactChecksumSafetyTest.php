@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once dirname(__DIR__, 2).'/update/apps/remoteBinary/artifact.php';
 
 /** Exercise checksum acquisition without downloads or installation. */
@@ -49,12 +50,6 @@ function stat($path) {
         $GLOBALS['case'], ['fifo' => 0010644, 'device' => 0020644]);
     return observe('stat', $stat);
 }
-function fopen($path, $mode) {
-    observe('open', null);
-    $GLOBALS['modes'][] = $mode;
-    if ($GLOBALS['case'] === 'open-failed') return false;
-    return $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate('payload');
-}
 function fstat($handle) {
     $stat = \pmssTestingFileMetadataOpened(['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7],
         $GLOBALS['case'], ['mode' => 0010644]);
@@ -69,6 +64,8 @@ function hash_update_stream($hash, $handle) {
 }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('observe("open", null); $GLOBALS["modes"][] = $mode; '
+                .'if ($GLOBALS["case"] === "open-failed") return false;', '$GLOBALS["handles"][]', '"payload"')
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
             ['caseFailures', 'observe', 'releaseThenObserve'], ['filesystemStream.php', '../update/apps/remoteBinary/artifact.php']), $cases, <<<'PHP'
     foreach (caseFailures($case) as $failure) {

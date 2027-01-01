@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once dirname(__DIR__, 2).'/liveStats.php';
 
 /** Log-tail failures must not trigger full reads or leak their open stream. */
@@ -71,12 +72,6 @@ function lstat($path) {
         $GLOBALS['case'], ['not-regular' => 0010644, 'symlink' => 0120644]);
     return observe('lstat', $stat);
 }
-function fopen($path, $mode) {
-    $GLOBALS['modes'][] = $mode;
-    observe('open', null);
-    if ($GLOBALS['case'] === 'open-failed') return false;
-    return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate("latest\n");
-}
 function fstat($handle) {
     $stat = \fstat($handle);
     $stat['dev'] = 1; $stat['ino'] = 2;
@@ -88,6 +83,8 @@ function fseek($handle, $offset) { return observe('seek', \fseek($handle, $offse
 function stream_get_contents($handle, $length) { return observe('read', \stream_get_contents($handle, $length)); }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('$GLOBALS["modes"][] = $mode; observe("open", null); '
+                .'if ($GLOBALS["case"] === "open-failed") return false;', '$GLOBALS["handles"][]', '"latest\n"')
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
         // Exercise the shared inode matcher with injected metadata, rather than replacing it.
             , ['filesystemStream.php', '../liveStats.php'])

@@ -3,6 +3,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once dirname(__DIR__, 2).'/update/apps/remoteBinary.php';
 
 class PinnedVersionMarkerSafetyTest extends CaseRowsTestCase
@@ -54,12 +55,6 @@ function lstat($path) {
         $GLOBALS['case'], ['fifo' => 0010644, 'device' => 0020644, 'symlink' => 0120777]);
     return observe('stat', $stat);
 }
-function fopen($path, $mode) {
-    observe('open', null);
-    $GLOBALS['modes'][] = $mode;
-    if ($GLOBALS['case'] === 'open-failed') return false;
-    return $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate(" 1.2.3\n");
-}
 function fstat($handle) {
     $stat = \pmssTestingFileMetadataOpened(['dev' => 1, 'ino' => 2, 'mode' => 0100644, 'size' => 7],
         $GLOBALS['case'], ['mode' => 0010644]);
@@ -76,6 +71,8 @@ function fclose($handle) {
     return releaseThenObserve('close', $handle, $GLOBALS['case'] !== 'close-failed');
 }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('observe("open", null); $GLOBALS["modes"][] = $mode; '
+                .'if ($GLOBALS["case"] === "open-failed") return false;', '$GLOBALS["handles"][]', '" 1.2.3\n"')
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
             ['caseFailures', 'observe', 'releaseThenObserve'], ['filesystemStream.php', '../update/apps/remoteBinary.php']), $cases, <<<'PHP'
     foreach (caseFailures($case) as $failure) {

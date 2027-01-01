@@ -61,18 +61,14 @@ function pmssPathSegmentsAreSafe(...$args) { return true; }
 function pmssLockFilePathIsSafe($path) { return true; }
 function is_dir($path) { return true; }
 function is_link($path) { return false; }
-function fopen($path, $mode) {
-    observe('open', [$path, $mode]);
-    if ($GLOBALS['stage'] === 'open-false') return false;
-    $GLOBALS['exists'] = true;
-    return $GLOBALS['stream'] = \pmssTestingMemoryStreamCreate();
-}
 function date($format) { return observe('format', [$format], 'stamp'); }
 function pmssFileWriteComplete($path, $bytes, $flags) {
     return observe('write', [$path, $bytes, $flags], $GLOBALS['stage'] !== 'write-false');
 }
 function chmod($path, $mode) { return observe('chmod', [$path, $mode], true); }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('observe("open", [$path, $mode]); '
+                .'if ($GLOBALS["stage"] === "open-false") return false; $GLOBALS["exists"] = true;', '$GLOBALS["stream"]')
             .\pmssTestingMemoryStreamCloseSource('$GLOBALS["faults"]["close"] ?? null', '$GLOBALS["stage"] !== "close-false"', '["close", \\umask(), []]')
             , ['caseKinds'], ['../log.php', '../log/text.php', '../log/json.php', '../log/append.php', '../log/jsonFiles.php']), $cases, <<<'PHP'
 [$kind, $mode, $initial, $stage, $throws] = $case;

@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/LibraryFixtureTestCase.php';
 require_once __DIR__.'/../../testing/outputFixture.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 
 /** Close-fault rollback in scripts/lib/rtorrent/portReservation.php uses only memory streams. */
 class RtorrentReservationCloseSafetyTest extends LibraryFixtureTestCase
@@ -28,15 +29,11 @@ class RtorrentReservationCloseSafetyTest extends LibraryFixtureTestCase
         $this->assertSame($expected, $this->pmssRunInlinePhpJson(
             $this->pmssLibraryFixture('RtorrentReservationCloseFixture', 'scripts/lib/rtorrent/portReservation.php',
             ' require '.var_export(dirname(__DIR__, 2).'/testing/filesystem.php', true).';'.<<<'PHP'
-use function pmssTestingMemoryStreamCreate, pmssTestingStreamOperationCapture;
+use function pmssTestingStreamOperationCapture;
 function pmssPathTargetIsSafe($path, $absolute) { return true; }
 function pmssDirEnsureExists($path, $mode) { return true; }
 function rand($start, $end) { return $start; }
 function is_link($path) { return false; }
-function fopen($path, $mode) {
-    $GLOBALS['events'][] = ['open', $path, $mode];
-    return $GLOBALS['handles'][] = pmssTestingMemoryStreamCreate();
-}
 function fclose($handle) {
     $attempt = ++$GLOBALS['closes'];
     $GLOBALS['events'][] = ['close', $attempt];
@@ -54,6 +51,7 @@ function unlink($path) {
     return $GLOBALS['unlinkResult'];
 }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('$GLOBALS["events"][] = ["open", $path, $mode];', '$GLOBALS["handles"][]')
             )
             .\pmssTestingCaseRowsSource($cases, <<<'PHP'
     [$firstStage, $firstType, $retryStage, $retryType, $unlinkType] = $case;

@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 
 /** Check runtime/filesystemStream.php and pmssSupport/localFilesystem.php with memory-only opens. */
 class FileOpenUmaskInputSafetyTest extends CaseRowsTestCase
@@ -102,19 +103,17 @@ PHP), $prefix.' mask boundaries');
     {
         return $this->pmssObservationLibraryFixture('FileOpenUmaskFixture', $prefix === 'pmss'
             ? 'scripts/lib/runtime/filesystemStream.php' : 'etc/skel/bin/pmssSupport/localFilesystem.php', <<<'PHP'
-use function pmssTestingMemoryStreamCreate, pmssTestingStreamLeaksClose;
+use function pmssTestingStreamLeaksClose;
 function umask($mask) {
     $previous = observe(['umask', $mask], $GLOBALS['mask'], $GLOBALS['events'] === [] ? 'apply' : 'restore');
     $GLOBALS['mask'] = $mask;
     return $previous;
 }
-function fopen($path, $mode) {
-    observe(['open', $path, $mode, $GLOBALS['mask']], null, 'open');
-    if (array_key_exists('openResult', $GLOBALS)) return $GLOBALS['openResult'];
-    if ($GLOBALS['outcome'] === 'false') return false;
-    return $GLOBALS['stream'] = pmssTestingMemoryStreamCreate();
-}
-PHP, ['observe', 'operationObserve', 'operationCaptureObserve'])
+PHP
+            .\pmssTestingMemoryStreamOpenSource('observe(["open", $path, $mode, $GLOBALS["mask"]], null, "open"); '
+                .'if (array_key_exists("openResult", $GLOBALS)) return $GLOBALS["openResult"]; '
+                .'if ($GLOBALS["outcome"] === "false") return false;', '$GLOBALS["stream"]'),
+            ['observe', 'operationObserve', 'operationCaptureObserve'])
             .'$opener = '.var_export('FileOpenUmaskFixture\\'.$prefix.'FileOpenWithUmask', true).';';
     }
 

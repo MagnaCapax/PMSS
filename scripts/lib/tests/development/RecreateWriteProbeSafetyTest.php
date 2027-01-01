@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/processFailureFixture.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../user/recreateRestoreSafety.php';
 
 /** Fault coverage for scripts/lib/user/recreateRestoreSafety.php without real probe files. */
@@ -42,13 +43,6 @@ class RecreateWriteProbeSafetyTest extends FunctionObservationTestCase
 function is_dir($path) { return observe('directory', $GLOBALS['case'] !== 'missing'); }
 function is_link($path) { return observe('link', $GLOBALS['case'] === 'linked'); }
 function random_bytes($length) { return observe('random', str_repeat('a', $length)); }
-function fopen($path, $mode) {
-    $GLOBALS['opens'][] = [$path, $mode, umask()];
-    observe('open', null);
-    if ($GLOBALS['case'] === 'open-failed') return false;
-    $GLOBALS['exists'] = true;
-    return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate();
-}
 function fwrite($handle, $payload) {
     $GLOBALS['payloads'][] = [$payload, umask()];
     return observe('write', ['write-failed' => false, 'write-short' => 0][$GLOBALS['case']] ?? 1);
@@ -61,7 +55,10 @@ function unlink($path) {
     if ($removed) $GLOBALS['exists'] = false;
     return $removed;
 }
-PHP, ['observe', 'caseFailures', 'releaseThenObserve'], ['Throwable' => '\\Throwable', 'RuntimeException' => '\\RuntimeException'])
+PHP
+                .\pmssTestingMemoryStreamOpenSource('$GLOBALS["opens"][] = [$path, $mode, umask()]; observe("open", null); '
+                    .'if ($GLOBALS["case"] === "open-failed") return false; $GLOBALS["exists"] = true;', '$GLOBALS["handles"][]'),
+                ['observe', 'caseFailures', 'releaseThenObserve'], ['Throwable' => '\\Throwable', 'RuntimeException' => '\\RuntimeException'])
             .CaseRowsTestCase::pmssObservationCasesSource($inputs, \pmssTestingProcessFailuresSource('$cases', <<<'PHP'
         $GLOBALS['opens'] = []; $GLOBALS['payloads'] = []; $GLOBALS['unlinks'] = [];
         $GLOBALS['exists'] = false;

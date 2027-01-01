@@ -3,6 +3,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/InputObservationTestCase.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once dirname(__DIR__, 2).'/log.php';
 require_once dirname(__DIR__, 2).'/lighttpd/watchdogNginxLogReader.php';
 
@@ -48,12 +49,6 @@ function lstat($path) {
         ['fifo' => 0010600, 'directory' => 0040700, 'symlink' => 0120777]);
     return observe('snapshot', $stat);
 }
-function fopen($path, $mode) {
-    $GLOBALS['modes'][] = $mode;
-    observe('open', null);
-    if ($GLOBALS['case'] === 'open-false') return false;
-    return $GLOBALS['handles'][] = \pmssTestingMemoryStreamCreate("{\"event\":\"ready\"}\n");
-}
 function fstat($handle) {
     $stat = \pmssTestingFileMetadataOpened($GLOBALS['snapshot'], $GLOBALS['case'],
         ['ino' => $GLOBALS['snapshot']['ino'] + 1, 'mode' => 0010600], 'stat-false');
@@ -63,6 +58,8 @@ function fgets($handle) { observe('read', null); return \fgets($handle); }
 function fclose($handle) { return releaseThenObserve('close', $handle, true); }
 function pmssAtomicJsonFileWrite($path, $payload, $mode) { $GLOBALS['published'][] = $payload; return true; }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('$GLOBALS["modes"][] = $mode; observe("open", null); '
+                .'if ($GLOBALS["case"] === "open-false") return false;', '$GLOBALS["handles"][]', '"{\"event\":\"ready\"}\n"')
             .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';',
             ['observe', 'releaseThenObserve', 'caseFailures'],
             ['filesystemStream.php', '../log.php', '../log/text.php', '../log/json.php', '../log/append.php',

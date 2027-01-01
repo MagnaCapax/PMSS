@@ -2,6 +2,7 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 require_once __DIR__.'/../../runtime/filesystemStream.php';
 require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssSupport/localFilesystem.php';
 
@@ -86,16 +87,12 @@ function fileperms($path) { return is_dir($path) ? 0700 : 0600; }
 function fileowner($path) { return 0; }
 function gmdate($format) { return 'stamp'; }
 function getmypid() { return 37; }
-function fopen($path, $mode) {
-    observe('open', [$path, $mode]);
-    if ($GLOBALS['fault'] === 'false') return false;
-    return $GLOBALS['handle'] = \pmssTestingMemoryStreamCreate();
-}
 function pmssSupportStreamWriteAll($handle, $bytes, $label) { observe('write', [$bytes, $label]); }
 function fflush($handle) { observe('flush'); return true; }
 function fclose($handle) { observe('close'); return \fclose($handle); }
 function pmssSupportLocalRegularFilePathIsReadable($path) { return true; }
 PHP
+            .\pmssTestingMemoryStreamOpenSource('observe("open", [$path, $mode]); if ($GLOBALS["fault"] === "false") return false;')
             .\pmssTestingFunctionExport('pmssSupportLocalFileOpenWithUmask', 'CreationUmaskFixture'), ['caseStart'],
             ['directoryManaged.php', '../../../etc/skel/bin/pmssSupport/diagnostics.php']), $cases, <<<'PHP'
     [$kind, $initial, $boundary, $fault] = $case;

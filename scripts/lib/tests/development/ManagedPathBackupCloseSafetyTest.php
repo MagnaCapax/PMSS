@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
+require_once __DIR__.'/../../testing/streamFixture.php';
 
 class ManagedPathBackupCloseSafetyTest extends CaseRowsTestCase
 {
@@ -74,9 +75,6 @@ function pmssLockFileHandleMatchesPath($handle, $path, $entry, &$opened) {
     return true;
 }
 function pmssFilesystemStatSameInode($entry, $opened) { return true; }
-function fopen($path, $mode) {
-    return $GLOBALS['handles'][$mode === 'rbn' ? 'source' : 'target'] = pmssTestingMemoryStreamCreate();
-}
 function fstat($handle) { return $GLOBALS['snapshot']; }
 function stream_copy_to_stream($source, $target) {
     return observe('copy', $GLOBALS['snapshot']['size']);
@@ -91,7 +89,9 @@ function date($format) { return 'stamp'; }
 function pmssWriteManagedPathFile($path, $contents, $label, $logger, $owner, $group, $mode, $failure) {
     return observe(['write', $path, $contents, $mode], true, 'write');
 }
-PHP, ['observe', 'releaseThenObserve', 'operationObserve']),
+PHP
+                .\pmssTestingMemoryStreamOpenSource('', '$GLOBALS["handles"][$mode === "rbn" ? "source" : "target"]'),
+                ['observe', 'releaseThenObserve', 'operationObserve']),
             $cases, <<<'PHP'
     [$operation, $snapshot, $sourceClosed, $targetClosed, $modeSet] = $case;
     $GLOBALS['handles'] = []; $logs = [];
