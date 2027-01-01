@@ -2,13 +2,13 @@
 /** Verify native identity evidence before regular-file acquisition in both filesystem copies. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 require_once __DIR__.'/../../testing/streamFixture.php';
 
 class RegularFileSnapshotIdentitySafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedSnapshotsCannotAuthorizeAnOpenEvenWhenHandleMetadataWouldMatch(): void
     {
         $snapshot = ['mode' => 0100644, 'dev' => 1, 'ino' => 2];
@@ -77,9 +77,8 @@ PHP
     /** Run the same acquisition observations for parent-built scalar snapshots. */
     private function observeSnapshots(string $prefix, array $snapshots, bool $pendingFaults = false): array
     {
-        return $this->pmssRunInlinePhpJson($this->fixture($prefix)
-            .'$snapshots = '.var_export($snapshots, true).';'
-            .FunctionObservationTestCase::pmssObservationRowsSource($this->snapshotRowsSource($prefix, $pendingFaults)));
+        return $this->pmssRunObservationRowsFixture($this->fixture($prefix)
+            .'$snapshots = '.var_export($snapshots, true).';', $this->snapshotRowsSource($prefix, $pendingFaults));
     }
 
     /** Intercept only observation boundaries; the real inode matcher runs on memory streams. */

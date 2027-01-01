@@ -1,14 +1,14 @@
 <?php
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
-require_once __DIR__.'/../../testing/TextContainerTestCase.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 require_once dirname(__DIR__, 2).'/storageHealth.php';
 
 /** Inventory boundary coverage for scripts/lib/storageHealth/deviceProbe.php. */
 class StorageHealthNvmePathSafetyTest extends TextContainerTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedPathValuesReturnUnavailableBeforeCommandLookup(): void
     {
         // Objects are outside the inventory contract, even when they could supply a path.
@@ -39,7 +39,7 @@ PHP, [], 'Unexpected path conversion')[0]);
     public function testScalarAndNullMetadataKeepProbeArgumentsAndPayload(): void
     {
         // Isolate the boundary without launching nvme or accessing a device.
-        $this->assertSame(array_fill(0, 12, [true, true, true]), $this->pmssRunInlinePhpJson(
+        $this->assertSame(array_fill(0, 12, [true, true, true]), $this->pmssRunObservationRowsFixture(
             $this->pmssObservationLibraryFixture('NvmeMetadataValueFixture', 'scripts/lib/storageHealth/deviceProbe.php', <<<'PHP'
 function pmssCommandPath($command) { return '/fixture/nvme'; }
 function pmssStorageHealthProbeCommand($kind, $kname, $command) {
@@ -49,7 +49,7 @@ function pmssCommandCapture($command, $timeout) {
     return observe([$command, $timeout], ['rc' => 0, 'stdout' => "temperature : 42 C\nmedia_errors : 0\n"], 'capture');
 }
 PHP
-            ).FunctionObservationTestCase::pmssObservationRowsSource(<<<'PHP'
+            ), <<<'PHP'
 $metadataCases = [[]];
 foreach ([null, false, true, 0, 1, 1.5, NAN, INF, -INF, '', 'fixture'] as $value) {
     $metadataCases[] = array_fill_keys(['kname', 'model', 'serial', 'rota', 'size'], $value);
@@ -63,7 +63,7 @@ foreach ($metadataCases as $metadata) {
         $events[0] === ['nvme', (string) ($metadata['kname'] ?? ''), $command],
         $events[1] === [$command, 20]];
 }
-PHP)));
+PHP));
     }
 
     public function testScalarNonNvmePathsKeepUnavailableResult(): void

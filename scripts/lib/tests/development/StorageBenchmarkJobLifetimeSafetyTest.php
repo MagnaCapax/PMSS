@@ -9,14 +9,14 @@ class StorageBenchmarkJobLifetimeSafetyTest extends InputObservationTestCase
     use TextContainerEvidenceTestTrait;
     public function testUnstartedAndEmptySequencesNeverAcquireOrPublishJobs(): void
     {
-        $this->assertSame([true], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+        $this->assertSame([true], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $GLOBALS['events'] = [];
 $sequence = sequence();
 $unstarted = $GLOBALS['events'] === [];
 unset($sequence);
 // Even explicit consumption of an empty catalog must remain inert.
 $empty = iterator_to_array(sequence([]));
-echo json_encode([$unstarted && $empty === [] && $GLOBALS['events'] === []]);
+$rows[] = $unstarted && $empty === [] && $GLOBALS['events'] === [];
 PHP));
     }
 

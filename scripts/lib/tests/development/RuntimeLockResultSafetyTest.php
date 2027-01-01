@@ -88,10 +88,10 @@ PHP);
     public function testObservationThrowablesKeepIdentity(): void
     {
         $this->assertSame(array_fill(0, 2, [null, true, [['path', 'pmss-fixture.lock'], ['acquire', '/fixture/lock', true]]]),
-            $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $GLOBALS['lockResult'] = false;
-echo json_encode(operationFaultRows(['acquire' => 'acquisition fault'],
-    __NAMESPACE__.'\\pmssCronLockAcquire', ['fixture']));
+$rows = operationFaultRows(['acquire' => 'acquisition fault'],
+    __NAMESPACE__.'\\pmssCronLockAcquire', ['fixture']);
 PHP));
     }
 

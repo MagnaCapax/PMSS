@@ -58,9 +58,9 @@ PHP));
         foreach (['segments', 'readable', 'type'] as $stage) {
             $expected = array_merge($expected, array_fill(0, 2, [null, true, $this->events($stage)]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
-echo json_encode(operationFaultRows(array_fill_keys(['segments', 'readable', 'type'], 'probe fault'),
-    __NAMESPACE__.'\\storageBenchmarkDeviceIsReadableBlock', ['/dev/fixture']));
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
+$rows = operationFaultRows(array_fill_keys(['segments', 'readable', 'type'], 'probe fault'),
+    __NAMESPACE__.'\\storageBenchmarkDeviceIsReadableBlock', ['/dev/fixture']);
 PHP));
     }
 
