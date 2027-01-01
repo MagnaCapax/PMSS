@@ -18,6 +18,24 @@ foreach (['file', 'directory'] as $kind) foreach ($cases as $path) $rows[] = all
 PHP));
     }
 
+    /** Refused allocations cannot reach pending metadata, mutation or cleanup faults. */
+    public function testRefusedAllocationsIgnorePendingCandidateAndCleanupFaults(): void
+    {
+        $paths = [null, false, '', "\0", "/fixture/pmss-temp-\0", '/outside/pmss-temp-token',
+            '/fixture-other/pmss-temp-token', '/fixture/nested/pmss-temp-token',
+            '/fixture/../pmss-temp-token', 'pmss-temp-token', '/fixture/other-token', '/fixture'];
+        $this->assertSame(array_fill(0, count($paths) * 4, [null, $this->baseEvents()]),
+            $this->pmssRunObservationCasesFixture($this->fixture(), $paths, <<<'PHP'
+foreach (['file', 'directory'] as $kind) foreach (['RuntimeException', 'Error'] as $type) {
+    $GLOBALS['faults'] = [];
+    foreach (['link', 'candidate-real', 'file', 'cleanup-check', 'unlink', 'mkdir', 'chmod', 'rmdir', 'log'] as $phase) {
+        $GLOBALS['faults'][$phase] = new $type('unreachable candidate fault');
+    }
+    foreach ($cases as $path) $rows[] = allocationObserve($kind, $path, '/fixture/pmss-temp-token');
+}
+PHP));
+    }
+
     /** Literal suffix bytes stay intact after scope acceptance. */
     public function testDirectChildrenRetainTheirBytesAndOwnership(): void
     {

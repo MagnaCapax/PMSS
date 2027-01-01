@@ -6,6 +6,29 @@ require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 class PrivateTempCanonicalInputSafetyTest extends CaseRowsTestCase
 {
+    /** Malformed text must stop before later probes, while retaining required cleanup and diagnostics. */
+    public function testMalformedPathsIgnorePendingDownstreamFaults(): void
+    {
+        $base = ['base-real', 'directory-probe', 'writable'];
+        $cases = [
+            ['base', ['directory-probe', 'writable', 'allocate'], [null, ['base-real']]],
+            ['allocate-file', ['link', 'candidate-real', 'cleanup-check', 'unlink'], [null, array_merge($base, ['allocate'])]],
+            ['allocate-directory', ['link', 'candidate-real', 'cleanup-check', 'unlink'], [null, array_merge($base, ['allocate'])]],
+            ['file', ['file-probe', 'run'], [null, array_merge($base, ['allocate', 'link', 'candidate-real', 'cleanup-check', 'unlink'])]],
+            ['directory', ['target-directory', 'run'], [null, array_merge($base, ['link', 'candidate-real', 'log'])]],
+            ['remove', ['target-directory', 'run'], [1, array_merge($base, ['link', 'candidate-real', 'log'])]],
+        ];
+        $expected = [];
+        foreach ($cases as $case) array_push($expected, ...array_fill(0, 10, $case[2]));
+        $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixtureScript(), $cases, <<<'PHP'
+    foreach (['RuntimeException', 'Error'] as $type) {
+        $GLOBALS['faults'] = [];
+        foreach ($case[1] as $phase) $GLOBALS['faults'][$phase] = new $type('unreachable path fault');
+        foreach ([null, false, '', "\0", "/fixture/\0token"] as $value) $rows[] = runCase($case[0], $value);
+    }
+PHP));
+    }
+
     public function testMalformedCanonicalObservationsRefuseWithoutConversionOrRemoval(): void
     {
         [$rows, $live, $closed, $casts, $exceptions, $errors] = $this->pmssRunTextContainerRowsFixture(
@@ -86,7 +109,7 @@ function realpath($path) {
     return observe($base ? 'base-real' : 'candidate-real',
         $base && $GLOBALS['mode'] !== 'base' ? '/fixture' : $GLOBALS['canonical']);
 }
-function is_dir($path) { return observe('directory-probe', true); }
+function is_dir($path) { return observe('directory-probe', true, $path === '/fixture' ? 'directory-probe' : 'target-directory'); }
 function is_writable($path) { return observe('writable', true); }
 function is_file($path) { return observe('file-probe', true); }
 function is_link($path) { return observe('link', false); }
@@ -106,7 +129,7 @@ function runCase($mode, $canonical) {
         'allocate-directory' => ['pmssCreatePrivateTempDir', ['pmss-temp-']],
         'directory' => ['pmssPrivateTempDirRealpath', ['/fixture/pmss-temp-token', 'pmss-temp-', $logger]],
     ][$mode] ?? ['pmssRemovePrivateTempDir', ['/fixture/pmss-temp-token', 'pmss-temp-', 'fixture removal', $logger,
-        static function ($description, $command) { return observe(['run', $description, $command], 0); }]];
+        static function ($description, $command) { return observe(['run', $description, $command], 0, 'run'); }]];
     return operationObserve(__NAMESPACE__.'\\'.$function, $arguments);
 }
 PHP);

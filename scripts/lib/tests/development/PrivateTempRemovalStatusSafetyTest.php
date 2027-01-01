@@ -69,6 +69,21 @@ $rows[] = removalObserve(0);
 PHP));
     }
 
+    /** A scope refusal bypasses diagnostics and both executors even with pending faults. */
+    public function testScopeRefusalIgnoresPendingLoggerAndExecutorFaults(): void
+    {
+        $this->assertSame(array_fill(0, 4, [1, [$this->events('custom')[0]]]),
+            $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
+$GLOBALS['canonical'] = null;
+$GLOBALS['available'] = false;
+foreach (['RuntimeException', 'Error'] as $type) {
+    $GLOBALS['faults'] = ['log' => new $type('unreachable logger fault'),
+        'execute' => new $type('unreachable executor fault')];
+    foreach (['custom', 'default'] as $mode) $rows[] = removalObserve(0, $mode);
+}
+PHP));
+    }
+
     public function testExecutorExceptionsAndErrorsPropagateWithoutRetry(): void
     {
         $this->assertSame(array_merge(array_fill(0, 2, [null, true, $this->events('custom')]),

@@ -393,6 +393,13 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   Malformed probe results retain guarded candidate cleanup and the existing
   null/failure results. Native boolean results and operation order are unchanged.
   `PrivateTempProbeEvidenceSafetyTest` intercepts these observations without host I/O.
+  Allocation-scope, canonical-input and removal-status suites also arm downstream
+  exceptions and errors after refused observations. Refused allocations never reach
+  candidate probes or cleanup; malformed canonical text retains required cleanup
+  and diagnostics without later probes or execution. A removal scope refusal
+  bypasses both executors and the missing-executor diagnostic. Runtime behavior
+  is unchanged; changed-file PHP syntax is checked here, with test execution on
+  the testing machine/CI (ADR 0167).
 
 - `pmssUserFileStatIsSingleRegular()` and its customer-local support copy require
   a native integer mode before applying the file-type mask. Missing or malformed
