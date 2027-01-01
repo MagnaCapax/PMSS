@@ -18,13 +18,18 @@ class LogReaderLifetimeSafetyTest extends CaseRowsTestCase
             ['', 'eof', ['open', 'read', 'eof'], []],
         ];
         $expected = [];
+        $recovery = [true, true, false, ['open', 'read', 'decode', 'handler', 'read', 'eof', 'close'], [['id' => 2]]];
         foreach ($cases as [, , $events, $seen]) foreach ([false, true, true] as $throws) {
-            $expected[] = [$throws ? null : false, true, false, $events, $seen];
+            foreach ([null, 'exception', 'error'] as $pending) {
+                $expected[] = [[$throws ? null : false, true, false, $events, $seen], $recovery];
+            }
         }
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), $cases, <<<'PHP'
     [$payload, $retire] = $case;
-    foreach (\pmssTestingFaults('retired', true) as $failure) {
-        $rows[] = readerObserve(['payload' => $payload, 'retire' => $retire, 'failure' => $failure]);
+    foreach (\pmssTestingFaultPairs('retired', 'pending operation', true) as [$failure, $pending]) {
+        // Retirement must skip every later operation, even when cleanup or decoding would throw.
+        $failed = readerObserve(['payload' => $payload, 'retire' => $retire, 'failure' => $failure, 'pending' => $pending]);
+        $rows[] = [$failed, readerObserve(['payload' => "{\"id\":2}\n"])];
     }
 PHP));
     }
@@ -100,6 +105,8 @@ function step($phase, $value) {
     observe($phase);
     if (($GLOBALS['case']['retire'] ?? null) === $phase) {
         \fclose($GLOBALS['handle']);
+        // Arm only after retirement so earlier observations cannot consume a pending fault.
+        $GLOBALS['faults'] = array_fill_keys(['read', 'decode', 'handler', 'eof', 'close'], $GLOBALS['case']['pending'] ?? null);
         if (isset($GLOBALS['case']['failure'])) throw $GLOBALS['case']['failure'];
     }
     return ($GLOBALS['case']['override'] ?? null) === $phase ? $GLOBALS['case']['value'] : $value;
@@ -115,7 +122,7 @@ function pmssJsonDecodeAssoc($line) {
 function feof($handle) { return step('eof', \feof($handle)); }
 function fclose($handle) { \fclose($handle); return step('close', true); }
 function readerObserve($case) {
-    $GLOBALS['case'] = $case; $GLOBALS['events'] = []; $GLOBALS['handle'] = null; $seen = [];
+    $GLOBALS['case'] = $case; $GLOBALS['events'] = $GLOBALS['faults'] = []; $GLOBALS['handle'] = null; $seen = [];
     [$result, $caught] = \pmssTestingOperationCapture(__NAMESPACE__.'\\pmssJsonLineFileEach',
         ['/fixture/events.jsonl', static function ($row) use (&$seen) { $seen[] = $row; step('handler', null); }]);
     $live = is_resource($GLOBALS['handle']);

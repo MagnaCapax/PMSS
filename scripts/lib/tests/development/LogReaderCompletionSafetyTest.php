@@ -12,6 +12,7 @@ class LogReaderCompletionSafetyTest extends InputObservationTestCase
     {
         $expected = [];
         $row = ['event' => 'ready'];
+        $recovery = [[$row], false, ['open', 'read', 'decode', 'read', 'eof', 'close']];
         foreach (['true', 'false', 'exception', 'error'] as $close) {
             foreach (['valid', 'read-false', 'open-false', 'open', 'read', 'decode', 'handler', 'eof'] as $stage) {
                 $throwing = in_array($stage, ['open', 'read', 'decode', 'handler', 'eof'], true);
@@ -25,8 +26,8 @@ class LogReaderCompletionSafetyTest extends InputObservationTestCase
                 if ($acquired) $events[] = 'close';
                 $closeThrows = $acquired && in_array($close, ['exception', 'error'], true);
                 array_push($expected, ...array_fill(0, $throwing ? 2 : 1,
-                    [$throwing || $closeThrows ? null : ($stage === 'valid' && $close === 'true'),
-                        true, false, $events, in_array($stage, ['valid', 'eof'], true) ? [$row] : []]));
+                    [[$throwing || $closeThrows ? null : ($stage === 'valid' && $close === 'true'),
+                        true, false, $events, in_array($stage, ['valid', 'eof'], true) ? [$row] : []], $recovery]));
             }
         }
         $expected[] = [[$row], $row];
@@ -60,8 +61,14 @@ foreach ([true, false, new \RuntimeException('close'), new \Error('close')] as $
                     $seen[] = $row;
                 }]);
             $acquired = $stage !== 'open' && $stage !== 'open-false';
-            $rows[] = [$result, $caught === ($acquired && $closeResult instanceof \Throwable ? $closeResult : $failure),
+            $failed = [$result, $caught === ($acquired && $closeResult instanceof \Throwable ? $closeResult : $failure),
                 (bool) pmssTestingStreamLeaksClose([$GLOBALS['handle']]), $GLOBALS['events'], $seen];
+            // A faulted acquisition, traversal or close must leave the next reader usable.
+            $saved = [$stage, $closeResult, $GLOBALS['faults']];
+            $stage = 'valid'; $closeResult = true; $GLOBALS['faults'] = $GLOBALS['events'] = [];
+            $recovered = pmssJsonLineFileRead('/fixture/events.jsonl');
+            $rows[] = [$failed, [$recovered, is_resource($GLOBALS['handle']), $GLOBALS['events']]];
+            [$stage, $closeResult, $GLOBALS['faults']] = $saved;
         }
     }
 }
