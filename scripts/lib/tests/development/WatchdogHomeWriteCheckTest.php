@@ -93,16 +93,18 @@ class WatchdogHomeWriteCheckTest extends EntrypointFixtureTestCase
     {
         $open = ['since' => 100, 'writes' => 500, 'logged' => 0];
 
-        // Progressing: the counter moved, so the window restarts at this sample.
-        $this->assertSame([['since' => 900, 'writes' => 501, 'logged' => 0], 0], pmssHomeWriteDecide($open, 900, 501, 40));
+        // A trickle does not end a stall; only more than 300 completions does.
+        $this->assertSame([['since' => 900, 'writes' => 501, 'logged' => 1], 5], pmssHomeWriteDecide($open, 900, 501, 40));
+        $this->assertSame([['since' => 400, 'writes' => 800, 'logged' => 1], 5], pmssHomeWriteDecide($open, 400, 800, 40));
+        $this->assertSame([['since' => 400, 'writes' => 801, 'logged' => 0], 0], pmssHomeWriteDecide($open, 400, 801, 40));
         // Idle: nothing in flight closes any window, however long it was open.
         $this->assertSame([null, 0], pmssHomeWriteDecide($open, 900, 500, 0));
         // First sight of pending writes opens a window and never fails.
         $this->assertSame([['since' => 900, 'writes' => 500, 'logged' => 0], 0], pmssHomeWriteDecide(null, 900, 500, 3));
         // Stuck with in-flight writes: fails at the window boundary, not one second before.
         $this->assertSame([$open, 0], pmssHomeWriteDecide($open, 100 + PMSS_HOME_WRITE_WINDOW - 1, 500, 3));
-        $this->assertSame([$open, 5], pmssHomeWriteDecide($open, 100 + PMSS_HOME_WRITE_WINDOW, 500, 3));
-        $this->assertSame([$open, 5], pmssHomeWriteDecide($open, 100 + 3 * PMSS_HOME_WRITE_WINDOW, 500, 1));
+        $this->assertSame([['since' => 400, 'writes' => 500, 'logged' => 1], 5], pmssHomeWriteDecide($open, 100 + PMSS_HOME_WRITE_WINDOW, 500, 3));
+        $this->assertSame([['since' => 1000, 'writes' => 500, 'logged' => 1], 5], pmssHomeWriteDecide($open, 100 + 3 * PMSS_HOME_WRITE_WINDOW, 500, 1));
         // A stuck device that drains its queue (nothing in flight) is no longer stuck.
         $this->assertSame([null, 0], pmssHomeWriteDecide($open, 100 + 3 * PMSS_HOME_WRITE_WINDOW, 500, 0));
         // Uptime going backwards means a new boot: the old window is void.
@@ -130,20 +132,85 @@ class WatchdogHomeWriteCheckTest extends EntrypointFixtureTestCase
         $this->assertSame('', pmssHomeWriteDeviceName('/dev/escape', $root));
     }
 
+    public function testDecisionTrickleSequenceKeepsFailingBeyondTheRetryTimeout(): void
+    {
+        // Completion bursts at the issue's recorded offsets from the first sample.
+        $bursts = [10 => 2, 610 => 32, 1010 => 18, 1050 => 2, 1800 => 4, 1810 => 2];
+        $state = null;
+        $writes = 500;
+        for ($seconds = 0; $seconds <= 4800; $seconds += 10) {
+            // Continue with occasional 32-write bursts beyond the daemon's retry hour.
+            $writes += $bursts[$seconds] ?? ($seconds >= 2410 && ($seconds - 2410) % 300 === 0 ? 32 : 0);
+            [$state, $status] = pmssHomeWriteDecide($state, $seconds, $writes, 408);
+            $this->assertSame($seconds < 300 ? 0 : 5, $status, 'Trickle at '.$seconds.' seconds.');
+        }
+    }
+
+    public function testDecisionHealthyRatesAlwaysPassWithWritesInFlight(): void
+    {
+        // 1.8/s is the slowest working review sample; 168/s is the issue's busy host.
+        foreach ([18, 1680] as $perSample) {
+            $state = null;
+            for ($seconds = 0; $seconds <= 4200; $seconds += 10) {
+                [$state, $status] = pmssHomeWriteDecide($state, $seconds, 500 + intdiv($seconds, 10) * $perSample, 408);
+                $this->assertSame(0, $status, $perSample.' completions per sample at '.$seconds.' seconds.');
+            }
+        }
+    }
+
+    public function testDecisionStallClearsWhenNormalWritesResume(): void
+    {
+        $state = null;
+        for ($seconds = 0; $seconds <= 4200; $seconds += 10) {
+            // Normal work resumes at 2000 s, inside the stuck window opened at 1800 s.
+            $writes = 500 + ($seconds < 2000 ? 0 : (intdiv($seconds - 2000, 10) + 1) * 1680);
+            [$state, $status] = pmssHomeWriteDecide($state, $seconds, $writes, 408);
+            $this->assertSame($seconds >= 300 && $seconds < 2000 ? 5 : 0, $status, 'Recovery at '.$seconds.' seconds.');
+        }
+    }
+
+    public function testDecisionIdleSequenceAlwaysPasses(): void
+    {
+        $state = ['since' => 0, 'writes' => 500, 'logged' => 1];
+        for ($seconds = 0; $seconds <= 4200; $seconds += 10) {
+            [$state, $status] = pmssHomeWriteDecide($state, $seconds, 500, 0);
+            $this->assertSame([null, 0], [$state, $status], 'Idle at '.$seconds.' seconds.');
+        }
+    }
+
+    public function testRunStuckLogCountsCompletionsAndSecondsFromTheJudgedWindow(): void
+    {
+        $root = $this->fixtureRoot();
+        $this->pmssWriteRelativeFile($root, 'run/pmss-watchdog-home-write', '600 1107229 0');
+        $this->assertSame(5, $this->runCheck($root));
+        $this->assertSame('1000 1107279 1', file_get_contents($root.'/run/pmss-watchdog-home-write'));
+        $this->assertStringContainsString('STUCK: 50 writes completed in 400s with writes in flight;',
+            file_get_contents($root.'/var/log/pmss/checkHomeWriteWatchdog.log'));
+        // Another full trickle window holds the verdict without repeating the episode log.
+        $this->pmssWriteFiles($root, ['proc/uptime' => "1300.00 900.25\n",
+            'proc/diskstats' => str_replace(' 1107279 ', ' 1107281 ', self::DISKSTATS)]);
+        $this->assertSame(5, $this->runCheck($root));
+        $this->assertSame('1300 1107281 1', file_get_contents($root.'/run/pmss-watchdog-home-write'));
+        $this->assertSame(1, substr_count(file_get_contents($root.'/var/log/pmss/checkHomeWriteWatchdog.log'), 'STUCK'));
+    }
+
     public function testRunStuckLogsOnceAndRecoversWhenWritesComplete(): void
     {
         $root = $this->fixtureRoot();
         $this->pmssWriteRelativeFile($root, 'run/pmss-watchdog-home-write', '500 1107279 0');
         $this->assertSame(5, $this->runCheck($root), 'Writes in flight, none completed for 500 s of uptime.');
-        $this->assertSame('500 1107279 1', file_get_contents($root.'/run/pmss-watchdog-home-write'));
+        $this->assertSame('1000 1107279 1', file_get_contents($root.'/run/pmss-watchdog-home-write'));
         $this->assertSame(5, $this->runCheck($root));
         $log = file_get_contents($root.'/var/log/pmss/checkHomeWriteWatchdog.log');
         $this->assertSame(1, substr_count($log, 'STUCK'), 'Evidence is logged once per stuck episode.');
         $this->assertStringContainsAllStrings(['device=md2', 'writes_completed=1107279', 'write_inflight=617', 'psi_io=[some avg10=96.90'], $log);
 
         $this->pmssWriteRelativeFile($root, 'proc/diskstats', str_replace(' 1107279 ', ' 1107280 ', self::DISKSTATS));
-        $this->assertSame(0, $this->runCheck($root), 'One completed write ends it.');
-        $this->assertSame('1000 1107280 0', file_get_contents($root.'/run/pmss-watchdog-home-write'));
+        $this->assertSame(5, $this->runCheck($root), 'One completed write must not clear the retry timer.');
+        $this->assertSame('1000 1107279 1', file_get_contents($root.'/run/pmss-watchdog-home-write'));
+        $this->pmssWriteRelativeFile($root, 'proc/diskstats', str_replace(' 1107279 ', ' 1107580 ', self::DISKSTATS));
+        $this->assertSame(0, $this->runCheck($root), '301 completed writes end it even inside the window.');
+        $this->assertSame('1000 1107580 0', file_get_contents($root.'/run/pmss-watchdog-home-write'));
         $this->assertSame(1, substr_count(file_get_contents($root.'/var/log/pmss/checkHomeWriteWatchdog.log'), 'recovered'));
     }
 
@@ -152,7 +219,7 @@ class WatchdogHomeWriteCheckTest extends EntrypointFixtureTestCase
         $root = $this->fixtureRoot();
         // The failure the load rule caused: load far over the old thresholds, writes still completing.
         $this->pmssWriteRelativeFile($root, 'proc/loadavg', "905.00 400.00 300.00 12/3000 1\n");
-        $this->pmssWriteRelativeFile($root, 'run/pmss-watchdog-home-write', '10 1107000 0');
+        $this->pmssWriteRelativeFile($root, 'run/pmss-watchdog-home-write', '10 1106000 0');
         $this->assertSame(0, $this->runCheck($root));
         $this->assertSame('1000 1107279 0', file_get_contents($root.'/run/pmss-watchdog-home-write'));
         $this->assertFalse(file_exists($root.'/var/log/pmss/checkHomeWriteWatchdog.log'), 'A healthy check writes no evidence.');

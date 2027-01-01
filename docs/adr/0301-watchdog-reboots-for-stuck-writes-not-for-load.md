@@ -4,9 +4,9 @@ Date: 2026-11-19
 Category: architecture
 
 ## Status
-Accepted. Supersedes the load-policy sentence of ADR 0075 ("this decision does not
-change the load-reboot policy") and the rejection of "deleting the watchdog's load
-rule" in the options of ADR 0296.
+Proposed (2027-01-01 amendment). The original decision supersedes the load-policy
+sentence of ADR 0075 ("this decision does not change the load-reboot policy") and
+the rejection of "deleting the watchdog's load rule" in the options of ADR 0296.
 
 ## Context
 
@@ -121,6 +121,39 @@ change to either never reached a live host before its next boot.
   stays 0 there, the test never fires and the host has no stuck-write reboot at all.
   The test and the shim fail open by design, so that state is silent: the shim maps an
   interpreter failure to "not stuck" without a log line.
+
+## Amendment: 2027-01-01 — trickle writes do not clear a stall (Refs #1529)
+
+A wedged write path can still finish occasional writes. The observed stall
+completed about 50 writes per 300 seconds, while the slowest working review sample
+was 1.8 writes per second (about 540 per window, extrapolated from a five-second
+sample under heavy reads). There is no single-disk measurement in this evidence.
+The original "completes none" description and single-completion recovery rule
+miss this failure: each trickle clears both the check's window and the daemon's
+retry timer.
+
+This amends decision items 3 and 4. With writes in flight, retain the opening
+sample and count completions across the 300-second window. At most
+`PMSS_HOME_WRITE_TRICKLE = 300` completions in a full window means stuck (exit 5).
+Start the next window at that sample, keeping the stuck verdict inside it.
+More than 300 completions clears the verdict immediately and opens a healthy
+window, even before the current window ends. No write in flight closes the window
+and returns 0. A new boot or a counter reset starts a fresh healthy window.
+The state file retains its two numbers and flag; STUCK evidence reports the
+completions and seconds of the window just judged.
+
+For any watchdog test with its own observation window, one exit 0 clears the
+daemon's whole retry window. Once failed, keep answering failed until health is
+observed; otherwise occasional progress can postpone recovery indefinitely.
+"Cannot decide" remains exit 0. The shim, installer and shared 3600-second
+`retry-timeout` stay unchanged. A working host with writes queued at every sample
+and at most 300 completions per window for the whole retry hour could still be
+rebooted; the low limit separates the available working and stalled samples.
+
+Hermetic sample-sequence tests cover trickle bursts beyond the retry hour, both
+working rates, recovery inside a window, idle periods and the judged-window log.
+They verify exit statuses and evidence only. A successful host restart from this
+check remains unproven until observed on a host with a watchdog device.
 
 ## References
 

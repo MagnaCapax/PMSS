@@ -3,9 +3,9 @@
  * PMSS watchdog test: is the write path under /home stuck? (ADR 0301)
  *
  * The watchdog daemon runs this every interval through /etc/watchdog.d/home-write-check.sh.
- * It exits 5 only when the block device behind /home has write I/O in flight and has not
- * completed one write for PMSS_HOME_WRITE_WINDOW seconds: "stuck", not "busy". A busy host
- * keeps completing writes whatever its load average says. It reads only /proc, /sys and
+ * It exits 5 when the block device behind /home has write I/O in flight and completes at
+ * most PMSS_HOME_WRITE_TRICKLE writes in PMSS_HOME_WRITE_WINDOW seconds, holding that
+ * verdict until more complete or the queue drains. It reads only /proc, /sys and
  * /run state, never anything under /home, so a wedged filesystem cannot block it.
  * Whatever it cannot read or decide counts as "not stuck" (exit 0) and is logged once.
  *
@@ -17,6 +17,7 @@
  */
 
 const PMSS_HOME_WRITE_WINDOW = 300;
+const PMSS_HOME_WRITE_TRICKLE = 300;
 const PMSS_HOME_WRITE_STUCK = 5;
 
 /** Source device of the filesystem mounted at /home, else of /; '' when it is not a /dev node. */
@@ -89,19 +90,23 @@ function pmssHomeWriteParseState(string $raw): ?array
 }
 
 /**
- * The decision. The window opens at the first sample that shows writes in flight and no new
- * completion, and closes at any sample with a completion or with no write in flight.
+ * Count completions from the window's opening sample while writes remain in flight.
+ * At most 300 per full window is stuck; keep that verdict inside subsequent windows.
+ * More than 300 completions clears it immediately; no write in flight closes the window.
  *
  * @return array{0: ?array, 1: int} next state (null = no window open) and the exit status
  */
 function pmssHomeWriteDecide(?array $state, int $uptime, int $writes, int $writeInflight, int $window = PMSS_HOME_WRITE_WINDOW): array
 {
     if ($writeInflight < 1) return [null, 0];
-    // A counter that moved, or an uptime that went back, is progress or a new boot.
-    if ($state === null || $writes !== $state['writes'] || $uptime < $state['since']) {
+    $done = $state === null ? 0 : $writes - $state['writes'];
+    // No window yet, a new boot, a counter reset, or enough completions: healthy, start again here.
+    if ($state === null || $uptime < $state['since'] || $done < 0 || $done > PMSS_HOME_WRITE_TRICKLE) {
         return [['since' => $uptime, 'writes' => $writes, 'logged' => 0], 0];
     }
-    return [$state, $uptime - $state['since'] >= $window ? PMSS_HOME_WRITE_STUCK : 0];
+    // Inside a window the last verdict stands; one success clears the daemon's retry timer.
+    if ($uptime - $state['since'] < $window) return [$state, $state['logged'] === 1 ? PMSS_HOME_WRITE_STUCK : 0];
+    return [['since' => $uptime, 'writes' => $writes, 'logged' => 1], PMSS_HOME_WRITE_STUCK];
 }
 
 /** Evidence line: rotated file first (check*.log policy), then syslog, which survives the reboot it may cause. */
@@ -163,10 +168,9 @@ function pmssHomeWriteRun(string $root): int
         .'s loadavg=['.pmssHomeWriteFirstLine($root.'/proc/loadavg').'] psi_io=['.pmssHomeWriteFirstLine($root.'/proc/pressure/io').']';
     if ($code === PMSS_HOME_WRITE_STUCK) {
         if ($state === null || $state['logged'] === 0) {
-            pmssHomeWriteLog($root, 'STUCK: no write completed for '.($uptime - $next['since']).'s with writes in flight; '.$detail
+            pmssHomeWriteLog($root, 'STUCK: '.($writes - $state['writes']).' writes completed in '.($uptime - $state['since']).'s with writes in flight; '.$detail
                 .'; reporting failure to watchdog, a reboot follows once retry-timeout expires');
         }
-        $next['logged'] = 1;
     } elseif ($state !== null && $state['logged'] === 1) {
         pmssHomeWriteLog($root, 'recovered: '.$detail);
     }
