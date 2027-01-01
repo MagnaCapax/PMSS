@@ -46,6 +46,21 @@ Keep the canonical installer/update details under `docs/install.md` and
    Only documentation changed; test execution remains on the testing VM/CI.
 
 ## Key Modules
+- The 2027-01-01 mode-3 devbox survey ranked operator libraries, cron/util
+  entrypoints and customer-panel sources beyond the recent-file candidates.
+  Reviewed CLI resource parsing, rTorrent template repairs, MOTD collection,
+  traffic processing, host statistics, status probes and FireQOS already retain
+  separate input or acquisition policies behind shared projections. The large
+  LinuxServer catalog stores only source fields; its exporter already derives
+  image/guide links in the standalone snapshot. Compacting that generated array
+  alone would not remove a runtime concept. Splitting the media-stack panel
+  still requires the external retrieval and ordered-delivery prerequisite in
+  [the account-delivery contract](contracts.md), beyond its
+  current two-file readback in `update/users/panelCompatibility.php`.
+  The architectural stop applies: runtime LOC delta 0; concepts delta 0;
+  no behavior lock added; the simplification objective remains unmet.
+  Only this review record changed; whitespace/diff review applies, and tests
+  remain on the testing VM/CI. Protected and cooling-period files are unchanged.
 - A further 2026-12-31 mode-3 survey inspected older statistics, pinned-app,
   cgroup cron, network shaping and storage-health modules beyond recent changes.
   Traffic daily totals use the month threshold; resource daily totals omit
