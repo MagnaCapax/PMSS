@@ -88,8 +88,8 @@ class RuntimeSizeInputSafetyTest extends TestCase
     {
         // Cover both suffix parsing and the permissive numeric fallback before trim.
         foreach (['500M', '524288000', '5e8', '-1048576'] as $value) {
-            foreach (["\0".$value, $value."\0", substr($value, 0, 1)."\0".substr($value, 1),
-                " \t\0".$value."\r\n", $value."\0 \t\r\n", $value."\0suffix"] as $raw) {
+            foreach (array_merge(iterator_to_array(\pmssTestingNulInsertions($value)), [
+                " \t\0".$value."\r\n", $value."\0 \t\r\n", $value."\0suffix"]) as $raw) {
                 $this->assertSame(null, \pmssParseSizeToMiB($raw));
             }
         }

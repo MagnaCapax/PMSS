@@ -32,8 +32,7 @@ class SystemStatsHostPressureInputSafetyTest extends TestCase
     {
         // Check every byte boundary, including discarded fields and both record edges.
         $psi = '1/2/3/4/5/6.5/7/8';
-        for ($offset = 0, $length = strlen($psi); $offset <= $length; ++$offset) {
-            $corrupt = substr($psi, 0, $offset)."\0".substr($psi, $offset);
+        foreach (\pmssTestingNulInsertions($psi) as $corrupt) {
             $this->assertSame([
                 'timestamp' => 42, 'psi_io_full_avg300' => null, 'ioping_home_ms' => 123.4,
             ], \pmssSystemStatsHostPressurePayloadBuild(['psiIo' => $corrupt, 'iopingHome' => '123.4ms'], 42));

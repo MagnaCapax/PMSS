@@ -50,10 +50,9 @@ PHP, ['$scan']));
 
     public function testNulValuesCannotBecomeRecognizedActivitiesAfterTrimming(): void
     {
-        $this->assertSame(array_fill(0, 25, [null, $this->scanEvents(['md0'])]),
+        $this->assertSame(array_fill(0, 46, [null, $this->scanEvents(['md0'])]),
             $this->pmssRunCaseRowsFixture($this->fixture(), self::ACTIONS, <<<'PHP'
-    foreach (["\0".$case, $case."\0", " \0".$case."\0\n", $case."\0suffix",
-        substr($case, 0, 2)."\0".substr($case, 2)] as $raw) {
+    foreach (array_merge(iterator_to_array(\pmssTestingNulInsertions($case)), [" \0".$case."\0\n", $case."\0suffix"]) as $raw) {
         $GLOBALS['values'] = [$first => $raw];
         $rows[] = operationObserve(__NAMESPACE__.'\\storageBenchmarkMdSyncBusy', ['/fixture/sys/block']);
     }

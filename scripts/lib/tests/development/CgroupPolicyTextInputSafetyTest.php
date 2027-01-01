@@ -36,8 +36,8 @@ class CgroupPolicyTextInputSafetyTest extends TestCase
             'IOWriteIOPSMax=/dev/fixtur01 42'];
         foreach (array_keys($source) as $index => $key) {
             $valid = (string) $source[$key];
-            foreach (\pmssTestingFieldMutations($source, [$key], ["\0".$valid, $valid."\0", " \0".$valid."\0\n",
-                substr($valid, 0, 1)."\0".substr($valid, 1), "\0", $valid."\n\0"]) as [, $input]) {
+            foreach (\pmssTestingFieldMutations($source, [$key], array_merge(iterator_to_array(\pmssTestingNulInsertions($valid)),
+                [" \0".$valid."\0\n", "\0", $valid."\n\0"])) as [, $input]) {
                 foreach ([false, true] as $numeric) {
                     $this->assertSame(null, \pmssCgroupPolicyPositiveValue($input, $key, $numeric));
                 }

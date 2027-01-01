@@ -4,6 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
+require_once __DIR__.'/../../testing/inputFixture.php';
 
 class CgroupDeviceObservationSafetyTest extends CaseRowsTestCase
 {
@@ -57,9 +58,7 @@ PHP
             $cases[] = [(bool) $number, $text, $text];
             $cases[] = [(bool) $number, " \t".$text."\r\n", $text];
             $cases[] = [(bool) $number, '', $number ? null : ''];
-            foreach (range(0, strlen($text)) as $offset) {
-                $cases[] = [(bool) $number, substr($text, 0, $offset)."\0".substr($text, $offset), $number ? null : ''];
-            }
+            foreach (\pmssTestingNulInsertions($text) as $raw) $cases[] = [(bool) $number, $raw, $number ? null : ''];
         }
         $expected = [];
         foreach ($cases as [$number, , $result]) {
