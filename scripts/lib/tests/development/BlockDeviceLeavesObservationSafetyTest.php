@@ -3,10 +3,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
-require_once __DIR__.'/../../testing/booleanFixture.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class BlockDeviceLeavesObservationSafetyTest extends CaseRowsTestCase
 {
+    use TextContainerEvidenceTestTrait;
     /** No non-text observation may invoke conversion hooks or consume a stream. */
     public function testNonTextObservationsCannotSelectADevice(): void
     {
@@ -71,11 +72,11 @@ PHP
             [['leaves' => ['sda'], 'complete' => true], array_merge($this->prefix('real'), [['dir', '/fixture/sys/sda']])],
             [['leaves' => ['sda', 'sdb'], 'complete' => true], array_merge($this->prefix('slave'),
                 $this->leafEvents('sda'), $this->leafEvents('sdb'), $this->leafEvents('sda'))],
-        ], $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource('', <<<'PHP'
+        ], $this->pmssRunObservationRowsFixture($this->fixture(), '', <<<'PHP'
 [walkObserve('parent', '/fixture/sys/sda/sda1/partition'),
     walkObserve('real', '/kernel/sda/sda1'),
     walkObserve('slave', ['/fixture/sys/dm-0/slaves/sda', '/fixture/sys/dm-0/slaves/sdb', '/fixture/sys/dm-0/slaves/sda'], true)]
-PHP, '')));
+PHP, ''));
     }
 
     /** Callback, discovery and canonical-path faults stop traversal with the original throwable. */
@@ -90,14 +91,14 @@ PHP, '')));
             foreach ($stops as $stop) $expected = array_merge($expected,
                 array_fill(0, 2, [null, true, array_slice($events, 0, $stop)]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 foreach (['parent' => '/fixture/sys/sda/sda1/partition', 'slave' => '/fixture/sys/dm-0/slaves/sda', 'real' => '/kernel/sda/sda1'] as $phase => $path) {
     $faults = array_fill_keys(['visit', 'dir', 'glob', 'file'], 'topology fault');
     if ($phase === 'real') $faults['real'] = 'canonical path fault';
     $rows = array_merge($rows, \PMSS\Testing\ProcessFixture\operationFaultRows($faults,
         __NAMESPACE__.'\\walkObserve', [$phase, $path]));
 }
-PHP)));
+PHP));
     }
 
     /** Fixed traces distinguish acquisition from derived-device probes. */

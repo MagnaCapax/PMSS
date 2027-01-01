@@ -3,10 +3,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
-require_once __DIR__.'/../../testing/booleanFixture.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 final class SystemStatsJbd2MatchSafetyTest extends CaseRowsTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMatcherFailureRetainsUnavailableSelectorWithoutWarnings(): void
     {
         $this->assertSame(array_fill(0, 5, [null, ['match']]), $this->pmssRunCaseRowsFixture(
@@ -43,9 +44,9 @@ PHP));
     public function testMatcherFailureSkipsJournalInfoRead(): void
     {
         $this->assertSame(['na', ['mount', 'link', 'scan', 'match']],
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource('', <<<'PHP'
-operationObserve(__NAMESPACE__.'\\pmssSystemStatsJbd2HomeRead')
-PHP, '$GLOBALS[\'matching\'] = false; $GLOBALS[\'entries\'] = [\'md1-8\'];')));
+            $this->pmssRunObservationRowsFixture($this->fixture(), '',
+                "operationObserve(__NAMESPACE__.'\\\\pmssSystemStatsJbd2HomeRead')",
+                '$GLOBALS[\'matching\'] = false; $GLOBALS[\'entries\'] = [\'md1-8\'];'));
     }
 
     public function testNativeMatchingRetainsInfoReadOrderAndUnavailableResults(): void
@@ -62,10 +63,9 @@ PHP));
     public function testMatcherThrowablesRetainIdentity(): void
     {
         $this->assertSame(array_fill(0, 2, [null, true, ['match']]),
-            $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource('', <<<'PHP'
-operationFaultRows(['match' => 'matching fault'],
-    __NAMESPACE__.'\\pmssSystemStatsJbd2DirectoryFor', ['md1', ['md1-8']])
-PHP, '$GLOBALS[\'matching\'] = true;')));
+            $this->pmssRunObservationRowsFixture($this->fixture(), '',
+                "operationFaultRows(['match' => 'matching fault'], __NAMESPACE__.'\\\\pmssSystemStatsJbd2DirectoryFor', ['md1', ['md1-8']])",
+                '$GLOBALS[\'matching\'] = true;'));
     }
 
     /** Intercept scripts/lib/systemStats/jbd2.php matching and all observer filesystem reads. */

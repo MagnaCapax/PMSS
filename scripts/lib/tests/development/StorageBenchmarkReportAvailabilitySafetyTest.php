@@ -3,10 +3,11 @@
 namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
-require_once __DIR__.'/../../testing/booleanFixture.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
 class StorageBenchmarkReportAvailabilitySafetyTest extends CaseRowsTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testMalformedAvailabilityCannotAuthorizeJsonReadsOrConversionHooks(): void
     {
         $this->assertSame([array_fill(0, 22, [1, '', [['file', '/fixture/report.jsonl'],
@@ -54,10 +55,9 @@ PHP));
             if ($stage === 'read') $events[] = ['read', '/fixture/report.jsonl'];
             array_push($expected, ...array_fill(0, 2, [null, true, $events]));
         }
-        $this->assertSame($expected, $this->pmssRunInlinePhpJson($this->fixture().\pmssTestingJsonReportSource('', <<<'PHP'
-operationFaultRows(['file' => 'report fault', 'read' => 'report fault'],
-    __NAMESPACE__.'\\reportObserve', ['/fixture/report.jsonl'])
-PHP, '$GLOBALS[\'available\'] = true;')));
+        $this->assertSame($expected, $this->pmssRunObservationRowsFixture($this->fixture(), '',
+            "operationFaultRows(['file' => 'report fault', 'read' => 'report fault'], __NAMESPACE__.'\\\\reportObserve', ['/fixture/report.jsonl'])",
+            '$GLOBALS[\'available\'] = true;'));
     }
 
     /** Intercept scripts/lib/storageBenchmark/report.php availability, reads and diagnostics. */

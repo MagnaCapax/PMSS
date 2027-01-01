@@ -2,11 +2,12 @@
 /** Verify complete-write path refusals and writer contracts without filesystem writes. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../../testing/booleanFixture.php';
+require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 require_once __DIR__.'/../../testing/CaseRowsTestCase.php';
 
 class RuntimeFileWriteInputSafetyTest extends CaseRowsTestCase
 {
+    use TextContainerEvidenceTestTrait;
     public function testUnusablePathsNeverReachEitherWriter(): void
     {
         $this->assertSame(array_fill(0, 60, [false, []]), $this->pmssRunCaseRowsFixture($this->writeFixture(),
@@ -47,8 +48,8 @@ PHP));
 
     public function testMalformedWriteCountsNeverCertifyCompletionOrConvertValues(): void
     {
-        $this->assertSame([[], 0, true, 'stream-context'], $this->pmssRunInlinePhpJson($this->writeFixture()
-            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';'.\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame([[], 0, true, 'stream-context'], $this->pmssRunObservationRowsFixture($this->writeFixture()
+            .'require_once '.var_export($this->pmssRepoPath('scripts/lib/testing/inputFixture.php'), true).';', <<<'PHP'
 \PMSS\Testing\ProcessFixture\warningsThrow();
 $values = \pmssTestingInvalidStreamValues($context, [null, false, true, -1, PHP_INT_MIN, PHP_INT_MAX,
     0.0, 1.0, 9.0, INF, NAN, '', '0', '1', '9', [9]]);
@@ -71,7 +72,7 @@ try {
 } finally {
     \fclose($stream);
 }
-PHP, '[$failures, $text->calls, $live, get_resource_type($context)]', '$failures = [];')));
+PHP, '[$failures, $text->calls, $live, get_resource_type($context)]', '$failures = [];'));
     }
 
     public function testWriterThrowablesKeepTheirIdentityWithoutRetryOrFallback(): void
@@ -82,7 +83,7 @@ PHP, '[$failures, $text->calls, $live, get_resource_type($context)]', '$failures
             $expected[] = [null, true, [['callback', '/fixture/output', $bytes, 2]]];
         }
         // The shared fault matrix runs both RuntimeException and Error with exact object identity.
-        $this->assertSame(array_merge($expected, $expected), $this->pmssRunInlinePhpJson($this->writeFixture().\pmssTestingJsonReportSource(<<<'PHP'
+        $this->assertSame(array_merge($expected, $expected), $this->pmssRunObservationRowsFixture($this->writeFixture(), <<<'PHP'
 foreach (['', 'payload', "raw\0bytes"] as $bytes) {
     foreach ([null, $writer] as $callback) {
         $argumentSets[] = ['/fixture/output', $bytes, FILE_APPEND | LOCK_EX, $callback];
@@ -90,7 +91,7 @@ foreach (['', 'payload', "raw\0bytes"] as $bytes) {
 }
 $result = 0;
 PHP, '\\PMSS\\Testing\\ProcessFixture\\operationFaultArgumentRows([\'write\' => \'write fault\'],
-    __NAMESPACE__.\'\\\\pmssFileWriteComplete\', $argumentSets)', '$argumentSets = [];')));
+    __NAMESPACE__.\'\\\\pmssFileWriteComplete\', $argumentSets)', '$argumentSets = [];'));
     }
 
     /** Intercept the native writer and callback so no target path is ever written. */

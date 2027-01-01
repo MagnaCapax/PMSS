@@ -87,15 +87,14 @@ PHP));
         $first = ['client' => 'qbittorrent', 'version' => 'first', 'kind' => 'system', 'note' => 'new'];
         $second = array_replace($first, ['version' => 'second', 'kind' => 'static', 'note' => 'old']);
         $this->assertSame([['first' => $first, 'second' => $second],
-            ['2.1.1' => ['client' => 'deluge', 'version' => '2.1.1', 'kind' => 'venv']]], $this->pmssRunInlinePhpJson($this->fixture().<<<'PHP'
+            ['2.1.1' => ['client' => 'deluge', 'version' => '2.1.1', 'kind' => 'venv']]], $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $first = ['client' => 'qbittorrent', 'version' => 'first', 'kind' => 'system', 'note' => 'old'];
 $second = array_replace($first, ['version' => 'second', 'kind' => 'static']);
 $GLOBALS['raw'] = json_encode(['versions' => [$first, null, 'invalid',
     ['client' => 'deluge', 'version' => '2.1.1', 'kind' => 'venv'],
     array_replace($first, ['version' => '../bad']), array_replace($first, ['kind' => 'unknown']),
     array_replace($first, ['version' => 1]), $second, array_replace($first, ['note' => 'new'])]]);
-echo json_encode([pmssConfigureTorrentClientVersionsRead('/fixture/catalog'),
-    pmssConfigureTorrentClientVersionsRead('/fixture/catalog', 'deluge')]);
-PHP));
+PHP, "[pmssConfigureTorrentClientVersionsRead('/fixture/catalog'),
+    pmssConfigureTorrentClientVersionsRead('/fixture/catalog', 'deluge')]", ''));
     }
 }

@@ -4,7 +4,7 @@ namespace PMSS\Tests;
 
 require_once __DIR__.'/../../testing/TextContainerEvidenceTestTrait.php';
 
-class PrivateTempProbeEvidenceSafetyTest extends InputObservationTestCase
+class PrivateTempProbeEvidenceSafetyTest extends TextContainerTestCase
 {
     use TextContainerEvidenceTestTrait;
     /** Pin refusal order and cleanup independently of the intercepted implementation. */
@@ -26,15 +26,13 @@ class PrivateTempProbeEvidenceSafetyTest extends InputObservationTestCase
         $expected = [];
         foreach (self::REFUSALS as $row) $expected = array_merge($expected, array_fill(0, 9, $row));
         $expected[] = 0;
-        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunInlinePhpJson($this->fixture()
-            .'require_once '.var_export(dirname(__DIR__, 2).'/testing/inputFixture.php', true).';'
-            .TextContainerTestCase::pmssTextContainerRowsSource('1', <<<'PHP'
+        $this->assertSame([$expected, true, false, 0, 0, 0], $this->pmssRunTextContainerRowsFixture($this->fixture(), '1', <<<'PHP'
     \fwrite($stream, 'borrowed'); \rewind($stream);
     foreach ($GLOBALS['phases'] as $phase) {
         foreach ($containers as $value) $rows[] = probeObserve($phase, $value);
     }
     $rows[] = \ftell($stream);
-PHP)));
+PHP));
     }
 
     /** Probe both truthy and falsy corruption; neither establishes filesystem evidence. */
@@ -80,7 +78,7 @@ PHP));
     /** Intercept scripts/lib/runtime/filesystemTemp.php; no host filesystem probes or mutations occur. */
     private function fixture(): string
     {
-        return $this->pmssObservationFixture('PrivateTempProbeFixture', 'scripts/lib/runtime/filesystemTemp.php',
+        return $this->pmssInputObservationFixture('PrivateTempProbeFixture', 'scripts/lib/runtime/filesystemTemp.php',
             'require_once '.var_export(dirname(__DIR__, 2).'/runtime/filesystem.php', true).';'.<<<'PHP'
 function probe($phase, $native) {
     return observe($phase, $GLOBALS['phase'] === $phase ? $GLOBALS['value'] : $native);
