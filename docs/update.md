@@ -846,6 +846,20 @@ simplification objective remains unmet. Only this record changed; cooling-period
 and protected harness files remain untouched. Verification is documentation
 diff/whitespace review; test execution remains on the testing VM/CI.
 
+The 2027-01-01 mode-3 survey ranked runtime PHP across operator libraries,
+cron/util entrypoints and customer-panel sources, then inspected cgroup allocation,
+resource/traffic statistics, AI and ARR installers, and WireGuard guides. AI
+artifact checks/publication and ARR release activation already share their flows.
+Billing and telemetry retain different completeness rules; traffic and resource
+daily buckets retain different inclusion rules. WireGuard guide decomposition
+still needs the derivation-failure behavior lock described in
+[the provisioning contract](contracts.md#wireguard-provisioning--scriptslibwireguardphp).
+No safe, substantial net-negative arc was established within 20 files/2,000
+changed lines; the safety-uncertainty stop applies. Cumulative runtime LOC delta:
+0; concepts delta: 0; no behavior lock added; the simplification objective remains
+unmet. Only this review record changed; protected and cooling-period files stay
+unchanged. Documentation diff/whitespace review applies; tests stay on the testing VM/CI.
+
 The Python installer also repairs `/usr/local/bin/pip` and `pip3` launchers whose
 absolute Python shebang points to a missing interpreter (#815). Only regular,
 non-symlink launchers qualify, and the corresponding `/usr/bin` command must pass
