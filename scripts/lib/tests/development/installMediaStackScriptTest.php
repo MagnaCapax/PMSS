@@ -1784,11 +1784,11 @@ LIGHTTPD;
         );
         foreach (array('sabnzbd' => 18080, 'radarr' => 17878, 'prowlarr' => 19696, 'sonarr' => 18989, 'autobrr' => 17474, 'jellyfin' => 18096) as $app => $port) {
             // API path from /public-fixtur01/<app>, mapped onto the account-path base URL.
-            $expected[] = '$HTTP["url"] =~ "^/'.$app.'(\$|/)" {';
+            $expected[] = '$HTTP["url"] =~ "^/'.$app.'($|/)" {';
             $expected[] = '"port" => '.$port;
             $expected[] = '"/'.$app.'" => "/user-fixtur01/apps/'.$app.'"';
             // Browser path behind the panel login; the panel login stays out of the app except Jellyfin's own scheme.
-            $expected[] = '$HTTP["url"] =~ "^/user-fixtur01/apps/'.$app.'(\$|/)" {';
+            $expected[] = '$HTTP["url"] =~ "^/user-fixtur01/apps/'.$app.'($|/)" {';
             if ($app === 'jellyfin') {
                 // Its own scheme and login: no lighttpd login, but a cached panel Basic header is removed before the proxy.
                 array_push($expected, 'auth.require = ()', '$REQUEST_HEADER["Authorization"] =~ "^Basic " {', 'setenv.set-request-header = ( "Authorization" => "" )');
@@ -1835,7 +1835,7 @@ LIGHTTPD;
             'existing_port_from_xml_tag', 'media_stack_app_installed', 'media_stack_literal_replace', 'media_stack_jellyfin_base_move',
             'media_stack_autobrr_alias_converge', 'lighttpd_media_stack_app_block_write',
             'lighttpd_media_stack_proxy_block_write', 'lighttpd_media_stack_config_write', 'media_stack_apps_on_account_path',
-            'media_stack_links_move', 'media_stack_move_app_paths',
+            'media_stack_links_move', 'media_stack_route_anchor_repair', 'media_stack_move_app_paths',
         ));
         $script = implode("\n", array(
             '#!/usr/bin/env bash', 'set -Eeuo pipefail',
@@ -1872,7 +1872,7 @@ LIGHTTPD;
         $this->assertStringContainsString('AUTOBRR__BASE_URL=/user-$(id -un)/apps/autobrr/ x', $read('.bashrc.custom'));
         $routes = $read('.lighttpd/custom.d/media-stack.conf');
         foreach (array('sonarr' => 18989, 'prowlarr' => 19696, 'radarr' => 17878, 'sabnzbd' => 18080, 'autobrr' => 17474) as $app => $port) {
-            $this->assertSequence(array('"^/user-fixtur01/apps/'.$app.'(\\$|/)"', '"port" => '.$port), $routes);
+            $this->assertSequence(array('"^/user-fixtur01/apps/'.$app.'($|/)"', '"port" => '.$port), $routes);
         }
         $this->assertStringNotContainsString('jellyfin', $routes, 'Jellyfin is not installed in this fixture');
         $this->assertSame(array(), glob($home.'/.config/*/*.pmss.*'), 'no temporary files are left');
@@ -1884,6 +1884,68 @@ LIGHTTPD;
             $this->assertSame('{"prowlarrUrl": "http://127.0.0.1:19696/user-fixtur01/apps/prowlarr", "baseUrl": "http://127.0.0.1:17878/public-fixtur01/radarr"}', $settings('Radarr'), 'the link to the app whose base URL the account chose stays');
             $this->assertTrue(is_file($home.'/.config/prowlarr/prowlarr.db.pmss-links.bak'), 'the edited database keeps a copy');
         }
+    }
+
+    public function testMediaStackRoutesMatchTheBareAddressAndOlderFragmentsAreRepaired(): void
+    {
+        $write = ['media_stack_app_installed', 'lighttpd_media_stack_app_block_write', 'lighttpd_media_stack_proxy_block_write', 'lighttpd_media_stack_config_write'];
+        $ports = 'MEDIA_STACK_APP_BASE=/user-fixtur01/apps MEDIA_STACK_PUBLIC_BASE=/public-fixtur01; SABNZBD_PORT=18080; RADARR_PORT=17878; PROWLARR_PORT=19696; SONARR_PORT=18989; AUTOBRR_PORT=17474; JELLYFIN_PORT=18096';
+        $home = $this->pmssMakeTempDir('pmss-media-routes-');
+        $target = $home.'/.lighttpd/custom.d/media-stack.conf';
+        $this->pmssWriteFile($target, '');
+        $run = $this->msRun(implode("\n", [$ports, 'mkdir -p "$HOME/.config/jellyfin"', 'lighttpd_media_stack_config_write "$HOME/.lighttpd/custom.d/media-stack.conf"']), $write, $home);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $written = (string) file_get_contents($target);
+
+        // Every route condition takes the app address with and without its trailing slash, and nothing longer.
+        preg_match_all('/^\$HTTP\["url"\] =~ "(\^[^"]+)" \{$/m', $written, $conditions);
+        $this->assertTrue(count($conditions[1]) >= 12, $written);
+        foreach ($conditions[1] as $pattern) {
+            $address = substr($pattern, 1, strpos($pattern, '(') - 1);
+            foreach ([$address, $address.'/', $address.'/web/'] as $url) $this->assertSame(1, preg_match('#'.$pattern.'#', $url), $pattern.' '.$url);
+            $this->assertSame(0, preg_match('#'.$pattern.'#', $address.'x'), $pattern);
+        }
+
+        // An install written with the literal dollar is put right in place, once; other lines and the mode stay.
+        $older = str_replace('($|/)" {', '(\$|/)" {', $written)."# customer note (\\$|/)\n";
+        file_put_contents($target, $older);
+        chmod($target, 0640);
+        $repair = "media_stack_lighttpd_restart() { echo LIGHTTPD-RESTARTED; }\nmedia_stack_route_anchor_repair; echo FIRST=\$?; media_stack_route_anchor_repair; echo AGAIN=\$?";
+        $run = $this->msRun($repair, ['media_stack_route_anchor_repair'], $home);
+        $this->assertStringContainsString("LIGHTTPD-RESTARTED\nFIRST=0\nAGAIN=0", $run['output']);
+        $this->assertSame(1, substr_count($run['output'], 'LIGHTTPD-RESTARTED'), 'a second run changes nothing and restarts nothing');
+        clearstatcache();
+        $this->assertSame($written."# customer note (\\$|/)\n", (string) file_get_contents($target));
+        $this->assertSame(0640, fileperms($target) & 0777);
+        unlink($target);
+        symlink($this->pmssWriteFile($home.'/elsewhere.conf', $older), $target);
+        $run = $this->msRun($repair, ['media_stack_route_anchor_repair'], $home);
+        $this->assertStringNotContainsString('LIGHTTPD-RESTARTED', $run['output'], 'a link is left alone');
+        $this->assertSame($older, (string) file_get_contents($home.'/elsewhere.conf'));
+    }
+
+    public function testMoveStepRepairsAnOlderFragmentAlreadyOnTheAccountPath(): void
+    {
+        $home = $this->pmssMakeTempDir('pmss-media-move-repair-');
+        $target = $home.'/.lighttpd/custom.d/media-stack.conf';
+        $this->pmssWriteFile($target, '$HTTP["url"] =~ "^/user-fixtur01/apps/jellyfin(\$|/)" {'."\n}\n");
+        $run = $this->msRun(implode("\n", ['MEDIA_STACK_APP_BASE=/user-fixtur01/apps', 'media_stack_apps_on_account_path() { :; }', 'media_stack_links_move() { :; }',
+            'media_stack_lighttpd_restart() { echo LIGHTTPD-RESTARTED; }', 'media_stack_move_app_paths', 'media_stack_move_app_paths']),
+            ['media_stack_route_anchor_repair', 'media_stack_move_app_paths'], $home);
+        $this->assertSame(0, $run['rc'], $run['output']);
+        $this->assertSame(1, substr_count($run['output'], 'LIGHTTPD-RESTARTED'), $run['output']);
+        $this->assertSame('$HTTP["url"] =~ "^/user-fixtur01/apps/jellyfin($|/)" {'."\n}\n", (string) file_get_contents($target));
+
+        // A change that cannot be written fails the step, so the account is not recorded as done; the links still move.
+        $older = '$HTTP["url"] =~ "^/user-fixtur01/apps/jellyfin(\$|/)" {'."\n}\n";
+        file_put_contents($target, $older);
+        $run = $this->msRun(implode("\n", ['MEDIA_STACK_APP_BASE=/user-fixtur01/apps', 'media_stack_apps_on_account_path() { :; }',
+            'media_stack_links_move() { echo LINKS-MOVED; }', 'media_stack_lighttpd_restart() { echo LIGHTTPD-RESTARTED; }',
+            'log_err() { echo "$*"; }', 'sed() { return 4; }', 'media_stack_move_app_paths || echo MOVE-FAILED']),
+            ['media_stack_route_anchor_repair', 'media_stack_move_app_paths'], $home);
+        foreach (['Could not repair the routes', 'LINKS-MOVED', 'MOVE-FAILED'] as $line) $this->assertStringContainsString($line, $run['output']);
+        $this->assertStringNotContainsString('LIGHTTPD-RESTARTED', $run['output']);
+        $this->assertSame($older, (string) file_get_contents($target));
     }
 
     public function testLighttpdMediaStackFragmentWriteIsAtomic(): void

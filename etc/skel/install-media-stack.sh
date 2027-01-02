@@ -1248,7 +1248,7 @@ lighttpd_media_stack_app_block_write() {
 		auth_line=$'  auth.require = ()\n  $REQUEST_HEADER["Authorization"] =~ "^Basic " {\n    setenv.set-request-header = ( "Authorization" => "" )\n  }'
 	fi
 	cat <<-EOF
-		\$HTTP["url"] =~ "^${MEDIA_STACK_APP_BASE}/${app}(\\\$|/)" {
+		\$HTTP["url"] =~ "^${MEDIA_STACK_APP_BASE}/${app}(\$|/)" {
 		${auth_line}
 			  proxy.server = ( "" => ( (
 			    "host" => "127.0.0.1",
@@ -1272,7 +1272,7 @@ lighttpd_media_stack_proxy_block_write() {
 	local map_target="${3-${MEDIA_STACK_APP_BASE}/${app}}"
 
 	cat <<-EOF
-		\$HTTP["url"] =~ "^/${app}(\\\$|/)" {
+		\$HTTP["url"] =~ "^/${app}(\$|/)" {
 			  proxy.server = ( "" => ( (
 			    "host" => "127.0.0.1",
 			    "port" => ${port}
@@ -1338,6 +1338,22 @@ EOF
 		rm -f "$temp_target"
 		return 1
 	fi
+}
+
+# Routes written with a literal dollar do not match an app address without its trailing slash. Only PMSS's own
+# fragment is edited, by the account itself, and lighttpd restarts after a change. Non-zero only when a needed
+# change could not be written, so the update does not record the account as done.
+media_stack_route_anchor_repair() {
+	local target="$HOME/.lighttpd/custom.d/media-stack.conf"
+	[[ ${DRY_RUN:-0} -eq 0 && -f "$target" && ! -L "$target" ]] || return 0
+	# shellcheck disable=SC2016 # Reason: grep and sed read the single-quoted \$ and \( as literals; the shell must not expand them.
+	grep -qE '^\$HTTP\["url"\] =~ .*\(\\\$\|/\)" \{$' "$target" || return 0
+	# shellcheck disable=SC2016 # Reason: as above.
+	sed -i -E '/^\$HTTP\["url"\] =~ / s#\(\\\$\|/\)" \{$#($|/)" {#' "$target" || {
+		log_err "Could not repair the routes in ~/.lighttpd/custom.d/media-stack.conf"
+		return 1
+	}
+	media_stack_lighttpd_restart
 }
 
 # On failed reruns, repair only existing routes from saved app configs, never reservations.
@@ -3055,10 +3071,11 @@ media_stack_move_app_paths() {
 	# Routes already written for the account path: nothing to move, nothing to restart.
 	if grep -qF "\"^${MEDIA_STACK_APP_BASE}/" "$HOME/.lighttpd/custom.d/media-stack.conf"; then
 		log_info "Media-stack app pages already use ${MEDIA_STACK_APP_BASE}/<app>/; nothing to move"
+		media_stack_route_anchor_repair || links_rc=1
 		# The links the apps store about each other may still name the old paths (an earlier move that could not edit them).
 		mapfile -t on_account_path < <(media_stack_apps_on_account_path)
-		media_stack_links_move "${on_account_path[@]}"
-		return $?
+		media_stack_links_move "${on_account_path[@]}" || links_rc=1
+		return "$links_rc"
 	fi
 	for app in sonarr radarr prowlarr; do
 		media_stack_literal_replace "$HOME/.config/${app}/config.xml" "<UrlBase>${MEDIA_STACK_PUBLIC_BASE}/${app}</UrlBase>" \

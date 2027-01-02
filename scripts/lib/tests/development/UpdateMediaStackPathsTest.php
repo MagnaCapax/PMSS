@@ -90,7 +90,7 @@ class UpdateMediaStackPathsTest extends LibraryFixtureTestCase
         $this->assertStringContainsString('<UrlBase>/my-radarr</UrlBase>', $read('.config/radarr/config.xml'), 'a base URL the account chose stays');
         $this->assertStringContainsString("url_base = /user-{$me}/apps/sabnzbd", $read('.config/sabnzbd/sabnzbd.ini'));
         $this->assertStringContainsString("baseUrl = \"/user-{$me}/apps/autobrr/\"", $read('.config/autobrr/config.toml'));
-        $this->assertStringContainsString("\"^/user-{$me}/apps/sonarr(\\\$|/)\"", $read('.lighttpd/custom.d/media-stack.conf'));
+        $this->assertStringContainsString("\"^/user-{$me}/apps/sonarr(\$|/)\"", $read('.lighttpd/custom.d/media-stack.conf'));
         $this->assertSame(2, count(file($stub.'/pkill.log')), 'the move reloads the account lighttpd once (lighttpd and php-cgi)');
         $link = function () use ($database) { return trim($this->pmssExecShellCommand('sqlite3 '.escapeshellarg($database).' '.escapeshellarg('SELECT Settings FROM Applications'))['output']); };
         if ($withDatabase) {
@@ -183,7 +183,7 @@ PHP, '$runs', '$runs = [];');
         $asSelf = function ($user, $command) use ($home) { return 'env HOME='.escapeshellarg($home).' '.$command; };
 
         $this->assertSame('ok', \pmssUserMediaStackPathsConverge($me, $home, $run, $this->pmssRepoPath('etc/skel/install-media-stack.sh'), $asSelf));
-        $this->assertStringContainsString("\"^/user-{$me}/apps/sonarr(\\\$|/)\"", (string) file_get_contents($home.'/.lighttpd/custom.d/media-stack.conf'));
+        $this->assertStringContainsString("\"^/user-{$me}/apps/sonarr(\$|/)\"", (string) file_get_contents($home.'/.lighttpd/custom.d/media-stack.conf'));
         $this->assertStringContainsString('kill-session -t =sonarr', (string) @file_get_contents($log), 'the retry restarts Sonarr, whose base URL the failed move had already changed');
     }
 }
