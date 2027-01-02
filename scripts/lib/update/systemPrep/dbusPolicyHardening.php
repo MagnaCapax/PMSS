@@ -222,6 +222,29 @@ function pmssEnsureSystemdDbusDisclosureHardening(?callable $logger = null): voi
     if ($reload !== [] && !pmssSystemdActionSkip(pmssSystemdActionSkipReason(null, true, true), 'Reloading systemd for '.$labels)) {
         runStep('Reloading systemd to read '.$labels, 'systemctl daemon-reload');
     }
+    if (!pmssSystemdActionSkip(pmssSystemdActionSkipReason('dbus.service', true, true), 'Checking the service manager bus rule')) {
+        pmssSystemdManagerRuleCheck($log);
+    }
+}
+
+/**
+ * Ask the bus for the service manager as the account nobody. dbus skips a rule file it cannot parse and still
+ * reports a successful reload, so only a call shows whether the rule is in effect. An answered call marks this
+ * update run as failed (ADR 0423).
+ */
+function pmssSystemdManagerRuleCheck(
+    callable $log,
+    string $command = 'timeout --kill-after=5s 30s runuser -u nobody -- busctl --system get-property org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager Version'
+): void {
+    $output = [];
+    $rc = 1;
+    exec($command.' 2>&1', $output, $rc);
+    if ($rc === 0) {
+        $GLOBALS['PMSS_ACCESS_RULES_LOADED'] = false;
+        $log('[ERROR] The service manager bus rule is not in effect: a call by nobody was answered (see journalctl -u dbus)');
+    } elseif (stripos(implode("\n", $output), 'Access denied') === false) {
+        $log('[WARN] Could not check the service manager bus rule (rc='.$rc.')');
+    }
 }
 
 /**

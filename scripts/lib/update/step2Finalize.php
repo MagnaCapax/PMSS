@@ -48,7 +48,12 @@ runStep('Restoring direct BFQ weights after root cron restore', '/scripts/cron/c
 
 // A package baseline that failed after recovery is not a completed update (#1428): no completion stamps for this run.
 $pmssPackagesConverged = ($GLOBALS['PMSS_PACKAGES_CONVERGED'] ?? true) !== false;
-if ($pmssPackagesConverged) {
+// The same for a bus access rule that is not in effect (ADR 0423).
+$pmssAccessRulesLoaded = ($GLOBALS['PMSS_ACCESS_RULES_LOADED'] ?? true) !== false;
+if (!$pmssAccessRulesLoaded) {
+    logmsg('[ERROR] A bus access rule is not in effect; update completion stamps are not written for this run');
+}
+if ($pmssPackagesConverged && $pmssAccessRulesLoaded) {
     // Record successful completion for MOTD/monitoring.
     pmssWriteManagedPathFile('/var/run/pmss/updated', date('Y-m-d H:i:s'), 'update completion marker', 'logmsg');
     // #1017: Persist the staged version that reached phase-2 completion.
@@ -58,7 +63,7 @@ if ($pmssPackagesConverged) {
     if ($pmssExcludedSource !== '') {
         logmsg('[WARN] Completion recorded with the '.$pmssExcludedSource.' source left out of the package install; its packages keep their installed versions until a run can fetch them');
     }
-} else {
+} elseif (!$pmssPackagesConverged) {
     logmsg('[ERROR] The package step failed after recovery; update completion stamps are not written for this run');
 }
 
@@ -94,6 +99,14 @@ if (!$pmssPackagesConverged) {
         logmsg('PMSS correlation ID: '.$pmssCorrelationId);
     }
     logmsg('[ERROR] update-step2.php finished with a failed package step: the package upgrades were not applied');
+    exit(1);
+}
+if (!$pmssAccessRulesLoaded) {
+    pmssLogJson(['event' => 'phase', 'name' => 'update-step2', 'status' => 'error', 'reason' => 'access_rule_not_in_effect']);
+    if ($pmssCorrelationId !== '') {
+        logmsg('PMSS correlation ID: '.$pmssCorrelationId);
+    }
+    logmsg('[ERROR] update-step2.php finished with a bus access rule not in effect');
     exit(1);
 }
 pmssLogJson(['event' => 'phase', 'name' => 'update-step2', 'status' => 'end']);

@@ -60,6 +60,20 @@ class UpdateStep2PhaseBehaviorTest extends TestCase
         $this->assertTrue($this->updateStep2Position($failed, 'callable', 'Refreshing MOTD') > -1);
     }
 
+    /** ADR 0423: a bus access rule that is not in effect ends the run as failed, after every later step has run. */
+    public function testAccessRuleNotInEffectFailsTheRunWithoutCompletionStamps(): void
+    {
+        $flow = $this->pmssRunUpdateStep2Flow(['rulesLoaded' => false]);
+        $statuses = [];
+        foreach ($flow['events'] as $event) {
+            if ($event[0] === 'phase' && $event[1] === 'update-step2') $statuses[] = $event[2];
+        }
+        $this->assertSame([1, ['start', 'error'], [true, null]], [$flow['rc'], $statuses, [$flow['completed'], $flow['stopped']]]);
+        $this->assertSame(-1, $this->updateStep2Position($flow, 'marker', '/var/run/pmss/updated'));
+        $this->assertSame(-1, $this->updateStep2Position($flow, 'marker', '/etc/seedbox/config/version'));
+        $this->assertTrue($this->updateStep2Position($flow, 'step', 'Refreshing root cron configuration') > -1);
+    }
+
     /** ADR 0388: a package step that succeeded with one failing source left out (ADR 0386) is a completed run: stamps, exit 0, a closing warning. */
     public function testExcludedSourceStillCompletesTheRunWithStampsAndAWarning(): void
     {

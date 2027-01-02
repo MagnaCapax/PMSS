@@ -60,7 +60,12 @@ function pmssRunProfiledCallable($label, $callable, $args = [], $class = null) {
         'Checking top-level root ownership invariant' => $GLOBALS['scenario']['ownership'] ?? true,
         'Running post-install storage benchmark' => $GLOBALS['scenario']['benchmarkRc'] ?? 0][$label] ?? null;
 }
-function pmssRunProfiledCallableBatch(array $items) { foreach ($items as $item) { ev('callable', $item[0], callableName($item[1])); stopAt($item[0]); } }
+function pmssRunProfiledCallableBatch(array $items) {
+    foreach ($items as $item) {
+        ev('callable', $item[0], callableName($item[1])); stopAt($item[0]);
+        if ($item[1] === 'pmssEnsureSystemdDbusDisclosureHardening' && ($GLOBALS['scenario']['rulesLoaded'] ?? true) === false) $GLOBALS['PMSS_ACCESS_RULES_LOADED'] = false;
+    }
+}
 function pmssRunProfiledStep($label, $step) { ev('profiled', $label); stopAt($label); if (strpos($label, 'Loading app installer ') !== 0) $step(); }
 function runStep($label, $command) {
     ev('step', $label, $command, $GLOBALS['pmssRootCronRestored'] ?? false);

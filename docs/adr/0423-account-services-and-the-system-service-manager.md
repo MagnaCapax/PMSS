@@ -28,6 +28,8 @@ answers about, over the system bus and through the unit files under `/run/system
   neither carries a unit description.
 - `/run/systemd/transient` is `0750 root:root`, applied by update and at boot.
 - Account services start with the description `PMSS account service`.
+- After the bus reload the update asks for the service manager as the account `nobody`. An answered call ends the
+  run as failed, because a rule file that does not parse is skipped without failing the reload.
 
 ## Consequences
 - System unit queries (`systemctl status`, `is-active` and similar) are for root. `systemctl --user` and rootless

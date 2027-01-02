@@ -117,6 +117,25 @@ class DbusPolicyHardeningTest extends TestCase
         $this->assertStringNotContainsString('user="root"', $xml, 'does not touch root policy');
     }
 
+    public function testOnlyAnAnsweredCallMarksTheBusRuleAsNotInEffect(): void
+    {
+        $before = $GLOBALS['PMSS_ACCESS_RULES_LOADED'] ?? null;
+        try {
+            foreach (["sh -c 'echo Call failed: Access denied; exit 1'" => [null, ''],
+                "sh -c 'echo Failed to connect to bus; exit 1'" => [null, '[WARN] Could not check'],
+                "sh -c 'echo s 252'" => [false, '[ERROR] The service manager bus rule is not in effect']] as $command => [$flag, $message]) {
+                unset($GLOBALS['PMSS_ACCESS_RULES_LOADED']);
+                $logged = [];
+                \pmssSystemdManagerRuleCheck($this->pmssMakeArrayLogger($logged), $command);
+                $this->assertSame($flag, $GLOBALS['PMSS_ACCESS_RULES_LOADED'] ?? null, $command);
+                $this->assertSame($message === '' ? 0 : 1, count($logged), $command);
+                if ($message !== '') $this->assertStringContainsString($message, $logged[0]);
+            }
+        } finally {
+            if ($before === null) unset($GLOBALS['PMSS_ACCESS_RULES_LOADED']); else $GLOBALS['PMSS_ACCESS_RULES_LOADED'] = $before;
+        }
+    }
+
     public function testManagedDbusPoliciesAreWellFormedXml(): void
     {
         $bodies = $this->installDisclosureArtifacts();

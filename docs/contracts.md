@@ -1167,6 +1167,7 @@ directory is `/sys/fs/bpf/pmss-file-watch`.
   - `/var/lib/systemd/linger` is `0751`: linger flags are named after accounts, so the folder is traversable but not listable. The same holds for `/etc/nginx/conf.d`, set by the nginx global setup.
   - Closes the systemd1 destination and its signals to non-root callers, except the user manager's `AttachProcessesToUnit` call and `Agent.Released` signal (ADR 0423), keeps the destination-wide login1 deny with self-PID exceptions, and mode `0750` runtime-directory policies.
   - Each artifact remains independently fail-soft; changed D-Bus policy reloads `dbus`, while changed tmpfiles policy is applied immediately outside test mode.
+  - `pmssSystemdManagerRuleCheck` then calls the service manager as `nobody`. An answered call sets `PMSS_ACCESS_RULES_LOADED` false, and update-step2 ends with exit 1 and no completion stamps.
 
 ---
 
