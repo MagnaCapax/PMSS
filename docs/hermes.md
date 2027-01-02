@@ -25,7 +25,7 @@ verified, so its previous preference and launcher links open native Hermes;
 it is no longer offered as a separate vanilla interface. This does not change
 Pikkumies eligibility or its existing routes.
 
-The native dashboard starts on demand. Its own login still protects its
+The native dashboard starts on demand by default. Its own login still protects its
 loopback listener. The generated lighttpd route remains inside panel auth,
 clears Authorization before proxying, and supplies `X-Forwarded-Prefix`.
 It uses an account-owned
@@ -54,10 +54,26 @@ PMSS-managed checkout and replace its dashboard URL. Customer modifications
 still cause **Left unchanged**. Root only generates platform routes; checkout,
 build, configuration and credential changes run as the account.
 
-The account can use `~/bin/install-hermes status`, `start`, `stop`,
+The account can use `~/bin/install-hermes status`, `start`, `stop`, `check`, `update`,
 `repair-gate`, `reconcile-key`, and `uninstall`. `uninstall --purge` removes
-account-owned Hermes state. No Hermes cron job is installed. Installation
+account-owned Hermes state. Installation
 status is shown in Configure; the card polls every five seconds while open.
+
+`~/bin/install-hermes install --keep-running` opts into a private
+`~/.hermes/pmss-keep-running` marker and three `# pmss-hermes` cron jobs:
+checks at reboot and every five minutes, and a weekly update. The account name
+selects a stable minute, hour (01:00–05:59) and weekday for updates.
+Reinstalling keeps this choice. Without the flag or an existing marker,
+installation adds no cron jobs. A failed cron write fails installation.
+`check` stays silent and does nothing without the marker or while stopped. It
+reuses a ready dashboard and ensures a detached
+gateway without the client auto-start's 600-second idle exit.
+`update` follows the release pinned in PMSS, doing nothing at the current pin.
+A failed update, or a checkout you changed yourself, keeps the working copy
+running and the panel's Open button in place. `stop` persists until `start` or install;
+on marked accounts it also ends the gateway recorded in `~/.hermes/gateway.pid`,
+checking JSON PID, account UID and gateway command again before escalation.
+`start` also ensures that gateway. `uninstall` removes the marker and tagged jobs.
 
 Hermes' own updater can restart the dashboard without updating the installer's
 PID file. `stop` also checks the reserved `.media-stack-port-hermes` listener,
@@ -80,8 +96,8 @@ contracts. `HermesStartCleanupSafetyTest` covers these paths with memory streams
 and fake process operations; execution stays on testing machines.
 
 During managed account transfer, the opt-in `.hermes` tree is excluded from
-the hot main pass. The tracked dashboard and an identity-matching listener on
-its reserved port stop before the final pass copies it. Other untracked
+the hot main pass. The tracked dashboard, an identity-matching listener on
+its reserved port, and a marked account's recorded gateway stop before the final pass copies it. Other untracked
 customer-started processes can still write during that copy.
 See ADR 0125.
 

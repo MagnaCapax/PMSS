@@ -137,6 +137,20 @@ Run the PMSS supervisor's update command as your own account:
 install-openclaw update
 ```
 
+For automatic updates, run `install-openclaw install --auto-update` (`--yes`
+also skips confirmation). A successful install writes the private
+`~/.openclaw/pmss-auto-update` marker and adds a third `# pmss-openclaw` job:
+weekly `update --if-newer`, with a minute, hour (01:00–05:59) and weekday
+derived from the account name. Install and start preserve the job while the
+marker exists; uninstall removes it and all tagged jobs. Accounts without
+the marker keep the same two watchdog jobs.
+
+`update --if-newer` returns immediately while `~/.openclaw/pmss-stopped`
+exists. Otherwise it asks the account's own npm for the newest published
+release using the private cache, and compares it with the installed package
+version before stopping anything. Equal, older or unreadable versions leave
+the gateway running. Plain `update` keeps its existing behavior.
+
 Updates need 60,000 additional file-quota slots for a few minutes: npm
 installs the new release beside the old one before removing the old one (QA
 on 2026-10-21 measured peaks of 49,505 and 50,139 extra files over about

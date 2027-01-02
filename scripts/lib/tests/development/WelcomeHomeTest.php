@@ -58,7 +58,7 @@ final class WelcomeHomeTest extends TestCase
             'files' => '<path d="M4 6h6l2 2h8v10H4z"/>'];
         $groups = ['torrent' => ['rtorrent', 'qBittorrent', 'Deluge', 'qui'],
             'media' => ['jellyfin', 'sonarr', 'radarr', 'prowlarr', 'sabnzbd', 'autobrr', 'Scryer'],
-            'cloud' => ['rclone', 'cloudplow'], 'agent' => ['openclaw'], 'files' => ['unknown', '', 'Jellyfin', null, false, 0, [], ['rtorrent']]];
+            'cloud' => ['rclone', 'cloudplow'], 'agent' => ['openclaw', 'hermes'], 'files' => ['unknown', '', 'Jellyfin', null, false, 0, [], ['rtorrent']]];
         foreach ($groups as $kind => $ids) {
             $icons = $this->runWelcomeHome('echo json_encode(array_map("pmssWelcomeHomeAppIcon", '.var_export($ids, true).'));');
             foreach ($icons as $icon) $this->assertSame('<svg class="h-ico" viewBox="0 0 24 24" aria-hidden="true">'.$paths[$kind].'</svg>', $icon);
@@ -138,6 +138,8 @@ final class WelcomeHomeTest extends TestCase
             'openclawOff' => [['openclaw' => ['state' => 'off']], false],
             'openclawAbsent' => [['rtorrent' => ['state' => 'off']], false],
             'noApps' => [[], false],
+            'hermesProduct' => [['hermes' => ['state' => 'installing'], 'rtorrent' => ['state' => 'off']], true],
+            'hermesWithTorrents' => [['hermes' => ['state' => 'running'], 'rtorrent' => ['state' => 'running']], false],
         ];
         $statuses = [];
         $expected = [];
@@ -152,6 +154,34 @@ final class WelcomeHomeTest extends TestCase
             '$result = array(); foreach ('.var_export($statuses, true).' as $name => $status) { $result[$name] = pmssWelcomeHomeAgentFirst($status); }'
             .'echo json_encode($result);'
         ));
+    }
+
+    public function testHermesGetsATileAndTheTopSpotOnlyOnAlwaysOnAccounts(): void
+    {
+        $home = $this->pmssMakeTempDir('hermes-tile-');
+        mkdir($home.'/.hermes', 0700);
+        mkdir($home.'/.local/bin', 0700, true);
+        touch($home.'/.local/bin/hermes');
+        file_put_contents($home.'/.hermes/pmss-install.status', 'ready');
+        file_put_contents($home.'/.hermes/pmss-dashboard.url', 'https://node.example.test/user-'.basename($home).'/hermes/');
+        $tiles = function () use ($home) {
+            return array_column($this->runWelcomeHome('require_once '.var_export(dirname(__DIR__, 4).'/etc/skel/www/hermesAgent.php', true).';'
+                .'echo json_encode(pmssWelcomeHomeAppsBuild(pmssWelcomeHomeHermesAdd(array("apps" => array("openclaw" => array("state" => "running", "url" => "/o/"))), '
+                .var_export($home, true).'), true));'), null, 'id');
+        };
+        $before = $tiles();
+        $this->assertFalse(isset($before['hermes']), 'an account without the marker keeps its page');
+        $this->assertTrue($before['openclaw']['hero']);
+
+        touch($home.'/.hermes/pmss-keep-running');
+        $after = $tiles();
+        $this->assertSame('hermes', array_keys($after)[0]);
+        $this->assertFalse($after['openclaw']['hero'], 'one app has the top spot');
+        $this->pmssAssertArraySubsetSame(['state' => 'not-running', 'url' => 'pikkumiesOpen.php?ui=vanilla-hermes-web',
+            'action' => 'open', 'restart' => false, 'start' => false, 'hero' => true], $after['hermes']);
+
+        file_put_contents($home.'/.hermes/pmss-install.status', 'failed');
+        $this->assertSame('manage', $tiles()['hermes']['action'], 'a failed install is handled in Configure');
     }
 
     public function testAppsBuildDropsLighttpdAndAppsSwitchedOff(): void

@@ -242,3 +242,46 @@ Chromium sends none on WebSocket handshakes, and the earlier allow-list form
 refused every Hermes chat connection in Chromium. Upgrade requests stay behind
 the exact-Origin check, which is the rule that closes the cross-site WebSocket
 case.
+
+## Amendment 2027-01-02: Opt-in continuous operation and updates
+
+`install-hermes install --keep-running` opts into a mode-0600
+`~/.hermes/pmss-keep-running` marker, reboot and five-minute `check` jobs,
+and a weekly `update` job. A successful reinstall retains that choice.
+Cron publication must succeed before installation reports ready. Without
+opt-in, Hermes keeps its existing on-demand lifecycle: an account that uses
+it occasionally should not carry the dashboard and gateway in memory all day.
+The existing account lock serializes all verbs; a busy check exits after its
+ten-second lock wait.
+
+Checks skip accounts without the marker and stopped dashboards. They
+reuse a ready listener and ensure the gateway through upstream's detached
+`hermes gateway ensure`, without the client's 600-second idle exit. PID liveness
+comes from `gateway.pid` JSON and the account UID's process command, with no
+Python launch for a healthy check. `stop` and uninstall also end the marked
+account's gateway, using SIGTERM and a short wait before identity-checked
+SIGKILL. This includes the stop performed before the final account-transfer
+copy. `start` clears the disabled marker and ensures the marked gateway;
+uninstall removes the opt-in marker and all tagged jobs.
+
+Hermes updates follow the release pinned in PMSS and skip the current pin.
+A failed update, or a checkout the owner changed, leaves the install state
+`ready` and starts the copy that is there, so the panel still opens it. A
+half-done build loses its commit receipt, so the next weekly run tries again.
+A dashboard restart never ends the gateway, which runs the scheduled jobs, and
+a dashboard that cannot start does not hold the gateway up.
+`install-openclaw install --auto-update` independently opts into a private
+marker and weekly `update --if-newer`. OpenClaw follows the newest published
+npm release, as its update action does today. Its private npm probes compare
+versions before stopping anything; stopped accounts and unreadable, equal
+or older versions are skipped. Plain OpenClaw update keeps its behavior.
+Both weekly schedules hash the account name into a minute, hour 1–5 and weekday.
+
+The flags add two private markers and cron lines in the account's own crontab.
+They open no port and no route: the dashboard stays on loopback behind the
+panel login and its own login. Gateway ensure gets a clean environment without
+the dashboard secrets, and its output is not logged.
+
+The panel shows the choice: Welcome lists Hermes as an app, and as its first
+choice when no torrent client runs, only on accounts with the marker
+(ADR 0148 does the same for OpenClaw).

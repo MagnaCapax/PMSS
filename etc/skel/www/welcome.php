@@ -46,6 +46,7 @@ foreach ([
     'userMediaStackPanel.php',
     'userTrafficLimit.php',
     'pikkumiesPanel.php',
+    'hermesAgent.php',
 ] as $pmssWelcomeHelper) {
     pmssWelcomeRequireLocalHelper($pmssWelcomeHelper);
 }
@@ -69,7 +70,7 @@ $delugePassword = $pageState['delugePassword'];
 $mediaStackStatus = $pageState['mediaStackStatus'];
 list($home, $username, $hostname) = pmssCustomerAccountContext();
 $pmssPikkumiesState = pmssWelcomePikkumiesStateRead($home, $username);
-$appsStatus = pmssCustomerAppsStatusRead($home, $username, $hostname);
+$appsStatus = pmssWelcomeHomeHermesAdd(pmssCustomerAppsStatusRead($home, $username, $hostname), $home);
 $billingServiceId = $pageState['billingServiceId'];
 $trafficBandwidthState = $pageState['trafficBandwidthState'];
 $welcomeHeadingHtml = pmssWelcomeHeadingHtmlBuild($contextualWelcomeMessage);
@@ -1663,11 +1664,22 @@ function pmssWelcomeHomeStatusChipsHtmlBuild($bonusDisplayState, $billingService
     return $html;
 }
 
-/** An account whose main app is OpenClaw: OpenClaw installed and no torrent client switched on. */
+/** Put Hermes among the apps of an account created with the always-on Hermes (ADR 0125); every other account is unchanged. */
+function pmssWelcomeHomeHermesAdd(array $appsStatus, $home)
+{
+    if (!is_file($home.'/.hermes/pmss-keep-running') || !function_exists('pmssHermesPanelStatusRead')) return $appsStatus;
+    $hermes = pmssHermesPanelStatusRead($home);
+    $state = $hermes['installed'] ? (file_exists($home.'/.hermes/pmss-dashboard.sock') ? 'running' : 'not-running')
+        : ($hermes['state'] === 'installing' ? 'installing' : 'failed');
+    $appsStatus['apps']['hermes'] = array('state' => $state, 'url' => $hermes['installed'] ? 'pikkumiesOpen.php?ui=vanilla-hermes-web' : '');
+    return $appsStatus;
+}
+
+/** An account whose main app is an AI agent: Hermes or OpenClaw installed and no torrent client switched on. */
 function pmssWelcomeHomeAgentFirst(array $appsStatus)
 {
     $apps = is_array($appsStatus['apps'] ?? null) ? $appsStatus['apps'] : array();
-    if (!isset($apps['openclaw']) || ($apps['openclaw']['state'] ?? 'off') === 'off') return false;
+    if (!isset($apps['hermes']) && ($apps['openclaw']['state'] ?? 'off') === 'off') return false;
     foreach (pmssWelcomeHomeAppCatalog() as $id => $definition) {
         if (!empty($definition['common']) && $definition['icon'] === 'torrent'
             && isset($apps[$id]) && ($apps[$id]['state'] ?? 'off') !== 'off') return false;
@@ -1688,6 +1700,7 @@ function pmssWelcomeHomeAppCatalog()
         'prowlarr' => array('label' => 'Prowlarr', 'icon' => 'media', 'common' => true, 'idea' => 'One indexer list for Sonarr and Radarr'),
         'rclone' => array('label' => 'rclone', 'icon' => 'cloud', 'common' => true, 'idea' => 'Sync files to and from cloud storage'),
         'openclaw' => array('label' => 'OpenClaw', 'icon' => 'agent', 'common' => true, 'idea' => 'An AI agent that works in your account, on your AI credits'),
+        'hermes' => array('label' => 'Hermes', 'icon' => 'agent', 'idea' => 'Your AI agent, on your AI credits. It keeps running when you close this page'),
         'sabnzbd' => array('label' => 'SABnzbd', 'icon' => 'media'), 'autobrr' => array('label' => 'Autobrr', 'icon' => 'media'),
         'cloudplow' => array('label' => 'Cloudplow', 'icon' => 'cloud'),
         'qui' => array('icon' => 'torrent'), 'Scryer' => array('icon' => 'media'),
@@ -1718,13 +1731,14 @@ function pmssWelcomeHomeAppsBuild(array $appsStatus, $agentFirst)
     $active = $inactive = array();
     foreach ($apps as $id => $app) {
         if ($id === 'lighttpd') continue;
-        $t = pmssWelcomeHomeAppTileBuild($id, is_array($app) ? $app : array(), $catalog[$id] ?? array(), $descriptions, $agentFirst);
+        $t = pmssWelcomeHomeAppTileBuild($id, is_array($app) ? $app : array(), $catalog[$id] ?? array(), $descriptions,
+            $agentFirst && $id === (isset($apps['hermes']) ? 'hermes' : 'openclaw'));
         if ($t['state'] === 'off') $inactive[$t['id']] = $t; else $active[$t['id']] = $t;
     }
     // A media app the account has never installed is not in the status list; the common ones still get a tile.
     $rank = array_flip(pmssWelcomeHomeCommonApps());
     foreach ($rank as $id => $unused) {
-        if (!isset($active[$id]) && !isset($inactive[$id]) && $catalog[$id]['icon'] === 'media') $inactive[$id] = pmssWelcomeHomeAppTileBuild($id, null, $catalog[$id], $descriptions, $agentFirst);
+        if (!isset($active[$id]) && !isset($inactive[$id]) && $catalog[$id]['icon'] === 'media') $inactive[$id] = pmssWelcomeHomeAppTileBuild($id, null, $catalog[$id], $descriptions, false);
     }
     $order = function ($a, $b) use ($rank) {
         if ($a['hero'] !== $b['hero']) return $b['hero'] - $a['hero'];
@@ -1752,13 +1766,16 @@ function pmssWelcomeHomeAppTileBuild($id, $app, array $definition, array $descri
     $state = $app === null ? 'absent' : (string) ($app['state'] ?? '');
     $url = $app === null ? '' : (string) ($app['url'] ?? '');
     $action = array('absent' => 'setup', 'off' => 'start', 'stopped' => 'start', 'not-running' => 'start', 'failed' => 'start', 'gave up' => 'start', 'installing' => 'none')[$state] ?? 'manage';
-    if ($url !== '' && ($state === 'running' || $state === 'self-run' || ($id === 'rtorrent' && $state === 'not-running'))) $action = 'open';
+    if ($url !== '' && ($state === 'running' || $state === 'self-run' || (in_array($id, array('rtorrent', 'hermes'), true) && $state === 'not-running'))) $action = 'open';
+    // Opening Hermes starts it; the panel has no Start or Restart endpoint for it.
+    $buttons = $id !== 'hermes';
+    if (!$buttons && $action === 'start') $action = 'manage';
     $desc = (string) ($descriptions[$name] ?? '');
     return array('id' => (string) $id, 'name' => $name, 'desc' => $desc !== '' ? $desc : ($definition['idea'] ?? ''), 'state' => $state, 'url' => $url,
-        'open' => $action === 'open', 'action' => $action, 'restart' => $state === 'running',
+        'open' => $action === 'open', 'action' => $action, 'restart' => $buttons && $state === 'running',
         // ruTorrent opens while rTorrent is down; the tile also offers the start that brings it back.
-        'start' => $action === 'open' && $state === 'not-running',
-        'hero' => $agentFirst && $id === 'openclaw' && $state !== 'off' && $state !== 'absent', 'more' => false);
+        'start' => $buttons && $action === 'open' && $state === 'not-running',
+        'hero' => $agentFirst && $state !== 'off' && $state !== 'absent', 'more' => false);
 }
 
 /** One app tile: state, a one-click action where the panel has one, Restart while it runs. */

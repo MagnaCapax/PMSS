@@ -3035,12 +3035,13 @@ Automation often invokes these utilities; below are expected inputs and effects.
   - App control: `--start-app=APP` launches only one installed, absent tmux session; `--stop-app=APP` kills only a one-pane session whose launch command contains the installer's app directory. A same-named customer session is left untouched. The closed app list includes Jellyfin, Sonarr, Radarr, Prowlarr, SABnzbd, Autobrr, and Cloudplow. `--start-stopped` skips `~/.<app>Disable` markers.
 
 - etc/skel/bin/install-openclaw
+  - Automatic updates: `install --auto-update` records private `~/.openclaw/pmss-auto-update` after successful startup and adds a weekly, account-hashed `update --if-newer` job. Every cron refresh retains it while marked. `update --if-newer` skips stopped accounts and equal, older or unreadable npm versions before stopping anything; plain `update` retains its existing behavior. Uninstall removes the marker and all tagged lines.
   - Port allocation: consumes the root-provisioned `~/.media-stack-port-openclaw` marker, writes `~/.openclaw/gateway.port`, and refuses install or start without a valid marker.
   - Browser access: the customer-owned `~/.lighttpd/custom.d/openclaw.conf` preserves `/user-<user>/openclaw` and websocket upgrades behind the account Basic realm plus gateway token auth. Basic credentials are stripped before proxying; Bearer requests without a panel session cookie receive a challenge-free 403. Cookie presence skips only this deny; the existing session/Basic gate still authenticates the request. Bearer-based Control UI config, avatars, media and screenshots require panel session login or an SSH tunnel. Under the action lock, active cron checks replace only a byte-identical old fragment, once; missing or customer-edited files stay untouched. Canonical origin uses the panel's hostname source; trustedProxies is loopback only. Failed panel verification removes the fragment and restarts the account web server again. Uninstall removes it with the same verification.
   - Dashboard handoff: `open-url` requires a live gateway, validates dashboard JSON and prints only a canonical HTTPS URL with the single-use bootstrap fragment and WSS gateway URL. No handoff logging or disk writes. The existing `apps.php?managed=openclaw&action=open` sends a no-store 302; mutations require the shared AJAX POST guard. The top-frame tab is `configure.php#apps` and appears only with a proxy fragment.
   - Quota preflight: before downloading, install checks for 60,000 available file slots below the account's soft file-count limit when quota output is usable; unavailable or unlimited quota output does not block installation.
   - Startup: install and manual start wait up to 120 seconds for the loopback listener; the cron check waits up to 5 seconds. A live process at the deadline is reported as still starting, and status shows listener state.
-  - Lifecycle: install or successful manual start writes two marked jobs using `$HOME/bin/install-openclaw` in the account's own crontab; check stops retrying after five consecutive failed starts until manual start. Private `~/.openclaw/pmss-stopped` makes stop persistent; install/start clear it. Actions and checks serialize through `~/.openclaw-action.lock`. Repeated installs preserve onboarding, tokens and provider choice.
+  - Lifecycle: install or successful manual start writes two watchdog jobs using `$HOME/bin/install-openclaw` in the account's own crontab, plus the optional update job above; check stops retrying after five consecutive failed starts until manual start. Private `~/.openclaw/pmss-stopped` makes stop persistent; install/start clear it. Actions and checks serialize through `~/.openclaw-action.lock`. Repeated installs preserve onboarding, tokens and provider choice.
   - Authentication: a private gateway environment file supplies a token, and the gateway binds loopback only.
   - Model default: only a fresh install with a private, account-owned `~/.virsilipasKey` and a nonempty key plus HTTPS endpoint onboards the `virsilipas/default` OpenAI-compatible provider. OpenClaw stores an environment secret reference, and the gateway reads the current key from that file at startup; an existing account configuration or missing/invalid key keeps skipped provider onboarding.
   - Late key: install without a valid key writes mode-0600 `~/.openclaw/pmss-provider-pending`. Check stats it once; while pending it adopts a valid key only when the primary model is unset, writes mode-0600 `pmss-virsilipas`, removes pending and restarts once. A user-selected primary removes pending without configuration changes.
@@ -3557,6 +3558,15 @@ mcxPikkumiesAgentboard. ADR 0128 records Eternals and account web UIs;
 ADR 0125 covers vanilla Hermes. Paths beginning with `~` are relative
 to the account home. `L` means `Config::localDir()`.
 
+- Vanilla Hermes: `install-hermes install --keep-running` records private
+  `~/.hermes/pmss-keep-running` and adds reboot/five-minute `check` jobs plus
+  a weekly account-hashed `update` job. Reinstall retains opt-in; unmarked
+  accounts gain no jobs. Cron failures cannot report a ready install.
+  `check` and `update` skip unmarked or stopped accounts; update also skips
+  the current PMSS pin. A failed update or a changed customer tree keeps the
+  `ready` state and starts the copy that is there. Marked `start` ensures the gateway;
+  `stop` also terminates only the UID-checked gateway from its JSON PID file,
+  rechecking identity before escalation. Uninstall removes the marker and jobs.
 - Install root: `~/.mcxPikkumies/pikkumies`; `L = Config::localDir()` is
   `<root>/local`. There is no `~/.pikkumies` state root.
 - Eternal records: `L/eternals/<id>` where `id` matches `^pm[1-9]$`.

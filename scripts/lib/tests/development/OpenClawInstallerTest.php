@@ -7,12 +7,141 @@ require_once dirname(__DIR__, 2).'/mediaStackPorts.php';
 
 final class OpenClawInstallerTest extends TestCase
 {
+    public function testAutoUpdateCronKeepsOldBytesAndMarkerAcrossMerges(): void
+    {
+        $home = $this->pmssMakeTempDir('oc-auto-update-');
+        $foreign = "SHELL=/bin/sh\r\n@daily echo keep\n";
+        $old = "@reboot php \$HOME/bin/install-openclaw check # pmss-openclaw\n"
+            ."* * * * * php \$HOME/bin/install-openclaw check # pmss-openclaw\n";
+        $this->assertSame($foreign.$old, \ocCronMerge($foreign, $home, true));
+        $this->pmssWriteFile($home.'/.openclaw/pmss-auto-update', "enabled\n");
+        $new = \ocCronMerge($foreign.$old, $home, true);
+        $this->assertSame($foreign.$old, substr($new, 0, strlen($foreign.$old)));
+        $third = substr($new, strlen($foreign.$old));
+        $this->assertSame(1, preg_match('~^[0-5]?[0-9] [1-5] \* \* [0-6] php \$HOME/bin/install-openclaw update --if-newer >/dev/null 2>&1 # pmss-openclaw\n$~D', $third));
+        $this->assertSame($new, \ocCronMerge($new, $home, true));
+        $this->assertSame($foreign, \ocCronMerge($new, $home, false));
+        unlink($home.'/.openclaw/pmss-auto-update');
+        $this->assertSame($foreign.$old, \ocCronMerge($new, $home, true));
+    }
+
+    public function testIfNewerVersionDecisionRejectsSameOlderAndUnreadableAnswers(): void
+    {
+        foreach (array(
+            array('2026.10.6', '2026.10.5', true), array('2026.10.5', '2026.10.5', false),
+            array('2026.9.9', '2026.10.5', false), array(" 2027.1.1\n", '2026.10.5', true),
+            array('', '2026.10.5', false), array('npm error', '2026.10.5', false),
+            array("2026.10.6\nwarning", '2026.10.5', false), array('2026.10.6', '', false),
+            array('2026.10.6-beta.1', '2026.10.6', false), array('2026.10.6', '2026.10.6-beta.1', true),
+        ) as $case) $this->assertSame($case[2], \ocVersionNewer($case[0], $case[1]));
+    }
+
+    public function testAutoUpdateMarkerFollowsSuccessfulInstallAndIsRemovedByUninstall(): void
+    {
+        $foreign = "@daily echo keep\n";
+        $old = $foreign."@reboot php \$HOME/bin/install-openclaw check # pmss-openclaw\n"
+            ."* * * * * php \$HOME/bin/install-openclaw check # pmss-openclaw\n";
+        foreach (array('default', 'flag', 'marked', 'start-failed', 'uninstall') as $case) {
+            $script = 'namespace OcInstallFlagFixture; const OC_CRON_TAG = "# pmss-openclaw";';
+            $script .= <<<'PHP'
+class RuntimeException extends \RuntimeException {}
+function posix_geteuid() { return 1001; }
+function ocPaths() { return array('home' => '/fixture/alice', 'state' => '/fixture/alice/.openclaw',
+    'entry' => '/fixture/entry', 'port' => '/fixture/port', 'pid' => '/fixture/pid', 'npmCache' => '/fixture/cache'); }
+function ocActionLock($paths) { return true; }
+function is_file($path) { return basename($path) === 'pmss-auto-update' ? $GLOBALS['marked'] : true; }
+function is_link($path) { return false; }
+function ocReservedPort($path) { return 23000; }
+function ocRun($args) { return array(0, ''); }
+function ocQuotaFileHeadroom($output) { return null; }
+function ocVirsilipasCredentials($home) { return array(); }
+function ocUseVirsilipas(...$args) { return false; }
+function ocEnsureToken($paths) {}
+function ocWriteCliWrapper($paths) {}
+function ocKokkoApply(...$args) {}
+function ocBrowserConfigure(...$args) {}
+function ocStop($paths) {}
+function ocStart(...$args) { return $GLOBALS['case'] !== 'start-failed'; }
+function ocProxyApply(...$args) {}
+function ocRemoveTree($path) {}
+function ocUninstallLeftoversRemove($paths) {}
+function file_put_contents($path, $value) {
+    if (basename($path) === 'pmss-auto-update') $GLOBALS['marked'] = true;
+    return strlen($value);
+}
+function chmod($path, $mode) { $GLOBALS['mode'] = $mode; return true; }
+function unlink($path) { if (basename($path) === 'pmss-auto-update') $GLOBALS['marked'] = false; return true; }
+function ocCronApply($paths, $install) { $GLOBALS['cron'] = ocCronMerge($GLOBALS['cron'], $paths['home'], $install); }
+PHP;
+            $script .= \pmssTestingFunctionExports(array('ocMain', 'ocCronMerge', 'ocPrivateMarkerWrite',
+                'pmssAgentUpdateSchedule'), 'OcInstallFlagFixture', array("require_once __DIR__.'/pmssAccountAgent.php';" => ''));
+            $script .= '$GLOBALS["case"] = '.var_export($case, true).'; $GLOBALS["marked"] = in_array($GLOBALS["case"], ["marked", "uninstall"], true);'
+                .'$GLOBALS["cron"] = ocCronMerge("@daily echo keep\n", "/fixture/alice", true); $GLOBALS["mode"] = null; $error = null; ob_start();'
+                .'try { ocMain($GLOBALS["case"] === "uninstall" ? ["install-openclaw", "uninstall"] : '
+                .'array_merge(["install-openclaw", "install", "--yes"], in_array($GLOBALS["case"], ["flag", "start-failed"], true) ? ["--auto-update"] : [])); }'
+                .'catch (\\Throwable $e) { $error = $e->getMessage(); } ob_end_clean();'
+                .'echo json_encode([$GLOBALS["marked"], $GLOBALS["mode"], $GLOBALS["cron"], $error]);';
+            $row = $this->pmssRunInlinePhpJson($script);
+            $enabled = in_array($case, array('flag', 'marked'), true);
+            $this->assertSame($enabled, $row[0]);
+            $this->assertSame($case === 'flag' ? 0600 : null, $row[1]);
+            $this->assertSame($enabled, strpos($row[2], 'update --if-newer') !== false);
+            $this->assertSame($case === 'uninstall' ? $foreign : $old,
+                $enabled ? substr($row[2], 0, strlen($old)) : $row[2]);
+            $this->assertSame($case === 'start-failed' ? 'Gateway did not stay running; inspect ~/.openclaw/logs/gateway.log' : null, $row[3]);
+        }
+    }
+
+    public function testIfNewerUsesPrivateNpmAndReturnsBeforeUpdateWhenStoppedOrNotNewer(): void
+    {
+        foreach (array('newer', 'same', 'older', 'unreadable', 'npm-failed', 'installed-unreadable', 'stopped', 'plain') as $case) {
+            $script = 'namespace OcAutoUpdateFixture;'.$this->openClawAutoUpdateShims();
+            $script .= \pmssTestingFunctionExports(array('ocMain', 'ocUpdateAvailable', 'ocVersionNewer'), 'OcAutoUpdateFixture');
+            $script .= '$GLOBALS["case"] = '.var_export($case, true).'; $GLOBALS["calls"] = [];'
+                .'$rc = ocMain($GLOBALS["case"] === "plain" ? ["install-openclaw", "update"] : ["install-openclaw", "update", "--if-newer"]);'
+                .'echo json_encode([$rc, $GLOBALS["calls"]]);';
+            $expected = $case === 'stopped' ? array() : array('lock');
+            if ($case !== 'stopped' && $case !== 'plain') {
+                $expected[] = array(array('/fixture/node/bin/node', '/fixture/npm-cli.js', 'view', 'openclaw', 'version',
+                    '--silent', '--no-update-notifier', '--cache', '/fixture/cache'), array('PATH' => '/fixture/node/bin:/custom/bin'));
+                $expected[] = 'cache:/fixture/cache';
+            }
+            if ($case === 'newer' || $case === 'plain') $expected[] = 'update';
+            $this->assertSame(array(0, $expected), $this->pmssRunInlinePhpJson($script));
+        }
+    }
+
+    /** Keep dispatch and npm probes in memory; no installer or gateway runs. */
+    private function openClawAutoUpdateShims(): string
+    {
+        return <<<'PHP'
+function posix_geteuid() { return 1001; }
+function ocPaths() { return array('state' => '/fixture/state', 'node' => '/fixture/node/bin/node',
+    'npm' => '/fixture/npm-cli.js', 'npmCache' => '/fixture/cache', 'entry' => '/fixture/openclaw/openclaw.mjs'); }
+function file_exists($path) { return in_array($GLOBALS['case'], array('stopped', 'plain'), true); }
+function ocActionLock($paths) { $GLOBALS['calls'][] = 'lock'; return true; }
+function getenv() { return array('PATH' => '/custom/bin'); }
+function ocRun($args, $env) {
+    $GLOBALS['calls'][] = array($args, $env);
+    $versions = array('newer' => '2026.10.6', 'same' => '2026.10.5', 'older' => '2026.9.9', 'unreadable' => 'npm error');
+    return array($GLOBALS['case'] === 'npm-failed' ? 1 : 0, $versions[$GLOBALS['case']] ?? '2026.10.6');
+}
+function ocRemoveTree($path) { $GLOBALS['calls'][] = 'cache:'.$path; }
+function file_get_contents($path) {
+    if ($path !== '/fixture/openclaw/package.json') throw new \RuntimeException('Wrong version file');
+    return $GLOBALS['case'] === 'installed-unreadable' ? '{}' : '{"version":"2026.10.5"}';
+}
+function ocUpdate($paths) { $GLOBALS['calls'][] = 'update'; }
+PHP;
+    }
+
     public function testUsageAndAllowlistIncludeUpdate(): void
     {
         $installer = dirname(__DIR__, 4).'/etc/skel/bin/install-openclaw';
         list($rc, $output) = \ocRun(array(PHP_BINARY, $installer));
         $this->assertSame(0, $rc);
-        $this->assertStringContainsString(' | update | ', $output);
+        $this->assertStringContainsString(' | update [--if-newer] | ', $output);
+        $this->assertStringContainsString('[--auto-update]', $output);
         // A recognized action reaches the root or HOME guard, never the usage fallback.
         $env = getenv();
         $env['HOME'] = '';
@@ -954,7 +1083,7 @@ $file = $argv[1]; array_shift($argv); require $file;', 0700, 0700);
         // Run the wrapper: it hands the key to the CLI through its environment only, read from the private key file.
         $this->pmssWriteExecutableFile($home.'/node/bin/node', "#!/bin/sh\nprintf 'key=%s args=%s\\n' \"\$CUSTOM_API_KEY\" \"\$*\"\n");
         $this->pmssWriteFile($home.'/openclaw.mjs', '');
-        foreach (array('install-openclaw', 'pmssOpenClawProvider.php', 'pmssOpenClawKokko.php', 'pmssOpenClawKokkoArchive.php') as $file) {
+        foreach (array('install-openclaw', 'pmssAccountAgent.php', 'pmssOpenClawProvider.php', 'pmssOpenClawKokko.php', 'pmssOpenClawKokkoArchive.php') as $file) {
             $this->pmssWriteFile($home.'/bin/'.$file, (string) file_get_contents($this->pmssRepoPath('etc/skel/bin/'.$file)));
         }
         $this->pmssWriteFile($home.'/.openclaw/pmss-virsilipas', '');

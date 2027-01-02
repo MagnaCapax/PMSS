@@ -9,6 +9,81 @@ require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssHermesInstall.php';
 /** Lifecycle and PID capture in etc/skel/bin/pmssHermesRuntime.php use fake process operations. */
 class HermesStartCleanupSafetyTest extends FunctionObservationTestCase
 {
+    public function testGatewayPidRequiresJsonPositivePidAndThisUidGatewayCommand(): void
+    {
+        foreach (array('healthy' => 42001, 'stale' => null, 'foreign-command' => null, 'other-gateway' => null, 'foreign-uid' => null,
+            'broken-json' => null, 'string-pid' => null, 'zero' => null, 'linked' => null, 'missing' => null) as $case => $expected) {
+            $this->assertSame(array($expected), $this->gatewayFixture($case, 'echo json_encode([pmssHermesGatewayPid($paths)]);'));
+        }
+    }
+
+    public function testStopSignalsOnlyTheMarkedAccountsOwnGatewayAndRechecksIdentity(): void
+    {
+        foreach (array('healthy', 'ignore-term', 'identity-change', 'uid-change', 'foreign-command', 'foreign-uid',
+            'stale', 'unmarked') as $case) {
+            $row = $this->gatewayFixture($case, 'pmssHermesStop($paths); echo json_encode($GLOBALS["signals"]);');
+            $expected = in_array($case, array('healthy', 'ignore-term', 'identity-change', 'uid-change'), true)
+                ? array(array(42001, SIGTERM)) : array();
+            if ($case === 'ignore-term') $expected[] = array(42001, SIGKILL);
+            $this->assertSame($expected, $row);
+        }
+        // A dashboard restart leaves the gateway and its scheduled jobs running.
+        $this->assertSame(array(), $this->gatewayFixture('healthy', 'pmssHermesStop($paths, false); echo json_encode($GLOBALS["signals"]);'));
+    }
+
+    public function testGatewayEnsureSkipsLivePidAndUsesDetachedCleanEnvironment(): void
+    {
+        $this->assertSame(array(), $this->gatewayFixture('healthy',
+            'pmssHermesGatewayEnsure($paths); echo json_encode($GLOBALS["runs"]);'));
+        $this->assertSame(array(array('/usr/bin/setsid', '/usr/bin/env', '-i', 'HOME=/fixture/alice',
+            'PATH=/usr/local/bin:/usr/bin:/bin', 'HERMES_HOME=/fixture/alice/.hermes',
+            'HERMES_GATEWAY_LOCK_DIR=/fixture/alice/.hermes/locks', '/fixture/alice/.local/bin/hermes', 'gateway', 'ensure')),
+            $this->gatewayFixture('stale', 'pmssHermesGatewayEnsure($paths); echo json_encode($GLOBALS["runs"]);'));
+    }
+
+    /** Observe JSON, /proc ownership and signals without starting or killing a process. */
+    private function gatewayFixture(string $case, string $actions): array
+    {
+        $script = $this->pmssObservationFunctionsFixture('HermesGatewayFixture', array('pmssHermesPaths',
+            'pmssHermesGatewayPid', 'pmssAgentProcessCommandRead', 'pmssHermesStop', 'pmssHermesGatewayEnsure'), <<<'PHP'
+class RuntimeException extends \RuntimeException {}
+function clearstatcache(...$args) {}
+function is_file($path) {
+    return basename($path) === 'pmss-keep-running' ? $GLOBALS['case'] !== 'unmarked' : $GLOBALS['case'] !== 'missing';
+}
+function is_link($path) { return $GLOBALS['case'] === 'linked'; }
+function file_get_contents($path) {
+    if (basename($path) === 'gateway.pid') {
+        if ($GLOBALS['case'] === 'broken-json') return '{';
+        return json_encode(array('pid' => $GLOBALS['case'] === 'string-pid' ? '42001' : ($GLOBALS['case'] === 'zero' ? 0 : 42001)));
+    }
+    return $GLOBALS['command'];
+}
+function fileowner($path) { return $GLOBALS['uid']; }
+function posix_geteuid() { return 1001; }
+function pmssHermesRunningPid($paths) { return null; }
+function pmssHermesRelayStop(...$args) {}
+function pmssAgentReservedPort($path) { return null; }
+function posix_kill($pid, $signal) {
+    $GLOBALS['signals'][] = array($pid, $signal);
+    if ($GLOBALS['case'] === 'healthy' || $signal === SIGKILL) $GLOBALS['command'] = false;
+    return true;
+}
+function usleep($duration) {
+    if ($GLOBALS['case'] === 'identity-change') $GLOBALS['command'] = 'another-service';
+    if ($GLOBALS['case'] === 'uid-change') $GLOBALS['uid'] = 1002;
+}
+function pmssAgentRun($args) { $GLOBALS['runs'][] = $args; return array(0, '{"ready":true}'); }
+PHP
+            , array());
+        $script .= 'require_once '.var_export($this->pmssRepoPath('etc/skel/bin/pmssAccountAgent.php'), true).';';
+        $script .= '$GLOBALS["case"] = '.var_export($case, true).'; $paths = pmssHermesPaths("/fixture/alice");'
+            .'$GLOBALS["command"] = $GLOBALS["case"] === "stale" ? false : ($GLOBALS["case"] === "foreign-command" ? "other-service"'
+            .' : ($GLOBALS["case"] === "other-gateway" ? "openclaw gateway run" : "hermes gateway run"));'
+            .'$GLOBALS["uid"] = $GLOBALS["case"] === "foreign-uid" ? 1002 : 1001; $GLOBALS["signals"] = $GLOBALS["runs"] = [];';
+        return $this->pmssRunInlinePhpJson($script.$actions);
+    }
+
     public function testLaunchFaultsAttemptAllPipeClosesAndReaping(): void
     {
         $paths = \pmssHermesPaths('/fixture/fixtur01');
@@ -170,7 +245,10 @@ PHP
             'pmssAgentProcessCommandRead', 'pmssAgentTcpListenerPid'], <<<'PHP'
 class RuntimeException extends \RuntimeException {}
 function clearstatcache(...$args) {}
-function is_file($path) { return $path !== $GLOBALS['paths']['pid'] || $GLOBALS['record'] !== null; }
+function is_file($path) {
+    if ($path === $GLOBALS['paths']['keepRunning']) return false;
+    return $path !== $GLOBALS['paths']['pid'] || $GLOBALS['record'] !== null;
+}
 function is_link($path) { return $path === $GLOBALS['paths']['pid'] && $GLOBALS['case'] === 'linked-pid'; }
 function is_dir($path) { return true; }
 function file_get_contents($path) {

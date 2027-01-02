@@ -7,6 +7,140 @@ require_once dirname(__DIR__, 4).'/etc/skel/bin/pmssHermesCli.php';
 /** Installer decisions are tested without network or account writes. */
 final class HermesInstallerTest extends TestCase
 {
+    public function testKeepRunningCronIsOptInAndPreservesForeignBytes(): void
+    {
+        $foreign = "SHELL=/bin/sh\r\n@daily echo keep\n";
+        $this->assertSame(array(), \pmssHermesCronLines('/home/fixtur01', false));
+        $lines = \pmssHermesCronLines('/home/fixtur01', true);
+        $this->assertSame('@reboot $HOME/bin/install-hermes check >/dev/null 2>&1', $lines[0]);
+        $this->assertSame('*/5 * * * * $HOME/bin/install-hermes check >/dev/null 2>&1', $lines[1]);
+        $this->assertSame(1, preg_match('~^[0-5]?[0-9] [1-5] \* \* [0-6] \$HOME/bin/install-hermes update >/dev/null 2>&1$~D', $lines[2]));
+        $merged = \pmssAgentCronMerge($foreign, '# pmss-hermes', $lines);
+        $this->assertSame($merged, \pmssAgentCronMerge($merged, '# pmss-hermes', $lines));
+        $this->assertSame($foreign, \pmssAgentCronMerge($merged, '# pmss-hermes', array()));
+        $this->assertSame(\pmssAgentUpdateSchedule('/home/fixtur01'), \pmssAgentUpdateSchedule('/copy/fixtur01'));
+        $this->assertFalse(\pmssAgentUpdateSchedule('/home/fixtur01') === \pmssAgentUpdateSchedule('/home/qafix01'));
+    }
+
+    public function testCheckAndPinnedUpdateAreSilentNoOpsUntilReadyAndEnabled(): void
+    {
+        foreach (array(array('marked' => false), array('disabled' => true)) as $state) {
+            $state['receipt'] = 'older';
+            foreach (array('check', 'update') as $verb) {
+                $row = $this->hermesLifecycleFixture($verb, $state);
+                $this->assertSame(array(0, null, array(), ''), array_slice($row, 0, 4));
+            }
+        }
+        // A later failed install does not end the keep-alive of the copy that is there; it does hold the update.
+        foreach (array('failed', '', 'customer-updated') as $status) {
+            $state = array('status' => $status, 'receipt' => 'older');
+            $this->assertSame(array('listener', 'gateway'), $this->hermesLifecycleFixture('check', $state)[2]);
+            $this->assertSame(array(0, null, array(), ''), array_slice($this->hermesLifecycleFixture('update', $state), 0, 4));
+        }
+        // A dashboard that cannot start does not hold the gateway up.
+        $row = $this->hermesLifecycleFixture('check', array('listening' => false, 'failure' => 'start-failed'));
+        $this->assertSame(array(null, 'start-failed', array('listener', 'start', 'gateway')), array_slice($row, 0, 3));
+        $this->assertSame(array(0, null, array(), ''), array_slice($this->hermesLifecycleFixture('update'), 0, 4));
+        foreach (array(true, false) as $listening) {
+            $row = $this->hermesLifecycleFixture('check', array('listening' => $listening));
+            $this->assertSame(array(0, null, $listening ? array('listener', 'gateway') : array('listener', 'start', 'gateway'), ''),
+                array_slice($row, 0, 4));
+        }
+    }
+
+    public function testInstallOnlyEnablesAfterSuccessAndCronFailureCannotReportReady(): void
+    {
+        foreach (array(false, true) as $marked) {
+            foreach (array(false, true) as $flag) {
+                $row = $this->hermesLifecycleFixture('install', array('marked' => $marked), $flag ? array('--keep-running') : array());
+                $calls = array('install');
+                if ($marked || $flag) $calls[] = 'cron:3';
+                if (!$marked && $flag) $calls[] = 'marker';
+                $this->assertSame(array(0, null, $calls, '', $marked || $flag, 'ready'), $row);
+            }
+        }
+        foreach (array('install-failed', 'cron-failed') as $failure) {
+            $row = $this->hermesLifecycleFixture('install', array('marked' => false, 'failure' => $failure), array('--keep-running'));
+            $this->assertSame(array(null, $failure, $failure === 'cron-failed' ? array('install', 'cron:3') : array('install'),
+                '', false, 'failed'), $row);
+        }
+    }
+
+    public function testUpdateRestartsAfterSuccessOrFailureAndPreservesCustomerCheckout(): void
+    {
+        $calls = array('' => array('install', 'cron:3', 'start', 'gateway'), 'install-failed' => array('install', 'start', 'gateway'),
+            'customer-tree' => array('install', 'start', 'gateway'), 'build-failed' => array('install', 'retry', 'start', 'gateway'));
+        foreach ($calls as $failure => $expected) {
+            $row = $this->hermesLifecycleFixture('update', array('receipt' => 'older', 'failure' => $failure));
+            // The state stays ready in every case: the panel opens nothing else.
+            $this->assertSame(array($failure === '' ? 0 : null, $failure === '' ? null : $failure, $expected, '', true, 'ready'), $row);
+        }
+        $this->assertSame(array('gate', 'start', 'gateway'), $this->hermesLifecycleFixture('start', array('disabled' => true))[2]);
+        $removed = $this->hermesLifecycleFixture('uninstall');
+        $this->assertSame(array('stop', 'cron:0'), $removed[2]);
+        $this->assertSame(array(false, 'removed'), array_slice($removed, 4));
+    }
+
+    /** Run verb dispatch with memory-only install, cron and runtime observations. */
+    private function hermesLifecycleFixture(string $verb, array $state = array(), array $flags = array()): array
+    {
+        $state = array_merge(array('marked' => true, 'disabled' => false, 'status' => 'ready',
+            'receipt' => \HERMES_COMMIT, 'listening' => true, 'failure' => ''), $state);
+        $script = 'namespace HermesLifecycleFixture; const HERMES_COMMIT = '.var_export(\HERMES_COMMIT, true).';';
+        $script .= <<<'PHP'
+class RuntimeException extends \RuntimeException {}
+class PmssHermesCustomerTreeChanged extends RuntimeException {}
+class PmssHermesQuotaShort extends RuntimeException {}
+function pmssAgentHome() { return '/fixture/alice'; }
+function is_file($path) { return basename($path) === 'pmss-keep-running' ? $GLOBALS['state']['marked'] : true; }
+function is_link($path) { return false; }
+function is_dir($path) { return true; }
+function file_exists($path) { return $GLOBALS['state']['disabled']; }
+function file_get_contents($path) {
+    return substr($path, -19) === '/pmss-hermes-commit' ? $GLOBALS['state']['receipt'] : $GLOBALS['state']['status'];
+}
+function file_put_contents($path, $value, ...$args) {
+    if (substr($path, -20) === '/pmss-install.status') $GLOBALS['state']['status'] = trim($value);
+    return strlen($value);
+}
+function unlink($path) {
+    if (basename($path) === 'pmss-keep-running') $GLOBALS['state']['marked'] = false;
+    if (basename($path) === 'pmss-hermes-commit') $GLOBALS['calls'][] = 'retry';
+    return true;
+}
+function pmssHermesPublicUrl($home) { return 'https://panel.example.test/user-alice/hermes/'; }
+function pmssHermesInstall(...$args) {
+    $GLOBALS['calls'][] = 'install';
+    if ($GLOBALS['state']['failure'] === 'customer-tree') throw new PmssHermesCustomerTreeChanged('customer-tree');
+    if ($GLOBALS['state']['failure'] === 'build-failed') $GLOBALS['state']['receipt'] = HERMES_COMMIT;
+    if (in_array($GLOBALS['state']['failure'], array('install-failed', 'build-failed'), true))
+        throw new RuntimeException($GLOBALS['state']['failure']);
+}
+function pmssAgentCronApply($home, $tag, $lines) {
+    if ($home !== '/fixture/alice' || $tag !== '# pmss-hermes') throw new RuntimeException('Wrong cron target');
+    $GLOBALS['calls'][] = 'cron:'.count($lines);
+    if ($GLOBALS['state']['failure'] === 'cron-failed') throw new RuntimeException('cron-failed');
+}
+function pmssHermesPrivateWrite($path, $value) { $GLOBALS['calls'][] = 'marker'; $GLOBALS['state']['marked'] = true; }
+function pmssAgentReservedPort($path) { return 24000; }
+function pmssHermesListenerReady(...$args) { $GLOBALS['calls'][] = 'listener'; return $GLOBALS['state']['listening']; }
+function pmssHermesGateReady($paths) { $GLOBALS['calls'][] = 'gate'; return true; }
+function pmssHermesStart($paths) {
+    $GLOBALS['calls'][] = 'start';
+    if ($GLOBALS['state']['failure'] === 'start-failed') throw new RuntimeException('start-failed');
+}
+function pmssHermesStop($paths) { $GLOBALS['calls'][] = 'stop'; }
+function pmssHermesGatewayEnsure($paths) { $GLOBALS['calls'][] = 'gateway'; }
+PHP;
+        $script .= \pmssTestingFunctionExports(array('pmssHermesPaths', 'pmssAgentUpdateSchedule', 'pmssHermesCronLines',
+            'pmssHermesMain'), 'HermesLifecycleFixture', array('Throwable' => '\\Throwable'));
+        $script .= '$GLOBALS["state"] = '.var_export($state, true).'; $GLOBALS["calls"] = []; $result = $error = null; ob_start();'
+            .'try { $result = pmssHermesMain('.var_export(array_merge(array('install-hermes', $verb), $flags), true).'); }'
+            .'catch (\\Throwable $e) { $error = $e->getMessage(); } $output = ob_get_clean();'
+            .'echo json_encode([$result, $error, $GLOBALS["calls"], $output, $GLOBALS["state"]["marked"], $GLOBALS["state"]["status"]]);';
+        return $this->pmssRunInlinePhpJson($script);
+    }
+
     public function testSharedPrivateFileGateKeepsBoundsAndFreshModes(): void
     {
         $file = $this->pmssWriteFile($this->pmssMakeTempDir('agent-private').'/value', '1234');

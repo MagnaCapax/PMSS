@@ -96,6 +96,14 @@ function pmssAgentReservedPort(string $path): ?int
     return $port >= 1 && $port <= 65535 ? $port : null;
 }
 
+/** Spread weekly updates across accounts, between 01:00 and 05:59. */
+function pmssAgentUpdateSchedule(string $home): string
+{
+    $hash = hash('sha256', basename($home));
+    return (hexdec(substr($hash, 0, 4)) % 60).' '.(1 + hexdec(substr($hash, 4, 4)) % 5)
+        .' * * '.(hexdec(substr($hash, 8, 4)) % 7);
+}
+
 /** Preserve foreign crontab bytes and own exactly the tagged lines. */
 function pmssAgentCronMerge(string $current, string $tag, array $managed): string
 {

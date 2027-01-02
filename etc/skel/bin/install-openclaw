@@ -181,8 +181,14 @@ function ocCronMerge(string $current, string $home, bool $install): string
     if ($kept !== '' && substr($kept, -1) !== "\n") {
         $kept .= "\n";
     }
-    return $kept."@reboot php \$HOME/bin/install-openclaw check ".OC_CRON_TAG."\n"
+    $lines = "@reboot php \$HOME/bin/install-openclaw check ".OC_CRON_TAG."\n"
         ."* * * * * php \$HOME/bin/install-openclaw check ".OC_CRON_TAG."\n";
+    if (is_file($home.'/.openclaw/pmss-auto-update')) {
+        // Loaded here only: an account without the marker needs no second file.
+        require_once __DIR__.'/pmssAccountAgent.php';
+        $lines .= pmssAgentUpdateSchedule($home).' php $HOME/bin/install-openclaw update --if-newer >/dev/null 2>&1 '.OC_CRON_TAG."\n";
+    }
+    return $kept.$lines;
 }
 
 /** Install a crontab from a private temporary file, leaving other jobs alone. */
@@ -841,6 +847,26 @@ function ocWriteCliWrapper(array $paths): void
     rename($tmp, $file);
 }
 
+/** Treat failed or malformed version reads as no update. */
+function ocVersionNewer(string $latest, string $installed): bool
+{
+    $valid = '/^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/D';
+    return preg_match($valid, trim($latest)) === 1 && preg_match($valid, trim($installed)) === 1
+        && version_compare(trim($latest), trim($installed), '>');
+}
+
+/** Probe with the private Node and cache before stopping anything. */
+function ocUpdateAvailable(array $paths): bool
+{
+    $env = getenv();
+    $env['PATH'] = dirname($paths['node']).':'.($env['PATH'] ?? '/usr/bin:/bin');
+    list($rc, $latest) = ocRun(array($paths['node'], $paths['npm'], 'view', 'openclaw', 'version',
+        '--silent', '--no-update-notifier', '--cache', $paths['npmCache']), $env);
+    ocRemoveTree($paths['npmCache']);
+    $package = json_decode((string) @file_get_contents(dirname($paths['entry']).'/package.json'), true);
+    return $rc === 0 && ocVersionNewer($latest, is_string($package['version'] ?? null) ? $package['version'] : '');
+}
+
 /** Replace and finalize the runtime while the caller holds the watchdog's action lock. */
 function ocUpdate(array $paths): void
 {
@@ -892,13 +918,14 @@ function ocMain(array $args): int
 {
     $command = $args[1] ?? '';
     if (!in_array($command, array('install', 'update', 'start', 'stop', 'status', 'check', 'uninstall', 'open-url'), true)) {
-        echo "Usage: install-openclaw install [--yes] | update | start | stop | status [--show-token] | check | open-url | uninstall [--purge]\n";
+        echo "Usage: install-openclaw install [--yes] [--auto-update] | update [--if-newer] | start | stop | status [--show-token] | check | open-url | uninstall [--purge]\n";
         return $command === '' ? 0 : 1;
     }
     if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
         throw new RuntimeException('Run as your own account, not root');
     }
     $paths = ocPaths();
+    if ($command === 'update' && in_array('--if-newer', $args, true) && file_exists($paths['state'].'/pmss-stopped')) return 0;
     // Share the cron lock so start/stop/install/update cannot race a watchdog restart.
     $actionLock = null;
     if ($command !== 'check' && $command !== 'status' && $command !== 'open-url') {
@@ -919,6 +946,7 @@ function ocMain(array $args): int
         return 0;
     }
     if ($command === 'update') {
+        if (in_array('--if-newer', $args, true) && !ocUpdateAvailable($paths)) return 0;
         ocUpdate($paths);
         return 0;
     }
@@ -959,6 +987,10 @@ function ocMain(array $args): int
         if (!ocStart($paths, true, 120)) {
             throw new RuntimeException('Gateway did not stay running; inspect ~/.openclaw/logs/gateway.log');
         }
+        if (in_array('--auto-update', $args, true)) {
+            ocPrivateMarkerWrite($paths['state'].'/pmss-auto-update', "enabled\n");
+            ocCronApply($paths, true);
+        }
         if ($useVirsilipas) {
             echo "Installed on loopback port {$port}. OpenClaw is set to use your Pulsed Media AI credits; change it with: ~/bin/openclaw configure\n";
         } else {
@@ -971,7 +1003,7 @@ function ocMain(array $args): int
         ocStop($paths);
         ocCronApply($paths, false);
         ocProxyApply($paths, null);
-        foreach (array($paths['home'].'/bin/openclaw', $paths['pid']) as $file) {
+        foreach (array($paths['home'].'/bin/openclaw', $paths['pid'], $paths['state'].'/pmss-auto-update') as $file) {
             if (is_file($file) || is_link($file)) {
                 unlink($file);
             }
