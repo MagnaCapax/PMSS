@@ -3,14 +3,18 @@
  * D-Bus / runtime system policy hardening for update-step2 system preparation.
  *
  * systemd exposes several cross-user disclosure channels on shared hosts:
- * systemd1 unit/process enumeration, login1 session enumeration, and the
- * world-readable runtime metadata below /run/systemd/{users,sessions}.
- * The artifact registry below keeps the four protections in one ordered model
+ * the systemd1 bus interface, login1 session enumeration, and the
+ * world-readable runtime metadata below /run/systemd/{users,sessions,transient}.
+ * The artifact registry below keeps the protections in one ordered model
  * so rendering, installation, and orchestration cannot drift independently.
  *
  * Root remains unaffected by the D-Bus rules: vendor user="root" policies are
- * applied after the default context. The systemd1 policy denies only known
- * enumeration members because customer tooling needs self-scoped unit calls;
+ * applied after the default context. The systemd1 destination and its signals
+ * are denied as a whole: unit descriptions can carry account names and command
+ * lines, and a bus policy cannot limit lookups to one's own units (ADR 0423).
+ * Each account's own `systemctl --user` is not on this bus; its manager makes one
+ * call (AttachProcessesToUnit) and hears one signal (Agent.Released) on it, and
+ * both stay allowed.
  * login1 is destination-denied with only self-PID queries re-allowed.
  *
  * @license GPL-3.0-only
@@ -31,16 +35,6 @@ require_once __DIR__.'/../runtime/processes.php';
  */
 function pmssSystemdDbusDisclosureArtifacts(): array
 {
-    $systemd1Denies = '';
-    foreach ([
-        'ListUnits', 'ListUnitsByPatterns', 'ListUnitsFiltered', 'ListUnitsByNames',
-        'GetProcesses', 'GetUnitProcesses', 'Dump', 'DumpByFileDescriptor',
-    ] as $member) {
-        $systemd1Denies .= "                <deny send_destination=\"org.freedesktop.systemd1\"\n"
-            ."                      send_interface=\"org.freedesktop.systemd1.Manager\"\n"
-            ."                      send_member=\"".$member."\"/>\n";
-    }
-
     $login1Allows = '';
     foreach (['GetSessionByPID', 'GetUserByPID'] as $member) {
         $login1Allows .= "                <allow send_destination=\"org.freedesktop.login1\"\n"
@@ -56,16 +50,23 @@ function pmssSystemdDbusDisclosureArtifacts(): array
         [
             'kind' => 'dbus',
             'basename' => '10-pmss-systemd1-restrict.conf',
-            'label' => 'systemd1 D-Bus enumeration policy',
+            'label' => 'systemd1 D-Bus access policy',
             'content' => $xmlHeader
-                .'<!-- PMSS-managed: restrict non-root systemd1 enumeration (privacy hardening).'."\n"
-                .'     Denies the unit/process enumeration methods that leak other tenants units and'."\n"
-                .'     command lines; self-scoped GetUnit/GetUnitByPID and Properties stay allowed so the'."\n"
-                .'     customer panel and PMSS tooling keep working; root is spared by its own stanza.'."\n"
+                .'<!-- PMSS-managed: close the system service manager to non-root callers (ADR 0423).'."\n"
+                .'     Denies calls to it and its unit signals. Root is spared by its own stanza. An account\'s'."\n"
+                .'     own user service manager keeps the two things it uses here: attaching its own'."\n"
+                .'     processes to its scopes, and the cgroup release notice (legacy cgroup v1 only).'."\n"
                 .'     Managed by scripts/lib/update/systemPrep/dbusPolicyHardening.php; edits are overwritten. -->'."\n"
                 .'<busconfig>'."\n"
                 .'        <policy context="default">'."\n"
-                .$systemd1Denies
+                .'                <deny send_destination="org.freedesktop.systemd1"/>'."\n"
+                .'                <allow send_destination="org.freedesktop.systemd1"'."\n"
+                .'                       send_interface="org.freedesktop.systemd1.Manager"'."\n"
+                .'                       send_member="AttachProcessesToUnit"/>'."\n"
+                .'                <deny receive_sender="org.freedesktop.systemd1" receive_type="signal"/>'."\n"
+                .'                <allow receive_sender="org.freedesktop.systemd1"'."\n"
+                .'                       receive_interface="org.freedesktop.systemd1.Agent"'."\n"
+                .'                       receive_member="Released" receive_type="signal"/>'."\n"
                 .'        </policy>'."\n"
                 .'</busconfig>'."\n",
         ],
@@ -108,6 +109,17 @@ function pmssSystemdDbusDisclosureArtifacts(): array
             'content' => "# PMSS-managed: restrict the /run/systemd/sessions directory (per-session REMOTE_HOST/client IP) to root.\n"
                 ."# Managed by scripts/lib/update/systemPrep/dbusPolicyHardening.php; edits are overwritten.\n"
                 ."d /run/systemd/sessions 0750 root root -\n",
+        ],
+        [
+            'kind' => 'tmpfiles',
+            'basename' => 'pmss-run-systemd-transient.conf',
+            'label' => '/run/systemd/transient tmpfiles policy',
+            'runtime_path' => '/run/systemd/transient',
+            'description' => 'Restricting /run/systemd/transient directory mode',
+            'content' => "# PMSS-managed: restrict the /run/systemd/transient directory to root. It holds the unit files of session\n"
+                ."# and run scopes, whose descriptions carry account names and command lines (ADR 0423).\n"
+                ."# Managed by scripts/lib/update/systemPrep/dbusPolicyHardening.php; edits are overwritten.\n"
+                ."d /run/systemd/transient 0750 root root -\n",
         ],
         [
             'kind' => 'logind',
@@ -215,9 +227,11 @@ function pmssApplyRunSystemdDirectoryPolicy(callable $log): bool
             $log('[WARN] /run/systemd/users is not 0750 with the messagebus ACL after the policy run: mode put back to 0755');
         }
     }
-    $sessionsPolicy = $dir.'/pmss-run-systemd-sessions.conf';
-    if (is_file($sessionsPolicy) && is_dir('/run/systemd/sessions')) {
-        runStep('Applying /run/systemd/sessions policy', 'systemd-tmpfiles --create '.escapeshellarg($sessionsPolicy));
+    foreach (['sessions', 'transient'] as $leaf) {
+        $policy = $dir.'/pmss-run-systemd-'.$leaf.'.conf';
+        if (is_file($policy) && is_dir('/run/systemd/'.$leaf)) {
+            runStep('Applying /run/systemd/'.$leaf.' policy', 'systemd-tmpfiles --create '.escapeshellarg($policy));
+        }
     }
     return $proven;
 }

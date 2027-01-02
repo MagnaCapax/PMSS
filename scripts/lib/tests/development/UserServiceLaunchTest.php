@@ -146,7 +146,7 @@ SH
 
         $this->assertStringContainsAllStrings([
             "systemctl 'start' 'user-2002.slice'",
-            "systemd-run '--scope' '--collect' '--quiet' '--slice=user-2002.slice' '--' 'su' '-' 'fixtur01' '-c'",
+            "systemd-run '--scope' '--collect' '--quiet' '--description=PMSS account service' '--slice=user-2002.slice' '--' 'su' '-' 'fixtur01' '-c'",
             "'screen -S rtorrent -fa -d -m rtorrent'",
         ], $command);
     }

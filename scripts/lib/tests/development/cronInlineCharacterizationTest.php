@@ -133,7 +133,7 @@ STUBS;
         $recorded = $this->recordedArguments($launch, ['systemctl', 'systemd-run']);
         $slice = 'user-'.getmyuid().'.slice';
         $this->assertSame(['start', $slice], $recorded['systemctl']);
-        $this->assertSame(['--scope', '--collect', '--quiet', '--slice='.$slice, '--', 'su', $account, '-c', $inner], $recorded['systemd-run']);
+        $this->assertSame(['--scope', '--collect', '--quiet', '--description=PMSS account service', '--slice='.$slice, '--', 'su', $account, '-c', $inner], $recorded['systemd-run']);
         $this->assertFalse(file_exists($dir.'/injected') || file_exists($dir.'/injected-inner'), 'nothing in the account name or the command ran as a command');
 
         // Each cron asks for its lock by name and builds its start shell through that helper, with the account name given as it is.

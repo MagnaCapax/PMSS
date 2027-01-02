@@ -70,7 +70,8 @@ function pmssBuildUserServiceShellCommand(string $username, string $innerCommand
     $slice = pmssUserServiceSliceName($uid);
     $ensureSlice = pmssBuildCommand('systemctl', ['start', $slice]).' >/dev/null 2>&1 || true';
     $launch = pmssBuildCommand('systemd-run', array_merge(
-        ['--scope', '--collect', '--quiet', '--slice='.$slice, '--'],
+        // A fixed description instead of the command line systemd would use (ADR 0423).
+        ['--scope', '--collect', '--quiet', '--description=PMSS account service', '--slice='.$slice, '--'],
         pmssUserServiceSuArgv($username, $innerCommand, $loginShell, $shell)
     ));
 

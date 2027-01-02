@@ -40,22 +40,20 @@ class DbusPolicyHardeningTest extends TestCase
     {
         $bodies = $this->installDisclosureArtifacts();
         foreach (['10-pmss-systemd1-restrict.conf', '10-pmss-login1-restrict.conf', 'pmss-run-systemd-users.conf',
-            'pmss-run-systemd-sessions.conf', '10-pmss-run-directory-mode.conf'] as $name) {
+            'pmss-run-systemd-sessions.conf', 'pmss-run-systemd-transient.conf', '10-pmss-run-directory-mode.conf'] as $name) {
             $this->assertTrue(isset($bodies[$name]), 'artifact installed: '.$name);
         }
 
-        // systemd1: one default-context policy that only denies the eight enumeration methods; nothing is re-allowed.
-        $systemd = $this->policyRules($bodies['10-pmss-systemd1-restrict.conf']);
-        $members = [];
-        foreach ($systemd as [$tag, $attributes]) {
-            $this->assertSame('deny', $tag, 'the systemd1 policy never allows anything');
-            $this->assertSame('org.freedesktop.systemd1', $attributes['send_destination'] ?? null);
-            $this->assertSame([], array_diff(array_keys($attributes), ['send_destination', 'send_interface', 'send_member']), 'no user or group exemptions');
-            $members[] = $attributes['send_member'] ?? '';
-        }
-        sort($members);
-        $this->assertSame(['Dump', 'DumpByFileDescriptor', 'GetProcesses', 'GetUnitProcesses', 'ListUnits', 'ListUnitsByNames',
-            'ListUnitsByPatterns', 'ListUnitsFiltered'], $members, 'exactly the enumeration methods are denied');
+        // systemd1: one default-context policy that closes the destination and its signals. Later rules win, so the two
+        // exceptions an account's own user manager needs come after their deny.
+        $this->assertSame([
+            ['deny', ['send_destination' => 'org.freedesktop.systemd1']],
+            ['allow', ['send_destination' => 'org.freedesktop.systemd1', 'send_interface' => 'org.freedesktop.systemd1.Manager',
+                'send_member' => 'AttachProcessesToUnit']],
+            ['deny', ['receive_sender' => 'org.freedesktop.systemd1', 'receive_type' => 'signal']],
+            ['allow', ['receive_sender' => 'org.freedesktop.systemd1', 'receive_interface' => 'org.freedesktop.systemd1.Agent',
+                'receive_member' => 'Released', 'receive_type' => 'signal']],
+        ], $this->policyRules($bodies['10-pmss-systemd1-restrict.conf']));
 
         // login1: the whole destination is denied first, then only the two self-queries are allowed back.
         $login = $this->policyRules($bodies['10-pmss-login1-restrict.conf']);
@@ -106,15 +104,15 @@ class DbusPolicyHardeningTest extends TestCase
         $this->assertStringNotContainsString('user="root"', $xml, 'does not touch root policy');
     }
 
-    public function testSystemdPolicyDeniesOnlyEnumerationMembers(): void
+    public function testSystemdPolicyDeniesWholeDestinationAndLeavesRoot(): void
     {
         $xml = $this->installDisclosureArtifacts()['10-pmss-systemd1-restrict.conf'];
-        foreach (['ListUnits', 'ListUnitsByPatterns', 'ListUnitsFiltered', 'ListUnitsByNames', 'GetProcesses', 'GetUnitProcesses', 'Dump', 'DumpByFileDescriptor'] as $member) {
-            $this->assertStringContainsString('send_member="'.$member.'"/>', $xml, 'denies enumeration method '.$member);
+        $this->assertStringContainsString('<deny send_destination="org.freedesktop.systemd1"/>', $xml);
+        // No lookup, listing or property read is allowed back: any of them can name another account's unit.
+        foreach (['GetUnit', 'GetUnitByPID', 'GetAll', 'Get', 'ListUnits', 'Subscribe'] as $member) {
+            $this->assertStringNotContainsString('send_member="'.$member.'"', $xml, 'does not re-allow '.$member);
         }
-        foreach (['GetUnit', 'GetUnitByPID', 'GetAll', 'Get'] as $member) {
-            $this->assertStringNotContainsString('send_member="'.$member.'"', $xml, 'does not deny '.$member);
-        }
+        $this->assertStringNotContainsString('org.freedesktop.DBus.', $xml, 'no generic interface is re-allowed');
         $this->assertStringNotContainsString('user="root"', $xml, 'does not touch root policy');
     }
 
@@ -139,7 +137,7 @@ class DbusPolicyHardeningTest extends TestCase
     public function testTmpfilesPoliciesRestrictRuntimeDirectories(): void
     {
         $bodies = $this->installDisclosureArtifacts();
-        foreach (['users', 'sessions'] as $leaf) {
+        foreach (['users', 'sessions', 'transient'] as $leaf) {
             $body = $bodies['pmss-run-systemd-'.$leaf.'.conf'];
             $this->assertStringContainsString('d /run/systemd/'.$leaf.' 0750 root root', $body);
             $this->assertStringContainsAndOmitsStrings([], ['0644', '0755'], $body);
@@ -165,7 +163,7 @@ class DbusPolicyHardeningTest extends TestCase
 
         $secondRun = [];
         \pmssEnsureSystemdDbusDisclosureHardening($this->pmssMakeArrayLogger($secondRun));
-        foreach (['systemd1 D-Bus enumeration policy', 'logind D-Bus enumeration policy', '/run/systemd/users tmpfiles policy', '/run/systemd/sessions tmpfiles policy', 'logind runtime directory mode drop-in'] as $label) {
+        foreach (['systemd1 D-Bus access policy', 'logind D-Bus enumeration policy', '/run/systemd/users tmpfiles policy', '/run/systemd/sessions tmpfiles policy', '/run/systemd/transient tmpfiles policy', 'logind runtime directory mode drop-in'] as $label) {
             $this->pmssAssertMessagesContain($secondRun, $label.' already present and up to date', 'idempotent skip: '.$label);
         }
     }

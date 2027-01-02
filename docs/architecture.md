@@ -1246,7 +1246,7 @@ Keep the canonical installer/update details under `docs/install.md` and
   policy interpretation outside orchestration. Integer overrides share one
   table, and manager artifacts share one managed-write loop (ADR 0192).
 - **scripts/lib/update/systemPrep/sysctlTuning.php** – Applies the managed sysctl baseline. `sysctlProfile.php` detects host inputs and `sysctlSettings.php` builds, filters, and renders the ordered settings; the entrypoint writes the config and hardware summary.
-- **scripts/lib/update/systemPrep/dbusPolicyHardening.php** – One ordered artifact registry renders and converges the systemd1/login1 D-Bus policies and `/run/systemd/{users,sessions}` tmpfiles protections; the update flow has one installer and no per-channel implementations.
+- **scripts/lib/update/systemPrep/dbusPolicyHardening.php** – One ordered artifact registry renders and converges the systemd1/login1 D-Bus policies and `/run/systemd/{users,sessions,transient}` tmpfiles protections; the update flow has one installer and no per-channel implementations.
 - **scripts/lib/update/services/** – Runtime templates (rc.local, systemd, sshd), legacy service disablement, mediainfo installer, security tweaks.
 - **scripts/lib/update/users/** – User maintenance (context, HTTP, home maintenance, ruTorrent refresh).
   `userMaintenance.php` retains the single queue and final summary;
