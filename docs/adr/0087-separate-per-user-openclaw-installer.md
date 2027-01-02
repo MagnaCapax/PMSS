@@ -45,7 +45,8 @@ credential must be restricted to one owner because anyone who can message
 the bot can exercise the account's shell authority.
 
 The user's own crontab gets an `@reboot` and every-minute check line. The
-check gives up after five consecutive failed launches until manual `start`.
+check gives up after five consecutive failed launches until manual `start` or
+until a PMSS update replaces the installer, which may carry the repair.
 `uninstall` removes only marked cron lines and program files; `--purge` also
 removes account-local OpenClaw state. No root-owned service or user systemd
 unit is involved.

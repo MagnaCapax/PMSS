@@ -204,7 +204,7 @@ install-openclaw uninstall --purge
 ```
 
 The cron check stops trying after five consecutive failed starts. `start`
-resets that state; read `~/.openclaw/logs/gateway.log` first. `uninstall`
+resets that state, and so does a PMSS update that replaces the installer; read `~/.openclaw/logs/gateway.log` first. `uninstall`
 also removes the action lock, the panel's installer log and pid file and an
 empty `~/.cache/openclaw`, and keeps `~/.openclaw` for recovery. `--purge` removes it, including credentials
 and workspace data.

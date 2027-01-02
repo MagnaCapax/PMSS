@@ -1171,6 +1171,20 @@ $file = $argv[1]; array_shift($argv); require $file;', 0700, 0700);
         $this->assertSame("healthy 0 126\n", \ocNextCheckState($state, true, 126));
     }
 
+    public function testANewerInstallerGetsAnotherTryAfterTheGiveUp(): void
+    {
+        if (posix_geteuid() === 0) throw new SkipTest('installer refuses root');
+        $paths = \ocPaths($this->pmssMakeTempDir('pmss-oc-gave-up-'));
+        mkdir($paths['state'], 0700);
+        $later = 'gave_up '.(time() + 3600)."\n";
+        $this->pmssWriteFile($paths['check'], $later);
+        \ocCheck($paths);
+        $this->assertSame($later, file_get_contents($paths['check']));
+        $this->pmssWriteFile($paths['check'], "gave_up 1000\n");
+        \ocCheck($paths);
+        $this->assertSame(0, strpos(file_get_contents($paths['check']), 'failed 1 '));
+    }
+
     public function testAWarningOnStderrDoesNotStopTheGatewayButAMissingTokenSignInDoes(): void
     {
         foreach (array('token' => true, '' => false, 'none' => false) as $mode => $starts) {

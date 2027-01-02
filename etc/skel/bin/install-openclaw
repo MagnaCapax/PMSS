@@ -531,7 +531,7 @@ function ocActionLock(array $paths)
     return $lock && flock($lock, LOCK_EX | LOCK_NB) ? $lock : null;
 }
 
-/** One cron check at a time; five consecutive failures require manual start. */
+/** One cron check at a time; five consecutive failures end the tries until manual start or a newer installer. */
 function ocCheck(array $paths): void
 {
     // Installs from before the wrapper exported the supervisor mode stay exposed to
@@ -553,6 +553,8 @@ function ocCheck(array $paths): void
     }
     $prior = is_file($paths['check']) ? (string) file_get_contents($paths['check']) : '';
     if ($adopted) $prior = '';
+    // A PMSS update that brought this file after the give-up may hold the repair.
+    if (strpos($prior, 'gave_up ') === 0 && filemtime(__FILE__) > (int) substr($prior, 8)) $prior = '';
     if (strpos($prior, 'gave_up ') === 0) {
         return;
     }
