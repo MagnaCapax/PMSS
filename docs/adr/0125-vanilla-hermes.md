@@ -279,8 +279,11 @@ Both weekly schedules hash the account name into a minute, hour 1–5 and weekda
 
 The flags add two private markers and cron lines in the account's own crontab.
 They open no port and no route: the dashboard stays on loopback behind the
-panel login and its own login. Gateway ensure gets a clean environment without
-the dashboard secrets, and its output is not logged.
+panel login and its own login. The gateway serves its own API behind the same
+sign-in, on a loopback port it picks, and stops itself seconds after the start
+without those credentials. So ensure loads them from the private credential file
+inside a clean environment; they never enter a command line, and its output is
+not logged.
 
 The panel shows the choice: Welcome lists Hermes as an app, and as its first
 choice when no torrent client runs, only on accounts with the marker

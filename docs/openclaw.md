@@ -18,7 +18,8 @@ In **Configure → Apps**, choose **Turn on**, or press **Start** on the OpenCla
 on Welcome. OpenClaw runs commands as your account and uses your Pulsed Media AI
 credits by default. The install runs in the background; allow about three
 minutes and use **Show log** if needed. **Open** launches the Control UI in a
-separate browser tab with a single-use login handoff. **Restart** and **Turn off**
+separate browser tab with a single-use login handoff; OpenClaw itself makes that
+link, so the tab can stay blank for up to a minute on a slow or busy server. **Restart** and **Turn off**
 use the same account installer; Turn off persists across cron checks.
 Uninstall remains an SSH command.
 
@@ -54,7 +55,7 @@ install-openclaw status
 ```
 
 The installer asks for confirmation (`--yes` skips the prompt). It installs
-Node v24.22.1 and OpenClaw in your home, verifies the Node archive against
+Node v24.24.0 and OpenClaw in your home, verifies the Node archive against
 the pinned SHA256, configures a token-authenticated loopback gateway, and
 adds two marked jobs to your own crontab. It skips channel setup. On a fresh
 install, a nonempty key in your account-owned, mode-0600 `~/.virsilipasKey`
@@ -81,10 +82,10 @@ Tailscale Serve is an optional way to reach the same loopback service if you
 already use Tailscale. Do not make the gateway public or switch its bind away
 from loopback.
 
-The installer pins Node v24.22.1 from
-`https://nodejs.org/dist/v24.22.1/SHASUMS256.txt` (linux-x64 archive SHA256
-`6c172a9ab6718f7b801fb5a7bd486af2ee5e32758086a04b84fcce2aa77095e6`), the
-24.x security release for CVE-2026-111497 (Brotli decoder out-of-bounds write).
+The installer pins Node v24.24.0 from
+`https://nodejs.org/dist/v24.24.0/SHASUMS256.txt` (linux-x64 archive SHA256
+`e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17`), the
+24.x security release of 2026-12-07.
 Its bundled npm 11.19.1 supports `--allow-scripts`; npm defaults to denying
 install scripts outside the allowlist, so the installer permits the required
 `@google/genai`, `esbuild`, `koffi`, `protobufjs`, and `openclaw` scripts.

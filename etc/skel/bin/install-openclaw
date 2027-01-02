@@ -2,8 +2,8 @@
 <?php
 /** Per-account OpenClaw installer and cron watchdog. Run only as the account owner. */
 
-const OC_NODE_VERSION = '24.22.1';
-const OC_NODE_SHA256 = '6c172a9ab6718f7b801fb5a7bd486af2ee5e32758086a04b84fcce2aa77095e6';
+const OC_NODE_VERSION = '24.24.0';
+const OC_NODE_SHA256 = 'e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17';
 const OC_CRON_TAG = '# pmss-openclaw';
 const OC_REQUIRED_FILES = 60000;
 const OC_UPDATE_REQUIRED_FILES = 60000;
@@ -415,6 +415,33 @@ function ocCli(array $paths, array $args, ?array $env = null): array
     return ocRun(array_merge(array($paths['node'], $paths['entry']), $args), $env);
 }
 
+/** Read one value from stdout alone: the CLI prints notices, such as a Node security warning, on stderr. */
+function ocCliValue(array $paths, array $args, array $env): string
+{
+    $notices = tmpfile();
+    $command = implode(' ', array_map('escapeshellarg', array_merge(array($paths['node'], $paths['entry']), $args)));
+    $process = $notices === false ? false
+        : proc_open($command, array(0 => array('file', '/dev/null', 'r'), 1 => array('pipe', 'w'), 2 => $notices), $pipes, null, $env);
+    if (!is_resource($process)) {
+        throw new RuntimeException('Could not launch OpenClaw');
+    }
+    $value = trim((string) stream_get_contents($pipes[1]));
+    fclose($pipes[1]);
+    if (proc_close($process) !== 0) {
+        rewind($notices);
+        throw new RuntimeException('OpenClaw '.$args[0].' failed: '.substr(trim((string) stream_get_contents($notices)), -400));
+    }
+    return $value;
+}
+
+/** The gateway never starts, and no browser route opens, without its token sign-in. */
+function ocRequireTokenAuth(array $paths, array $env): void
+{
+    if (trim(ocCliValue($paths, array('config', 'get', 'gateway.auth.mode'), $env), '"') !== 'token') {
+        throw new RuntimeException('Gateway token authentication is not configured');
+    }
+}
+
 /** Stop only a verified account-owned process. */
 function ocStop(array $paths): void
 {
@@ -456,10 +483,7 @@ function ocStart(array $paths, bool $reset, int $waitSeconds): bool
     if (!is_file($paths['entry'])) {
         throw new RuntimeException('OpenClaw is not installed');
     }
-    list($rc, $auth) = ocCli($paths, array('config', 'get', 'gateway.auth.mode'), $env);
-    if ($rc !== 0 || trim($auth, " \t\r\n\"") !== 'token') {
-        throw new RuntimeException('Gateway token authentication is not configured');
-    }
+    ocRequireTokenAuth($paths, $env);
     file_put_contents($paths['port'], $port."\n");
     if ($reset) {
         file_put_contents($paths['check'], "healthy 0 ".time()."\n");
@@ -672,10 +696,7 @@ function ocProxyApply(array $paths, ?int $port, ?callable $restart = null): void
 function ocBrowserConfigure(array $paths, int $port): void
 {
     $env = ocGatewayEnv($paths);
-    list($rc, $auth) = ocCli($paths, array('config', 'get', 'gateway.auth.mode'), $env);
-    if ($rc !== 0 || trim($auth, " \t\r\n\"") !== 'token') {
-        throw new RuntimeException('Gateway token authentication is not configured');
-    }
+    ocRequireTokenAuth($paths, $env);
     foreach (array('gateway.controlUi.basePath' => ocBasePath($paths),
         'gateway.publicOrigin' => ocPublicOrigin(), 'gateway.trustedProxies' => '["127.0.0.1"]') as $key => $value) {
         list($rc) = ocCli($paths, array('config', 'set', $key, $value), $env);
@@ -938,10 +959,7 @@ function ocMain(array $args): int
         if (ocRunningPid($paths) === null || !ocPortListening(ocReservedPort($paths['port']))) {
             throw new RuntimeException('Gateway is stopped; start OpenClaw first.');
         }
-        list($rc, $json) = ocCli($paths, array('dashboard', '--json', '--no-open'), ocGatewayEnv($paths));
-        if ($rc !== 0) {
-            throw new RuntimeException('Could not create an OpenClaw dashboard handoff.');
-        }
+        $json = ocCliValue($paths, array('dashboard', '--json', '--no-open'), ocGatewayEnv($paths));
         echo ocDashboardUrlRewrite($json, ocPublicOrigin(), ocBasePath($paths), ocReservedPort($paths['port']))."\n";
         return 0;
     }

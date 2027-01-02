@@ -31,14 +31,30 @@ class HermesStartCleanupSafetyTest extends FunctionObservationTestCase
         $this->assertSame(array(), $this->gatewayFixture('healthy', 'pmssHermesStop($paths, false); echo json_encode($GLOBALS["signals"]);'));
     }
 
+    /** The gateway refuses to run without the sign-in that config.yaml names (seen live on v0.22.7: it stopped after 2 s). */
     public function testGatewayEnsureSkipsLivePidAndUsesDetachedCleanEnvironment(): void
     {
         $this->assertSame(array(), $this->gatewayFixture('healthy',
             'pmssHermesGatewayEnsure($paths); echo json_encode($GLOBALS["runs"]);'));
-        $this->assertSame(array(array('/usr/bin/setsid', '/usr/bin/env', '-i', 'HOME=/fixture/alice',
-            'PATH=/usr/local/bin:/usr/bin:/bin', 'HERMES_HOME=/fixture/alice/.hermes',
-            'HERMES_GATEWAY_LOCK_DIR=/fixture/alice/.hermes/locks', '/fixture/alice/.local/bin/hermes', 'gateway', 'ensure')),
-            $this->gatewayFixture('stale', 'pmssHermesGatewayEnsure($paths); echo json_encode($GLOBALS["runs"]);'));
+        $paths = \pmssHermesPaths($this->pmssMakeTempDir('hermes-gateway-'));
+        foreach (array($paths['base'], dirname($paths['exe'])) as $dir) $this->pmssEnsureDir($dir);
+        file_put_contents($paths['exe'], "#!/bin/sh\n[ -n \"\$HERMES_DASHBOARD_BASIC_AUTH_PASSWORD\" ] && [ -n \"\$HERMES_DASHBOARD_BASIC_AUTH_SECRET\" ] || exit 1\n"
+            ."env > \"\$HERMES_HOME/seen.env\"; tr '\\0' ' ' < /proc/\$\$/cmdline > \"\$HERMES_HOME/seen.cmd\"; cut -d' ' -f6 /proc/\$\$/stat > \"\$HERMES_HOME/seen.sid\"\n");
+        chmod($paths['exe'], 0700);
+        file_put_contents($paths['env'], 'HERMES_DASHBOARD_BASIC_AUTH_PASSWORD='.str_repeat('a', 64)."\n"
+            .'HERMES_DASHBOARD_BASIC_AUTH_SECRET='.str_repeat('b', 64)."\n");
+        chmod($paths['env'], 0600);
+        putenv('FIXTURE_CALLER_VALUE=leaks');
+        try { \pmssHermesGatewayEnsure($paths); } finally { putenv('FIXTURE_CALLER_VALUE'); }
+        $env = (string) file_get_contents($paths['base'].'/seen.env');
+        $this->assertTrue(strpos($env, 'PASSWORD='.str_repeat('a', 64)) !== false && strpos($env, 'SECRET='.str_repeat('b', 64)) !== false);
+        $this->assertTrue(strpos($env, 'FIXTURE_CALLER_VALUE') === false);
+        $this->assertTrue((int) file_get_contents($paths['base'].'/seen.sid') !== posix_getsid(0));
+        $command = (string) file_get_contents($paths['base'].'/seen.cmd');
+        $this->assertTrue(strpos($command, 'gateway ensure') !== false && strpos($command, 'aaaa') === false && strpos($command, 'bbbb') === false);
+        chmod($paths['env'], 0644);
+        try { \pmssHermesGatewayEnsure($paths); $this->assertTrue(false, 'a credential file others can read was accepted'); }
+        catch (\RuntimeException $error) { $this->assertTrue(strpos($error->getMessage(), 'credential') !== false); }
     }
 
     /** Observe JSON, /proc ownership and signals without starting or killing a process. */

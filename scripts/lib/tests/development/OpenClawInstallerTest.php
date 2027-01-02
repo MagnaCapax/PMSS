@@ -1171,6 +1171,32 @@ $file = $argv[1]; array_shift($argv); require $file;', 0700, 0700);
         $this->assertSame("healthy 0 126\n", \ocNextCheckState($state, true, 126));
     }
 
+    public function testAWarningOnStderrDoesNotStopTheGatewayButAMissingTokenSignInDoes(): void
+    {
+        foreach (array('token' => true, '' => false, 'none' => false) as $mode => $starts) {
+            $home = $this->pmssMakeTempDir('pmss-openclaw-stderr-');
+            $paths = \ocPaths($home);
+            mkdir(dirname($paths['node']), 0700, true);
+            symlink(PHP_BINARY, $paths['node']);
+            mkdir($paths['state'], 0700);
+            \ocEnsureToken($paths);
+            $this->pmssWriteFile($home.'/.media-stack-port-openclaw', "23000\n");
+            $this->pmssWriteFile($paths['entry'], '<?php
+file_put_contents("php://stderr", "openclaw: SECURITY WARNING: Node.js is below the recommended security patch level\n");
+if ($argv[1] === "config") echo "'.$mode.'\n";
+if ($argv[1] === "gateway") touch('.var_export($home.'/gateway-started', true).');', 0700);
+            $error = '';
+            try {
+                \ocStart($paths, true, 0);
+            } catch (\RuntimeException $e) {
+                $error = $e->getMessage();
+            }
+            for ($i = 0; $starts && $i < 50 && !file_exists($home.'/gateway-started'); ++$i) usleep(100000);
+            $this->assertSame($starts, file_exists($home.'/gateway-started'));
+            $this->assertSame($starts ? '' : 'Gateway token authentication is not configured', $error);
+        }
+    }
+
     public function testGatewayTokenIsPrivateAndReused(): void
     {
         $root = $this->pmssMakeTempDir('pmss-openclaw-token-');

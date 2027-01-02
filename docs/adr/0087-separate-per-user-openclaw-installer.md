@@ -216,6 +216,17 @@ preflight.
 The pin moves to 24.22.1, the 24.x security release that fixes
 CVE-2026-111497, an out-of-bounds write in the bundled Brotli decoder.
 
+## Amendment 2027-01-02: values come from stdout alone
+
+OpenClaw prints a security warning on stderr when its Node is older than the
+latest security release. The installer read the sign-in mode from stdout and
+stderr together, so that one line turned a correct `token` into "Gateway token
+authentication is not configured" and the gateway never started (#1378). The
+sign-in mode and the dashboard handoff are now read from stdout alone, and a
+failed call reports what the CLI said. The sign-in requirement is unchanged.
+
+The pin moves to 24.24.0, the 24.x security release of 2026-12-07.
+
 ## Amendment 2026-10-28: data-defined account app profiles
 
 [ADR 0197](0197-account-creation-app-profiles-as-data.md) supersedes the

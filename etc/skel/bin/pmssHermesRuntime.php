@@ -87,13 +87,19 @@ function pmssHermesGatewayPid(array $paths): ?int
     return $cmd !== null && strpos($cmd, 'hermes') !== false && strpos($cmd, 'gateway') !== false ? $pid : null;
 }
 
-/** Ensure starts a detached gateway without the client idle-exit flag. */
+/**
+ * Ensure starts a detached gateway without the client idle-exit flag. The gateway serves its own API behind the sign-in
+ * that config.yaml asks for, so it needs the dashboard's credentials or it stops itself seconds after the start.
+ */
 function pmssHermesGatewayEnsure(array $paths): void
 {
     if (pmssHermesGatewayPid($paths) !== null) return;
+    pmssHermesEnv($paths, ''); // refuses a missing or readable-by-others credential file
+    $script = '. "$1"; export HERMES_DASHBOARD_BASIC_AUTH_PASSWORD HERMES_DASHBOARD_BASIC_AUTH_SECRET; '
+        .'exec "$2" gateway ensure';
     list($rc) = pmssAgentRun(array('/usr/bin/setsid', '/usr/bin/env', '-i', 'HOME='.$paths['home'],
         'PATH=/usr/local/bin:/usr/bin:/bin', 'HERMES_HOME='.$paths['base'],
-        'HERMES_GATEWAY_LOCK_DIR='.$paths['base'].'/locks', $paths['exe'], 'gateway', 'ensure'));
+        'HERMES_GATEWAY_LOCK_DIR='.$paths['base'].'/locks', '/bin/sh', '-c', $script, 'sh', $paths['env'], $paths['exe']));
     if ($rc !== 0) throw new RuntimeException('Hermes gateway could not start');
 }
 
