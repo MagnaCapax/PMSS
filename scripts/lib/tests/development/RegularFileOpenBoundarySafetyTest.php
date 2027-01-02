@@ -80,8 +80,7 @@ PHP), $prefix.' acquisition results');
     $GLOBALS['snapshot'] = ['mode' => 0100600, 'dev' => 7, 'ino' => 19];
     $stream = $GLOBALS['openResult'] = \pmssTestingMemoryStreamCreate("raw\0bytes\n");
     $fault = new $kind('acquisition fault');
-    $phases = ['cache', 'lstat', 'open', 'fstat', 'close'];
-    $GLOBALS['faults'] = [$phase => $fault] + array_fill_keys(array_slice($phases, array_search($phase, $phases, true) + 1),
+    $GLOBALS['faults'] = [$phase => $fault] + \pmssTestingPhasePendingFaults(['cache', 'lstat', 'open', 'fstat', 'close'], $phase,
         $pending === null ? null : new $pending('pending acquisition fault'));
     $metadata = ['stale' => true];
     [$result, $caught, $events] = operationCaptureObserve($opener, ['/fixture/state', $supplied ? $GLOBALS['snapshot'] : null, &$metadata]);

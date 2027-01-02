@@ -63,8 +63,7 @@ foreach (\pmssTestingFaults('first probe') as $primaryFault) {
         foreach (\pmssTestingFaults('pending probe', true) as $pending) {
             foreach ([null, $phase] as $retireAt) {
                 $GLOBALS['failure'] = $primaryFault;
-                $GLOBALS['faults'] = [$phase => $GLOBALS['failure']] + array_fill_keys(
-                    array_slice(['safe', 'fstat', 'stat'], array_search($phase, ['safe', 'fstat', 'stat'], true) + 1), $pending);
+                $GLOBALS['faults'] = [$phase => $GLOBALS['failure']] + \pmssTestingPhasePendingFaults(['safe', 'fstat', 'stat'], $phase, $pending);
                 $failed = check($supplied);
                 // Clear only the injected state; recovery must reacquire and publish native metadata.
                 $GLOBALS['faults'] = []; $GLOBALS['failure'] = $GLOBALS['retireAt'] = null;

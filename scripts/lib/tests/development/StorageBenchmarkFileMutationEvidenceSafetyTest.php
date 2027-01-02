@@ -122,8 +122,7 @@ foreach (['clear' => ['clear'], 'current' => ['clear', 'current'], 'unlink' => [
         foreach ($metadata as $nextMetadata) {
             // Every later I/O boundary is armed; only the earliest fault may propagate.
             $GLOBALS['current'] = $identity;
-            $GLOBALS['faults'] = [$phase => $failure]
-                + array_fill_keys(array_slice(['clear', 'current', 'unlink'], count($prefix)), $pending);
+            $GLOBALS['faults'] = [$phase => $failure] + \pmssTestingPhasePendingFaults(['clear', 'current', 'unlink'], $phase, $pending);
             [$result, $caught, $firstEvents] = operationCaptureObserve(__NAMESPACE__.'\\storageBenchmarkFileCleanup',
                 ['/fixture/data', $identity]);
             // Refreshed metadata, rather than a prior match, authorizes a second unlink.

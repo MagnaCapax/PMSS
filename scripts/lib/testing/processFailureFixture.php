@@ -15,6 +15,12 @@ function pmssTestingFaultPairs(string $first, ?string $second, bool $firstOption
     }
 }
 
+/** Arm every boundary after the first strictly matching phase, preserving keys and fault identity. */
+function pmssTestingPhasePendingFaults(array $phases, $phase, ?\Throwable $pending): array
+{
+    return array_fill_keys(array_slice($phases, array_search($phase, $phases, true) + 1), $pending);
+}
+
 /** Visit an ordered phase list or one selected phase, arming pending faults only at later phases. */
 function pmssTestingPhaseFaults(array $phases, string $first, ?string $second, ?string $selectedPhase = null): \Generator
 {

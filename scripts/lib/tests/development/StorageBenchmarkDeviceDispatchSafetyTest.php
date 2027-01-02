@@ -106,7 +106,8 @@ PHP));
     private function fixture(): string
     {
         return $this->pmssObservationFunctionsFixture('BenchmarkDeviceDispatchFixture',
-            ['storageBenchmarkRunDeviceTests', 'storageBenchmarkDevicePreflightSkip'], <<<'PHP'
+            ['storageBenchmarkRunDeviceTests', 'storageBenchmarkDevicePreflightSkip'],
+            'require_once '.var_export(__DIR__.'/../../testing/processFailureFixture.php', true).';'.<<<'PHP'
 function storageBenchmarkEntryBase($ts, $label, $id) { return observe('base', ['run_id' => $id]); }
 function pmssStorageHealthDiskInventoryRead() { return observe('inventory', $GLOBALS['nodes']); }
 function storageBenchmarkDeviceIsReadableBlock($path) { return observe('check', $GLOBALS['readable']); }
@@ -126,7 +127,7 @@ function storageBenchmarkFioJobsRun(...$args) {
 function storageBenchmarkPrintPeerWarnings($peer) { observe(['peer', $peer], null, 'peer'); }
 function dispatch($pending = null) {
     // Keep the original phase authoritative even when every subsequent boundary is armed.
-    if ($pending !== null) $GLOBALS['faults'] += array_fill_keys(array_slice($GLOBALS['phases'], array_search(key($GLOBALS['faults']), $GLOBALS['phases'], true) + 1), new $pending('pending fault'));
+    if ($pending !== null) $GLOBALS['faults'] += \pmssTestingPhasePendingFaults($GLOBALS['phases'], key($GLOBALS['faults']), new $pending('pending fault'));
     $GLOBALS['entries'] = $GLOBALS['lines'] = []; $GLOBALS['prints'] = 0;
     ob_start();
     try { storageBenchmarkRunDeviceTests('/fixture/log', 'fixture-ts', 'fixture-label', 'fixture-run', 4194304, 3); }

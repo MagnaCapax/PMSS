@@ -26,10 +26,9 @@ foreach ([false, true] as $unlocked) {
     if ($unlocked && $case === 'lock') continue;
     foreach (\pmssTestingFaultPairs('setup fault', 'pending stage', false, false) as [$failure, $pending]) {
         foreach (array_merge([true, false], \pmssTestingFaults('close fault')) as $closed) {
-            $phases = ['match', 'mode', 'lock', 'callback', 'flush'];
-            $faults = array_fill_keys(array_slice($phases, array_search($case, $phases, true) + 1), $pending) + [$case => $failure];
-            $cleanup = $faults['close'] = is_bool($closed) ? null : $closed;
-            $failed = snapshotObserve($unlocked, $faults, is_bool($closed) ? $closed : true, true, $cleanup ?? $failure);
+            $faults = \pmssTestingPhasePendingFaults(['match', 'mode', 'lock', 'callback', 'flush'], $case, $pending)
+                + [$case => $failure, 'close' => is_bool($closed) ? null : $closed];
+            $failed = snapshotObserve($unlocked, $faults, is_bool($closed) ? $closed : true, true, $faults['close'] ?? $failure);
             $rows[] = [$failed, snapshotObserve($unlocked)];
         }
     }
@@ -49,10 +48,8 @@ PHP));
         $this->assertSame($expected, $this->pmssRunCaseRowsFixture($this->fixture(), [false, true], <<<'PHP'
 foreach (\pmssTestingFaults('pending stage') as $pending) {
     foreach (array_merge([true, false], \pmssTestingFaults('close fault')) as $closed) {
-        $faults = array_fill_keys(['mode', 'lock', 'callback', 'flush'], $pending);
-        $cleanup = $faults['close'] = is_bool($closed) ? null : $closed;
-        $failed = snapshotObserve($case, $faults, is_bool($closed) ? $closed : true, false, $cleanup);
-        $rows[] = [$failed, snapshotObserve($case)];
+        $faults = array_fill_keys(['mode', 'lock', 'callback', 'flush'], $pending) + ['close' => is_bool($closed) ? null : $closed];
+        $rows[] = [snapshotObserve($case, $faults, is_bool($closed) ? $closed : true, false, $faults['close']), snapshotObserve($case)];
     }
 }
 PHP));

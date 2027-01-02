@@ -58,10 +58,10 @@ PHP));
         $this->assertSame($expected,
             $this->pmssRunObservationRowsFixture($this->fixture(), <<<'PHP'
 $phases = ['match', 'segments', 'target', 'directory', 'link'];
-foreach ($phases as $index => $phase)
+foreach ($phases as $phase)
 foreach (\pmssTestingFaults('pending probe fault', true) as $pending) {
     // Refusal must win even when every later boundary would throw.
-    $faults = array_fill_keys(array_slice($phases, $index + 1), $pending);
+    $faults = \pmssTestingPhasePendingFaults($phases, $phase, $pending);
     $results = ['match' => 0, 'segments' => true, 'target' => true, 'directory' => true, 'link' => false];
     $results[$phase] = $phase === 'match' ? 1 : ($phase === 'link');
     $rows[] = operationObserve(__NAMESPACE__.'\\pmssLogWritePathIsSafe', ['/fixture/events.log']);

@@ -1915,6 +1915,14 @@ callers retain file guards, schema checks, and missing/malformed-data fallbacks.
 
 ## Helper Extraction Rules
 
+Seven boundary suites share phase-name pending-fault maps through
+`testing/processFailureFixture.php::pmssTestingPhasePendingFaults()`. It retains
+strict lookup, later-phase order, null entries and the original throwable objects;
+primary faults, cleanup precedence and assertions remain caller-owned. Positional
+traversals keep their index semantics. Runtime LOC and behavior concepts: 0;
+test/support PHP LOC: -1; duplicated phase-name map recipes: -6.
+Devbox checks changed-file PHP syntax; execution stays on the testing VM/CI.
+
 The follow-up 2027-01-01 mode-4 devbox sweep inventoried 5,843 tracked paths
 and selected 4,002 source paths by extension, PHP prefix or shebang. Across
 2,654 paths outside bundled/protected exclusions, variable-normalized six-line
