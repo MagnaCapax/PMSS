@@ -157,8 +157,8 @@ class NginxAccountDocumentOriginTest extends WebServerTestCase
             ['document', 'same-origin', 'basic  '.base64_encode($owner.':x'), 0],
             ['iframe', 'same-origin', self::basic($owner, ''), 0],
             ['frame', 'same-origin', self::basic($agent), 0],
-            ['document', 'same-origin', self::basic('abcd'), 403],
-            ['document', 'none', self::basic('ab'), 403],
+            ['document', 'same-origin', self::basic('abcd'), 401],
+            ['document', 'none', self::basic('ab'), 401],
             ['empty', 'same-origin', '', 0],
             ['script', 'same-origin', '', 0],
             ['websocket', 'same-origin', self::basic($owner), 0],
@@ -172,7 +172,7 @@ class NginxAccountDocumentOriginTest extends WebServerTestCase
             ['empty', 'none', '', 0],
             ['', '', '', 0],
             ['', '', self::basic($owner), 0],
-            ['', '', self::basic('zzz'), 403],
+            ['', '', self::basic('zzz'), 401],
             ['documents', 'none', '', 0],
             ['documents', 'same-origin', '', 0],
             // A request naming another origin is refused, whatever Fetch Metadata it carries or lacks
@@ -193,7 +193,7 @@ class NginxAccountDocumentOriginTest extends WebServerTestCase
             ['', '', self::basic($owner), 0, 'moz-extension://0a1b2c3d-4e5f-6789-abcd-ef0123456789'],
             ['', '', self::basic($owner), 0, 'safari-web-extension://0A1B2C3D-4E5F-6789-ABCD-EF0123456789'],
             ['empty', 'none', self::basic($owner), 0, 'chrome-extension://abcdefghijklmnopabcdefghijklmnop'],
-            ['', '', self::basic('abcd'), 403, 'chrome-extension://abcdefghijklmnopabcdefghijklmnop'],
+            ['', '', self::basic('abcd'), 401, 'chrome-extension://abcdefghijklmnopabcdefghijklmnop'],
             // Nothing broader than those three schemes: other schemes, lookalikes and a scheme inside another origin stay refused.
             ['', '', self::basic($owner), 403, 'ms-browser-extension://abcdefghijklmnopabcdefghijklmnop'],
             ['', '', self::basic($owner), 403, 'moz-extensions://0a1b2c3d'],
@@ -289,19 +289,22 @@ class NginxAccountDocumentOriginTest extends WebServerTestCase
         $dir = $this->pmssMakeTempDir('pmss-nginx-docs-run-', 0700);
         $upstream = random_int(45000, 47499);
         $listen = random_int(47500, 49999);
+        $tlsPort = random_int(50000, 52499);
         file_put_contents($dir.'/upstream.php', '<?php header("Content-Type: text/html"); $h = array_change_key_case(getallheaders());'
+            .' file_put_contents(__DIR__."/upstream-requests.log", $_SERVER["REQUEST_METHOD"]." ".$_SERVER["REQUEST_URI"]."\n", FILE_APPEND);'
             .' if (strpos($_SERVER["REQUEST_URI"], "a401") !== false) { header("WWW-Authenticate: Basic realm=\"Password protected area (runown)\""); http_response_code(401); }'
             .' echo "UPSTREAM ", $_SERVER["REQUEST_URI"], " AUTH=", $h["authorization"] ?? "-";');
-        file_put_contents($dir.'/nginx.conf', $this->nginxConfig($dir, $listen, $this->rendered('runown', $upstream)));
+        file_put_contents($dir.'/nginx.conf', $this->nginxConfig($dir, $listen, $this->rendered('runown', $upstream), $tlsPort));
         $this->spawn(escapeshellarg(PHP_BINARY).' -S 127.0.0.1:'.$upstream.' '.escapeshellarg($dir.'/upstream.php'));
         $this->spawn(escapeshellarg($nginx).' -p '.escapeshellarg($dir.'/').' -c '.escapeshellarg($dir.'/nginx.conf'));
         if (!$this->pmssWebServerFixtureWaitForPorts([$upstream], 0.2, 100, 50000)
-            || !$this->pmssWebServerFixtureWaitForPorts([$listen], 0.2, 100, 50000)) {
+            || !$this->pmssWebServerFixtureWaitForPorts([$listen, $tlsPort], 0.2, 100, 50000)) {
             throw new SkipTest('nginx or the upstream stub did not start: '.(string) @file_get_contents($dir.'/error.log'));
         }
 
         $own = self::basic('runown');
         $this->assertPlainHttpClients($dir.'/outside.sock', $listen, $own);
+        $this->assertTlsBasicClients($tlsPort, $dir.'/upstream-requests.log', $own);
         $public = $this->request($listen, 'GET', '/public-runown/page.html', ['Sec-Fetch-Dest' => 'document', 'Sec-Fetch-Site' => 'none']);
         $this->assertSame(200, $public['status']);
         $this->assertSame(self::SANDBOX, $public['headers']['content-security-policy'] ?? '');

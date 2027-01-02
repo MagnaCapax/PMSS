@@ -6,7 +6,7 @@ location = /user-##username/hermes {
 location ^~ /user-##username/hermes/ {
         # Basic credentials reach this account's web server only when they name this account.
         if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
-                return 403;
+                return 401;
         }
         # Browsers get documents here only for this account's own login and only after a
         # same-origin navigation; other documents get the reload page or a login challenge.
@@ -63,7 +63,7 @@ location = /user-##username/pikkumies {
 location ^~ /user-##username/pikkumies/ {
         # Basic credentials reach this account's web server only when they name this account.
         if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
-                return 403;
+                return 401;
         }
         # Browsers get documents here only for this account's own login and only after a
         # same-origin navigation; other documents get the reload page or a login challenge.
@@ -119,7 +119,7 @@ location = /user-##username/pikkumies-hermes {
 location ^~ /user-##username/pikkumies-hermes/ {
         # Basic credentials reach this account's web server only when they name this account.
         if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
-                return 403;
+                return 401;
         }
         # Browsers get documents here only for this account's own login and only after a
         # same-origin navigation; other documents get the reload page or a login challenge.
@@ -175,7 +175,7 @@ location /user-##username/ {
         if ($uri = /user-##username/qbittorrent/addtorrent.html) { set $args ""; }
         # Basic credentials reach this account's web server only when they name this account.
         if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
-                return 403;
+                return 401;
         }
         # Browsers get documents here only for this account's own login and only after a
         # same-origin navigation; other documents get the reload page or a login challenge.
@@ -325,7 +325,7 @@ location /webdav-##username/ {
         }
         # Basic credentials reach this account's web server only when they name this account.
         if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
-                return 403;
+                return 401;
         }
         # Browsers get documents here only for this account's own login and only after a
         # same-origin navigation; other documents get the reload page or a login challenge.
@@ -376,7 +376,7 @@ location /deluge-##username/ {
     proxy_hide_header WWW-Authenticate;
     # Basic credentials reach this account's web server only when they name this account.
     if ($http_authorization ~ "^[Bb][Aa][Ss][Ii][Cc] ++(?!##basicOwner)") {
-            return 403;
+            return 401;
     }
     # Browsers get documents here only for this account's own login and only after a
     # same-origin navigation; other documents get the reload page or a login challenge.
@@ -443,6 +443,10 @@ location @pmss-login-##username {
         default_type text/html;
         add_header WWW-Authenticate 'Basic realm="Password protected area (##username)", charset="UTF-8"' always;
         add_header Cache-Control "no-store" always;
+        # A login sent over plain HTTP gets no password prompt; other methods get the challenge itself.
+        set $pmss_login_sent "$scheme:$http_authorization";
+        if ($pmss_login_sent ~ "^http:[Bb][Aa][Ss][Ii][Cc] ") { return 403; }
+        if ($request_method !~ ^(GET|HEAD)$) { return 401; }
         root /var/www;
         try_files /error-401.html =401;
 }

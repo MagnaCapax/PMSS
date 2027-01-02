@@ -14,13 +14,21 @@ class NginxBasicOwnerTest extends TestCase
     private function templateConditions(): array
     {
         $template = $this->pmssReadRepoFile('etc/seedbox/config/template.nginx-user');
-        preg_match_all('/^location ([^{\n]+)\{(.*?)^\}/ms', $template, $blocks, PREG_SET_ORDER);
+        // One-line blocks ("{ return 404; }") end on their own line; the others end at a "}" in column 0.
+        preg_match_all('/^location ([^{\n]+)\{( [^\n]* \}$|\n.*?^\})/ms', $template, $blocks, PREG_SET_ORDER);
+        $statuses = [
+            '^~ /user-##username/hermes/' => 401, '^~ /user-##username/pikkumies/' => 401,
+            '^~ /user-##username/pikkumies-hermes/' => 401, '/user-##username/' => 401,
+            '/public-##username/' => 403, '/~##username/' => 403,
+            '/webdav-##username/' => 401, '/deluge-##username/' => 401,
+        ];
         $conditions = [];
         foreach ($blocks as $block) {
             if (strpos($block[2], 'proxy_pass ') === false) {
                 continue;
             }
-            $this->assertSame(1, preg_match('/if \(\$http_authorization ~ "([^"]+)"\) \{\s*return 403;\s*\}/', $block[2], $m), trim($block[1]).' must check the Basic login');
+            $this->assertSame(1, preg_match('/if \(\$http_authorization ~ "([^"]+)"\) \{\s*return (\d+);\s*\}/', $block[2], $m), trim($block[1]).' must check the Basic login');
+            $this->assertSame($statuses[trim($block[1])] ?? null, (int) $m[2], trim($block[1]).' uses its own refusal status');
             $this->assertTrue(strpos($block[2], $m[0]) < strpos($block[2], 'proxy_pass '), trim($block[1]).' must refuse before proxying');
             $conditions[trim($block[1])] = $m[1];
         }
@@ -29,7 +37,7 @@ class NginxBasicOwnerTest extends TestCase
         return $conditions;
     }
 
-    /** True when nginx would return 403 for this Authorization value on $user's locations. */
+    /** True when nginx would refuse this Authorization value on $user's locations. */
     private function refused(string $condition, string $user, string $authorization): bool
     {
         // nginx keeps "\+" in a quoted string as is, so the quoted text is the PCRE itself.
