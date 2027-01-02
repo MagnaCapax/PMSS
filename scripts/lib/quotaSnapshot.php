@@ -15,15 +15,18 @@ function pmssQuotaSnapshotWrite(string $path, string $content, int $mode = 0640)
 {
     $context = pmssRootStageContext($path);
     if ($context === null || $mode < 0 || $mode > 0777) return false;
-    // Keep grace-bearing snapshots' mtime: the welcome page uses it as the grace origin.
     $rootCopy = pmssQuotaRootCopyPath($context[2]);
-    $refreshPath = $rootCopy !== '' && $path === $context[1].'/.quota' && strpos($content, '*') === false
-        ? dirname($rootCopy).'-refresh/'.$context[2] : '';
+    // Beside the runtime tree, not in it: the hourly job keeps that tree for root. In memory, so a stamp costs no disk
+    // write. Every account gets one on every refresh, so a stamp's age says nothing about the account's figures.
+    $refreshPath = $rootCopy !== '' && $path === $context[1].'/.quota'
+        ? pmssResolvePathFromEnv('PMSS_QUOTA_REFRESH_DIR', '/run/pmss-quota-refresh').'/'.$context[2] : '';
     $group = function_exists('posix_getgrnam') ? @posix_getgrnam($context[2]) : false;
     $previous = pmssReadRegularFileContentsVerified($path, 0, 4096, $metadata);
     $unchanged = $previous === $content && is_array($group)
         && ($metadata['mode'] & 07777) === $mode && $metadata['gid'] === $group['gid'];
-    if ($refreshPath !== '' && $unchanged && pmssQuotaSnapshotRefreshStampWrite($refreshPath, $content, $context[2])) return true;
+    // Keep grace-bearing snapshots' mtime: the welcome page uses it as the grace origin, so those are always rewritten.
+    if ($refreshPath !== '' && $unchanged && strpos($content, '*') === false
+        && pmssQuotaSnapshotRefreshStampWrite($refreshPath, $content, $context[2])) return true;
     if (!pmssRootStageFileWrite($path, $content, $context[2], $mode)) return false;
     // A failed runtime stamp falls back to the freshly published display mtime.
     if ($refreshPath !== '') pmssQuotaSnapshotRefreshStampWrite($refreshPath, $content, $context[2]);
@@ -35,7 +38,7 @@ function pmssQuotaSnapshotRefreshStampWrite(string $path, string $content, strin
 {
     // Stamps are named after accounts (ADR 0118): the folder is traversable, so a known stamp opens, and not listable.
     if (!function_exists('posix_geteuid') || posix_geteuid() !== 0
-        || !pmssEnsureSafeDir(dirname($path), 0751)) return false;
+        || !pmssEnsureSafeDir(dirname($path), 0711)) return false;
     $directory = @lstat(dirname($path));
     if (!is_array($directory) || $directory['uid'] !== 0 || ($directory['mode'] & 0022) !== 0) return false;
     return pmssWriteManagedFile($path, hash('sha256', $content)."\n", 'root', $group, 0640);

@@ -40,7 +40,7 @@ class UpdateQuotasGuardTest extends TestCase
         $this->assertTrue(link($root.'/outside/victim2', $root.'/home/fixtur04/.quota'));
         $this->pmssWriteExecutableFiles($root.'/bin', ['quota' => "#!/bin/sh\nprintf '%s\\n' \"\$@\" >> ".escapeshellarg($argvLog)
             ."\nprintf 'Disk quotas for user fixtur01 (uid 4242):\\n'\n"]);
-        $env = ['PMSS_HOME_DIR' => $root.'/home', 'PMSS_QUOTA_RUNTIME_DIR' => $root.'/run'];
+        $env = ['PMSS_HOME_DIR' => $root.'/home', 'PMSS_QUOTA_RUNTIME_DIR' => $root.'/run', 'PMSS_QUOTA_REFRESH_DIR' => $root.'/refresh'];
         $this->pmssWithPathPrefixedEnv($root.'/bin', $env, function () use ($root, $argvLog): void {
             $logs = [];
             $log = $this->pmssMakeArrayLogger($logs);

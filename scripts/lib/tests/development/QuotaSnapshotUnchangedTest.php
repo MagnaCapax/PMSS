@@ -39,7 +39,7 @@ PHP
 
     public function testIdenticalSnapshotOnlyPublishesAccountReadableRuntimeDigest(): void
     {
-        $this->assertSame([true, [['stamp', '/var/run/pmss/quota-refresh/fixtur01',
+        $this->assertSame([true, [['stamp', '/run/pmss-quota-refresh/fixtur01',
             hash('sha256', 'Disk quotas: unchanged')."\n", 'root', 'fixtur01', 0640]]], $this->writeObserve());
     }
 
@@ -56,8 +56,9 @@ PHP
 
     public function testGraceSnapshotsKeepTheirDisplayMtimeAndInvalidHomesDoNothing(): void
     {
+        // Rewritten for its mtime, and stamped like any other account's.
         $observed = $this->writeObserve(['content' => 'Disk quotas: 20G*', 'previous' => 'Disk quotas: 20G*']);
-        $this->assertSame(['display'], array_column($observed[1], 0));
+        $this->assertSame(['display', 'stamp'], array_column($observed[1], 0));
         $this->assertSame([false, []], $this->writeObserve(['context' => false]));
         foreach ([-1, 01000, 07777] as $mode) $this->assertSame([false, []], $this->writeObserve(['mode' => $mode]));
     }
@@ -83,7 +84,7 @@ PHP
         $function = substr($source, $from, strpos($source, "\n}\n", $from) + 3 - $from);
         $helpers = var_export($this->pmssRepoPath('scripts/lib/quotaSnapshot.php'), true);
         foreach ([false, true] as $exists) {
-            $dir = $this->pmssMakeTempDir('pmss-quota-stamp-', 0700).'/quota-refresh';
+            $dir = $this->pmssMakeTempDir('pmss-quota-stamp-', 0700).'/pmss-quota-refresh';
             if ($exists) {
                 mkdir($dir, 0755);
                 chmod($dir, 0755);
@@ -93,8 +94,25 @@ PHP
                 .'function posix_geteuid() { return 0; } function pmssWriteManagedFile(...$args) { return true; }'
                 .$function.'echo json_encode([pmssQuotaSnapshotRefreshStampWrite('.var_export($dir.'/fixtur01', true).', "x", "fixtur01")]);');
             clearstatcache();
-            $this->assertSame(0751, fileperms($dir) & 0777);
+            $this->assertSame(0711, fileperms($dir) & 0777);
         }
+    }
+
+    public function testStatsLooksForTheStampWhereTheWriterPutsIt(): void
+    {
+        $source = $this->pmssReadRepoFile('etc/skel/www/statsHelpers.php');
+        $seen = $this->pmssRunInlinePhpJson(<<<'PHP'
+namespace QuotaPlaceFixture;
+function filemtime($path) { return 100; }
+function realpath($path) { return '/home/fixtur01'; }
+function lstat($path) { $GLOBALS['seen'][] = $path; return false; }
+PHP
+            .substr($source, strpos($source, 'function pmssStatsQuotaRefreshTime(')).<<<'PHP'
+pmssStatsQuotaRefreshTime('/home/fixtur01/.quota', 'snapshot');
+echo json_encode($GLOBALS['seen']);
+PHP);
+        $written = $this->writeObserve();
+        $this->assertSame([$written[1][0][1]], $seen);
     }
 
     public function testStatsAcceptsOnlyMatchingRootStampsAndNeverMovesTimeBackwards(): void

@@ -5,7 +5,6 @@ namespace PMSS\Tests;
 require_once __DIR__.'/../../testing/FunctionObservationTestCase.php';
 require_once __DIR__.'/../../testing/inputFixture.php';
 require_once __DIR__.'/WelcomeViewFixture.php';
-require_once dirname(__DIR__, 2).'/quotaSnapshot.php';
 
 class WelcomeTrafficRingTest extends TestCase
 {
@@ -41,16 +40,13 @@ class WelcomeTrafficRingTest extends TestCase
         }
     }
 
-    /** Root-only trees are unreadable for the account (ADR 0016): such a read renders as empty. The one directory root publishes for it is the quota stamp directory. */
-    public function testCustomerPhpDoesNotReadSweptPrivateTreesExceptTheTrackedQuotaStamp(): void
+    /** Root-only trees are unreadable for the account (ADR 0016): such a read renders as empty. What root publishes for accounts sits outside them. */
+    public function testCustomerPhpDoesNotReadRootOnlyTrees(): void
     {
-        $published = dirname(\pmssQuotaRootCopyPath('fixtur01')).'-refresh';
         $readers = [];
         foreach (glob($this->pmssRepoPath('etc/skel/www/*.php')) as $file) {
-            preg_match_all('~/(?:var/run|run|var/log)/pmss[^\'"\s]*~', (string) file_get_contents($file), $matches);
-            foreach ($matches[0] as $path) {
-                if (strpos($path, $published) !== 0) $readers[basename($file)][] = $path;
-            }
+            preg_match_all('~/(?:var/run|run|var/log)/pmss(?![-\w])[^\'"\s]*~', (string) file_get_contents($file), $matches);
+            foreach ($matches[0] as $path) $readers[basename($file)][] = $path;
         }
         $this->assertSame([], $readers);
     }

@@ -27,7 +27,7 @@ if (function_exists('pmssWelcomeRequireLocalHelpers')) {
 unset($pmssStatsFiles, $pmssStatsFile, $pmssStatsPath);
 
 /** Read the refresh stamp only when it describes these exact display bytes. */
-function pmssStatsQuotaRefreshTime(string $path, string $content, string $runtimeDir = '/var/run/pmss/quota-refresh'): int
+function pmssStatsQuotaRefreshTime(string $path, string $content, string $runtimeDir = '/run/pmss-quota-refresh'): int
 {
     $mtime = (int) @filemtime($path);
     $home = realpath(dirname($path));
