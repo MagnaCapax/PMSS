@@ -76,6 +76,27 @@ PHP
             $this->writeObserve(['previous' => null, 'publish' => false]));
     }
 
+    public function testStampFolderIsTraversableButNeverListable(): void
+    {
+        $source = $this->pmssReadRepoFile('scripts/lib/quotaSnapshot.php');
+        $from = strpos($source, 'function pmssQuotaSnapshotRefreshStampWrite(');
+        $function = substr($source, $from, strpos($source, "\n}\n", $from) + 3 - $from);
+        $helpers = var_export($this->pmssRepoPath('scripts/lib/quotaSnapshot.php'), true);
+        foreach ([false, true] as $exists) {
+            $dir = $this->pmssMakeTempDir('pmss-quota-stamp-', 0700).'/quota-refresh';
+            if ($exists) {
+                mkdir($dir, 0755);
+                chmod($dir, 0755);
+            }
+            // The real folder helper runs; the root check passes and no file is written.
+            $this->pmssRunInlinePhpJson('namespace QuotaStampFixture; require_once '.$helpers.';'
+                .'function posix_geteuid() { return 0; } function pmssWriteManagedFile(...$args) { return true; }'
+                .$function.'echo json_encode([pmssQuotaSnapshotRefreshStampWrite('.var_export($dir.'/fixtur01', true).', "x", "fixtur01")]);');
+            clearstatcache();
+            $this->assertSame(0751, fileperms($dir) & 0777);
+        }
+    }
+
     public function testStatsAcceptsOnlyMatchingRootStampsAndNeverMovesTimeBackwards(): void
     {
         // Only the pure age helper joins the child namespace; no panel modules or real paths are loaded.

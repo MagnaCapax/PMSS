@@ -33,8 +33,9 @@ function pmssQuotaSnapshotWrite(string $path, string $content, int $mode = 0640)
 /** Record refresh time off /home, exposing only a digest to the account read group. */
 function pmssQuotaSnapshotRefreshStampWrite(string $path, string $content, string $group): bool
 {
+    // Stamps are named after accounts (ADR 0118): the folder is traversable, so a known stamp opens, and not listable.
     if (!function_exists('posix_geteuid') || posix_geteuid() !== 0
-        || !pmssEnsureSafeDir(dirname($path), 0755)) return false;
+        || !pmssEnsureSafeDir(dirname($path), 0751)) return false;
     $directory = @lstat(dirname($path));
     if (!is_array($directory) || $directory['uid'] !== 0 || ($directory['mode'] & 0022) !== 0) return false;
     return pmssWriteManagedFile($path, hash('sha256', $content)."\n", 'root', $group, 0640);
