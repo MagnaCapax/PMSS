@@ -95,8 +95,17 @@ function pmssProfileSummary(): void
     if (!pmssDirEnsureExists(dirname($profileOutput), 0755)) {
         return;
     }
+    // Step rows can name accounts (ADR 0118), so the report is for root, like the JSON log beside it. A report that
+    // is there is restricted before the write and a new one is created restricted. Regular files only: an override
+    // may name a device.
+    if (is_file($profileOutput) && !@chmod($profileOutput, 0640)) {
+        logmsg('[WARN] Unable to restrict the step profile report');
+    }
+    $previousMask = umask(0027);
+    $written = pmssFileWriteComplete($profileOutput, $encoded);
+    umask($previousMask);
     // A failed or short write must be visible; the summary remains best-effort.
-    if (!pmssFileWriteComplete($profileOutput, $encoded)) {
+    if (!$written) {
         logmsg('[WARN] Unable to write complete step profile report');
     }
 }

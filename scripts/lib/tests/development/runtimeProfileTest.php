@@ -209,6 +209,26 @@ class RuntimeProfileTest extends TestCase
         }
     }
 
+    public function testProfileSummaryReportIsForRootAlsoWhenItAlreadyExists(): void
+    {
+        foreach ([false, true] as $exists) {
+            $this->resetState();
+            $path = $this->pmssMakeTempDir('pmss-profile-mode-').'/report.json';
+            if ($exists) {
+                $this->pmssWriteFile($path, 'report from an earlier run');
+                chmod($path, 0644);
+            }
+            $this->pmssTrackEnvOverrides(['PMSS_PROFILE_OUTPUT' => $path, 'PMSS_JSON_LOG' => null]);
+            $GLOBALS['PMSS_PROFILE'] = [['description' => 'step', 'duration' => 0.1]];
+
+            pmssProfileSummary();
+
+            clearstatcache(true, $path);
+            $this->assertSame(0640, fileperms($path) & 0777);
+            $this->pmssReadJsonArrayFile($path, null, 'Profile output should contain recorded entries');
+        }
+    }
+
     public function testProfileSummaryRefusesUnsafeReportPaths(): void
     {
         $root = $this->pmssMakeTempDir('pmss-profile-path-');

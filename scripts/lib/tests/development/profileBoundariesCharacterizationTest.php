@@ -22,7 +22,7 @@ function getenv($key) { return $GLOBALS['env'][$key] ?? false; }
 function pmssJsonEncodePretty($rows) { $GLOBALS['trace'][] = ['encode', $rows]; return 'encoded'; }
 function pmssPathTargetIsSafe(...$args) { $GLOBALS['trace'][] = ['safe', $args]; return true; }
 function pmssDirEnsureExists(...$args) { $GLOBALS['trace'][] = ['mkdir', $args]; return true; }
-function pmssFileWriteComplete(...$args) { $GLOBALS['trace'][] = ['write', $args]; return true; }
+function pmssFileWriteComplete(...$args) { $GLOBALS['trace'][] = ['write', $args]; $GLOBALS['writeMask'] = umask(); return true; }
 $GLOBALS['tick'] = 0;
 $GLOBALS['trace'] = [];
 $GLOBALS['PMSS_PROFILE'] = [];
@@ -55,6 +55,19 @@ PHP
             ['json', ['event' => 'step', 'data' => $second]],
         ]], $result);
         $this->assertSame(array_keys($first), array_keys($result[0][0]));
+    }
+
+    public function testSummaryReportIsCreatedRestrictedAndTheMaskIsPutBack(): void
+    {
+        $result = $this->fixture(<<<'PHP'
+$GLOBALS['env'] = ['PMSS_PROFILE_OUTPUT' => '/fixture/report.json'];
+$GLOBALS['PMSS_PROFILE'] = [['description' => 'step', 'duration' => 1]];
+umask(022);
+pmssProfileSummary();
+echo json_encode([$GLOBALS['writeMask'], umask()]);
+PHP
+        );
+        $this->assertSame([027, 022], $result);
     }
 
     public function testSuccessfulCallablesPreserveEveryReturnValue(): void
