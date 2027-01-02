@@ -171,6 +171,7 @@ class RuntimeProfileTest extends TestCase
                 $path = $existing ? $root.'/report.json' : $root.'/missing/report.json';
                 if ($existing) {
                     $this->pmssWriteFile($path, "prior report\n");
+                    chmod($path, 0644);
                 }
                 $this->pmssTrackEnvOverrides(['PMSS_PROFILE_OUTPUT' => $path]);
                 $GLOBALS['PMSS_PROFILE'] = [[$field => $field === 'duration' ? INF : "invalid\xFF"]];
@@ -179,6 +180,8 @@ class RuntimeProfileTest extends TestCase
 
                 if ($existing) {
                     $this->assertSame("prior report\n", file_get_contents($path), $field);
+                    clearstatcache(true, $path);
+                    $this->assertSame(0640, fileperms($path) & 0777, $field);
                 } else {
                     $this->assertFalse(file_exists(dirname($path)), $field);
                 }

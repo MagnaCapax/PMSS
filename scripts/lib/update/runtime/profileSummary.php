@@ -84,10 +84,14 @@ function pmssProfileSummary(): void
     }
     // Encoding must succeed before opening the report: an empty fallback erases prior evidence.
     $encoded = pmssJsonEncodePretty($profile);
-    // An override must not redirect a root-run profile write through a symlink.
     if ($encoded === null) {
+        // The report from an earlier run is kept; its rows can name accounts too, so it is restricted like a new one.
+        if (pmssPathTargetIsSafe($profileOutput, false) && is_file($profileOutput) && !@chmod($profileOutput, 0640)) {
+            logmsg('[WARN] Unable to restrict the step profile report');
+        }
         return;
     }
+    // An override must not redirect a root-run profile write through a symlink.
     if (!pmssPathTargetIsSafe($profileOutput, false)) {
         logmsg('[WARN] Unable to write complete step profile report');
         return;
