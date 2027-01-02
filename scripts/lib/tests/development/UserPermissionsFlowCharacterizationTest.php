@@ -72,7 +72,7 @@ PHP);
             ['owner', '/fixture/plain', 'root:root', '', false],
             ['owner', '/fixture/lighttpd', 'fixtur01:fixtur01', "\( -not -user 'fixtur01' -o -not -group 'fixtur01' \)", true],
             ['account', ['/home/fixtur01'],
-                "find '/home/fixtur01' -xdev -ignore_readdir_race \( -path '/home/fixtur01/.local' -o -path '/home/fixtur01/.config' -o -path '/home/fixtur01/.cache/openclaw' -o -path '/home/fixtur01/.lighttpd/rclone' -o -type d -not -uid 1001 \) -prune -o -type d -not -perm 0750 -exec chmod 0750 {} +"],
+                "find '/home/fixtur01' -xdev -ignore_readdir_race \( -path '/home/fixtur01/.local' -o -path '/home/fixtur01/.config' -o -path '/home/fixtur01/.cache/openclaw' -o -path '/home/fixtur01/.openclaw/client' -o -path '/home/fixtur01/.lighttpd/rclone' -o -type d -not -uid 1001 \) -prune -o -type d -not -perm 0750 -exec chmod 0750 {} +"],
             ['account', ['/home/fixtur01'],
                 "test ! -d '/home/fixtur01/.cache/openclaw' || find '/home/fixtur01/.cache/openclaw' -xdev -ignore_readdir_race -type d -not -uid 1001 -prune -o -type d -name 'sqlite-*' -not -perm 0700 -exec chmod 0700 {} +"],
             ['account', ['/home/fixtur01/www'],
@@ -96,12 +96,12 @@ PHP);
                 $home = $this->pmssMakeTempDir('pmss-permission-data-');
                 preg_match_all("/-path '([^']+)'/", $trace[9][2], $pruned);
                 $this->assertSame(dirname(\pmssLighttpdRcloneSocketPath('/home/fixtur01')), end($pruned[1]));
-                foreach (['data/nested/child', '.local/nested', '.config/nested', '.lighttpd/rclone', '.lighttpd/sibling'] as $relative) {
+                foreach (['data/nested/child', '.local/nested', '.config/nested', '.lighttpd/rclone', '.lighttpd/sibling', '.openclaw/client', '.openclaw/logs'] as $relative) {
                     $this->pmssEnsureDir($home.'/'.$relative);
                 }
                 $this->pmssWriteFile($home.'/data/nested/file', 'payload');
                 foreach (['data', 'data/nested', 'data/nested/child', '.local/nested', '.config/nested',
-                    '.lighttpd/rclone', '.lighttpd/sibling', 'data/nested/file'] as $relative) {
+                    '.lighttpd/rclone', '.lighttpd/sibling', '.openclaw/client', '.openclaw/logs', 'data/nested/file'] as $relative) {
                     $this->assertTrue(chmod($home.'/'.$relative, 0777));
                 }
                 $command = str_replace(['/home/fixtur01', '-uid 1001'], [$home, '-uid '.posix_geteuid()], $trace[9][2]);
@@ -109,7 +109,7 @@ PHP);
                 $this->assertSame(0, $result['rc'], $result['output']);
                 foreach (['data' => 0750, 'data/nested' => 0750, 'data/nested/child' => 0750,
                     '.local/nested' => 0777, '.config/nested' => 0777, '.lighttpd/rclone' => 0777,
-                    '.lighttpd/sibling' => 0750, 'data/nested/file' => 0777] as $relative => $mode) {
+                    '.lighttpd/sibling' => 0750, '.openclaw/client' => 0777, '.openclaw/logs' => 0750, 'data/nested/file' => 0777] as $relative => $mode) {
                     clearstatcache(true, $home.'/'.$relative);
                     $this->assertSame($mode, fileperms($home.'/'.$relative) & 07777, $relative);
                 }
@@ -299,7 +299,7 @@ PHP);
             ['/watch', 0750, true], ['/session', 0750, true], ['/data', 0750], ['/.*.php', 0750],
             ['/.scriptsInc.php', 0640], ['/.lighttpd.conf', 0644], ['/.lighttpd', 0775],
             ['/.lighttpd/php.ini', 0640], ['/.lighttpd/.htpasswd', 0640], ['/.lighttpd/compress', 0770],
-            ['/.lighttpd/upload', 0770], ['/.lighttpd/rclone', 0700], ['/www/rutorrent/conf/config.php', 0754],
+            ['/.lighttpd/upload', 0770], ['/.lighttpd/rclone', 0700], ['/.openclaw/client', 0700], ['/www/rutorrent/conf/config.php', 0754],
             ['/www/rutorrent/plugins/create/inner.sh', 0750], ['/www/rutorrent/plugins/create/buildtorrent.sh', 0750],
             ['/www/rutorrent/plugins/create/createtorrent.sh', 0750], ['/www/rutorrent/plugins/create/mktorrent.sh', 0750],
             ['/www/rutorrent/plugins/create/transmissioncli.sh', 0750], ['/www/rutorrent/plugins/create/transmissioncreate.sh', 0750],

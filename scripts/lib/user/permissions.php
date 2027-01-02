@@ -64,14 +64,16 @@ function pmssUserPermissionsConverge(string $thisUser, string $homeDir, array $u
     // including ordinary ~/data directories, and tolerate concurrent cache removal.
     // ~/.cache/openclaw is pruned: OpenClaw keeps its private SQLite staging directories
     // there at 0700 and refuses to start on any group or other bit (#1473, ADR 0408).
-    // The rclone socket folder also stays private; the explicit mode row repairs old passes.
+    // The rclone socket folder and OpenClaw's client credential folder (ADR 0424) also stay
+    // private; their explicit mode rows repair old passes.
     $openClawCache = "/home/{$thisUser}/.cache/openclaw";
     pmssUserPermissionsAccountRun($thisUser, $homeDir, [$homeDir], sprintf(
-        'find %s -xdev -ignore_readdir_race \( -path %s -o -path %s -o -path %s -o -path %s -o -type d -not -uid %d \) -prune -o -type d -not -perm 0750 -exec chmod 0750 {} +',
+        'find %s -xdev -ignore_readdir_race \( -path %s -o -path %s -o -path %s -o -path %s -o -path %s -o -type d -not -uid %d \) -prune -o -type d -not -perm 0750 -exec chmod 0750 {} +',
         escapeshellarg('/home/'.$thisUser),
         escapeshellarg("/home/{$thisUser}/.local"),
         escapeshellarg("/home/{$thisUser}/.config"),
         escapeshellarg($openClawCache),
+        escapeshellarg("/home/{$thisUser}/.openclaw/client"),
         escapeshellarg("/home/{$thisUser}/.lighttpd/rclone"),
         $accountUid
     ));

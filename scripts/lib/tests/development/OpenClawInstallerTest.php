@@ -48,6 +48,7 @@ class RuntimeException extends \RuntimeException {}
 function posix_geteuid() { return 1001; }
 function ocPaths() { return array('home' => '/fixture/alice', 'state' => '/fixture/alice/.openclaw',
     'entry' => '/fixture/entry', 'port' => '/fixture/port', 'pid' => '/fixture/pid', 'npmCache' => '/fixture/cache'); }
+function ocKeepPrivate($paths) {}
 function ocActionLock($paths) { return true; }
 function is_file($path) { return basename($path) === 'pmss-auto-update' ? $GLOBALS['marked'] : true; }
 function is_link($path) { return false; }
@@ -119,6 +120,7 @@ function posix_geteuid() { return 1001; }
 function ocPaths() { return array('state' => '/fixture/state', 'node' => '/fixture/node/bin/node',
     'npm' => '/fixture/npm-cli.js', 'npmCache' => '/fixture/cache', 'entry' => '/fixture/openclaw/openclaw.mjs'); }
 function file_exists($path) { return in_array($GLOBALS['case'], array('stopped', 'plain'), true); }
+function ocKeepPrivate($paths) {}
 function ocActionLock($paths) { $GLOBALS['calls'][] = 'lock'; return true; }
 function getenv() { return array('PATH' => '/custom/bin'); }
 function ocRun($args, $env) {
@@ -1183,6 +1185,36 @@ $file = $argv[1]; array_shift($argv); require $file;', 0700, 0700);
         $this->pmssWriteFile($paths['check'], "gave_up 1000\n");
         \ocCheck($paths);
         $this->assertSame(0, strpos(file_get_contents($paths['check']), 'failed 1 '));
+    }
+
+    public function testEachCallKeepsTheHomeAndClientFolderAsOpenClawDemands(): void
+    {
+        if (posix_geteuid() === 0) throw new SkipTest('installer refuses root');
+        $before = getenv('HOME');
+        foreach (array(array(0770, 0750, 01770, 0700), array(01770, 0700, 01770, 0700), array(0750, 0777, 0750, 0700)) as $case) {
+            $paths = \ocPaths($this->pmssMakeTempDir('pmss-oc-private-'));
+            mkdir($paths['state'].'/client', 0700, true);
+            $this->pmssWriteFile($paths['state'].'/pmss-stopped', "stopped\n");
+            chmod($paths['state'].'/client', $case[1]);
+            chmod($paths['home'], $case[0]);
+            putenv('HOME='.$paths['home']);
+            try {
+                $this->assertSame(0, \ocMain(array('install-openclaw', 'check')));
+            } finally {
+                putenv($before === false ? 'HOME' : 'HOME='.$before);
+            }
+            clearstatcache();
+            $this->assertSame(array($case[2], $case[3]),
+                array(fileperms($paths['home']) & 07777, fileperms($paths['state'].'/client') & 07777));
+        }
+        // A link in place of the folder leaves its target alone.
+        rmdir($paths['state'].'/client');
+        mkdir($paths['home'].'/other');
+        chmod($paths['home'].'/other', 0755);
+        symlink($paths['home'].'/other', $paths['state'].'/client');
+        \ocKeepPrivate($paths);
+        clearstatcache();
+        $this->assertSame(0755, fileperms($paths['home'].'/other') & 07777);
     }
 
     public function testAWarningOnStderrDoesNotStopTheGatewayButAMissingTokenSignInDoes(): void

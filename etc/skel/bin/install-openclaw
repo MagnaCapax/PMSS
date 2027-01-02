@@ -936,6 +936,18 @@ function ocUpdate(array $paths): void
     echo $old === $new ? 'OpenClaw already current: '.$new."\n" : 'OpenClaw updated: '.$old.' -> '.$new."\n";
 }
 
+/**
+ * OpenClaw refuses to open under a group-writable home without the sticky bit, and refuses every command while its
+ * client folder has a group bit. A server whose PMSS predates ADR 0344 or 0424 loosens both on each permission pass.
+ */
+function ocKeepPrivate(array $paths): void
+{
+    $home = fileperms($paths['home']) & 07777;
+    if (($home & 022) !== 0 && ($home & 01000) === 0) @chmod($paths['home'], $home | 01000);
+    $client = $paths['state'].'/client';
+    if (is_dir($client) && !is_link($client) && (fileperms($client) & 077) !== 0) @chmod($client, 0700);
+}
+
 /** One entry point keeps include-only test calls hermetic. */
 function ocMain(array $args): int
 {
@@ -948,6 +960,7 @@ function ocMain(array $args): int
         throw new RuntimeException('Run as your own account, not root');
     }
     $paths = ocPaths();
+    ocKeepPrivate($paths);
     if ($command === 'update' && in_array('--if-newer', $args, true) && file_exists($paths['state'].'/pmss-stopped')) return 0;
     // Share the cron lock so start/stop/install/update cannot race a watchdog restart.
     $actionLock = null;
