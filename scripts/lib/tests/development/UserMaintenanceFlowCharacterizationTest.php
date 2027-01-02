@@ -265,6 +265,7 @@ function pmssCommandProfileRecord(...$args) {
     $GLOBALS['events'][count($GLOBALS['events']) - 1] = ['profile', $user, $args];
 }
 function pmssUserRefreshMarkDone($user, $signature) { effect('marker', $user); }
+function pmssUserRefreshStateRestrict() {}
 // Lighttpd retry state: accounts in config[down] have no process until a lighttpd check has run heals_after[user] times.
 function pmssResolvePathFromEnv($key, $default) { return $default; }
 function pmssLighttpdWatchdogRetryAllowed($user, $homeRoot) { return !in_array($user, $GLOBALS['config']['parked'] ?? [], true); }

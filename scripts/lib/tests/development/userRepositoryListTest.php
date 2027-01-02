@@ -74,10 +74,12 @@ function logMessage($message) {}
 function pmssLogJson($payload) {}
 function pmssUserRefreshSignature($sha) { return 'signature'; }
 function pmssUserRefreshAlreadyDone($user, $signature) { return true; }
+function pmssUserRefreshStateRestrict() { $GLOBALS['restricted'] = ($GLOBALS['restricted'] ?? 0) + 1; }
 function pmssUserCgroupSliceSelfHeal($user, $store) { return true; }
 PHP
-            ).'echo json_encode(pmssUpdateAllUsers("fixture-sha"));', ['PMSS_TEST_MODE' => '1']), 'updater fixture run failed: ');
+            ).'$summary = pmssUpdateAllUsers("fixture-sha"); echo json_encode($summary + ["restricted" => $GLOBALS["restricted"] ?? 0]);', ['PMSS_TEST_MODE' => '1']), 'updater fixture run failed: ');
         $this->assertSame(2, $summary['total'], 'only the provisioned accounts are counted');
         $this->assertSame(2, $summary['processed']);
+        $this->assertSame(1, $summary['restricted'], 'the marker folder is restricted although every account resumes');
     }
 }

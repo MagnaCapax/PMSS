@@ -34,6 +34,15 @@ function pmssUserRefreshAlreadyDone(string $user, string $signature): bool
     return $path !== '' && is_file($path) && trim((string) @file_get_contents($path)) === $signature;
 }
 
+/** Markers are named after accounts (ADR 0118): their folder is for root, whether or not a run writes one. */
+function pmssUserRefreshStateRestrict(): void
+{
+    $dir = pmssResolvePathFromEnv('PMSS_USER_REFRESH_STATE_DIR', '/var/lib/pmss/user-refresh');
+    if (pmssPathTargetIsSafe($dir, true, false, false) && is_dir($dir) && !@chmod($dir, 0700)) {
+        logMessage('[WARN] Unable to restrict user refresh state directory: '.$dir);
+    }
+}
+
 /** Record that the user is fully refreshed against this signature. */
 function pmssUserRefreshMarkDone(string $user, string $signature, ?callable $writer = null): void
 {
@@ -44,10 +53,13 @@ function pmssUserRefreshMarkDone(string $user, string $signature, ?callable $wri
     }
 
     $dir = dirname($path);
-    if (!pmssDirEnsureExists($dir, 0755)) {
+    // The parent also holds files that accounts read, so it is created 0755. Markers are named after accounts
+    // (ADR 0118): their folder is for root, set on every write so one that is already there is covered too.
+    if (!pmssDirEnsureExists(dirname($dir), 0755) || !pmssDirEnsureExists($dir, 0700)) {
         logMessage('[WARN] Unable to create user refresh state directory: '.$dir);
         return;
     }
+    pmssUserRefreshStateRestrict();
     $payload = $signature."\n";
     if (!pmssFileWriteComplete($path, $payload, 0, $writer)) {
         logMessage('[WARN] Unable to write user refresh marker: '.$path);

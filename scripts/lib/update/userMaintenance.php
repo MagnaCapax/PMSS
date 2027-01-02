@@ -26,6 +26,8 @@ function pmssUpdateAllUsers(string $rutorrentIndexSha): array
         $staleLingerCount = pmssUserMaintenancePruneStaleLinger();
         logMessage(sprintf('Removed %d stale systemd linger flag(s)', $staleLingerCount));
     }
+    // Every run restricts the marker folder, also one where each account resumes or fails before its marker.
+    pmssUserRefreshStateRestrict();
     $users = users::listHomeUsers(true);
     sort($users, SORT_NATURAL | SORT_FLAG_CASE);
     $summary = ['total' => count($users), 'processed' => 0, 'skipped' => 0, 'skip_reasons' => []];

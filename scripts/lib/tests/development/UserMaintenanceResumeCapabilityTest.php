@@ -44,6 +44,45 @@ class UserMaintenanceResumeCapabilityTest extends TestCase
         });
     }
 
+    public function testMarkerFolderIsForRootWithAReadableParent(): void
+    {
+        foreach ([false, true] as $exists) {
+            $root = $this->pmssMakeTempDir('pmss-urefresh-mode-', 0700);
+            $dir = $root.'/lib/user-refresh';
+            if ($exists) {
+                mkdir($dir, 0755, true);
+                chmod($dir, 0755);
+            }
+            $previous = umask(022);
+            try {
+                $this->pmssWithEnv(['PMSS_USER_REFRESH_STATE_DIR' => $dir], function (): void {
+                    pmssUserRefreshMarkDone('fixtur01', 'sig');
+                    $this->assertTrue(pmssUserRefreshAlreadyDone('fixtur01', 'sig'));
+                });
+            } finally {
+                umask($previous);
+            }
+            clearstatcache();
+            $this->assertSame(0700, fileperms($dir) & 0777);
+            $this->assertSame(0755, fileperms($root.'/lib') & 0777);
+        }
+    }
+
+    public function testAFolderThatIsThereIsRestrictedWithoutAMarkerWriteAndNoneIsMade(): void
+    {
+        $root = $this->pmssMakeTempDir('pmss-urefresh-restrict-', 0700);
+        mkdir($root.'/present', 0755);
+        chmod($root.'/present', 0755);
+        foreach (['present', 'absent'] as $name) {
+            $this->pmssWithEnv(['PMSS_USER_REFRESH_STATE_DIR' => $root.'/'.$name], function (): void {
+                pmssUserRefreshStateRestrict();
+            });
+        }
+        clearstatcache();
+        $this->assertSame(0700, fileperms($root.'/present') & 0777);
+        $this->assertFalse(file_exists($root.'/absent'));
+    }
+
     public function testMarkerRejectsInvalidUsernameBeforeFilesystemWrite(): void
     {
         $dir = $this->pmssMakeTempDir('pmss-urefresh-safe-', 0700);

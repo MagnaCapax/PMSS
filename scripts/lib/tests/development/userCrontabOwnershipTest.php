@@ -43,6 +43,7 @@ function logMessage($message) {}
 function pmssLogJson($payload) {}
 function pmssCommandProfileRecord(...$args) {}
 function pmssUserRefreshMarkDone($user, $signature) {}
+function pmssUserRefreshStateRestrict() {}
 function pmssStreamIsTty($stream) { return false; }
 function is_file($path) { return $path === '/scripts/util/checkUserHtpasswd.php'; }
 $GLOBALS['events'] = [];
