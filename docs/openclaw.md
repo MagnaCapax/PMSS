@@ -152,6 +152,11 @@ release using the private cache, and compares it with the installed package
 version before stopping anything. Equal, older or unreadable versions leave
 the gateway running. Plain `update` keeps its existing behavior.
 
+The weekly job starts in the same second as the minute check, which takes the
+same action lock. `update --if-newer` therefore waits up to five minutes for
+the lock and then looks at the stop marker again; every other command still
+answers `Another OpenClaw action is running` at once.
+
 Updates need 60,000 additional file-quota slots for a few minutes: npm
 installs the new release beside the old one before removing the old one (QA
 on 2026-10-21 measured peaks of 49,505 and 50,139 extra files over about

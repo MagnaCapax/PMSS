@@ -95,14 +95,15 @@ PHP;
 
     public function testIfNewerUsesPrivateNpmAndReturnsBeforeUpdateWhenStoppedOrNotNewer(): void
     {
-        foreach (array('newer', 'same', 'older', 'unreadable', 'npm-failed', 'installed-unreadable', 'stopped', 'plain') as $case) {
+        foreach (array('newer', 'same', 'older', 'unreadable', 'npm-failed', 'installed-unreadable', 'stopped', 'stopped-while-waiting', 'plain') as $case) {
             $script = 'namespace OcAutoUpdateFixture;'.$this->openClawAutoUpdateShims();
             $script .= \pmssTestingFunctionExports(array('ocMain', 'ocUpdateAvailable', 'ocVersionNewer'), 'OcAutoUpdateFixture');
             $script .= '$GLOBALS["case"] = '.var_export($case, true).'; $GLOBALS["calls"] = [];'
                 .'$rc = ocMain($GLOBALS["case"] === "plain" ? ["install-openclaw", "update"] : ["install-openclaw", "update", "--if-newer"]);'
                 .'echo json_encode([$rc, $GLOBALS["calls"]]);';
-            $expected = $case === 'stopped' ? array() : array('lock');
-            if ($case !== 'stopped' && $case !== 'plain') {
+            // Cron starts the weekly job in the same second as the minute check, so only that job waits for the lock.
+            $expected = $case === 'stopped' ? array() : array($case === 'plain' ? 'lock' : 'lock after waiting');
+            if (!in_array($case, array('stopped', 'stopped-while-waiting', 'plain'), true)) {
                 $expected[] = array(array('/fixture/node/bin/node', '/fixture/npm-cli.js', 'view', 'openclaw', 'version',
                     '--silent', '--no-update-notifier', '--cache', '/fixture/cache'), array('PATH' => '/fixture/node/bin:/custom/bin'));
                 $expected[] = 'cache:/fixture/cache';
@@ -121,7 +122,11 @@ function ocPaths() { return array('state' => '/fixture/state', 'node' => '/fixtu
     'npm' => '/fixture/npm-cli.js', 'npmCache' => '/fixture/cache', 'entry' => '/fixture/openclaw/openclaw.mjs'); }
 function file_exists($path) { return in_array($GLOBALS['case'], array('stopped', 'plain'), true); }
 function ocKeepPrivate($paths) {}
-function ocActionLock($paths) { $GLOBALS['calls'][] = 'lock'; return true; }
+function ocActionLock($paths, $waitSeconds = 0) {
+    $GLOBALS['calls'][] = $waitSeconds > 0 ? 'lock after waiting' : 'lock';
+    if ($GLOBALS['case'] === 'stopped-while-waiting') $GLOBALS['case'] = 'stopped';
+    return true;
+}
 function getenv() { return array('PATH' => '/custom/bin'); }
 function ocRun($args, $env) {
     $GLOBALS['calls'][] = array($args, $env);
@@ -518,6 +523,21 @@ LIGHTTPD;
         $again = \ocActionLock($paths);
         $this->assertTrue($again !== null);
         fclose($again);
+    }
+
+    public function testAWaitingActionGetsTheLockOnceTheOtherOneEndsAndGivesUpAfterItsTime(): void
+    {
+        $home = $this->pmssMakeTempDir('pmss-oc-lock-wait-');
+        $paths = array('home' => $home);
+        $holder = proc_open(array(PHP_BINARY, '-r', '$f = fopen($argv[1], "c"); flock($f, LOCK_EX); echo "held\n"; sleep(3);',
+            $home.'/.openclaw-action.lock'), array(1 => array('pipe', 'w')), $pipes);
+        $this->assertSame("held\n", fgets($pipes[1]));
+        $this->assertSame(null, \ocActionLock($paths, 1));
+        $lock = \ocActionLock($paths, 30);
+        $this->assertTrue($lock !== null);
+        fclose($lock);
+        fclose($pipes[1]);
+        proc_close($holder);
     }
 
     public function testUninstallLeftoversRemoveLockPanelLogPidAndEmptyCacheOnly(): void

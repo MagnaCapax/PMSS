@@ -525,10 +525,15 @@ function ocStart(array $paths, bool $reset, int $waitSeconds): bool
 }
 
 /** Take the shared action lock; close-on-exec so the gateway and lighttpd started under it never hold it. */
-function ocActionLock(array $paths)
+function ocActionLock(array $paths, int $waitSeconds = 0)
 {
     $lock = fopen($paths['home'].'/.openclaw-action.lock', 'ce');
-    return $lock && flock($lock, LOCK_EX | LOCK_NB) ? $lock : null;
+    $until = time() + $waitSeconds;
+    while ($lock && !flock($lock, LOCK_EX | LOCK_NB)) {
+        if (time() >= $until) return null;
+        sleep(1);
+    }
+    return $lock ?: null;
 }
 
 /** One cron check at a time; five consecutive failures end the tries until manual start or a newer installer. */
@@ -961,11 +966,13 @@ function ocMain(array $args): int
     }
     $paths = ocPaths();
     ocKeepPrivate($paths);
-    if ($command === 'update' && in_array('--if-newer', $args, true) && file_exists($paths['state'].'/pmss-stopped')) return 0;
+    $weekly = $command === 'update' && in_array('--if-newer', $args, true);
+    if ($weekly && file_exists($paths['state'].'/pmss-stopped')) return 0;
     // Share the cron lock so start/stop/install/update cannot race a watchdog restart.
     $actionLock = null;
     if ($command !== 'check' && $command !== 'status' && $command !== 'open-url') {
-        $actionLock = ocActionLock($paths);
+        // Cron starts the weekly update in the same second as the minute check: wait for it, or the update is lost for a week.
+        $actionLock = ocActionLock($paths, $weekly ? 300 : 0);
         if ($actionLock === null) {
             throw new RuntimeException('Another OpenClaw action is running');
         }
@@ -979,7 +986,8 @@ function ocMain(array $args): int
         return 0;
     }
     if ($command === 'update') {
-        if (in_array('--if-newer', $args, true) && !ocUpdateAvailable($paths)) return 0;
+        // The wait may have been for the owner's own stop.
+        if ($weekly && (file_exists($paths['state'].'/pmss-stopped') || !ocUpdateAvailable($paths))) return 0;
         ocUpdate($paths);
         return 0;
     }
