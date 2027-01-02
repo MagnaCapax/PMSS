@@ -39,6 +39,30 @@ class ConfigPermissionsSweepTest extends TestCase
         $this->assertSame(0664, fileperms($otherDir.'/template') & 0777);
     }
 
+    public function testShapingPolicyIsNeverOpenedToOtherAccounts(): void
+    {
+        $configDir = $this->pmssMakeTempDir('pmss-config-permissions-', 0700);
+        $this->pmssWriteFiles($configDir, ['fireqos.conf' => 'policy', 'fireqos.conf.failed' => 'rejected', 'network' => 'public'], 0700);
+        chmod($configDir.'/fireqos.conf', 0644);
+        chmod($configDir.'/fireqos.conf.failed', 0600);
+        $calls = [];
+
+        \pmssConfigPermissionsSweep($configDir, static function (string $path, int $mode) use (&$calls): void {
+            $calls[] = [$path, $mode];
+            chmod($path, $mode);
+        });
+
+        foreach ($calls as [$path, $mode]) {
+            if (strpos($path, $configDir.'/fireqos.conf') === 0) {
+                $this->assertSame(0, $mode & 0007, 'no step opens the policy to other accounts: '.basename($path));
+            }
+        }
+        clearstatcache();
+        $this->assertSame(0640, fileperms($configDir.'/fireqos.conf') & 0777);
+        $this->assertSame(0640, fileperms($configDir.'/fireqos.conf.failed') & 0777);
+        $this->assertSame(0664, fileperms($configDir.'/network') & 0777);
+    }
+
     public function testLinkedUsersTreeAndRecordAreNeverChanged(): void
     {
         $configDir = $this->pmssMakeTempDir('pmss-config-permissions-', 0700);

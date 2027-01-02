@@ -23,6 +23,8 @@ function pmssConfigPermissionsSweep(string $configDir, ?callable $chmod = null):
         }
     );
     $iterator = new RecursiveIteratorIterator($filter, RecursiveIteratorIterator::SELF_FIRST);
+    // The generated shaping policy and its rejected copy name every account (ADR 0118).
+    $rootOnly = [$configDir.'/fireqos.conf', $configDir.'/fireqos.conf.failed'];
     foreach ($iterator as $node) {
         $path = $node->getPathname();
         if ($node->isLink()) {
@@ -31,7 +33,7 @@ function pmssConfigPermissionsSweep(string $configDir, ?callable $chmod = null):
             }
             continue;
         }
-        $chmod($path, $node->isDir() ? 0775 : 0664);
+        $chmod($path, $node->isDir() ? 0775 : (in_array($path, $rootOnly, true) ? 0640 : 0664));
     }
 
     $chmod($configDir, 0775);

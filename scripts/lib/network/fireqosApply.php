@@ -2,6 +2,20 @@
 /** FireQOS policy publication, activation and failed-policy retirement. @license GPL-3.0-only */
 require_once dirname(__DIR__).'/lighttpd/userFileWrite.php';
 
+/**
+ * FireQOS keeps its own copy of the applied policy below its install prefix. The policy names accounts
+ * (ADR 0118), so the folder is for root. FireQOS creates it with `mkdir -p`, which keeps the mode of an existing one.
+ */
+function networkFireqosStateDirRestrict(string $binary): void
+{
+    $known = ['/usr/local/sbin/fireqos' => '/usr/local/var/run/fireqos', '/usr/sbin/fireqos' => '/run/fireqos', '/sbin/fireqos' => '/run/fireqos'];
+    $dir = pmssResolvePathFromEnv('PMSS_FIREQOS_STATE_DIR', $known[$binary] ?? '');
+    // An unknown install location is reported, never skipped in silence.
+    if ($dir === '' || !pmssEnsureSafeDir($dir, 0750)) {
+        logMessage('[WARN] Unable to restrict the FireQOS state folder: '.($dir !== '' ? $dir : 'unknown for '.$binary));
+    }
+}
+
 /** Publish before starting FireQOS; a failed activation must not appear converged. */
 function networkApplyFireqos(string $config): bool
 {
@@ -10,14 +24,17 @@ function networkApplyFireqos(string $config): bool
 
     // Ensure the rendered policy is on disk before attempting a restart.
     if (!pmssDirEnsureExists(dirname($configPath), 0755) || !pmssDirEnsureExists(dirname($logPath), 0700)
-        || !pmssAtomicWriteFile($configPath, $config, 0644)) {
+        // The policy names every account, so only root reads it (ADR 0118).
+        || !pmssAtomicWriteFile($configPath, $config, 0640)) {
         return false;
     }
 
-    if (pmssCommandPath('fireqos') === '') {
+    $binary = pmssCommandPath('fireqos');
+    if ($binary === '') {
         logMessage('[WARN] fireqos binary not found; shaping policy rendered but NOT applied');
         return false;
     }
+    networkFireqosStateDirRestrict($binary);
     $output = [];
     $rc = 1;
     exec('fireqos start '.escapeshellarg($configPath).' >> '.escapeshellarg($logPath).' 2>&1', $output, $rc);
