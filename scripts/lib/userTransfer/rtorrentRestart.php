@@ -4,6 +4,7 @@
  * @license GPL-3.0-only
  */
 require_once dirname(__DIR__).'/rtorrent/scgi.php';
+require_once dirname(__DIR__).'/user/serviceLaunch.php';
 
 
 function pmssUserTransferRequestRtorrentRestart(string $home, string $localUser): void
@@ -67,7 +68,9 @@ function pmssUserTransferRunRtorrentRestart(string $home, string $localUser, ?ca
     $runner = $runner ?? 'runStep';
     if ($runner(
         'Running rTorrent restart request',
-        pmssBuildUserShellCommand($localUser, 'cd '.escapeshellarg($home).' && php ./.rtorrentRestart.php')
+        // rTorrent outlives this command: start it in the account's slice, without the transfer's own variable.
+        pmssBuildUserServiceShellCommand($localUser,
+            'cd '.escapeshellarg($home).' && env -u PMSS_USER_TRANSFER_PASSWORD php ./.rtorrentRestart.php')
     ) !== 0) {
         // A failed command cannot establish a reload, even if the socket looks live.
         logMessage('[WARN] rTorrent restart command failed; skipping reload verification');

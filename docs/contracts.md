@@ -1332,6 +1332,8 @@ directory is `/sys/fs/bpf/pmss-file-watch`.
     executing the restart consumer, including dry runs. An existing restart
     request is left untouched. Missing markers and directory entries retain
     the normal restart flow, matching the watchdog's opt-out predicate (Refs #869).
+    The restart runs through the slice-aware service launcher, so the rTorrent it
+    leaves running counts against the account's own limits.
   - After permissions and client selections converge, enabled native qBittorrent
     receives SIGTERM so its watchdog reloads the copied sessions on the next pass.
     Missing, linked or non-file `.qbittorrentEnable` markers skip the request;
