@@ -44,6 +44,17 @@ class IndexRemoteFramesFailoverTest extends EntrypointFixtureTestCase
             ['id="pmss-tab-filemanager"'], $result['html']);
     }
 
+    /** The website's frame list still carries the old greeting; the panel drops it and keeps every other tab title. */
+    public function testRemoteWelcomeGreetingIsNotShown(): void
+    {
+        $result = $this->render('', 'return array("welcome" => array("url" => "remote-welcome.php", '
+            .'"title" => "Welcome to your seedbox. Basic information", "linkText" => "welcome"), '
+            .'"wiki" => array("url" => "https://wiki.pulsedmedia.com", "title" => "Pulsed Media Wiki", "linkText" => "wiki"));');
+        $this->pmssAssertArraySubsetSame(['status' => 200, 'fetches' => 1, 'errors' => ''], $result);
+        $this->assertStringContainsAndOmitsStrings(['<a href="#welcome" title=""', '<span class="pt-lbl">Welcome</span>',
+            'title="Pulsed Media Wiki"'], ['Welcome to your seedbox', 'Basic information'], $result['html']);
+    }
+
     /** The master keys the tab 'qBittorrent', so div#qBittorrent exists; the bridge must still install its getter. */
     public function testRemoteMasterQbittorrentContainerDoesNotBlockTheNamespaceBridge(): void
     {

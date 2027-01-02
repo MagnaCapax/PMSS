@@ -670,7 +670,7 @@ if ($useLocalFrames) {
 EOF;
 
     $frames = array(
-        'welcome' => pmssLocalFrameDefinition(pmssLocalFrameWelcomeUrlBuild(), 'welcome', 'Welcome to your seedbox. Basic information'),
+        'welcome' => pmssLocalFrameDefinition(pmssLocalFrameWelcomeUrlBuild(), 'welcome', ''),
         'rutorrent' => pmssLocalFrameDefinition('rutorrent/', 'ruTorrent', 'ruTorrent - Torrent web UI'),
         'filemanager' => pmssLocalFrameDefinition((file_exists('filemanager.php') ? 'filemanager.php' : 'ajax/'), 'File manager', 'Manage your files'),
         'info' => pmssLocalFrameDefinition('info.php', 'info', 'Information, quota, server RAM'),
@@ -863,6 +863,8 @@ if ($pmssPikkumiesState['visible'] && isset($frames['welcome'])) {
         + array('pikkumies' => pmssLocalFrameDefinition('pikkumiesOpen.php?session=pm1', 'Pikkumies', 'Ask Pikkumies, your server helper'))
         + array_slice($frames, $pmssWelcomePosition, null, true);
 }
+// Welcome carries no greeting. The website's frame list still sends one, so it is cleared here for both frame paths.
+if (isset($frames['welcome'])) $frames['welcome']['title'] = '';
 $pmssRtorrentDisabled = file_exists('../.rtorrentDisable');
 $frames = pmssLocalFrameDisabledRtorrentDrop($frames, $pmssRtorrentDisabled);
 $frames = pmssLocalFramePriorityOrder($frames, pmssLocalFramePrioritiesRead(), $pmssRtorrentDisabled);

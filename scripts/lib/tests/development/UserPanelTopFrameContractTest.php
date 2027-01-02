@@ -55,7 +55,7 @@ class UserPanelTopFrameContractTest extends TestCase
         $this->pmssWriteFile($home.'/.customFrames', "custom0|My guide|<b>Guide</b>|https://example.com\n");
         $html = $this->pmssRenderUserPanelIndexFromHome($home, array('PMSS_DISABLE_REMOTE_FRAMES' => '1'));
         $this->assertStringContainsAllStrings(['<ul class="tabs-nav" role="tablist" aria-label="Panel sections">',
-            '<li><a href="#welcome" title="Welcome to your seedbox. Basic information" id="pmss-tab-welcome" role="tab" aria-controls="welcome" aria-selected="true" tabindex="0" data-tab="welcome"'], $html);
+            '<li><a href="#welcome" title="" id="pmss-tab-welcome" role="tab" aria-controls="welcome" aria-selected="true" tabindex="0" data-tab="welcome"'], $html);
         $this->assertSame(1, substr_count($html, 'aria-selected="true" tabindex="0"'));
         $this->assertSame(substr_count($html, 'role="tab" aria-controls='), substr_count($html, 'aria-selected="false" tabindex="-1"') + 1);
         $this->assertStringContainsAndOmitsStrings(['<use href="#pmss-i-house" xlink:href="#pmss-i-house"></use></svg><span class="pt-lbl">Welcome</span>',
