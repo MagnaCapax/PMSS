@@ -1,5 +1,23 @@
 # Refactoring Guidelines
 
+The 2027-01-02 mode-3 devbox review ranked operator libraries and entrypoints
+beyond the recent-file list, then inspected statistics, torrent-client stores,
+watchdogs, storage observations, installers, transfer payloads and panel delivery.
+Capture checks have different contracts: SMART consumes both streams even on
+nonzero status, RAID requires integer-zero status and stdout text, and filesystem
+space rejects corrupt stderr as well. A common success-only capture path would
+lose those distinctions. Statistics already share CLI traversal while retaining
+the base class's detached-worker interface and resource run-lock lifetime.
+Transfer SSH probes and rsync passes already share framing and pass selection;
+panel helper extraction still requires the external delivery coordination in
+[ADR 0022](adr/0022-guiv-delivered-customer-files-must-be-self-contained.md).
+No safe, substantial net-negative arc was established within 20 files/2,000
+changed lines; the uncertainty stop applies. Cumulative runtime LOC delta: 0;
+concepts delta: 0; no behavior lock added; the simplification objective remains
+unmet. Only this review record changes. Diff/whitespace review applies; test
+execution remains on the testing VM/CI. Cooling-period and protected harness
+files are unchanged.
+
 The next 2027-01-01 mode-3 devbox review ranked operator libraries and commands
 across the tracked tree, then inspected statistics aggregation, rTorrent config,
 lifecycle entrypoints, lighttpd rendering and cgroup allocation/planning beyond
