@@ -65,7 +65,8 @@ function pmssUserWatchdogProcessRunning(string $username, string $processName): 
 /** Acquire a watchdog lock without leaking its descriptor into service daemons. */
 function pmssUserWatchdogLockAcquire(string $path)
 {
-    $handle = pmssLockFileAcquire($path, true);
+    // Close-on-exec covers every child; the export below still serves launchers that close by number.
+    $handle = pmssLockFileAcquire($path, true, 'ce');
     if ($handle !== false) {
         try {
             pmssLockHandleExportChildCloseFds($handle);

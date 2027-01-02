@@ -1409,8 +1409,8 @@ directory is `/sys/fs/bpf/pmss-file-watch`.
     bytes of each command line; a longer one, or a PID that changed during the read,
     also returns null.
 - pmssUserWatchdogLockAcquire(string $path)
-  - Acquires one non-blocking watchdog lock and exports its descriptor list so
-    the shared service launcher closes those descriptors before child exec.
+  - Acquires one non-blocking, close-on-exec watchdog lock, so no child keeps it. It
+    also exports the descriptor list for launchers that close descriptors by number.
 - pmssUserWatchdogEnsureServices(string $username, array $serviceSpecs, array $runningStates=[], bool $startInBackoff=false): array
   - `$startInBackoff` (default false) skips both reads of the service's 15-minute timeout backoff, only for a spec with
     neither `crashLoop` nor `securedMarker`; the lighttpd retry (ADR 0035 amendment, Refs #1286) is the only caller.

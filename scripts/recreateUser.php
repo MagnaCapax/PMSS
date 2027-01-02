@@ -115,8 +115,9 @@ try {
     exit(pmssCliReturnWithStderr($error->getMessage()."\n"));
 }
 
-// A second rebuild of the same account must wait until this one has finished.
-$recreateLock = pmssLockFileAcquire(pmssRuntimeLockPath('pmss-userRecreate-'.$userName.'.lock'), true);
+// A second rebuild of the same account must wait until this one has finished. Close-on-exec: a job
+// left running afterwards must not keep the lock, or the account cannot be restarted until it ends.
+$recreateLock = pmssLockFileAcquire(pmssRuntimeLockPath('pmss-userRecreate-'.$userName.'.lock'), true, 'ce');
 if ($recreateLock === false) {
     exit(pmssCliReturnWithStderr("Rebuild already running or lock unavailable for {$userName}\n"));
 }

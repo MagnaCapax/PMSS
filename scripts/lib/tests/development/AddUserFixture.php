@@ -37,14 +37,14 @@ PHP
     }
 
     /**
-     * Cases: present (files that exist), failing (a command substring whose step exits 1), environmentOk, appStart (steps the app profile asks to run).
+     * Cases: present (files that exist), failing (a command substring whose step exits 1), environmentOk, appStart (steps the app profile asks to run), lock (see lockJobFixture.php).
      *
      * @return array{exit:?int, events:array<int, array>}
      */
     protected function observeAddUser(array $case): array
     {
         $source = preg_replace('/\bexit\(/', 'fixtureExit(', EntrypointFixtureTestCase::pmssEntrypointSource($this->pmssReadRepoFile('scripts/addUser.php'), '/^\h*require_once [^\n]+;\n/m'));
-        $script = 'namespace AddUserFixture;$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
+        $script = 'namespace AddUserFixture;require_once '.var_export(dirname(__DIR__, 2).'/testing/lockJobFixture.php', true).';$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 class users {}
 function record(...$event) { $GLOBALS['result']['events'][] = $event; }
 function fixtureExit($code) { $GLOBALS['result']['exit'] = $code; exit($code); }
@@ -59,7 +59,7 @@ function pmssAddUserRuntimeInit() {}
 function pmssUsernameCreateValidationError($name) { return null; }
 function pmssUserLifecycleContextLog(...$args) {}
 function pmssRuntimeLockPath($name) { return '/run/'.$name; }
-function pmssLockFileAcquire($path, $nonBlocking, $mode, $createParent, $closeOnBusy, &$busy) { $busy = false; return true; }
+function pmssLockFileAcquire($path, $nonBlocking, $mode, $createParent, $closeOnBusy, &$busy) { $busy = false; return \pmssTestingLockTake($nonBlocking, $mode); }
 function pmssAddUserEnsurePreflightState($db, $user, $home) {}
 function pmssAddUserFailureRollbackInit($db, $name, $home) {}
 function pmssAddUserSystemUserCreate($user, $home) { record('create'); }
@@ -68,6 +68,7 @@ function pmssUserAppProfileApply($user, $home, $x = null, $phase = 'early') { re
 function pmssUpdateUserEnvironment($name) { record('environment'); return $GLOBALS['case']['environmentOk'] ?? true; }
 function logProvisionMessage($message) {}
 function runProvisionStep($description, $command) {
+    \pmssTestingLockJobStart();
     record('step', $description);
     return isset($GLOBALS['case']['failing']) && strpos($command, $GLOBALS['case']['failing']) !== false ? 1 : 0;
 }

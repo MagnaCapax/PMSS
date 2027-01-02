@@ -61,6 +61,12 @@ so long-lived Docker daemons cannot retain the watchdog lock after it exits.
 This prevents new leaks; existing inherited locks remain held until every
 process retaining the descriptor exits.
 
+The account watchdog lock and the account creation and rebuild locks are opened with mode
+`ce` (close-on-exec), as the permission lock already is. No child keeps them, whichever
+launcher starts it. A job the run leaves behind, such as a documentation fill, can run for
+an hour; a rebuild lock it kept would refuse every restart of that account. Other locks keep
+mode `c` until each caller is checked. `AccountLockReleaseTest` covers the three locks.
+
 Lock acquisition rejects empty modes, modes containing NUL bytes, and all
 `w`-prefixed modes before opening the target or creating its parent directory.
 Opening with `w` would truncate stored state before `flock()` could reject a

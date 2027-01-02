@@ -10,7 +10,7 @@ trait RecreateUserFixture
 
     /**
      * Cases: home (default true), backup (a prior backup exists), unwritable, passwordRc, failing (a command substring that exits 1), preinstallOk, environmentOk,
-     * environmentReason, swapBackup (the backup becomes a link while the password is set).
+     * environmentReason, swapBackup (the backup becomes a link while the password is set), lock (see lockJobFixture.php).
      *
      * @return array{exit:?int, events:array<int, array>, stderr:array<int, string>, stdout:string}
      */
@@ -20,7 +20,7 @@ trait RecreateUserFixture
         $source = substr($source, strpos($source, '<?php') + 5);
         $source = preg_replace(['/^declare\(strict_types=1\);\n/m', '/^\h*require_once [^\n]+;\n/m'], '', $source);
         $source = preg_replace('/\bexit\(/', 'fixtureExit(', $source);
-        $script = 'namespace RecreateFixture;require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
+        $script = 'namespace RecreateFixture;require_once '.var_export(dirname(__DIR__, 2).'/testing/outputFixture.php', true).';require_once '.var_export(dirname(__DIR__, 2).'/testing/lockJobFixture.php', true).';$GLOBALS["case"] = '.var_export($case, true).';'.<<<'PHP'
 const SWAPPED = 'swapped';
 class RuntimeException extends \RuntimeException {}
 function record(...$event) { $GLOBALS['result']['events'][] = $event; }
@@ -31,7 +31,7 @@ function pmssUserAccountLookup($user) { return ['uid' => 1001, 'gid' => 1001]; }
 function pmssUserLifecycleRequireSignalSafe($action, $user) {}
 function pmssPortManagerReservationPath() { return '/var/lib/pmss/ports'; }
 function pmssRuntimeLockPath($name) { return '/run/'.$name; }
-function pmssLockFileAcquire(...$args) { return true; }
+function pmssLockFileAcquire($path, $nonBlocking = false, $mode = 'c') { return \pmssTestingLockTake($nonBlocking, $mode); }
 function pmssCliReturnWithStderr($message, $rc = 1) { $GLOBALS['result']['stderr'][] = trim($message); return $rc; }
 function is_link($path) { return $path === '/home/backup-fixtur01' && !empty($GLOBALS[SWAPPED]); }
 function realpath($path) { return $path; }
@@ -49,7 +49,7 @@ function pmssRecreateRequireWritableDirectories(array $directories) {
 function pmssRecreateMoveTopDirectory($from, $to) { record('move', $from, $to); }
 function pmssRecreatePurgeSupersededDirectory($path) { record('purge', $path); return true; }
 function failing($command) { return isset($GLOBALS['case']['failing']) && strpos($command, $GLOBALS['case']['failing']) !== false; }
-function pmssRunOrExit($command) { record('run', $command); if (failing($command)) fixtureExit(1); }
+function pmssRunOrExit($command) { \pmssTestingLockJobStart(); record('run', $command); if (failing($command)) fixtureExit(1); }
 function pmssRun($command) { record('advisory', $command); return failing($command) ? 1 : 0; }
 function pmssPikkumiesPreinstallStateClear($user) { record('preinstall', $user); return $GLOBALS['case']['preinstallOk'] ?? true; }
 function pmssRecreateRestoreHome(...$args) { record('restore'); return []; }

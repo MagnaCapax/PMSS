@@ -95,7 +95,8 @@ if ($usernameValidationError !== null) {
 
 $lockPath = pmssRuntimeLockPath('pmss-addUser-'.$user['name'].'.lock');
 $lockBusy = false;
-$lockHandle = pmssLockFileAcquire($lockPath, true, 'c', false, true, $lockBusy);
+// Close-on-exec: a job this run starts for the account may outlive it and must not keep the lock.
+$lockHandle = pmssLockFileAcquire($lockPath, true, 'ce', false, true, $lockBusy);
 // Busy first: pmssLockFileAcquire() closes the handle on contention and returns false with $lockBusy set.
 if ($lockBusy) {
     pmssAddUserFatalExit('ERROR', 'Another addUser is already running for this user', 'lock_busy');
