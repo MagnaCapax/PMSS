@@ -40,5 +40,6 @@ function pmssAccountIntegrityRenderText(array $report): string
     $out .= 'accounts with repeated start failures: '.count((array) $report['start_failures']).PHP_EOL;
     $out .= 'targets with failed su: '.count((array) $report['failed_su']).PHP_EOL;
     $out .= 'ownership scan: '.($report['ownership_scan'] === null ? 'none' : 'present').PHP_EOL;
+    $out .= 'file watch: '.(($report['file_watch'] ?? null) === null ? 'none' : 'present').PHP_EOL;
     return $out.($report['partial'] === [] ? '' : 'partial: '.implode(', ', $report['partial']).PHP_EOL);
 }

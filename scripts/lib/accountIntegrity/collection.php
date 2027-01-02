@@ -73,7 +73,7 @@ function pmssAccountIntegrityScanAuth(array $o, int $cutoff, callable $expired):
 }
 
 /**
- * The optional ownership scan summary: null when absent, else its mtime and the decoded content (bounded).
+ * Optional ownership-scan and file-watch summaries: null when absent, else mtime and bounded decoded content.
  *
  * @return array{found:bool,value:?array}
  */

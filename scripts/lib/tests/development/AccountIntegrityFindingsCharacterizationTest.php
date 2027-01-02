@@ -67,10 +67,12 @@ final class AccountIntegrityFindingsCharacterizationTest extends TestCase
         $this->assertSame("== Account Integrity (last 25 h) ==\n"
             ."uid 0 besides root: unreadable\nuid below 1000 with a /home home: none\n"
             ."only in /etc/passwd: fixtur01, fixtur02\nonly in /home: none\n"
-            ."accounts with repeated start failures: 1\ntargets with failed su: 0\nownership scan: present\n"
+            ."accounts with repeated start failures: 1\ntargets with failed su: 0\nownership scan: present\nfile watch: none\n"
             ."partial: passwd, time-budget\n", \pmssAccountIntegrityRenderText($report));
         $report['partial'] = [];
         $report['ownership_scan'] = null;
-        $this->assertSame("ownership scan: none\n", substr(\pmssAccountIntegrityRenderText($report), -21));
+        $report['file_watch'] = ['summary' => []];
+        $tail = "ownership scan: none\nfile watch: present\n";
+        $this->assertSame($tail, substr(\pmssAccountIntegrityRenderText($report), -strlen($tail)));
     }
 }

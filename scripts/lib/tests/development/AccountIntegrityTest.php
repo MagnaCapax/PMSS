@@ -26,6 +26,7 @@ final class AccountIntegrityTest extends TestCase
         return array_replace([
             'passwd_path' => $root.'/passwd', 'user_log_dir' => $root.'/users', 'shared_log_dir' => $root.'/pmss',
             'auth_logs' => [$root.'/auth.log', $root.'/auth.log.1'], 'ownership_path' => $root.'/ownership.json',
+            'file_watch_path' => $root.'/file-watch.json',
             'consistency' => static function (): array { return ['passwd_only' => [], 'home_only' => []]; },
             'now' => $now ?? $this->now(),
         ], $extra);
@@ -308,7 +309,7 @@ final class AccountIntegrityTest extends TestCase
         $report = \pmssAccountIntegrityReport($this->options($root, ['consistency' => static function (): array { return ['passwd_only' => ['orphan01'], 'home_only' => []]; }]));
         $json = (string) \pmssJsonEncodeSafe($report, JSON_UNESCAPED_SLASHES);
         $this->assertSame('{"schema":1,"generated_at":'.$this->now().',"window_seconds":86400,"uid0_nonroot":["addarr"],"low_uid_home":[],"passwd_only":["orphan01"],"home_only":[],'
-            .'"start_failures":{"aliasuser":{"restart_failed":3,"rtorrent_missing":2,"uid_unresolved":0,"home_unsafe":0}},"failed_su":{"aliasuser":4},"ownership_scan":null,"partial":[],"rejected_names":0}', $json);
+            .'"start_failures":{"aliasuser":{"restart_failed":3,"rtorrent_missing":2,"uid_unresolved":0,"home_unsafe":0}},"failed_su":{"aliasuser":4},"ownership_scan":null,"file_watch":null,"partial":[],"rejected_names":0}', $json);
         $this->assertStringContainsString('uid 0 besides root: addarr', \pmssAccountIntegrityRenderText($report));
     }
 
@@ -323,7 +324,7 @@ final class AccountIntegrityTest extends TestCase
         $this->assertSame(1, $decoded['schema']);
         $this->assertSame([], $decoded['uid0_nonroot']);
         $this->assertSame([], $decoded['partial']);
-        foreach (['uid0_nonroot', 'low_uid_home', 'passwd_only', 'home_only', 'start_failures', 'failed_su', 'ownership_scan', 'partial', 'rejected_names'] as $key) {
+        foreach (['uid0_nonroot', 'low_uid_home', 'passwd_only', 'home_only', 'start_failures', 'failed_su', 'ownership_scan', 'file_watch', 'partial', 'rejected_names'] as $key) {
             $this->assertTrue(array_key_exists($key, $decoded), $key);
         }
     }

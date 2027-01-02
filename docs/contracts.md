@@ -1018,6 +1018,50 @@ Logs: `/var/log/pmss/update.php.log` (stdout mirror) and JSON `/var/log/pmss-upd
   - Names: output names match `^[A-Za-z0-9._-]{1,64}$`; a dropped name is counted in `rejected_names`, and an unnamable uid 0 or system-uid entry is kept as `invalid-name-N`.
   - `checkUsers.php` shares `pmssUserConsistencyCompare()` (`scripts/lib/user/consistency.php`); its stdout and exit behaviour are unchanged.
 
+The schema-1 report also includes `file_watch`: `null` when no summary exists,
+otherwise `{mtime, summary}` from `/var/lib/pmss/file-watch/summary.json`. The
+same 32 KiB reader and `too_large` / `not_json` results used for `ownership_scan`
+apply. A present file that cannot be read adds `file_watch` to `partial`.
+The text report includes `file watch: none|present`. The command's test-root
+branch reads `file-watch.json` beside `ownership.json`.
+
+`scripts/cron/accountFileWatch.php [--stop|--help]` (ADR 0422) runs as root.
+The default invocation takes the file-watch state lock without waiting and
+returns 0 quietly if it is held. It performs two passes, 30 seconds apart,
+and returns 0/1 according to the last pass. Test mode omits the interval.
+`--stop` waits up to 60 seconds for the lock, removes the pin directory and
+publishes `off`, retaining saved rows. No cron line or updater call
+starts it, and there is no host-file switch (ADR 0272).
+
+The collector publishes `pmssStateDir()/file-watch/summary.json`, mode 0600
+(root:root; current user in test mode), inside a 0700 directory. Schema 1:
+
+| Field | Meaning |
+| --- | --- |
+| `schema` | 1 |
+| `status`, `reason` | `on` or `off` with null reason; `unavailable` with `load-failed`, `home-unreadable` or `read-failed` |
+| `checked_epoch`, `object`, `pass_ms` | Unix seconds, sidecar SHA-256, elapsed pass milliseconds |
+| `not_stored`, `too_deep`, `own_seen` | Kernel counters 0, 1, 2 respectively |
+| `rows_total`, `rows` | Merged row count before truncation, then at most 100 rows ordered by newest `last_epoch`; the encoded summary is bounded to 32768 bytes |
+
+Each row contains `account`, `account_uid`, `home`, `home_uid`, `how`
+(`open|held`), `kind` (`crossing|home-owner`), `count`, `first_epoch`,
+`last_epoch`, `pid`, and `program` (a fixed diagnostics label or `other`).
+`home-owner` means the folder is the account's own passwd home (same inode
+number) and had `home_uid` as its owner when it was used. Current names resolve through passwd and subuid; unknown IDs
+are `#<id>`. A resolved account owning the observed home is dropped.
+Boot-relative times use the first `/proc/uptime` number to obtain epoch seconds.
+Counts add by account name, home name, `how` and `kind`; earliest first and latest
+last times survive, with PID and program from the latest observation.
+
+Publication precedes deletion of collected pair keys, which is one
+`bpftool batch` run. Failed publication
+deletes nothing. Unavailable passes retain the saved rows. One counts-only
+line is printed when a new row appears or the status changes, without names.
+Fixture paths use `PMSS_STATE_DIR`, `PMSS_HOME_DIR`, `PMSS_SUBUID_PATH`,
+`PMSS_FILE_WATCH_PIN` and `PMSS_FILE_WATCH_UPTIME_PATH`; the production pin
+directory is `/sys/fs/bpf/pmss-file-watch`.
+
 ## APT Repository Management
 
 - pmssLoadRepoTemplate(string $codename, ?callable $logger=null): string

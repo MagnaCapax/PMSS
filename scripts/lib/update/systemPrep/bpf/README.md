@@ -51,3 +51,29 @@ on demand by `pmssSocketTablePrivacyEnsureBpftool()` in
 `../socketTablePrivacy.php`: from **bookworm-backports** on Debian 12 (main ships 7.1.0,
 which lacks `autoattach` and cannot attach LSM programs), from the main archive elsewhere.
 Debian 11 (`bpftool` 5.10, no `autoattach`) runs **stage 1 only**; the loader fails open.
+
+## Account file watch
+
+The second object, `account_file_watch.bpf.o`, collects account/home-owner pairs
+for the account file watch (ADR 0422). Its source uses local CO-RE type
+declarations and needs no `vmlinux.h`. Its sidecar is
+`account_file_watch.bpf.o.sha256`. The same loader accepts the object name and
+pin directory as arguments:
+
+```sh
+sh socket-privacy-load.sh account_file_watch /sys/fs/bpf/pmss-file-watch
+```
+
+The node command refreshes `home_root`, reads `file_held_seen`, and dumps
+`pairs` and `counters` under that directory. Collection is switched off:
+no cron line and no update step starts it.
+
+Build in this directory with the system libbpf headers available:
+
+```sh
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I/usr/include/x86_64-linux-gnu -Wall -fdebug-compilation-dir=. -ffile-prefix-map="$PWD"=. -c account_file_watch.bpf.c -o account_file_watch.bpf.o
+llvm-strip -g account_file_watch.bpf.o
+sha256sum account_file_watch.bpf.o > account_file_watch.bpf.o.sha256
+```
+
+The two path options keep the builder's directory out of the object.

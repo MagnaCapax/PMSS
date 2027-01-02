@@ -30,6 +30,7 @@ function pmssAccountIntegrityDefaults(): array
         'shared_log_dir' => '/var/log/pmss',
         'auth_logs' => ['/var/log/auth.log', '/var/log/auth.log.1'],
         'ownership_path' => PMSS_ACCOUNT_INTEGRITY_OWNERSHIP_SUMMARY,
+        'file_watch_path' => '/var/lib/pmss/file-watch/summary.json',
         'consistency' => 'pmssUserConsistencyRead',
         'now' => time(),
         'window' => PMSS_ACCOUNT_INTEGRITY_WINDOW_SECONDS,
@@ -42,6 +43,7 @@ function pmssAccountIntegrityDefaults(): array
         $defaults = [
             'passwd_path' => $root.'/passwd', 'user_log_dir' => $root.'/users', 'shared_log_dir' => $root.'/pmss',
             'auth_logs' => [$root.'/auth.log', $root.'/auth.log.1'], 'ownership_path' => $root.'/ownership.json',
+            'file_watch_path' => $root.'/file-watch.json',
             'consistency' => static function (): array { return ['passwd_only' => [], 'home_only' => []]; },
         ] + $defaults;
     }
@@ -83,6 +85,8 @@ function pmssAccountIntegrityReport(array $options = []): array
     $auth = pmssAccountIntegrityScanAuth($o, $cutoff, $expired);
     $ownership = pmssAccountIntegrityOwnershipScan((string) $o['ownership_path']);
     if ($ownership['found'] && $ownership['value'] === null) $partial[] = 'ownership_scan';
+    $fileWatch = pmssAccountIntegrityOwnershipScan((string) $o['file_watch_path']);
+    if ($fileWatch['found'] && $fileWatch['value'] === null) $partial[] = 'file_watch';
 
     return [
         'schema' => 1,
@@ -92,6 +96,7 @@ function pmssAccountIntegrityReport(array $options = []): array
         'start_failures' => (object) pmssAccountIntegrityLimitAccounts($service['accounts'], $rejected),
         'failed_su' => (object) pmssAccountIntegrityLimitTargets($auth['targets'], $rejected),
         'ownership_scan' => $ownership['value'],
+        'file_watch' => $fileWatch['value'],
         'partial' => array_values(array_unique(array_merge($partial, $service['partial'], $auth['partial']))),
         'rejected_names' => $rejected,
     ];

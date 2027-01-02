@@ -31,6 +31,7 @@ final class AccountIntegrityReportCharacterizationTest extends TestCase
                 'passwd_path' => $root.'/passwd', 'user_log_dir' => $root.'/users',
                 'shared_logs' => ['checkGui'], 'shared_log_dir' => $root.'/shared',
                 'auth_logs' => [$root.'/auth.log'], 'ownership_path' => $root.'/ownership.json',
+                'file_watch_path' => $root.'/file-watch.json',
                 'now' => 1578009600,
             ] + self::pmssMakeCallbacks(['clock' => 0.0, 'consistency' => [
                 'passwd_only' => ['bad name', 'fixtur04', 'fixtur04'], 'home_only' => ['fixtur05', 'bad!name'],
@@ -43,7 +44,7 @@ final class AccountIntegrityReportCharacterizationTest extends TestCase
             .'"passwd_only":["fixtur04"],"home_only":["fixtur05"],'
             .'"start_failures":{"fixtur02":{"restart_failed":0,"rtorrent_missing":1,"uid_unresolved":1,"home_unsafe":0}},'
             .'"failed_su":{"fixtur03":1},"ownership_scan":{"mtime":123,"summary":{"checked":2}},'
-            .'"partial":[],"rejected_names":6}', json_encode($report, JSON_UNESCAPED_SLASHES));
+            .'"file_watch":null,"partial":[],"rejected_names":6}', json_encode($report, JSON_UNESCAPED_SLASHES));
     }
 
     public function testMissingSourcesAndThrownConsistencyRetainNullsAndPartialOrder(): void
@@ -55,11 +56,12 @@ final class AccountIntegrityReportCharacterizationTest extends TestCase
                 'passwd_path' => $root.'/absent', 'user_log_dir' => $root.'/absent-users',
                 'shared_log_dir' => $root.'/absent-shared', 'shared_logs' => ['checkGui'],
                 'auth_logs' => [$root.'/absent-auth'], 'ownership_path' => $root.'/absent-summary',
+                'file_watch_path' => $root.'/absent-file-watch',
                 'consistency' => static function () use ($kind, &$calls): array { $calls++; throw new $kind('fixture'); },
             ] + self::pmssMakeCallbacks(['clock' => 0.0]));
             $this->assertSame(1, $calls);
             $this->pmssAssertArraySubsetSame(['uid0_nonroot' => null, 'low_uid_home' => null,
-                'passwd_only' => null, 'home_only' => null, 'ownership_scan' => null,
+                'passwd_only' => null, 'home_only' => null, 'ownership_scan' => null, 'file_watch' => null,
                 'partial' => ['passwd', 'consistency', 'users-logs', 'shared-logs', 'auth.log'], 'rejected_names' => 0], $report);
             $this->assertSame(['{}', '{}'], [json_encode($report['start_failures']), json_encode($report['failed_su'])]);
         }
