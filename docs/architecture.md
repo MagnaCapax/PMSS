@@ -619,6 +619,19 @@ Keep the canonical installer/update details under `docs/install.md` and
   remains in `logs.php`, with its existing interception fixtures. Characterization
   locks schema/text bytes, rejection order, caps, summary limits and budget faults;
   tests execute on the testing machine.
+  The 2027-01-02 mode-3 review ranked operator-library and customer/entrypoint
+  sizes beyond recent candidates, then inspected configuration, statistics,
+  application lifecycle, backup, WireGuard and integrity modules. Integrity's
+  user logs skip old files and report truncated recent coverage; shared logs
+  admit unstamped lines only from fresh files. Auth collection skips compressed
+  rotations, marks an unreadable live log as partial and uses year-aware
+  timestamps. Their deadline exits also preserve different partial-source lists.
+  Ranking already shares
+  filtering, scoring and capping (ADR 0361); combining these collectors did not
+  establish a safe concept reduction. The safety-uncertainty stop applies:
+  runtime LOC delta 0; concepts delta 0; no behavior lock added; the requested
+  simplification remains unmet. Only this review record changes; tests remain
+  on the testing VM/CI, with cooling-period and protected harness files untouched.
 - **scripts/lib/runtime/values.php** shares exact unsigned-decimal record decoding
   across daemon ages, journal counters, SCGI queues and subordinate ID ranges.
   Callers retain bounds, field order and failure policy; watchdog proc reads reuse
