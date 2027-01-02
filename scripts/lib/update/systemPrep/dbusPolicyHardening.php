@@ -3,8 +3,9 @@
  * D-Bus / runtime system policy hardening for update-step2 system preparation.
  *
  * systemd exposes several cross-user disclosure channels on shared hosts:
- * the systemd1 bus interface, login1 session enumeration, and the
- * world-readable runtime metadata below /run/systemd/{users,sessions,transient}.
+ * the systemd1 bus interface, login1 session enumeration, the world-readable
+ * runtime metadata below /run/systemd/{users,sessions,transient} and the
+ * listing of logind's linger flags, which are named after accounts.
  * The artifact registry below keeps the protections in one ordered model
  * so rendering, installation, and orchestration cannot drift independently.
  *
@@ -122,9 +123,30 @@ function pmssSystemdDbusDisclosureArtifacts(): array
                 ."d /run/systemd/transient 0750 root root -\n",
         ],
         [
+            'kind' => 'tmpfiles',
+            'basename' => 'pmss-linger-directory.conf',
+            'label' => '/var/lib/systemd/linger tmpfiles policy',
+            'runtime_path' => '/var/lib/systemd/linger',
+            'description' => 'Restricting /var/lib/systemd/linger directory mode',
+            'content' => "# PMSS-managed: linger flags are named after accounts: traversable, never listable (ADR 0118).\n"
+                ."# Managed by scripts/lib/update/systemPrep/dbusPolicyHardening.php; edits are overwritten.\n"
+                ."d /var/lib/systemd/linger 0751 root root -\n",
+        ],
+        [
+            'kind' => 'logind',
+            'basename' => '10-pmss-linger-directory-mode.conf',
+            'label' => 'logind linger directory mode drop-in',
+            'content' => "# PMSS-managed: logind resets the mode of its linger state directory on every start (ADR 0118).\n"
+                ."# Managed by scripts/lib/update/systemPrep/dbusPolicyHardening.php; edits are overwritten.\n"
+                ."[Service]\n"
+                ."StateDirectoryMode=0751\n",
+        ],
+        [
             'kind' => 'logind',
             'basename' => '10-pmss-run-directory-mode.conf',
             'label' => 'logind runtime directory mode drop-in',
+            // Only safe where the messagebus ACL on /run/systemd/users is proven.
+            'needs_users_acl' => true,
             'content' => "# PMSS-managed: systemd 247+ logind resets its /run/systemd directories to 0755 on every start.\n"
                 ."# Keep them 0750 (UID->username map, per-session client IPs). With 0750 and no messagebus ACL on\n"
                 ."# /run/systemd/users logind itself cannot start, so the ACL is re-applied before every start.\n"
@@ -181,22 +203,24 @@ function pmssEnsureSystemdDbusDisclosureHardening(?callable $logger = null): voi
         // The tmpfiles files are installed here; pmssApplyRunSystemdDirectoryPolicy() applies them to the live directories.
     }
     $aclProven = pmssApplyRunSystemdDirectoryPolicy($log);
+    $reload = [];
     foreach ($logindArtifacts as $artifact) {
-        // The drop-in keeps 0750 across logind starts, which only works where the messagebus ACL is proven on this host.
-        if (!$aclProven) {
+        // The runtime drop-in keeps 0750 across logind starts, which only works where the messagebus ACL is proven on this host.
+        if (!empty($artifact['needs_users_acl']) && !$aclProven) {
             $log('[WARN] Skipping '.$artifact['label'].': the messagebus ACL on /run/systemd/users is not proven on this host');
             continue;
         }
         $dir = pmssResolvePathFromEnv('PMSS_LOGIND_DROPIN_DIR', '/etc/systemd/system/systemd-logind.service.d');
         $target = $dir.'/'.$artifact['basename'];
-        if (!pmssInstallManagedPathFile($target, $artifact['content'], $artifact['label'], $log, [
+        if (pmssInstallManagedPathFile($target, $artifact['content'], $artifact['label'], $log, [
             'directoryFailureMessage' => '[WARN] Unable to create logind drop-in directory: '.$dir,
         ])) {
-            continue;
+            $reload[] = $artifact['label'];
         }
-        if (!pmssSystemdActionSkip(pmssSystemdActionSkipReason(null, true, true), 'Reloading systemd for '.$artifact['label'])) {
-            runStep('Reloading systemd to read '.$artifact['label'], 'systemctl daemon-reload');
-        }
+    }
+    $labels = implode(' and ', $reload);
+    if ($reload !== [] && !pmssSystemdActionSkip(pmssSystemdActionSkipReason(null, true, true), 'Reloading systemd for '.$labels)) {
+        runStep('Reloading systemd to read '.$labels, 'systemctl daemon-reload');
     }
 }
 
@@ -227,10 +251,10 @@ function pmssApplyRunSystemdDirectoryPolicy(callable $log): bool
             $log('[WARN] /run/systemd/users is not 0750 with the messagebus ACL after the policy run: mode put back to 0755');
         }
     }
-    foreach (['sessions', 'transient'] as $leaf) {
-        $policy = $dir.'/pmss-run-systemd-'.$leaf.'.conf';
-        if (is_file($policy) && is_dir('/run/systemd/'.$leaf)) {
-            runStep('Applying /run/systemd/'.$leaf.' policy', 'systemd-tmpfiles --create '.escapeshellarg($policy));
+    foreach (['/run/systemd/sessions' => 'pmss-run-systemd-sessions.conf', '/run/systemd/transient' => 'pmss-run-systemd-transient.conf',
+        '/var/lib/systemd/linger' => 'pmss-linger-directory.conf'] as $path => $basename) {
+        if (is_file($dir.'/'.$basename) && is_dir($path)) {
+            runStep('Applying '.$path.' policy', 'systemd-tmpfiles --create '.escapeshellarg($dir.'/'.$basename));
         }
     }
     return $proven;

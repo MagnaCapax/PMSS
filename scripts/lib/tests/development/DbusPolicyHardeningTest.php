@@ -40,7 +40,8 @@ class DbusPolicyHardeningTest extends TestCase
     {
         $bodies = $this->installDisclosureArtifacts();
         foreach (['10-pmss-systemd1-restrict.conf', '10-pmss-login1-restrict.conf', 'pmss-run-systemd-users.conf',
-            'pmss-run-systemd-sessions.conf', 'pmss-run-systemd-transient.conf', '10-pmss-run-directory-mode.conf'] as $name) {
+            'pmss-run-systemd-sessions.conf', 'pmss-run-systemd-transient.conf', '10-pmss-run-directory-mode.conf',
+            'pmss-linger-directory.conf', '10-pmss-linger-directory-mode.conf'] as $name) {
             $this->assertTrue(isset($bodies[$name]), 'artifact installed: '.$name);
         }
 
@@ -157,13 +158,26 @@ class DbusPolicyHardeningTest extends TestCase
         $this->assertStringNotContainsString('messagebus', $bodies['pmss-run-systemd-sessions.conf']);
     }
 
+    public function testLingerFlagsAreTraversableButNeverListable(): void
+    {
+        // Flags are named after accounts; logind resets its state directory mode on start, so both layers are needed.
+        $bodies = $this->installDisclosureArtifacts();
+        $rules = static function (string $body): array {
+            return array_values(array_filter(explode("\n", $body), static function (string $line): bool {
+                return $line !== '' && $line[0] !== '#';
+            }));
+        };
+        $this->assertSame(['d /var/lib/systemd/linger 0751 root root -'], $rules($bodies['pmss-linger-directory.conf']));
+        $this->assertSame(['[Service]', 'StateDirectoryMode=0751'], $rules($bodies['10-pmss-linger-directory-mode.conf']));
+    }
+
     public function testCompletePolicyInstallIsIdempotent(): void
     {
         $this->installDisclosureArtifacts();
 
         $secondRun = [];
         \pmssEnsureSystemdDbusDisclosureHardening($this->pmssMakeArrayLogger($secondRun));
-        foreach (['systemd1 D-Bus access policy', 'logind D-Bus enumeration policy', '/run/systemd/users tmpfiles policy', '/run/systemd/sessions tmpfiles policy', '/run/systemd/transient tmpfiles policy', 'logind runtime directory mode drop-in'] as $label) {
+        foreach (['systemd1 D-Bus access policy', 'logind D-Bus enumeration policy', '/run/systemd/users tmpfiles policy', '/run/systemd/sessions tmpfiles policy', '/run/systemd/transient tmpfiles policy', 'logind runtime directory mode drop-in', '/var/lib/systemd/linger tmpfiles policy', 'logind linger directory mode drop-in'] as $label) {
             $this->pmssAssertMessagesContain($secondRun, $label.' already present and up to date', 'idempotent skip: '.$label);
         }
     }
@@ -197,7 +211,8 @@ class DbusPolicyHardeningTest extends TestCase
         $messages = [];
         \pmssEnsureSystemdDbusDisclosureHardening($this->pmssMakeArrayLogger($messages));
 
-        $this->assertSame([], array_values(array_diff(scandir($logindDir) ?: [], ['.', '..'])), 'no drop-in without the users policy');
+        $this->assertSame(['10-pmss-linger-directory-mode.conf'], array_values(array_diff(scandir($logindDir) ?: [], ['.', '..'])),
+            'no runtime mode drop-in without the users policy; the linger drop-in does not depend on it');
         $this->pmssAssertMessagesContain($messages, 'Skipping logind runtime directory mode drop-in', 'skip is logged');
     }
 }

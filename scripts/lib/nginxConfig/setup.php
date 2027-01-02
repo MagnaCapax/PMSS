@@ -52,9 +52,11 @@ function pmssCreateNginxConfigSetup(): array
     if (!pmssEnsureSafeDir('/etc/nginx/users', 0751)) {
         fwrite(STDERR, "Could not apply mode 0751 to /etc/nginx/users\n");
     }
-    if ($subdomainEnabled) {
-        pmssCreateNginxConfigSetupDirectory($subdomainConfigDir);
-    } elseif ($subdomainBase !== '') {
+    // Per-account vhost files are named after their account, so the folder is never listable (ADR 0118).
+    if (!pmssEnsureSafeDir($subdomainConfigDir, 0751)) {
+        fwrite(STDERR, "Could not apply mode 0751 to {$subdomainConfigDir}\n");
+    }
+    if (!$subdomainEnabled && $subdomainBase !== '') {
         fwrite(STDERR, "Skipping nginx subdomain vhosts (invalid hostname: {$subdomainBase})\n");
     }
     pmssNginxConfigSetupAccountUi($subdomainEnabled, $nginxSslBlock, $subdomainConfigDir);

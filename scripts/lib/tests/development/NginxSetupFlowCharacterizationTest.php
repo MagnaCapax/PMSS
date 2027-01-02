@@ -107,7 +107,7 @@ PHP
         }
         $expected[] = ['directory', '/etc/nginx/ssl', 0755];
         $expected[] = ['mode', '/etc/nginx/users', 0751];
-        $expected[] = ['directory', '/etc/nginx/conf.d', 0755];
+        $expected[] = ['mode', '/etc/nginx/conf.d', 0751];
         foreach (['pmss-pikkumies-default.conf', 'pmss-pikkumies-hermes-default.conf', 'pmss-hermes-default.conf'] as $name) {
             $expected[] = ['safe', '/etc/nginx/conf.d/'.$name, false, true];
             $expected[] = ['remove', '/etc/nginx/conf.d/'.$name];
