@@ -95,12 +95,9 @@ final class SystemStatusFilesystemTextSafetyTest extends SystemStatusTestCase
     /** Supply every host observation directly; component-only calls skip system reads. */
     private function observe($sources, $link, string $codename = 'bookworm', bool $system = true, array $overrides = []): array
     {
-        $unexpected = static function (): void { throw new \RuntimeException('unexpected host probe'); };
-        $context = array_replace([
-            'codename' => $codename, 'sourcesPath' => '/fixture/sources.list', 'probeSpecs' => [],
-            'runCommand' => $unexpected, 'isExecutable' => $unexpected, 'pathExists' => $unexpected,
+        $context = $this->pmssStatusContext([
+            'codename' => $codename,
             'isFile' => static function ($path): bool { return $path === '/fixture/sources.list'; },
-            'isDir' => $unexpected, 'filePerms' => $unexpected,
             'readFile' => static function ($path) use ($sources) { return $path === '/fixture/sources.list' ? $sources : ''; },
             'isLink' => static function (): bool { return true; },
             'readLink' => static function () use ($link) { return $link; },

@@ -81,14 +81,8 @@ final class SystemStatusBinaryEvidenceSafetyTest extends SystemStatusTestCase
     private function resolveObserve($resolved, $evidence, string $binary = ' php ', bool $probe = true): array
     {
         $events = [];
-        $run = static function ($command) use (&$events, $resolved) {
-            $events[] = ['lookup', $command];
-            return $resolved;
-        };
-        $isExecutable = static function ($path) use (&$events, $evidence) {
-            $events[] = ['executable', $path];
-            return $evidence;
-        };
+        $run = $this->pmssStatusCallback($resolved, $events, 'lookup');
+        $isExecutable = $this->pmssStatusCallback($evidence, $events, 'executable');
         $result = \pmssStatusBinaryPathResolve($binary, $run, $probe ? $isExecutable : null);
         return [$result, $events];
     }

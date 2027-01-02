@@ -2,26 +2,16 @@
 /** Verify system-only control-channel status grades using injected record reads. */
 namespace PMSS\Tests;
 
-require_once __DIR__.'/../common/TestCase.php';
-require_once __DIR__.'/../../testing/inputFixture.php';
-require_once dirname(__DIR__, 2).'/systemStatus.php';
+require_once __DIR__.'/../../testing/SystemStatusTestCase.php';
 
-class SystemStatusControlChannelTest extends TestCase
+class SystemStatusControlChannelTest extends SystemStatusTestCase
 {
     public function testFullReportAddsOneSystemOnlyRowWithoutManagerCommands(): void
     {
-        $context = [
-            'codename' => 'bookworm', 'sourcesPath' => '/fixture/sources.list', 'probeSpecs' => [],
+        $context = $this->pmssStatusContext([
             'runCommand' => static function (): void { throw new \RuntimeException('unexpected command'); },
-            'readFile' => static function (): string { return ''; },
-            'isFile' => static function (): bool { return false; },
-            'isDir' => static function (): bool { return false; },
-            'isExecutable' => static function (): bool { return false; },
-            'pathExists' => static function (): bool { return false; },
-            'isLink' => static function (): bool { return false; },
-            'readLink' => static function (): string { return ''; },
-            'filePerms' => static function () { return false; },
-        ];
+        ] + self::pmssMakeCallbacks(['readFile' => '', 'readLink' => '', 'isFile' => false,
+            'isDir' => false, 'isExecutable' => false, 'pathExists' => false, 'isLink' => false, 'filePerms' => false]));
         $names = array_column(\pmssStatusChecks($context, true), 'name');
         $position = array_search('systemd control channel', $names, true);
         $this->assertSame(1, count(array_keys($names, 'systemd control channel', true)));

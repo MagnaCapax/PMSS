@@ -62,7 +62,7 @@ final class SystemStatusPathEvidenceSafetyTest extends SystemStatusTestCase
     private function observe($path, $evidence, bool $includeSystem = true): array
     {
         $events = [];
-        $probe = static function ($path) use (&$events, $evidence) { $events[] = $path; return $evidence; };
+        $probe = $this->pmssStatusCallback($evidence, $events);
         $unexpected = static function (): void { throw new \RuntimeException('unexpected binary probe'); };
         $views = \pmssStatusProbeViews(['paths' => [
             ['systemLabel' => 'Config', 'componentName' => 'config.fixture', 'path' => $path],

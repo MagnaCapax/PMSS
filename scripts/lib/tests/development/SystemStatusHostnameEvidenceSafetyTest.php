@@ -91,11 +91,7 @@ final class SystemStatusHostnameEvidenceSafetyTest extends SystemStatusTestCase
     private function observe($hostname, bool $present = true, bool $system = true, array $overrides = []): array
     {
         $events = [];
-        $unexpected = static function (): void { throw new \RuntimeException('unexpected host probe'); };
-        $context = array_replace([
-            'codename' => 'bookworm', 'sourcesPath' => '/fixture/sources.list', 'probeSpecs' => [],
-            'runCommand' => $unexpected, 'isExecutable' => $unexpected, 'pathExists' => $unexpected,
-            'isDir' => $unexpected, 'filePerms' => $unexpected, 'readLink' => $unexpected,
+        $context = $this->pmssStatusContext([
             'isLink' => static function (): bool { return false; },
             'isFile' => static function ($path) use (&$events, $present): bool {
                 if (strpos($path, '/home/openvpn-') !== 0) return false;

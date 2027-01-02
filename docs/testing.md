@@ -413,6 +413,11 @@ selection. Text dates keep their exact bytes and pre-boot comparison; current-bo
 pending and completed records retain precedence over timestamps (ADR 0302).
 Execute these fixtures only on a testing machine; devbox checks changed-file PHP syntax.
 
+System-status suites share complete host-callback contexts and fixed-result
+argument tracing through `testing/SystemStatusTestCase.php`. Context overrides,
+event labels, malformed values and assertions remain caller-owned; unexpected
+host observations still throw. Runtime behavior and existing test names are unchanged.
+
 `SystemStatusBinaryEvidenceSafetyTest` exercises binary lookup in
 `scripts/lib/systemStatus/probes.php` through injected callbacks. Raw names and
 lookup captures reject NUL bytes before trimming; captures must be strings and

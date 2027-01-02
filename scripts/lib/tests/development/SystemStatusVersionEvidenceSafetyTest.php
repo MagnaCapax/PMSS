@@ -71,7 +71,7 @@ final class SystemStatusVersionEvidenceSafetyTest extends SystemStatusTestCase
                 if ($command === 'tool --version') throw $fault;
                 return '/fixture/bin/tool';
             };
-            $probe = static function ($path) use (&$calls): bool { $calls[] = $path; return true; };
+            $probe = $this->pmssStatusCallback(true, $calls);
             $this->assertSame([null, $fault], \pmssTestingOperationCapture('pmssStatusProbeViews', [
                 ['binaries' => ['tool' => ['infoCommand' => 'tool --version']]], $run, $probe, $probe, true,
             ]));
@@ -89,7 +89,7 @@ final class SystemStatusVersionEvidenceSafetyTest extends SystemStatusTestCase
             $events[] = $command;
             return $command === "command -v 'tool'" ? '/fixture/bin/tool' : $capture;
         };
-        $probe = static function ($path) use (&$events): bool { $events[] = $path; return true; };
+        $probe = $this->pmssStatusCallback(true, $events);
         $views = \pmssStatusProbeViews(['binaries' => [
             'tool' => ['componentName' => 'bin.tool', 'infoCommand' => $infoCommand],
         ]], $run, $probe, $probe, $includeSystem);
